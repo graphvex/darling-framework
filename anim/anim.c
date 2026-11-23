@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Anim — reserved R4 class home, not an implementation.
+ * Anim, reserved R4 class home, not an implementation.
  *
  * Owner-driven property-animation player with easing/spring policies; no independent tick thread or duplicated scheduler.
  *
