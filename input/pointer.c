@@ -200,7 +200,8 @@ static PointerCursor *cursor_open(Element *root) {
 /** the nearest BOUND element under the cursor (so a child of a button hits it) */
 static PointerBinding *bound_at(Element *root, f32 x, f32 y) {
     Element *e = Element_hit(root, x, y);
-    while (e && !find_binding(e)) e = Element_parent(e);
+    while (e && !find_binding(e))
+       e = Element_parent(e);
     return e ? find_binding(e) : nullptr;
 }
 
