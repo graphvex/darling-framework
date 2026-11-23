@@ -13,5 +13,5 @@
  */
 
 i32 main() {
-    printf("hello world!");
+    print("hello world!");
 }

@@ -16,8 +16,8 @@
  * Panel *Panel_add_3(Panel *parent, Panel *child, i32 index);
  * #define Panel_add(...) OVERLOAD_DISPATCH(Panel_add, __VA_ARGS__)
  *
- * Panel_add(root, child);        // -> Panel_add_2(root, child)
- * Panel_add(root, child, 2);     // -> Panel_add_3(root, child, 2)
+ * Panel_add(root, child);        //  to  Panel_add_2(root, child)
+ * Panel_add(root, child, 2);     //  to  Panel_add_3(root, child, 2)
  *
  * The generated `_k` names are implementation; call sites spell the bare op.
  * Arity GAPS are legal: declaring _2 and _3 but not _1 makes a 1-arg call fail

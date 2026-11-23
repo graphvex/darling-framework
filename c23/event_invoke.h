@@ -16,7 +16,7 @@
  * DECLARE_DOCUMENT_EVENT(Textarea);
  * // textarea.c
  * IMPLEMENT_EVENT(Textarea);      // all kinds, or one:
- * IMPLEMENT_DOCUMENT_EVENT(Textarea);   // -> Textarea_addDocumentEvent(...)
+ * IMPLEMENT_DOCUMENT_EVENT(Textarea);   //  to  Textarea_addDocumentEvent(...)
  *
  * The generated wrapper finds the class's Element through <Class>_graphics and
  * registers there. The base register is Element_add<Kind>Event (Element is
@@ -41,7 +41,7 @@ typedef struct Scroll { f32 x, y, dx, dy; } Scroll;
 typedef struct Zoom { f32 x, y, magnitude; } Zoom;
 typedef struct Key { i32 code; } Key;
 typedef struct Touch { f32 x, y; i32 id; } Touch;
-typedef struct Document { const utf8 *text; u32 start, end; } Document;
+typedef struct Document { string text; u32 start, end; } Document;
 
 /** ── handler structs (the (discard)()s) ───────────────────────────────────────────── */
 typedef struct MouseEvent {
@@ -108,14 +108,22 @@ Element *Element_addDocumentEvent(Element *element, DocumentEvent handlers);
     IMPLEMENT_MOUSE_EVENT(Class) IMPLEMENT_SCROLL_EVENT(Class) IMPLEMENT_ZOOM_EVENT(Class) \
     IMPLEMENT_KEY_EVENT(Class) IMPLEMENT_TOUCH_EVENT(Class) IMPLEMENT_DOCUMENT_EVENT(Class)
 
-/** ── dispatch ──────────────────────────────────────────────────────────────── */
+/**
+ * ── dispatch ────────────────────────────────────────────────────────────────
+ *
+ * f32 x, y      - pointer (native px, top-left origin)
+ * f32 dx, dy    - scroll / drag delta
+ * f32 magnitude - zoom scale (1.0 = none)
+ * i32 key       - key code or drag button
+ * any native    - borrowed OS event (nullable)
+ */
 typedef struct Event {
     i32   kind;
-    f32 x, y; /** pointer (native px, top-left origin) */
-    f32 dx, dy; /** scroll / drag delta */
-    f32 magnitude; /** zoom scale (1.0 = none) */
-    i32   key; /** key code or drag button */
-    any native; /** borrowed OS event (nullable) */
+    f32 x, y;
+    f32 dx, dy;
+    f32 magnitude;
+    i32   key;
+    any native;
 } Event;
 
 /** Tagged union storing one event group's handler table. */

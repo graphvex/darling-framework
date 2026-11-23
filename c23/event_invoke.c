@@ -141,9 +141,8 @@ Element *Element_addDocumentEvent(Element *element, DocumentEvent handlers)
 /** Finds the handler record for one Element and group without mutating bindings. */
 static const EventBinding *find(const Element *element, i32 group) {
     for (i32 i = 0; i < s_count; i++) {
-        if (s_bindings[i].element == element && s_bindings[i].group == group) {
+        if (s_bindings[i].element == element && s_bindings[i].group == group)
             return &s_bindings[i];
-        }
     }
     return nullptr;
 }
