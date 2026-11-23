@@ -4,7 +4,7 @@
 
 The remastered C23 retained UI framework: widget interfaces, tree construction,
 layout policy, input/focus and the native-window/application bridge. It is the
-**core tier** — it arranges what the lifetime tier owns (the OS window,
+**core tier**, it arranges what the lifetime tier owns (the OS window,
 residency, platform spelling) and what graphvex owns (element composition,
 graphics types, the present seam), and it rebuilds neither.
 
@@ -30,7 +30,7 @@ graphvex (api) → collage (compositor) | meld (renderers) → darling
   built *on* this framework, not a capability of this repository.
 
 <details>
-<summary>Historical darling-editor vision — not current framework capabilities</summary>
+<summary>Historical darling-editor vision, not current framework capabilities</summary>
 
 ### darling-editor, by Vex.
 
@@ -75,28 +75,28 @@ compositor is graphvex's, not here.
 **Platforms proven:** macOS arm64 only; Linux and Windows native execution
 unproven.
 
-**Evidence:** `test/` in this repository (window-based, opt-in — run
+**Evidence:** `test/` in this repository (window-based, opt-in, run
 `./tools/b test ui_` from the workspace root) and the workspace ledger
 `metadata/gists/test-checklist.md`. Most rows remain untested; a test file
 existing is not per-file proof.
 
 ## What It Does
 
-- `Frame` — the retained UI host: a window plus a panel/element tree, with
+- `Frame`, the retained UI host: a window plus a panel/element tree, with
   Surface/Board revalidation, IOSurface presentation (RGBA fallback), capture and
   PNG, application lifecycle and FPS policy.
-- `Panel` — element wrapper, child ownership, geometry, paint properties and
+- `Panel`, element wrapper, child ownership, geometry, paint properties and
   event adders. A primitive, not a library of finished controls.
-- `ScrollPanel` — a partial but real viewport: content, explicit offsets,
+- `ScrollPanel`, a partial but real viewport: content, explicit offsets,
   clamp/reclamp and revalidation.
-- **Shared properties** — nine operations: add, remove, location, size, min/max
+- **Shared properties**, nine operations: add, remove, location, size, min/max
   bounds, corner radius, cursor and revalidation.
-- **Events and pointer** — typed handler registration and bubbling, hit
+- **Events and pointer**, typed handler registration and bubbling, hit
   resolution, and synthetic plus native pointer forwarding.
-- **Cursor selection** — per-node cursor preference and inheritance, masked hit
+- **Cursor selection**, per-node cursor preference and inheritance, masked hit
   selection.
-- **Picture** — a borrowed RGBA8 image through ordinary Element painting.
-- **Drafts** — buttons, inputs, layout panels, overlays, dialogs, kit/game/
+- **Picture**, a borrowed RGBA8 image through ordinary Element painting.
+- **Drafts**, buttons, inputs, layout panels, overlays, dialogs, kit/game/
   scene/spatial widgets, theme and bridges exist as scaffold pairs that describe
   intent. `SCAFFOLDS.md` inventories them; `STATUS.md` tracks the implementation
   checklist and next steps.
@@ -105,8 +105,8 @@ existing is not per-file proof.
 
 | Repository | Consumed | Link |
 | :--- | :--- | :--- |
-| **lifetime** | `window/`, `core/` and `lifetime/` headers — the OS window, residency and platform spelling | [vex-lib/lifetime](https://github.com/vex-lib/lifetime) |
-| **graphvex** | `ui/`, `graphics/`, `vulkan/` and `nio/property_pool.h` — element composition, graphics types, the Vulkan present seam and property pools | [vex-lib/graphvex](https://github.com/vex-lib/graphvex) |
+| **lifetime** | `window/`, `core/` and `lifetime/` headers, the OS window, residency and platform spelling | [vex-lib/lifetime](https://github.com/vex-lib/lifetime) |
+| **graphvex** | `ui/`, `graphics/`, `vulkan/` and `nio/property_pool.h`, element composition, graphics types, the Vulkan present seam and property pools | [vex-lib/graphvex](https://github.com/vex-lib/graphvex) |
 
 Build-only:
 
@@ -126,7 +126,7 @@ the native-window/application bridge.
 
 **Deliberately not covered:**
 
-- No competing renderer or compositor — the real CPU image-group compositor is
+- No competing renderer or compositor, the real CPU image-group compositor is
   graphvex's, and `compositor/compositor.c` here is a draft.
 - No text/label engine in this generation (Text, Label and typography are
   drafts).
