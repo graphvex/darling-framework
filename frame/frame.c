@@ -16,7 +16,7 @@
 #define FRAME_MAX_PRESENT_MISSES 60u
 
 struct Frame {
-    const utf8 *title;
+    string title;
     i32 initWidth;
     i32 initHeight;
     u32 backgroundRGBA;
@@ -60,7 +60,7 @@ struct Frame {
 ;;OVERVIEW
 /**
  * CLASS: Frame (frame/frame.c)
- * Constructors: Frame_0/1/3 + Frame(...) chooser, Frame_createHeadless.
+ * Constructors: Frame_0/1/3 + Frame(...) dispatch, Frame_headless.
  * Manages root layout resolution, pointer hover/press/drag routing, physical
  * vs logical scaling, headless Frame_renderInto, and interactive Frame_run.
  */
@@ -68,12 +68,12 @@ struct Frame {
 /** ---------------------------------------------------------------- Internal accessors */
 
 ;;GETTER
-static const utf8 *Frame_titleField(const Frame *f)
+static string Frame_titleField(const Frame *f)
 {
     return f ? (*f).title : "darling";
 }
 ;;SETTER
-static fn Frame_setTitleField(Frame *f, const utf8 *v)
+static fn Frame_setTitleField(Frame *f, string v)
 {
     if (f)
         (*f).title = v;
@@ -348,7 +348,7 @@ static fn Frame_setCustomScaleField(Frame *f, f32 v)
 
 /** ---------------------------------------------------------------- Lifecycle */
 
-static Frame *Frame_init(const utf8 *title, i32 widthPx, i32 heightPx, bool headless) {
+static Frame *Frame_init(string title, i32 widthPx, i32 heightPx, bool headless) {
     Frame *f = (Frame*) MemoryArena_alloc(Darling_arena(), 0, sizeof(Frame));
     if (!f)
         return nullptr;
@@ -356,7 +356,7 @@ static Frame *Frame_init(const utf8 *title, i32 widthPx, i32 heightPx, bool head
 
     i32 w = widthPx > 0 ? widthPx : 800;
     i32 h = heightPx > 0 ? heightPx : 600;
-    VideoPool *pool = VideoPool_createDefault(FRAME_DEFAULT_POOL_BYTES);
+    VideoPool *pool = VideoPool(FRAME_DEFAULT_POOL_BYTES);
     VideoArena *assetArena = pool ? VideoArena(pool, VIDEO_MEMORY_SHARED, 0u) : nullptr;
     VideoArena *frameArena = pool ? VideoArena(pool, VIDEO_MEMORY_SHARED, 0u) : nullptr;
     Graphics *g = pool ? Graphics(pool) : nullptr;
@@ -382,7 +382,7 @@ static Frame *Frame_init(const utf8 *title, i32 widthPx, i32 heightPx, bool head
     Frame_setGraphicsField(f, g);
     Frame_setBatchField(f, batch);
     Frame_setTextBatchField(f, textBatch);
-    Frame_setSchedulerField(f, CompositeScheduler_0());
+    Frame_setSchedulerField(f, CompositeScheduler());
     Frame_setPresenterField(f, Presenter(g, nullptr));
     Frame_setHeadless(f, headless);
     Frame_setScalingAgnosticField(f, true);
@@ -391,19 +391,26 @@ static Frame *Frame_init(const utf8 *title, i32 widthPx, i32 heightPx, bool head
     return f;
 }
 
+;;CONSTRUCTOR
 Frame *Frame_0()
 {
     return Frame_init("darling", 800, 600, false);
 }
-Frame *Frame_1(const utf8 *title)
+
+;;CONSTRUCTOR
+Frame *Frame_1(string title)
 {
     return Frame_init(title, 800, 600, false);
 }
-Frame *Frame_3(const utf8 *title, i32 widthPx, i32 heightPx)
+
+;;CONSTRUCTOR
+Frame *Frame_3(string title, i32 widthPx, i32 heightPx)
 {
     return Frame_init(title, widthPx, heightPx, false);
 }
-Frame *Frame_createHeadless(i32 widthPx, i32 heightPx)
+
+;;CONSTRUCTOR
+Frame *Frame_headless(i32 widthPx, i32 heightPx)
 {
     return Frame_init("headless", widthPx, heightPx, true);
 }
@@ -420,7 +427,8 @@ fn Frame_destroy(Frame *frame) {
     }
     i32 n = Frame_panelCountField(frame);
     Panel **panels = Frame_panelsField(frame);
-    for (i32 i = 0; i < n; i++) Panel_destroy(panels[i]);
+    for (i32 i = 0; i < n; i++)
+       Panel_destroy(panels[i]);
     if (panels)
         MemoryArena_free(Darling_arena(), panels);
     Label_unbindFontContext(Frame_graphicsField(frame), Frame_assetArenaField(frame));
@@ -456,7 +464,7 @@ VideoArena *Frame_frameArena(const Frame *frame)
     return Frame_frameArenaField(frame);
 }
 
-fn Frame_setTitle(Frame *frame, const utf8 *title) {
+fn Frame_setTitle(Frame *frame, string title) {
     if (!frame || !title)
         return;
     Frame_setTitleField(frame, title);
@@ -626,9 +634,8 @@ static fn frameResolveAllLayouts(Frame *frame, f32 width, f32 height) {
     Rect root = Rect_4(0.0f, 0.0f, width, height);
     i32 n = Frame_panelCountField(frame);
     Panel **panels = Frame_panelsField(frame);
-    for (i32 i = 0; i < n; i++) {
+    for (i32 i = 0; i < n; i++)
         Panel_resolveLayout(panels[i], root);
-    }
 }
 
 static fn frameCollectHitNodes(Panel *panel, i32 parentIdx, i32 z,
@@ -654,9 +661,8 @@ static fn frameCollectHitNodes(Panel *panel, i32 parentIdx, i32 z,
     *count = idx + 1;
 
     i32 kids = Panel_childCount(panel);
-    for (i32 i = 0; i < kids; i++) {
+    for (i32 i = 0; i < kids; i++)
         frameCollectHitNodes(Panel_child(panel, i), idx, i, nodes, panelMap, count);
-    }
 }
 
 bool Frame_handlePointer(Frame *frame, f32 x, f32 y, bool down) {
@@ -666,9 +672,8 @@ bool Frame_handlePointer(Frame *frame, f32 x, f32 y, bool down) {
     f32 prevX = Frame_lastMouseX(frame);
     f32 prevY = Frame_lastMouseY(frame);
     bool prevDown = Frame_lastMouseDown(frame);
-    if (hadPtr && x == prevX && y == prevY && down == prevDown) {
+    if (hadPtr && x == prevX && y == prevY && down == prevDown)
         return false;
-    }
 
     Rect root = Frame_root(frame);
     frameResolveAllLayouts(frame, root.width, root.height);
@@ -696,12 +701,10 @@ bool Frame_handlePointer(Frame *frame, f32 x, f32 y, bool down) {
         i32 nodeCount = 0;
         i32 n = Frame_panelCountField(frame);
         Panel **panels = Frame_panelsField(frame);
-        for (i32 i = 0; i < n; i++) {
+        for (i32 i = 0; i < n; i++)
             frameCollectHitNodes(panels[i], -1, i, nodes, panelMap, &nodeCount);
-        }
-        if (Hit_resolve(nodes, nodeCount, x, y, &hit) && hit.index >= 0 && hit.index < nodeCount) {
+        if (Hit_resolve(nodes, nodeCount, x, y, &hit) && hit.index >= 0 && hit.index < nodeCount)
             hitPanel = panelMap[hit.index];
-        }
     }
 
     Panel *nextHover = (pressed && down) ? pressed : hitPanel;
@@ -752,7 +755,7 @@ bool Frame_renderInto(Frame *frame, u32 width, u32 height, GraphicsImage *outIma
     VideoArena *arena = Frame_frameArenaField(frame);
     VideoArena_reset(arena);
 
-    GraphicsImage board = Graphics_createImage(g, arena, width, height, PIXEL_FORMAT_RGBA8_UNORM);
+    GraphicsImage board = GraphicsImage(g, arena, width, height, PIXEL_FORMAT_RGBA8_UNORM);
     if (!GraphicsImage_isValid(&board))
         return false;
     Graphics_setTarget(g, &board);
@@ -793,7 +796,7 @@ static bool frameRenderWindowIfNeeded(Frame *frame, bool force) {
     if (!force && !resized && !resizeEnded && !dirty)
         return true;
 
-    GraphicsImage board = { 0 };
+    GraphicsImage board = GraphicsImage();
     if (!Frame_renderInto(frame, w, h, &board))
         return false;
     if (!Presenter_present(Frame_presenterPtr(frame), &board))
@@ -810,9 +813,8 @@ bool Frame_render(Frame *frame) {
 
 static fn frameOnWindowResize(any userdata) {
     Frame *frame = (Frame*) userdata;
-    if (frame) {
+    if (frame)
         (discard) frameRenderWindowIfNeeded(frame, false);
-    }
 }
 
 bool Frame_run(Frame *frame) {

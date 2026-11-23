@@ -20,13 +20,12 @@
 typedef struct Frame Frame;
 
 Frame *Frame_0();
-Frame *Frame_1(const utf8 *title);
-Frame *Frame_3(const utf8 *title, i32 widthPx, i32 heightPx);
-#define FRAME_CHOOSER(_0, _1, _2, _3, NAME, ...) NAME
-#define Frame(...) FRAME_CHOOSER(dummy __VA_OPT__(,) __VA_ARGS__, Frame_3, Frame_3, Frame_1, Frame_0)(__VA_ARGS__)
+Frame *Frame_1(string title);
+Frame *Frame_3(string title, i32 widthPx, i32 heightPx);
+#define Frame(...) CONSTRUCTOR_DISPATCH(Frame, __VA_ARGS__)
 
 /** Headless frame (no OS Window) for non-interactive verification and dumps. */
-Frame *Frame_createHeadless(i32 widthPx, i32 heightPx);
+Frame *Frame_headless(i32 widthPx, i32 heightPx);
 fn Frame_destroy(Frame *frame);
 
 /** Subsystem handles (borrowed) */
@@ -37,7 +36,7 @@ VideoArena *Frame_assetArena(const Frame *frame);
 VideoArena *Frame_frameArena(const Frame *frame);
 
 /** Styling & Panel tree */
-fn Frame_setTitle(Frame *frame, const utf8 *title);
+fn Frame_setTitle(Frame *frame, string title);
 fn Frame_setBackground(Frame *frame, u32 rgba);
 u32 Frame_background(const Frame *frame);
 bool Frame_add(Frame *frame, Panel *panel);
