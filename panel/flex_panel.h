@@ -27,8 +27,7 @@ typedef struct FlexPanel FlexPanel;
 
 FlexPanel *FlexPanel_1(FlexDirection direction);
 FlexPanel *FlexPanel_3(FlexDirection direction, f32 width, f32 height);
-#define FLEX_PANEL_CHOOSER(_0, _1, _2, _3, NAME, ...) NAME
-#define FlexPanel(...) FLEX_PANEL_CHOOSER(dummy __VA_OPT__(,) __VA_ARGS__, FlexPanel_3, FlexPanel_1, FlexPanel_1, FlexPanel_1)(__VA_ARGS__)
+#define FlexPanel(...) CONSTRUCTOR_DISPATCH(FlexPanel, __VA_ARGS__)
 fn FlexPanel_destroy(FlexPanel *flex);
 
 Panel *FlexPanel_panel(const FlexPanel *flex);

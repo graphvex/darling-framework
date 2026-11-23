@@ -244,7 +244,7 @@ static fn LayoutSlot_setPanel(LayoutSlotState *s, Panel *p, f32 fw, f32 fh) {
 }
 
 ;;GETTER
-static const utf8 *LayoutParse_src(const LayoutParseState *ps)
+static string LayoutParse_src(const LayoutParseState *ps)
 {
     return ps ? (*ps).src : nullptr;
 }
@@ -306,7 +306,7 @@ static fn LayoutParse_setFailed(LayoutParseState *ps, bool v)
         (*ps).failed = v;
 }
 ;;SETTER
-static fn LayoutParse_setSource(LayoutParseState *ps, const utf8 *src) {
+static fn LayoutParse_setSource(LayoutParseState *ps, string src) {
     if (!ps)
         return;
     (*ps).src = src;
@@ -316,16 +316,15 @@ static fn LayoutParse_setSource(LayoutParseState *ps, const utf8 *src) {
 /** ---------------------------------------------------------------- Grammar parser */
 
 static fn psSkipSpaces(LayoutParseState *ps) {
-    const utf8 *src = LayoutParse_src(ps);
+    string src = LayoutParse_src(ps);
     bytes pos = LayoutParse_pos(ps);
-    while (src[pos] == ' ' || src[pos] == '\t' || src[pos] == '\n' || src[pos] == '\r') {
+    while (src[pos] == ' ' || src[pos] == '\t' || src[pos] == '\n' || src[pos] == '\r')
         pos = pos + 1u;
-    }
     LayoutParse_setPos(ps, pos);
 }
 
 static utf8 psPeek(const LayoutParseState *ps) {
-    const utf8 *src = LayoutParse_src(ps);
+    string src = LayoutParse_src(ps);
     return src ? src[LayoutParse_pos(ps)] : '\0';
 }
 
@@ -343,7 +342,7 @@ static i32 psAllocNode(LayoutParseState *ps, bool isGroup, bool hasSlot, u32 slo
 
 static bool psParseNumber(LayoutParseState *ps, u32 *outValue) {
     psSkipSpaces(ps);
-    const utf8 *src = LayoutParse_src(ps);
+    string src = LayoutParse_src(ps);
     bytes pos = LayoutParse_pos(ps);
     if (src[pos] < '0' || src[pos] > '9')
         return false;
@@ -699,9 +698,8 @@ fn LayoutPanel_destroy(LayoutPanel *layout) {
     Panel *p = LayoutPanel_panelField(layout);
     if (p) {
         Panel_setOnLayout(p, nullptr, nullptr);
-        if (!Panel_parent(p) && !Panel_isOwnedByFrame(p)) {
+        if (!Panel_parent(p) && !Panel_isOwnedByFrame(p))
             Panel_destroy(p);
-        }
     }
     MemoryArena_free(Darling_arena(), layout);
 }
@@ -711,7 +709,7 @@ Panel *LayoutPanel_panel(const LayoutPanel *layout)
     return LayoutPanel_panelField(layout);
 }
 
-bool LayoutPanel_setLayout(LayoutPanel *layout, const utf8 *grammar) {
+bool LayoutPanel_setLayout(LayoutPanel *layout, string grammar) {
     if (!layout || !grammar) {
         fprint(stderr, "LayoutPanel_setLayout: null layout or grammar");
         return false;
@@ -737,9 +735,8 @@ bool LayoutPanel_setLayout(LayoutPanel *layout, const utf8 *grammar) {
     }
 
     u32 nc = LayoutParse_nodeCount(&ps);
-    for (u32 i = 0u; i < nc; i++) {
+    for (u32 i = 0u; i < nc; i++)
         *LayoutPanel_nodeMut(layout, i) = *LayoutParse_nodeMut(&ps, i);
-    }
     LayoutPanel_setNodeCountField(layout, nc);
     LayoutPanel_setRootNodeField(layout, root);
 
@@ -776,9 +773,8 @@ bool LayoutPanel_add(LayoutPanel *layout, u32 index, Panel *container) {
 
     Panel *host = LayoutPanel_panelField(layout);
     Panel *prev = LayoutSlot_panel(slot);
-    if (prev && prev != container) {
+    if (prev && prev != container)
         Panel_setVisible(prev, false);
-    }
     if (Panel_parent(container) != host) {
         if (!Panel_add(host, container))
             return false;

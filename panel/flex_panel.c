@@ -123,9 +123,8 @@ fn FlexPanel_destroy(FlexPanel *flex) {
     if (!flex)
         return;
     Panel *p = FlexPanel_panelField(flex);
-    if (p && !Panel_parent(p) && !Panel_isOwnedByFrame(p)) {
+    if (p && !Panel_parent(p) && !Panel_isOwnedByFrame(p))
         Panel_destroy(p);
-    }
     MemoryArena_free(Darling_arena(), flex);
 }
 

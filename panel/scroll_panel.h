@@ -17,8 +17,7 @@ typedef struct ScrollPanel ScrollPanel;
 ScrollPanel *ScrollPanel_0();
 ScrollPanel *ScrollPanel_1(f32 viewSize);
 ScrollPanel *ScrollPanel_2(f32 viewW, f32 viewH);
-#define SCROLL_PANEL_CHOOSER(_0, _1, _2, NAME, ...) NAME
-#define ScrollPanel(...) SCROLL_PANEL_CHOOSER(dummy __VA_OPT__(,) __VA_ARGS__, ScrollPanel_2, ScrollPanel_1, ScrollPanel_0)(__VA_ARGS__)
+#define ScrollPanel(...) CONSTRUCTOR_DISPATCH(ScrollPanel, __VA_ARGS__)
 fn ScrollPanel_destroy(ScrollPanel *scroll);
 
 Panel *ScrollPanel_panel(const ScrollPanel *scroll);

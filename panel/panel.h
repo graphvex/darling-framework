@@ -51,8 +51,7 @@ typedef fn (*PanelLayoutFn)(Panel *panel, Rect resolvedRect, any userdata);
 
 Panel *Panel_0();
 Panel *Panel_2(f32 width, f32 height);
-#define PANEL_CHOOSER(_0, _1, _2, NAME, ...) NAME
-#define Panel(...) PANEL_CHOOSER(dummy __VA_OPT__(,) __VA_ARGS__, Panel_2, Panel_0, Panel_0)(__VA_ARGS__)
+#define Panel(...) CONSTRUCTOR_DISPATCH(Panel, __VA_ARGS__)
 fn Panel_destroy(Panel *panel);
 
 /** Tree hierarchy */
@@ -69,7 +68,7 @@ fn Panel_setAnchor(Panel *panel, PanelAnchor anchor);
 fn Panel_setPivot(Panel *panel, PanelAnchor pivot);
 fn Panel_setFillParent(Panel *panel, bool fill);
 fn Panel_setOnLayout(Panel *panel, PanelLayoutFn cb, any userdata);
-fn Panel_setTag(Panel *panel, const utf8 *tag);
+fn Panel_setTag(Panel *panel, string tag);
 
 /** Visual styling (rendered by collage RectBatch) */
 fn Panel_setRadius(Panel *panel, f32 radius);
@@ -106,7 +105,7 @@ f32 Panel_offsetY(const Panel *panel);
 f32 Panel_radius(const Panel *panel);
 PanelAnchor Panel_anchor(const Panel *panel);
 PanelAnchor Panel_pivot(const Panel *panel);
-const utf8 *Panel_tag(const Panel *panel);
+string Panel_tag(const Panel *panel);
 bool Panel_isVisible(const Panel *panel);
 bool Panel_clipsChildren(const Panel *panel);
 bool Panel_isHovered(const Panel *panel);

@@ -30,14 +30,12 @@ typedef struct TabSlot {
 
 TabPanel *TabPanel_3(f32 width, f32 height, f32 tabBarHeight);
 TabPanel *TabPanel_4(const TextAtlas *tabAtlas, f32 width, f32 height, f32 tabBarHeight);
-#define TAB_PANEL_CHOOSER(_0, _1, _2, _3, _4, NAME, ...) NAME
-#define TabPanel(...) TAB_PANEL_CHOOSER(dummy __VA_OPT__(,) __VA_ARGS__, \
-    TabPanel_4, TabPanel_3, TabPanel_3, TabPanel_3, TabPanel_3)(__VA_ARGS__)
+#define TabPanel(...) CONSTRUCTOR_DISPATCH(TabPanel, __VA_ARGS__)
 fn TabPanel_destroy(TabPanel *tabs);
 
 Panel *TabPanel_panel(const TabPanel *tabs);
 FlexPanel *TabPanel_bar(const TabPanel *tabs);
-bool TabPanel_addTab(TabPanel *tabs, const utf8 *title, f32 tabWidth, Panel *page);
+bool TabPanel_addTab(TabPanel *tabs, string title, f32 tabWidth, Panel *page);
 
 fn TabPanel_select(TabPanel *tabs, u32 index);
 u32 TabPanel_activeIndex(const TabPanel *tabs);

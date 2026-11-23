@@ -66,7 +66,7 @@ static fn CardPanel_setAccentField(CardPanel *c, u32 rgba)
 }
 
 CardPanel *CardPanel_6(const TextAtlas *titleAtlas, const TextAtlas *subAtlas,
-                       const utf8 *title, const utf8 *subtitle,
+                       string title, string subtitle,
                        f32 width, f32 height) {
     CardPanel *c = (CardPanel*) MemoryArena_alloc(Darling_arena(), 0, sizeof(CardPanel));
     if (!c)
@@ -118,7 +118,7 @@ CardPanel *CardPanel_6(const TextAtlas *titleAtlas, const TextAtlas *subAtlas,
     return c;
 }
 
-CardPanel *CardPanel_4(const utf8 *title, const utf8 *subtitle, f32 width, f32 height) {
+CardPanel *CardPanel_4(string title, string subtitle, f32 width, f32 height) {
     return CardPanel_6(nullptr, nullptr, title, subtitle, width, height);
 }
 
@@ -127,9 +127,8 @@ fn CardPanel_destroy(CardPanel *card) {
     if (!card)
         return;
     Panel *p = CardPanel_panelField(card);
-    if (p && !Panel_parent(p) && !Panel_isOwnedByFrame(p)) {
+    if (p && !Panel_parent(p) && !Panel_isOwnedByFrame(p))
         Panel_destroy(p);
-    }
     MemoryArena_free(Darling_arena(), card);
 }
 
@@ -158,12 +157,12 @@ fn CardPanel_setAccent(CardPanel *card, u32 accentRGBA) {
     Panel_setHoverStyle(p, accentRGBA, 2.0f, -2.0f);
 }
 
-fn CardPanel_setTitle(CardPanel *card, const utf8 *title) {
+fn CardPanel_setTitle(CardPanel *card, string title) {
     if (card)
         Label_setText(CardPanel_titleField(card), title);
 }
 
-fn CardPanel_setSubtitle(CardPanel *card, const utf8 *subtitle) {
+fn CardPanel_setSubtitle(CardPanel *card, string subtitle) {
     if (card)
         Label_setText(CardPanel_subField(card), subtitle);
 }

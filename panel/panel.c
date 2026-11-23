@@ -17,7 +17,7 @@ struct Panel {
     i32 childCount;
     i32 childCap;
 
-    const utf8 *tag;
+    string tag;
     f32 width;
     f32 height;
     f32 offsetX;
@@ -132,12 +132,12 @@ static fn Panel_setChildCapField(Panel *p, i32 v)
         (*p).childCap = v;
 }
 ;;GETTER
-static const utf8 *Panel_tagField(const Panel *p)
+static string Panel_tagField(const Panel *p)
 {
     return p ? (*p).tag : nullptr;
 }
 ;;SETTER
-static fn Panel_setTagField(Panel *p, const utf8 *v)
+static fn Panel_setTagField(Panel *p, string v)
 {
     if (p)
         (*p).tag = v;
@@ -210,16 +210,21 @@ static fn Panel_setResolvedRectField(Panel *p, Rect r)
         (*p).resolvedRect = r;
 }
 ;;GETTER
-static CornerRadius Panel_radiusField(const Panel *p) {
-    CornerRadius z = { 0 };
-    return p ? (*p).radius : z;
+static CornerRadius Panel_radiusField(const Panel *p)
+{
+    if (!p)
+        return CornerRadius();
+
+    return (*p).radius;
 }
+
 ;;SETTER
-static fn Panel_setRadiusField(Panel *p, f32 r) {
+static fn Panel_setRadiusField(Panel *p, f32 r)
+{
     if (!p)
         return;
-    CornerRadius cr = { r, r, r, r, { 0u, 0u, 0u, 0u } };
-    (*p).radius = cr;
+
+    (*p).radius = CornerRadius(r);
 }
 ;;GETTER
 static u32 Panel_backgroundField(const Panel *p)
@@ -585,9 +590,8 @@ fn Panel_destroy(Panel *panel) {
     if (!panel)
         return;
     u32 labelCount = Panel_labelCountField(panel);
-    for (u32 i = 0u; i < labelCount; i++) {
+    for (u32 i = 0u; i < labelCount; i++)
         Label_destroy(Panel_labelAt(panel, i));
-    }
     i32 n = Panel_childCountField(panel);
     Panel **kids = Panel_childrenField(panel);
     for (i32 i = 0; i < n; i++) {
@@ -668,7 +672,7 @@ fn Panel_setOnLayout(Panel *panel, PanelLayoutFn cb, any userdata)
 {
     Panel_setOnLayoutFields(panel, cb, userdata);
 }
-fn Panel_setTag(Panel *panel, const utf8 *tag)
+fn Panel_setTag(Panel *panel, string tag)
 {
     Panel_setTagField(panel, tag);
 }
@@ -801,7 +805,7 @@ PanelAnchor Panel_pivot(const Panel *panel)
 {
     return Panel_pivotField(panel);
 }
-const utf8 *Panel_tag(const Panel *panel)
+string Panel_tag(const Panel *panel)
 {
     return Panel_tagField(panel);
 }
@@ -881,14 +885,12 @@ fn Panel_resolveLayout(Panel *panel, Rect parentRect) {
     Panel_setResolvedRectField(panel, r);
 
     PanelLayoutFn layoutCb = Panel_onLayoutFn(panel);
-    if (layoutCb) {
+    if (layoutCb)
         layoutCb(panel, r, Panel_onLayoutData(panel));
-    }
 
     i32 n = Panel_childCountField(panel);
-    for (i32 i = 0; i < n; i++) {
+    for (i32 i = 0; i < n; i++)
         Panel_resolveLayout(Panel_child(panel, i), r);
-    }
 }
 
 bool Panel_renderScaled(const Panel *panel, RectBatch *batch, TextBatch *textBatch,
@@ -954,9 +956,8 @@ bool Panel_renderScaled(const Panel *panel, RectBatch *batch, TextBatch *textBat
             return false;
         }
     }
-    if (imgCount > 0u && hasClip) {
+    if (imgCount > 0u && hasClip)
         Graphics_resetScissor(g);
-    }
 
     if (textBatch) {
         u32 labelCount = Panel_labelCountField(panel);

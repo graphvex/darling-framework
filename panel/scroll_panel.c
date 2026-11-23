@@ -156,9 +156,8 @@ fn ScrollPanel_destroy(ScrollPanel *scroll) {
     if (!scroll)
         return;
     Panel *vp = ScrollPanel_viewportField(scroll);
-    if (vp && !Panel_parent(vp) && !Panel_isOwnedByFrame(vp)) {
+    if (vp && !Panel_parent(vp) && !Panel_isOwnedByFrame(vp))
         Panel_destroy(vp);
-    }
     MemoryArena_free(Darling_arena(), scroll);
 }
 
@@ -194,9 +193,8 @@ fn ScrollPanel_setContentSize(ScrollPanel *scroll, f32 w, f32 h) {
     if (!scroll)
         return;
     ScrollPanel_setContentSizeFields(scroll, w, h);
-    if (ScrollPanel_contentField(scroll)) {
+    if (ScrollPanel_contentField(scroll))
         Panel_setSize(ScrollPanel_contentField(scroll), w, h);
-    }
     ScrollPanel_setOffset(scroll, ScrollPanel_offsetXField(scroll), ScrollPanel_offsetYField(scroll));
 }
 
@@ -277,8 +275,7 @@ fn ScrollPanel_revalidate(ScrollPanel *scroll) {
     if (!scroll)
         return;
     Panel *content = ScrollPanel_contentField(scroll);
-    if (content) {
+    if (content)
         ScrollPanel_setContentSizeFields(scroll, Panel_width(content), Panel_height(content));
-    }
     ScrollPanel_setOffset(scroll, ScrollPanel_offsetXField(scroll), ScrollPanel_offsetYField(scroll));
 }

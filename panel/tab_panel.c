@@ -203,14 +203,12 @@ fn TabPanel_destroy(TabPanel *tabs) {
     if (!tabs)
         return;
     u32 n = TabPanel_countField(tabs);
-    for (u32 i = 0u; i < n; i++) {
+    for (u32 i = 0u; i < n; i++)
         Button_destroy(TabPanel_slotButton(tabs, i));
-    }
     FlexPanel_destroy(TabPanel_barField(tabs));
     Panel *root = TabPanel_rootField(tabs);
-    if (root && !Panel_parent(root) && !Panel_isOwnedByFrame(root)) {
+    if (root && !Panel_parent(root) && !Panel_isOwnedByFrame(root))
         Panel_destroy(root);
-    }
     MemoryArena_free(Darling_arena(), tabs);
 }
 
@@ -223,7 +221,7 @@ FlexPanel *TabPanel_bar(const TabPanel *tabs)
     return TabPanel_barField(tabs);
 }
 
-bool TabPanel_addTab(TabPanel *tabs, const utf8 *title, f32 tabWidth, Panel *page) {
+bool TabPanel_addTab(TabPanel *tabs, string title, f32 tabWidth, Panel *page) {
     if (!tabs || !page)
         return false;
     u32 idx = TabPanel_countField(tabs);
@@ -272,9 +270,8 @@ fn TabPanel_select(TabPanel *tabs, u32 index) {
         Button_setActive(TabPanel_slotButton(tabs, i), active);
         Panel_setVisible(TabPanel_slotPage(tabs, i), active);
     }
-    if (TabPanel_onChangeFn(tabs)) {
+    if (TabPanel_onChangeFn(tabs))
         TabPanel_onChangeFn(tabs)(tabs, index, TabPanel_onChangeData(tabs));
-    }
 }
 
 u32 TabPanel_activeIndex(const TabPanel *tabs)

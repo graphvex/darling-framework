@@ -89,7 +89,7 @@ typedef struct LayoutSlotState {
 /**
  * Transient parser state used by LayoutPanel_setLayout.
  *
- * const utf8 *src - input grammar string
+ * string src - input grammar string
  * bytes pos - current read offset
  * LayoutNode nodes[LAYOUT_PANEL_MAX_NODES] - parsed nodes
  * u32 nodeCount - number of parsed nodes
@@ -99,7 +99,7 @@ typedef struct LayoutSlotState {
  * bool failed - true when a parse error occurred
  */
 typedef struct LayoutParseState {
-    const utf8 *src;
+    string src;
     bytes pos;
     LayoutNode nodes[LAYOUT_PANEL_MAX_NODES];
     u32 nodeCount;
@@ -113,13 +113,12 @@ typedef struct LayoutPanel LayoutPanel;
 
 LayoutPanel *LayoutPanel_0();
 LayoutPanel *LayoutPanel_2(f32 width, f32 height);
-#define LAYOUT_PANEL_CHOOSER(_0, _1, _2, NAME, ...) NAME
-#define LayoutPanel(...) LAYOUT_PANEL_CHOOSER(dummy __VA_OPT__(,) __VA_ARGS__, LayoutPanel_2, LayoutPanel_0, LayoutPanel_0)(__VA_ARGS__)
+#define LayoutPanel(...) CONSTRUCTOR_DISPATCH(LayoutPanel, __VA_ARGS__)
 fn LayoutPanel_destroy(LayoutPanel *layout);
 
 Panel *LayoutPanel_panel(const LayoutPanel *layout);
 
-bool LayoutPanel_setLayout(LayoutPanel *layout, const utf8 *grammar);
+bool LayoutPanel_setLayout(LayoutPanel *layout, string grammar);
 bool LayoutPanel_add(LayoutPanel *layout, u32 index, Panel *container);
 bool LayoutPanel_setContentPanel(LayoutPanel *layout, u32 index, Panel *src);
 bool LayoutPanel_setPanelAnchor(LayoutPanel *layout, u32 index, bool anchored);
