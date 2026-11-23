@@ -497,6 +497,26 @@ bool Frame_add(Frame *frame, Panel *panel) {
     return true;
 }
 
+/**
+ * Destroys all panels currently owned by the frame and resets the panel count.
+ * @param frame target frame
+ */
+fn Frame_removePanels(Frame *frame)
+{
+    if (!frame)
+        return;
+
+    i32 n = Frame_panelCountField(frame);
+    Panel **panels = Frame_panelsField(frame);
+    for (i32 i = 0; i < n; i++)
+        Panel_destroy(panels[i]);
+
+    Frame_setPanelCountField(frame, 0);
+    Frame_setHoveredField(frame, nullptr);
+    Frame_setPressedField(frame, nullptr);
+    Frame_invalidate(frame);
+}
+
 i32 Frame_count(const Frame *frame)
 {
     return Frame_panelCountField(frame);

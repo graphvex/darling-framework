@@ -41,6 +41,7 @@ fn Frame_setTitle(Frame *frame, const utf8 *title);
 fn Frame_setBackground(Frame *frame, u32 rgba);
 u32 Frame_background(const Frame *frame);
 bool Frame_add(Frame *frame, Panel *panel);
+fn Frame_removePanels(Frame *frame);
 i32 Frame_count(const Frame *frame);
 Panel *Frame_panel(const Frame *frame, i32 index);
 Rect Frame_root(const Frame *frame);
