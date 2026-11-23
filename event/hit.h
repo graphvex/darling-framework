@@ -19,21 +19,36 @@
  * (x,y,w,h <- resolved layout rect in parent space).
  */
 
+/**
+ * i32 id       - caller identity (Panel id, widget id, ...)
+ * i32 parent   - index into the array; -1 = root (rect is window space)
+ * Rect rect    - layout rect in PARENT space (native px, Y-down)
+ * bool clip    - clips descendants (and itself) to rect
+ * bool visible - hidden nodes never hit
+ * i32 z        - higher = on top among siblings
+ */
 typedef struct HitNode {
-    i32 id; /** caller identity (Panel id, widget id, ...) */
-    i32 parent; /** index into the array; -1 = root (rect is window space) */
-    Rect    rect; /** layout rect in PARENT space (native px, Y-down) */
-    bool    clip; /** clips descendants (and itself) to rect */
-    bool    visible; /** hidden nodes never hit */
-    i32 z; /** higher = on top among siblings */
+    i32 id;
+    i32 parent;
+    Rect    rect;
+    bool    clip;
+    bool    visible;
+    i32 z;
 } HitNode;
 
+/**
+ * i32 id               - hit node id, -1 = miss
+ * i32 index            - hit node index, -1 = miss
+ * f32 winX, winY       - pointer vs. window origin (0,0 top-left, native px)
+ * f32 parentX, parentY - pointer vs. the hit node's PARENT origin (0,0 top-left)
+ * f32 localX, localY   - pointer vs. the hit node's OWN origin (0,0 top-left)
+ */
 typedef struct Hit {
-    i32 id; /** hit node id, -1 = miss */
-    i32 index; /** hit node index, -1 = miss */
-    f32 winX, winY; /** pointer vs. window origin (0,0 top-left, native px) */
-    f32 parentX, parentY; /** pointer vs. the hit node's PARENT origin (0,0 top-left) */
-    f32 localX, localY; /** pointer vs. the hit node's OWN origin (0,0 top-left) */
+    i32 id;
+    i32 index;
+    f32 winX, winY;
+    f32 parentX, parentY;
+    f32 localX, localY;
 } Hit;
 
 /** Resolve a window-space point. Returns true and fills out on a hit. */
