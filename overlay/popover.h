@@ -3,11 +3,13 @@
 
 #include "vex.h"
 
-// DRAFT ONLY: Popover. No runtime API or storage is implemented.
-// Click-anchored overlay card with light-dismiss, focus return and clipping escape policy.
-// Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+/**
+ * DRAFT ONLY: Popover. No runtime API or storage is implemented.
+ * Click-anchored overlay card with light-dismiss, focus return and clipping escape policy.
+ * Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+ */
 
-// Opaque future class; no constructors, events or accessors are promised yet.
+/** Opaque future class; no constructors, events or accessors are promised yet. */
 typedef struct Popover Popover;
 
-#endif // DARLING_OVERLAY_POPOVER_H
+#endif /** DARLING_OVERLAY_POPOVER_H */

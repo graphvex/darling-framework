@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * OptionDialog — reserved R4 class home, not an implementation.
+ * OptionDialog, reserved R4 class home, not an implementation.
  *
  * Dialog composition for action choices and explicit result/cancellation ownership.
  *

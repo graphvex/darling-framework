@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * ColorDialog — reserved R4 class home, not an implementation.
+ * ColorDialog, reserved R4 class home, not an implementation.
  *
  * Dialog composition for a ColorPicker and live color-change/result notifications.
  *

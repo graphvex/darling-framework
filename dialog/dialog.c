@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Dialog — reserved R4 class home, not an implementation.
+ * Dialog, reserved R4 class home, not an implementation.
  *
  * Modal UI wrapper over an owned/borrowed Frame contract; modal focus/close policies must use the R1 host window seam.
  *

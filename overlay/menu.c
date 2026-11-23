@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Menu — reserved R4 class home, not an implementation.
+ * Menu, reserved R4 class home, not an implementation.
  *
  * Hierarchical action-menu overlay with shortcuts, item selection and keyboard traversal policy.
  *

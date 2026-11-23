@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Popover — reserved R4 class home, not an implementation.
+ * Popover, reserved R4 class home, not an implementation.
  *
  * Click-anchored overlay card with light-dismiss, focus return and clipping escape policy.
  *

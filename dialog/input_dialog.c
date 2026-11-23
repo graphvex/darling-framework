@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * InputDialog — reserved R4 class home, not an implementation.
+ * InputDialog, reserved R4 class home, not an implementation.
  *
  * Dialog composition for a text prompt, bounded input, submit/cancel results and focus return.
  *

@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * ToastStack — reserved R4 class home, not an implementation.
+ * ToastStack, reserved R4 class home, not an implementation.
  *
  * Retained queue/layout coordinator for Toast children, deadlines and removal without owning a timer thread.
  *

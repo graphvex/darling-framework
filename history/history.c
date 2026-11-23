@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * History — reserved R4 class home, not an implementation.
+ * History, reserved R4 class home, not an implementation.
  *
  * UI command-history model with undo/redo and explicit borrowed command/payload lifetime contracts.
  *

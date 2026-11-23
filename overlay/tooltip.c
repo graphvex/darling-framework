@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Tooltip — reserved R4 class home, not an implementation.
+ * Tooltip, reserved R4 class home, not an implementation.
  *
  * Hover-hint overlay with placement/arrow intent and bounded lifetime; timers are borrowed from the owner loop.
  *

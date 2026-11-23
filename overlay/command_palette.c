@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * CommandPalette — reserved R4 class home, not an implementation.
+ * CommandPalette, reserved R4 class home, not an implementation.
  *
  * Quick-action overlay with query/filter results, command selection and focus restoration.
  *

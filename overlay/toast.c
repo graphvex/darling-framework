@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Toast — reserved R4 class home, not an implementation.
+ * Toast, reserved R4 class home, not an implementation.
  *
  * Nonmodal notification Panel with message/action composition and owner-driven dismissal.
  *

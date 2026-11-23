@@ -3,11 +3,13 @@
 
 #include "vex.h"
 
-// DRAFT ONLY: ContextMenu. No runtime API or storage is implemented.
-// Context-triggered Menu composition with point anchoring, action routing and dismissal/focus return.
-// Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+/**
+ * DRAFT ONLY: ContextMenu. No runtime API or storage is implemented.
+ * Context-triggered Menu composition with point anchoring, action routing and dismissal/focus return.
+ * Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+ */
 
-// Opaque future class; no constructors, events or accessors are promised yet.
+/** Opaque future class; no constructors, events or accessors are promised yet. */
 typedef struct ContextMenu ContextMenu;
 
-#endif // DARLING_OVERLAY_CONTEXT_MENU_H
+#endif /** DARLING_OVERLAY_CONTEXT_MENU_H */

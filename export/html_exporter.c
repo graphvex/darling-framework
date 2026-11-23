@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * HtmlExporter — reserved R4 class home, not an implementation.
+ * HtmlExporter, reserved R4 class home, not an implementation.
  *
  * UI-tree-to-HTML serialization policy; source tree is borrowed and output ownership/escaping must be defined before implementation.
  *

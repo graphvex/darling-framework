@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * AlertDialog — reserved R4 class home, not an implementation.
+ * AlertDialog, reserved R4 class home, not an implementation.
  *
  * Dialog composition for title, body and confirmation actions, preserving modal close/cancel policy.
  *

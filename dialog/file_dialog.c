@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * FileDialog — reserved R4 class home, not an implementation.
+ * FileDialog, reserved R4 class home, not an implementation.
  *
  * Dialog composition for path/filter/entry selection; file access is borrowed from vexspoke, never a new filesystem backend.
  *

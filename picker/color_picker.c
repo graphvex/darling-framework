@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * ColorPicker — reserved R4 class home, not an implementation.
+ * ColorPicker, reserved R4 class home, not an implementation.
  *
  * Color-selection widget with HSV/hex editing, hue/saturation/value controls and borrowed sample intent.
  *

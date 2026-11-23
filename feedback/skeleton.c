@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Skeleton — reserved R4 class home, not an implementation.
+ * Skeleton, reserved R4 class home, not an implementation.
  *
  * Loading-placeholder Panel with shape tokens and eventual owner-driven shimmer.
  *

@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * ContextMenu — reserved R4 class home, not an implementation.
+ * ContextMenu, reserved R4 class home, not an implementation.
  *
  * Context-triggered Menu composition with point anchoring, action routing and dismissal/focus return.
  *

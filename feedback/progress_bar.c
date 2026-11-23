@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * ProgressBar — reserved R4 class home, not an implementation.
+ * ProgressBar, reserved R4 class home, not an implementation.
  *
  * Determinate/indeterminate progress Panel with normalized value, fill and owner-driven animation.
  *

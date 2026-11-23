@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * DatePicker — reserved R4 class home, not an implementation.
+ * DatePicker, reserved R4 class home, not an implementation.
  *
  * Date-selection widget with calendar model, month navigation and future popup/month-grid composition.
  *

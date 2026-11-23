@@ -3,11 +3,13 @@
 
 #include "vex.h"
 
-// DRAFT ONLY: History. No runtime API or storage is implemented.
-// UI command-history model with undo/redo and explicit borrowed command/payload lifetime contracts.
-// Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+/**
+ * DRAFT ONLY: History. No runtime API or storage is implemented.
+ * UI command-history model with undo/redo and explicit borrowed command/payload lifetime contracts.
+ * Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+ */
 
-// Opaque future class; no constructors, events or accessors are promised yet.
+/** Opaque future class; no constructors, events or accessors are promised yet. */
 typedef struct History History;
 
-#endif // DARLING_HISTORY_HISTORY_H
+#endif /** DARLING_HISTORY_HISTORY_H */

@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * OverlayRoot — reserved R4 class home, not an implementation.
+ * OverlayRoot, reserved R4 class home, not an implementation.
  *
  * Explicit top-level overlay tree that escapes content clips while retaining modal input isolation and one Frame presentation seam.
  *

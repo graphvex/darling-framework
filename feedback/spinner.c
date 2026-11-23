@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Spinner — reserved R4 class home, not an implementation.
+ * Spinner, reserved R4 class home, not an implementation.
  *
  * Loading-indicator Panel with owner-driven phase and rendering intent; no independent animation thread.
  *

@@ -3,11 +3,13 @@
 
 #include "vex.h"
 
-// DRAFT ONLY: Toast. No runtime API or storage is implemented.
-// Nonmodal notification Panel with message/action composition and owner-driven dismissal.
-// Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+/**
+ * DRAFT ONLY: Toast. No runtime API or storage is implemented.
+ * Nonmodal notification Panel with message/action composition and owner-driven dismissal.
+ * Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+ */
 
-// Opaque future class; no constructors, events or accessors are promised yet.
+/** Opaque future class; no constructors, events or accessors are promised yet. */
 typedef struct Toast Toast;
 
-#endif // DARLING_OVERLAY_TOAST_H
+#endif /** DARLING_OVERLAY_TOAST_H */

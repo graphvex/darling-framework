@@ -3,11 +3,13 @@
 
 #include "vex.h"
 
-// DRAFT ONLY: DatePicker. No runtime API or storage is implemented.
-// Date-selection widget with calendar model, month navigation and future popup/month-grid composition.
-// Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+/**
+ * DRAFT ONLY: DatePicker. No runtime API or storage is implemented.
+ * Date-selection widget with calendar model, month navigation and future popup/month-grid composition.
+ * Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+ */
 
-// Opaque future class; no constructors, events or accessors are promised yet.
+/** Opaque future class; no constructors, events or accessors are promised yet. */
 typedef struct DatePicker DatePicker;
 
-#endif // DARLING_PICKER_DATE_PICKER_H
+#endif /** DARLING_PICKER_DATE_PICKER_H */

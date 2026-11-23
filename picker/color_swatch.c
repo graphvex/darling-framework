@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * ColorSwatch — reserved R4 class home, not an implementation.
+ * ColorSwatch, reserved R4 class home, not an implementation.
  *
  * Selectable color-chip Panel with selection/change notifications and shared Color representation.
  *

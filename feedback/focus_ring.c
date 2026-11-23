@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * FocusRing — reserved R4 class home, not an implementation.
+ * FocusRing, reserved R4 class home, not an implementation.
  *
  * Keyboard-focus indicator Panel tied to focus-visible policy, theme color and explicit offset.
  *
