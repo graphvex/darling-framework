@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * PropertyInspector — reserved R4 class home, not an implementation.
+ * PropertyInspector, reserved R4 class home, not an implementation.
  *
  * Retained property-editing Panel composition with explicit bindings for geometry, paint and text; edits use shared properties operations.
  *

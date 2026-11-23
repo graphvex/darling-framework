@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * set_sizing_mode — reserved R4 operation/bridge home, not an implementation.
+ * set_sizing_mode, reserved R4 operation/bridge home, not an implementation.
  *
  * Future fixed/hug/fill layout policy operation with explicit measurement semantics.
  *

@@ -31,7 +31,7 @@
  * ============================================================================
  * Size entry points. No owned state.
  *
- * STRUCT FIELDS: none — no owned state.
+ * STRUCT FIELDS: none, no owned state.
  *
  * FUNCTION REGISTRY (exported by properties/set_size.h):
  * ----------------------------------------------------------------------------
@@ -44,11 +44,12 @@
  */
 
 Panel *Panel_setSize_3(Panel *panel, f32 width, f32 height) {
-    if (panel) Element_setSize(Panel_graphics(panel), width, height);
+    if (panel)
+        Element_setSize(Panel_graphics(panel), width, height);
     return panel;
 }
 
-// Resizes frame targets and immediately revalidates/presents the new pixel extent.
+/** Resizes frame targets and immediately revalidates/presents the new pixel extent. */
 fn Frame_setSize_3(Frame *frame, i32 widthPx, i32 heightPx) {
     if (!Frame_resizeTargets(frame, widthPx, heightPx))
         return;

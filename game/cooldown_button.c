@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * CooldownButton — reserved R4 class home, not an implementation.
+ * CooldownButton, reserved R4 class home, not an implementation.
  *
  * Button composition with owner-driven cooldown phase, radial progress and hotkey/ready indicators.
  *

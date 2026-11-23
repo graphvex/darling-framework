@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * set_border — reserved R4 operation/bridge home, not an implementation.
+ * set_border, reserved R4 operation/bridge home, not an implementation.
  *
  * Border width/color property routing; eventually migrate current widget setters and preserve CPU/GPU paint contracts.
  *

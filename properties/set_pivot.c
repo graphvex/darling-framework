@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * set_pivot — reserved R4 operation/bridge home, not an implementation.
+ * set_pivot, reserved R4 operation/bridge home, not an implementation.
  *
  * Self-pivot property routing over existing Element/Panel placement; migrate existing setters here rather than define parallel behavior.
  *

@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * InventoryGrid — reserved R4 class home, not an implementation.
+ * InventoryGrid, reserved R4 class home, not an implementation.
  *
  * GridPanel composition for item slots, stack counts, tier styles, locks and drag/drop intent.
  *

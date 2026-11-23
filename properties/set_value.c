@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * set_value — reserved R4 operation/bridge home, not an implementation.
+ * set_value, reserved R4 operation/bridge home, not an implementation.
  *
  * Future typed control-value operation with range/clamp/notification contracts.
  *

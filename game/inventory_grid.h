@@ -3,11 +3,13 @@
 
 #include "vex.h"
 
-// DRAFT ONLY: InventoryGrid. No runtime API or storage is implemented.
-// GridPanel composition for item slots, stack counts, tier styles, locks and drag/drop intent.
-// Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+/**
+ * DRAFT ONLY: InventoryGrid. No runtime API or storage is implemented.
+ * GridPanel composition for item slots, stack counts, tier styles, locks and drag/drop intent.
+ * Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+ */
 
-// Opaque future class; no constructors, events or accessors are promised yet.
+/** Opaque future class; no constructors, events or accessors are promised yet. */
 typedef struct InventoryGrid InventoryGrid;
 
-#endif // DARLING_GAME_INVENTORY_GRID_H
+#endif /** DARLING_GAME_INVENTORY_GRID_H */

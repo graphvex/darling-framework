@@ -3,11 +3,13 @@
 
 #include "vex.h"
 
-// DRAFT ONLY: Typography. No runtime API or storage is implemented.
-// UI type-role policy mapping caption/body/title/display/mono roles to borrowed font resources and theme tokens.
-// Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+/**
+ * DRAFT ONLY: Typography. No runtime API or storage is implemented.
+ * UI type-role policy mapping caption/body/title/display/mono roles to borrowed font resources and theme tokens.
+ * Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+ */
 
-// Opaque future class; no constructors, events or accessors are promised yet.
+/** Opaque future class; no constructors, events or accessors are promised yet. */
 typedef struct Typography Typography;
 
-#endif // DARLING_TEXT_TYPOGRAPHY_H
+#endif /** DARLING_TEXT_TYPOGRAPHY_H */

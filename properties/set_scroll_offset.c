@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * set_scroll_offset — reserved R4 operation/bridge home, not an implementation.
+ * set_scroll_offset, reserved R4 operation/bridge home, not an implementation.
  *
  * Future shared scroll-offset operation preserving ScrollPanel clamp/revalidation semantics.
  *

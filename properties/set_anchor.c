@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * set_anchor — reserved R4 operation/bridge home, not an implementation.
+ * set_anchor, reserved R4 operation/bridge home, not an implementation.
  *
  * Parent anchor property routing over existing Element/Panel placement; migrate existing setters here rather than define parallel behavior.
  *

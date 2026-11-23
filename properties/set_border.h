@@ -3,8 +3,10 @@
 
 #include "vex.h"
 
-// DRAFT ONLY: set_border. No runtime API or storage is implemented.
-// Border width/color property routing; eventually migrate current widget setters and preserve CPU/GPU paint contracts.
-// Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+/**
+ * DRAFT ONLY: set_border. No runtime API or storage is implemented.
+ * Border width/color property routing; eventually migrate current widget setters and preserve CPU/GPU paint contracts.
+ * Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+ */
 
-#endif // DARLING_PROPERTIES_SET_BORDER_H
+#endif /** DARLING_PROPERTIES_SET_BORDER_H */

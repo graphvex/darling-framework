@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * set_font — reserved R4 operation/bridge home, not an implementation.
+ * set_font, reserved R4 operation/bridge home, not an implementation.
  *
  * Future typography/font request operation that borrows lower-level font resources.
  *

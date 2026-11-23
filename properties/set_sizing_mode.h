@@ -3,8 +3,10 @@
 
 #include "vex.h"
 
-// DRAFT ONLY: set_sizing_mode. No runtime API or storage is implemented.
-// Future fixed/hug/fill layout policy operation with explicit measurement semantics.
-// Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+/**
+ * DRAFT ONLY: set_sizing_mode. No runtime API or storage is implemented.
+ * Future fixed/hug/fill layout policy operation with explicit measurement semantics.
+ * Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+ */
 
-#endif // DARLING_PROPERTIES_SET_SIZING_MODE_H
+#endif /** DARLING_PROPERTIES_SET_SIZING_MODE_H */

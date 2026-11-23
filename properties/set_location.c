@@ -11,7 +11,7 @@
  * DEFINITION: SetLocation (properties/set_location.c)
  * ============================================================================
  * The LOCATION property, expressed as one name whose shape grows with arity.
- * A placement is three writes on the bound — the offset from the anchor, the
+ * A placement is three writes on the bound, the offset from the anchor, the
  * anchor part it resolves against on the parent, and the pivot part on the
  * element itself. Rather than three setters a caller must order correctly,
  * set_location applies them together: point, point+anchor, or full
@@ -27,7 +27,7 @@
  * ============================================================================
  * Placement entry points, layered by arity. No owned state.
  *
- * STRUCT FIELDS: none — no owned state.
+ * STRUCT FIELDS: none, no owned state.
  *
  * FUNCTION REGISTRY (exported by properties/set_location.h):
  * ----------------------------------------------------------------------------
@@ -40,22 +40,25 @@
  * ============================================================================
  */
 
-// Sets the panel offset without changing its anchor or pivot.
+/** Sets the panel offset without changing its anchor or pivot. */
 Panel *Panel_setLocation_3(Panel *panel, f32 x, f32 y) {
-    if (panel) Element_setOffset(Panel_graphics(panel), x, y);
+    if (panel)
+        Element_setOffset(Panel_graphics(panel), x, y);
     return panel;
 }
 
-// Sets the panel offset and the anchor used against its parent.
+/** Sets the panel offset and the anchor used against its parent. */
 Panel *Panel_setLocation_4(Panel *panel, f32 x, f32 y, i32 anchor) {
     Panel_setLocation_3(panel, x, y);
-    if (panel) Element_setAnchor(Panel_graphics(panel), anchor);
+    if (panel)
+        Element_setAnchor(Panel_graphics(panel), anchor);
     return panel;
 }
 
-// Sets the panel offset, parent anchor, and panel pivot together.
+/** Sets the panel offset, parent anchor, and panel pivot together. */
 Panel *Panel_setLocation_5(Panel *panel, f32 x, f32 y, i32 anchor, i32 pivot) {
     Panel_setLocation_4(panel, x, y, anchor);
-    if (panel) Element_setPivot(Panel_graphics(panel), pivot);
+    if (panel)
+        Element_setPivot(Panel_graphics(panel), pivot);
     return panel;
 }

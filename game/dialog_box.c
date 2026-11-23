@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * DialogBox — reserved R4 class home, not an implementation.
+ * DialogBox, reserved R4 class home, not an implementation.
  *
  * NPC-dialogue Panel composition with portrait, text reveal and action choices.
  *

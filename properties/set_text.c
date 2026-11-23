@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * set_text — reserved R4 operation/bridge home, not an implementation.
+ * set_text, reserved R4 operation/bridge home, not an implementation.
  *
  * Future text-content ownership/mutation operation for text widgets; no setters declared until their types/lifetimes exist.
  *

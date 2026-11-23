@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Theme — reserved R4 class home, not an implementation.
+ * Theme, reserved R4 class home, not an implementation.
  *
  * UI design tokens for color ramps, spacing, typography and elevation; styles reuse graphvex Color/Property rather than redefining them.
  *

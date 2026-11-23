@@ -3,11 +3,13 @@
 
 #include "vex.h"
 
-// DRAFT ONLY: CooldownButton. No runtime API or storage is implemented.
-// Button composition with owner-driven cooldown phase, radial progress and hotkey/ready indicators.
-// Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+/**
+ * DRAFT ONLY: CooldownButton. No runtime API or storage is implemented.
+ * Button composition with owner-driven cooldown phase, radial progress and hotkey/ready indicators.
+ * Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+ */
 
-// Opaque future class; no constructors, events or accessors are promised yet.
+/** Opaque future class; no constructors, events or accessors are promised yet. */
 typedef struct CooldownButton CooldownButton;
 
-#endif // DARLING_GAME_COOLDOWN_BUTTON_H
+#endif /** DARLING_GAME_COOLDOWN_BUTTON_H */

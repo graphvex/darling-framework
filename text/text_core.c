@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * TextCore — reserved R4 class home, not an implementation.
+ * TextCore, reserved R4 class home, not an implementation.
  *
  * UI-side styled-run, text-layout and selection model; native glyph shaping/rasterization is a borrowed driver capability.
  *

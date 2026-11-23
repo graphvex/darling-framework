@@ -1,7 +1,7 @@
 #include "vex.h"
 #include "properties/remove.h"
 
-#include "frame/frame_internal.h"   // Frame_clearPanels
+#include "frame/frame_internal.h" /** Frame_clearPanels */
 #include "panel/panel_internal.h"
 #include "ui/element.h"
 
@@ -13,7 +13,7 @@
  * ============================================================================
  * The DETACH operation for the darling tree. It reverses add: the child's
  * Element leaves the parent's Element tree, and the wrapper leaves the parent's
- * owned set. Ownership is HANDED BACK, never destroyed — the caller decides
+ * owned set. Ownership is HANDED BACK, never destroyed, the caller decides
  * whether to re-home the child or Panel_destroy it. This is what lets a widget
  * move between parents without a free/realloc round trip.
  * ============================================================================
@@ -26,7 +26,7 @@
  * ============================================================================
  * Detach entry points. No owned state.
  *
- * STRUCT FIELDS: none — no owned state.
+ * STRUCT FIELDS: none, no owned state.
  *
  * FUNCTION REGISTRY (exported by properties/remove.h):
  * ----------------------------------------------------------------------------
@@ -39,15 +39,18 @@
  */
 
 Panel *Panel_remove_1(Panel *child) {
-    if (!child) return nullptr;
+    if (!child)
+        return nullptr;
     Element *cg = Panel_graphics(child);
-    if (cg) Element_remove(cg);
+    if (cg)
+        Element_remove(cg);
     Panel *parent = Panel_parent(child);
-    if (parent) Panel_disownChild(parent, child);
+    if (parent)
+        Panel_disownChild(parent, child);
     return child;
 }
 
-// Detaches and destroys every panel currently owned by the frame.
+/** Detaches and destroys every panel currently owned by the frame. */
 fn Frame_removePanels_1(Frame *frame) {
     Frame_clearPanels(frame);
 }

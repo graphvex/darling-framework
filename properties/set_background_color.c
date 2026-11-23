@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * set_background_color — reserved R4 operation/bridge home, not an implementation.
+ * set_background_color, reserved R4 operation/bridge home, not an implementation.
  *
  * Background paint routing; eventually migrate current setters while preserving explicit window-transparency independence.
  *

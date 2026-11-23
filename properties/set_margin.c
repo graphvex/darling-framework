@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * set_margin — reserved R4 operation/bridge home, not an implementation.
+ * set_margin, reserved R4 operation/bridge home, not an implementation.
  *
  * Future additive external-spacing operation; semantics must remain separate from anchor/location and be defined before implementation.
  *

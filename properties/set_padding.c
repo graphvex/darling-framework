@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * set_padding — reserved R4 operation/bridge home, not an implementation.
+ * set_padding, reserved R4 operation/bridge home, not an implementation.
  *
  * Future inner-spacing operation; layout contribution and interaction with child sizing must be specified before implementation.
  *

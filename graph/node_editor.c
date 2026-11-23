@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * NodeEditor — reserved R4 class home, not an implementation.
+ * NodeEditor, reserved R4 class home, not an implementation.
  *
  * Retained graph-canvas widget with node/pin/socket models, connection curves and edit/selection intent.
  *

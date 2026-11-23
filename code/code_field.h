@@ -3,11 +3,13 @@
 
 #include "vex.h"
 
-// DRAFT ONLY: CodeField. No runtime API or storage is implemented.
-// Editable code-text widget with language tokens, line-number gutter, caret/selection and future folding/multicaret policies.
-// Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+/**
+ * DRAFT ONLY: CodeField. No runtime API or storage is implemented.
+ * Editable code-text widget with language tokens, line-number gutter, caret/selection and future folding/multicaret policies.
+ * Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+ */
 
-// Opaque future class; no constructors, events or accessors are promised yet.
+/** Opaque future class; no constructors, events or accessors are promised yet. */
 typedef struct CodeField CodeField;
 
-#endif // DARLING_CODE_CODE_FIELD_H
+#endif /** DARLING_CODE_CODE_FIELD_H */

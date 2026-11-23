@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Typography — reserved R4 class home, not an implementation.
+ * Typography, reserved R4 class home, not an implementation.
  *
  * UI type-role policy mapping caption/body/title/display/mono roles to borrowed font resources and theme tokens.
  *

@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * set_blur — reserved R4 operation/bridge home, not an implementation.
+ * set_blur, reserved R4 operation/bridge home, not an implementation.
  *
  * Own-edge/backdrop effect property routing with explicitly separate contracts and capability gates.
  *

@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * set_shadow — reserved R4 operation/bridge home, not an implementation.
+ * set_shadow, reserved R4 operation/bridge home, not an implementation.
  *
  * Shadow offset/blur/color property routing; eventually migrate existing setters and retain layout-versus-paint bounds.
  *

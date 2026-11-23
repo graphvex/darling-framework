@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Plot — reserved R4 class home, not an implementation.
+ * Plot, reserved R4 class home, not an implementation.
  *
  * Retained data-chart widget with borrowed data spans, line/bar/scatter modes, axes and data hit/tooltip intent.
  *

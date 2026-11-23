@@ -5,8 +5,10 @@
 #include "ui/element.h"
 #include "window/window.h"
 
-// Per-class hover preference, not an immediate global cursor change.
-// Inherit walks ancestors; arrow explicitly overrides an ancestor preference.
+/**
+ * Per-class hover preference, not an immediate global cursor change.
+ * Inherit walks ancestors; arrow explicitly overrides an ancestor preference.
+ */
 typedef enum CursorType {
     CURSOR_INHERIT = -1,
     CURSOR_ARROW = WINDOW_CURSOR_DEFAULT,
@@ -24,8 +26,10 @@ typedef struct ScrollPanel ScrollPanel;
 typedef struct Frame Frame;
 
 Element *Element_setCursor(Element *element, CursorType cursor);
-// Deepest visible hit wins; absent/inherited preferences walk up to root only.
-// A miss or no preference resolves to arrow. Rounded/viewport clips apply.
+/**
+ * Deepest visible hit wins; absent/inherited preferences walk up to root only.
+ * A miss or no preference resolves to arrow. Rounded/viewport clips apply.
+ */
 CursorType Element_cursorAt(Element *root, f32 x, f32 y);
 
 #define DECLARE_CURSOR(Class) Class *Class##_setCursor(Class *self, CursorType cursor)
@@ -40,8 +44,10 @@ DECLARE_CURSOR(Panel);
 DECLARE_CURSOR(ScrollPanel);
 DECLARE_CURSOR(Frame);
 
-// Future widgets opt in once they have a real Element accessor, e.g.
-// DECLARE_CURSOR(TextArea); IMPLEMENT_CURSOR(TextArea);
-// This does not fabricate runtime APIs for draft-only widget types.
+/**
+ * Future widgets opt in once they have a real Element accessor, e.g.
+ * DECLARE_CURSOR(TextArea); IMPLEMENT_CURSOR(TextArea);
+ * This does not fabricate runtime APIs for draft-only widget types.
+ */
 
 #endif

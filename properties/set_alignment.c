@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * set_alignment — reserved R4 operation/bridge home, not an implementation.
+ * set_alignment, reserved R4 operation/bridge home, not an implementation.
  *
  * Future content/cross-axis alignment operation; do not conflate it with anchor/pivot.
  *

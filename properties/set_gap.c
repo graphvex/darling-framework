@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * set_gap — reserved R4 operation/bridge home, not an implementation.
+ * set_gap, reserved R4 operation/bridge home, not an implementation.
  *
  * Future flow/grid child-gap operation with layout revalidation policy.
  *

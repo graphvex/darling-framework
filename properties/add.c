@@ -1,7 +1,7 @@
 #include "vex.h"
 #include "properties/add.h"
 
-#include "frame/frame_internal.h"   // Frame_ownPanel
+#include "frame/frame_internal.h" /** Frame_ownPanel */
 #include "panel/panel_internal.h"
 #include "ui/element.h"
 
@@ -17,7 +17,7 @@
  *
  * Attaching is two writes that must agree: link the child's Element under the
  * parent's Element (the visual tree), then take the child wrapper into the
- * parent's owned set (the interface/ownership tree). Arity picks the shape —
+ * parent's owned set (the interface/ownership tree). Arity picks the shape,
  * append (2 args) or insert at an index (3 args). Ownership travels with the
  * parent: destroying the parent frees the subtree; removing a child hands the
  * wrapper back without freeing it.
@@ -31,7 +31,7 @@
  * ============================================================================
  * Attachment entry points. No owned state; each call links an existing child.
  *
- * STRUCT FIELDS: none — no owned state.
+ * STRUCT FIELDS: none, no owned state.
  *
  * FUNCTION REGISTRY (exported by properties/add.h):
  * ----------------------------------------------------------------------------
@@ -46,40 +46,49 @@
  * ============================================================================
  */
 
-// Appends child to parent and transfers wrapper ownership to the parent.
+/** Appends child to parent and transfers wrapper ownership to the parent. */
 Panel *Panel_add_2(Panel *parent, Panel *child) {
     return Panel_add_3(parent, child, -1);
 }
 
-// Inserts child at index, or appends for a negative index; returns the child on success.
+/** Inserts child at index, or appends for a negative index; returns the child on success. */
 Panel *Panel_add_3(Panel *parent, Panel *child, i32 index) {
-    if (!parent || !child) return nullptr;
+    if (!parent || !child)
+        return nullptr;
     Element *pg = Panel_graphics(parent);
     Element *cg = Panel_graphics(child);
-    if (!pg || !cg) return nullptr;
-    if (index < 0) Element_add(pg, cg);
-    else           Element_addAt(pg, cg, index);
+    if (!pg || !cg)
+        return nullptr;
+    if (index < 0)
+        Element_add(pg, cg);
+    else
+        Element_addAt(pg, cg, index);
     Panel_ownChild(parent, child);
     return child;
 }
 
-// A Frame owns its panels directly (the frame's content Element is the root).
-// Appends a Panel to the frame and transfers ownership on success.
+/**
+ * A Frame owns its panels directly (the frame's content Element is the root).
+ * Appends a Panel to the frame and transfers ownership on success.
+ */
 Panel *Frame_add_2(Frame *frame, Panel *panel) {
     return Frame_add_3(frame, panel, -1);
 }
 
-// Inserts a Panel into the frame; destroys it if frame ownership cannot be recorded.
+/** Inserts a Panel into the frame; destroys it if frame ownership cannot be recorded. */
 Panel *Frame_add_3(Frame *frame, Panel *panel, i32 index) {
-    if (!frame || !panel) return nullptr;
+    if (!frame || !panel)
+        return nullptr;
     if (!Frame_ownPanel(frame, panel, index)) { Panel_destroy(panel); return nullptr; }
     return panel;
 }
 
-// Constructs a Panel from desc and appends it to the frame.
+/** Constructs a Panel from desc and appends it to the frame. */
 Panel *Frame_addPanel(Frame *frame, const ElementDesc *desc) {
-    if (!frame) return nullptr;
+    if (!frame)
+        return nullptr;
     Panel *panel = Panel_1(desc);
-    if (!panel) return nullptr;
+    if (!panel)
+        return nullptr;
     return Frame_add_2(frame, panel);
 }

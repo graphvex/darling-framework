@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * TransformBox — reserved R4 class home, not an implementation.
+ * TransformBox, reserved R4 class home, not an implementation.
  *
  * Interactive bounding-handle Panel with translation/scale/rotation intent, aspect locking and geometry constraints.
  *

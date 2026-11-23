@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * CodeField — reserved R4 class home, not an implementation.
+ * CodeField, reserved R4 class home, not an implementation.
  *
  * Editable code-text widget with language tokens, line-number gutter, caret/selection and future folding/multicaret policies.
  *

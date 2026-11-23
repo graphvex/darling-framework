@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * SpatialCanvas — reserved R4 class home, not an implementation.
+ * SpatialCanvas, reserved R4 class home, not an implementation.
  *
  * Retained pan/zoom content-canvas policy with guides, minimap and borrowed driver transforms; no separate render loop.
  *

@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * GamepadNav — reserved R4 class home, not an implementation.
+ * GamepadNav, reserved R4 class home, not an implementation.
  *
  * Spatial focus-navigation policy for D-pad directions, bumper tabs and device glyph requests.
  *

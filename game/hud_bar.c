@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * HudBar — reserved R4 class home, not an implementation.
+ * HudBar, reserved R4 class home, not an implementation.
  *
  * HUD value-bar Panel with primary fill, delayed ghost drain and damage-feedback intent.
  *

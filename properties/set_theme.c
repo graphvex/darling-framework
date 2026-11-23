@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * set_theme — reserved R4 operation/bridge home, not an implementation.
+ * set_theme, reserved R4 operation/bridge home, not an implementation.
  *
  * Future theme-token binding operation for widgets and compound parts.
  *

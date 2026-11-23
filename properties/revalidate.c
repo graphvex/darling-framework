@@ -10,7 +10,7 @@
  * ============================================================================
  * DEFINITION: Revalidate (properties/revalidate.c)
  * ============================================================================
- * The REVALIDATE operation — the top-down render cascade expressed as one call.
+ * The REVALIDATE operation, the top-down render cascade expressed as one call.
  * A Frame does not paint itself directly; it asks its Surface to revalidate,
  * and the Surface walks its Boards. The content Board's step revalidates the
  * Element tree and paints it, then publishes a generation, and finally the
@@ -30,7 +30,7 @@
  * ============================================================================
  * Cascade entry points. No owned state.
  *
- * STRUCT FIELDS: none — no owned state.
+ * STRUCT FIELDS: none, no owned state.
  *
  * FUNCTION REGISTRY (exported by properties/revalidate.h):
  * ----------------------------------------------------------------------------
@@ -42,6 +42,7 @@
  */
 
 fn Frame_revalidate_1(Frame *frame) {
-    if (!Frame_prepareRevalidate(frame)) return;   // unsized: setSize repaints
-    Surface_revalidate(Frame_surface(frame));      // boards, then present
+    if (!Frame_prepareRevalidate(frame))
+        return;
+    Surface_revalidate(Frame_surface(frame));
 }

@@ -3,11 +3,13 @@
 
 #include "vex.h"
 
-// DRAFT ONLY: TransformBox. No runtime API or storage is implemented.
-// Interactive bounding-handle Panel with translation/scale/rotation intent, aspect locking and geometry constraints.
-// Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+/**
+ * DRAFT ONLY: TransformBox. No runtime API or storage is implemented.
+ * Interactive bounding-handle Panel with translation/scale/rotation intent, aspect locking and geometry constraints.
+ * Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+ */
 
-// Opaque future class; no constructors, events or accessors are promised yet.
+/** Opaque future class; no constructors, events or accessors are promised yet. */
 typedef struct TransformBox TransformBox;
 
-#endif // DARLING_SPATIAL_TRANSFORM_BOX_H
+#endif /** DARLING_SPATIAL_TRANSFORM_BOX_H */

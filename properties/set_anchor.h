@@ -3,8 +3,10 @@
 
 #include "vex.h"
 
-// DRAFT ONLY: set_anchor. No runtime API or storage is implemented.
-// Parent anchor property routing over existing Element/Panel placement; migrate existing setters here rather than define parallel behavior.
-// Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+/**
+ * DRAFT ONLY: set_anchor. No runtime API or storage is implemented.
+ * Parent anchor property routing over existing Element/Panel placement; migrate existing setters here rather than define parallel behavior.
+ * Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+ */
 
-#endif // DARLING_PROPERTIES_SET_ANCHOR_H
+#endif /** DARLING_PROPERTIES_SET_ANCHOR_H */

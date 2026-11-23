@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * set_visible — reserved R4 operation/bridge home, not an implementation.
+ * set_visible, reserved R4 operation/bridge home, not an implementation.
  *
  * Visibility property routing and eventual revalidation/input consequences; migrate existing setters rather than add competing implementations.
  *

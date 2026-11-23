@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * set_enabled — reserved R4 operation/bridge home, not an implementation.
+ * set_enabled, reserved R4 operation/bridge home, not an implementation.
  *
  * Future control enabled-state operation with input and appearance policy.
  *

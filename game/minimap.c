@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Minimap — reserved R4 class home, not an implementation.
+ * Minimap, reserved R4 class home, not an implementation.
  *
  * Scene/Panel composition for map/radar content, player direction, pings and fog-mask intent.
  *

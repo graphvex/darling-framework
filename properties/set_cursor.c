@@ -30,12 +30,14 @@ Element *Element_setCursor(Element *element, CursorType cursor) {
     return element;
 }
 
-// Resolves the cursor preference at the deepest hit, inheriting through ancestors.
+/** Resolves the cursor preference at the deepest hit, inheriting through ancestors. */
 CursorType Element_cursorAt(Element *root, f32 x, f32 y) {
     for (Element *hit = Element_hit(root, x, y); hit; hit = Element_parent(hit)) {
         i32 cursor = Element_cursorPreference(hit);
-        if (cursor >= CURSOR_ARROW && cursor <= CURSOR_HIDDEN) return (CursorType) cursor;
-        if (hit == root) break;
+        if (cursor >= CURSOR_ARROW && cursor <= CURSOR_HIDDEN)
+            return (CursorType) cursor;
+        if (hit == root)
+            break;
     }
     return CURSOR_ARROW;
 }

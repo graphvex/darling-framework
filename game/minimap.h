@@ -3,11 +3,13 @@
 
 #include "vex.h"
 
-// DRAFT ONLY: Minimap. No runtime API or storage is implemented.
-// Scene/Panel composition for map/radar content, player direction, pings and fog-mask intent.
-// Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+/**
+ * DRAFT ONLY: Minimap. No runtime API or storage is implemented.
+ * Scene/Panel composition for map/radar content, player direction, pings and fog-mask intent.
+ * Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+ */
 
-// Opaque future class; no constructors, events or accessors are promised yet.
+/** Opaque future class; no constructors, events or accessors are promised yet. */
 typedef struct Minimap Minimap;
 
-#endif // DARLING_GAME_MINIMAP_H
+#endif /** DARLING_GAME_MINIMAP_H */

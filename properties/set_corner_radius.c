@@ -11,7 +11,7 @@
  * DEFINITION: SetCornerRadius (properties/set_corner_radius.c)
  * ============================================================================
  * The CORNER-RADIUS property. The radius lives on the shared bound (Property),
- * where it both rounds the fill and — when greater than zero — clips children to
+ * where it both rounds the fill and, when greater than zero, clips children to
  * the rounded shape. That makes it a single write with nothing to keep in step;
  * and because the bound is pooled and aliased, two elements sharing one Property
  * round together. Clamping (negative -> 0) happens in the Element setter.
@@ -25,7 +25,7 @@
  * ============================================================================
  * Corner-radius entry points. No owned state.
  *
- * STRUCT FIELDS: none — no owned state.
+ * STRUCT FIELDS: none, no owned state.
  *
  * FUNCTION REGISTRY (exported by properties/set_corner_radius.h):
  * ----------------------------------------------------------------------------
@@ -37,6 +37,7 @@
  */
 
 Panel *Panel_setCornerRadius_2(Panel *panel, f32 radius) {
-    if (panel) Element_setRadius(Panel_graphics(panel), radius);
+    if (panel)
+        Element_setRadius(Panel_graphics(panel), radius);
     return panel;
 }

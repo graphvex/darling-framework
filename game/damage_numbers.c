@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * DamageNumbers — reserved R4 class home, not an implementation.
+ * DamageNumbers, reserved R4 class home, not an implementation.
  *
  * Pooled f32ing-text Panel coordinator with bounded combat-text lifetime and owner-driven motion.
  *

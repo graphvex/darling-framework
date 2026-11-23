@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * set_focus — reserved R4 operation/bridge home, not an implementation.
+ * set_focus, reserved R4 operation/bridge home, not an implementation.
  *
  * Future focus-state operation over the event/focus coordinator and retained tree.
  *
