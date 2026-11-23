@@ -42,7 +42,7 @@
  *   - Frame_add_3(frame, panel, index)    // insert at index
  *   - Frame_addPanel(frame, desc)         // build a Panel, then attach
  * Public macros:
- *   - Panel_add(...), Frame_add(...)  -> OVERLOAD_DISPATCH picks _2 / _3
+ *   - Panel_add(...), Frame_add(...)   to  OVERLOAD_DISPATCH picks _2 / _3
  * ============================================================================
  */
 

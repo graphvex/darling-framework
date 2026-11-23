@@ -36,7 +36,7 @@
  *   - Panel_setLocation_4(panel, x, y, anchor)          // + anchor on parent
  *   - Panel_setLocation_5(panel, x, y, anchor, pivot)   // + pivot on panel
  * Public macro:
- *   - Panel_setLocation(...)  -> OVERLOAD_DISPATCH picks _3 / _4 / _5
+ *   - Panel_setLocation(...)   to  OVERLOAD_DISPATCH picks _3 / _4 / _5
  * ============================================================================
  */
 

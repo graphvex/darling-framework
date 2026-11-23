@@ -31,7 +31,7 @@
  * Core Functions:
  *   - Panel_setMinimumSize_3(panel, width, height)
  * Public macro:
- *   - Panel_setMinimumSize(...)  -> OVERLOAD_DISPATCH (arity 3 today)
+ *   - Panel_setMinimumSize(...)   to  OVERLOAD_DISPATCH (arity 3 today)
  * ============================================================================
  */
 

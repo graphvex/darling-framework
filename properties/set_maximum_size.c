@@ -32,7 +32,7 @@
  * Core Functions:
  *   - Panel_setMaximumSize_3(panel, width, height)
  * Public macro:
- *   - Panel_setMaximumSize(...)  -> OVERLOAD_DISPATCH (arity 3 today)
+ *   - Panel_setMaximumSize(...)   to  OVERLOAD_DISPATCH (arity 3 today)
  * ============================================================================
  */
 

@@ -34,7 +34,7 @@
  *   - Panel_remove_1(child)          // unlink, return the still-alive child
  *   - Frame_removePanels_1(frame)    // unlink + destroy every owned panel
  * Public macros:
- *   - Panel_remove(...), Frame_removePanels(...)  -> OVERLOAD_DISPATCH
+ *   - Panel_remove(...), Frame_removePanels(...)   to  OVERLOAD_DISPATCH
  * ============================================================================
  */
 

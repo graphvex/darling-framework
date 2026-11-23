@@ -37,7 +37,7 @@
  * Core Functions:
  *   - Frame_revalidate_1(frame)
  * Public macro:
- *   - Frame_revalidate(...)  -> OVERLOAD_DISPATCH (arity 1 today)
+ *   - Frame_revalidate(...)   to  OVERLOAD_DISPATCH (arity 1 today)
  * ============================================================================
  */
 

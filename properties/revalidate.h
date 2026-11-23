@@ -11,9 +11,9 @@
  * the one call that makes a frame reflect its tree:
  *
  * Frame_revalidate(frame)
- * -> Frame_prepareRevalidate (size the window once)
- * -> Surface_revalidate     (revalidate every attached Board, then present)
- * -> Board_revalidate  (content board: revalidate the Element tree,
+ *  to  Frame_prepareRevalidate (size the window once)
+ *  to  Surface_revalidate     (revalidate every attached Board, then present)
+ *  to  Board_revalidate  (content board: revalidate the Element tree,
  * paint it, publish the generation)
  *
  * Grouped here so the cascade entry point is not buried in the widget file.
