@@ -25,7 +25,7 @@ static MemoryArena *s_darlingArena = nullptr;
 /** Lazily create and return Darling's page-pooled MemoryArena. */
 MemoryArena *Darling_arena() {
     if (s_darlingArena == nullptr)
-        s_darlingArena = MemoryArena_createPages(0);
+        s_darlingArena = MemoryArena();
     return s_darlingArena;
 }
 
