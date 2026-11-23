@@ -3,11 +3,13 @@
 
 #include "vex.h"
 
-// DRAFT ONLY: GridPanel. No runtime API or storage is implemented.
-// Panel composition with rows, columns, independent gaps, cell placement and future spanning policies.
-// Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+/**
+ * DRAFT ONLY: GridPanel. No runtime API or storage is implemented.
+ * Panel composition with rows, columns, independent gaps, cell placement and future spanning policies.
+ * Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+ */
 
-// Opaque future class; no constructors, events or accessors are promised yet.
+/** Opaque future class; no constructors, events or accessors are promised yet. */
 typedef struct GridPanel GridPanel;
 
-#endif // DARLING_PANEL_GRID_PANEL_H
+#endif /** DARLING_PANEL_GRID_PANEL_H */

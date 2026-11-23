@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * RichTextPanel — reserved R4 class home, not an implementation.
+ * RichTextPanel, reserved R4 class home, not an implementation.
  *
  * Retained rich-text document Panel with styled runs, wrapping and document-wide selection.
  *

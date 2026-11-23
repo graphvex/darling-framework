@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * MarkdownPanel — reserved R4 class home, not an implementation.
+ * MarkdownPanel, reserved R4 class home, not an implementation.
  *
  * Markdown block/inline parsing into retained text children, with selection, links and future code/table composition.
  *

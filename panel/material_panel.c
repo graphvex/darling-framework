@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * MaterialPanel — reserved R4 class home, not an implementation.
+ * MaterialPanel, reserved R4 class home, not an implementation.
  *
  * Panel facade for borrowed graphvex material-rendered content; no material shader or GPU ownership belongs here.
  *

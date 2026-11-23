@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Accordion — reserved R4 class home, not an implementation.
+ * Accordion, reserved R4 class home, not an implementation.
  *
  * Disclosure-group Panel composition with single/multiple expansion policies and eventual animated layout.
  *

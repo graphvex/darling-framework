@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * SectionPanel — reserved R4 class home, not an implementation.
+ * SectionPanel, reserved R4 class home, not an implementation.
  *
  * Compound titled header/body Panel with collapsible content and future animated height.
  *

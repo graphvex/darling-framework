@@ -3,11 +3,13 @@
 
 #include "vex.h"
 
-// DRAFT ONLY: VideoPanel. No runtime API or storage is implemented.
-// Panel facade for decoded media frames; decoder/process supervision and image upload remain with their lower-level owners.
-// Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+/**
+ * DRAFT ONLY: VideoPanel. No runtime API or storage is implemented.
+ * Panel facade for decoded media frames; decoder/process supervision and image upload remain with their lower-level owners.
+ * Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+ */
 
-// Opaque future class; no constructors, events or accessors are promised yet.
+/** Opaque future class; no constructors, events or accessors are promised yet. */
 typedef struct VideoPanel VideoPanel;
 
-#endif // DARLING_PANEL_VIDEO_PANEL_H
+#endif /** DARLING_PANEL_VIDEO_PANEL_H */

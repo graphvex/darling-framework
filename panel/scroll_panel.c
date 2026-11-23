@@ -1,229 +1,284 @@
+/** darling/panel/scroll_panel.c -- clipped viewport ScrollPanel over darling Panel. */
+
 #include "vex.h"
 #include "panel/scroll_panel.h"
+#include "nio/darling_memory.h"
 
-#include <stdlib.h>
+#include <string.h>
 
+struct ScrollPanel {
+    Panel *viewport;
+    Panel *content;
+    f32 viewW;
+    f32 viewH;
+    f32 contentW;
+    f32 contentH;
+    f32 offsetX;
+    f32 offsetY;
+};
 
 ;;DEFINITION
 /**
- * ============================================================================
- * DEFINITION: ScrollPanel (panel/scroll_panel.c)
- * ============================================================================
- * A viewport over oversized content: one clipped Element (the viewport) holding
- * one owned child Element (the content) offset by (-offsetX, -offsetY). The
- * offset is the single source of truth and is end-clamped per axis on every
- * write, so a shrinking content or viewport can never maroon the view.
- *
- * The viewport Element clips its children (Property.clip), so the content is
- * cut at the viewport edge for free. Revalidation is explicit: every setter
- * funnels through setOffset, which re-clamps and reflects the offset into the
- * tree as the content's placement, then revalidates the owning root. Scrolling
- * from a wheel is just a scroll handler wired to ScrollPanel_scrollBy; the
- * panel itself never touches the OS.
- * ============================================================================
+ * Clipped viewport ScrollPanel over darling Panel supporting bounded horizontal
+ * and vertical scroll offsets.
  */
 
 ;;OVERVIEW
 /**
- * ============================================================================
  * CLASS: ScrollPanel (panel/scroll_panel.c)
- * ============================================================================
- * Clipped viewport + owned content child, with an end-clamped scroll offset.
- *
- * STRUCT FIELDS:
- * ----------------------------------------------------------------------------
- *   Element *viewport;  // owned, clipped Element (the scroll window)
- *   Element *content;   // owned; a TOP_LEFT child of the viewport
- *   f32 viewW, viewH; // viewport extent (native px)
- *   f32 contentW, contentH; // content extent (native px)
- *   f32 offsetX, offsetY;   // scroll offset; [0, max(0, content-viewport)]
- *
- * PRIVATE HELPERS:
- * ----------------------------------------------------------------------------
- *   (none — every path funnels through ScrollPanel_setOffset)
- *
- * FUNCTION REGISTRY (exported by panel/scroll_panel.h):
- * ----------------------------------------------------------------------------
- * Constructors:
- *   - ScrollPanel_0 / ScrollPanel_1 / ScrollPanel_2, and ScrollPanel(...)
- * Core:
- *   - ScrollPanel_destroy, ScrollPanel_graphics, ScrollPanel_content,
- *     ScrollPanel_setContent, ScrollPanel_revalidate
- * Extents:
- *   - ScrollPanel_setViewportSize, setContentSize, viewportWidth/Height,
- *     contentWidth/Height
- * Offset:
- *   - ScrollPanel_setOffset, getOffset, scrollBy, maxX, maxY,
- *     canScrollX, canScrollY
- * Events:
- *   - ScrollPanel_add<Kind>Event (IMPLEMENT_EVENTS; see event_invoke.h)
- * ============================================================================
+ * Manages viewport and content Panels, clamping scroll offsets to content bounds.
  */
 
-struct ScrollPanel {
-    Element *viewport;      // owned, clipped
-    Element *content;       // owned; a child of the viewport
-    f32 viewW, viewH;
-    f32 contentW, contentH;
-    f32 offsetX, offsetY;
-};
-
 ;;GETTER
-static inline Element *ScrollPanel_viewport(const ScrollPanel *sp) { return (*sp).viewport; }
+static Panel *ScrollPanel_viewportField(const ScrollPanel *s)
+{
+    return s ? (*s).viewport : nullptr;
+}
 ;;SETTER
-static inline fn ScrollPanel_setViewport(ScrollPanel *sp, Element *v) { (*sp).viewport = v; }
+static fn ScrollPanel_setViewportField(ScrollPanel *s, Panel *p)
+{
+    if (s)
+        (*s).viewport = p;
+}
+;;GETTER
+static Panel *ScrollPanel_contentField(const ScrollPanel *s)
+{
+    return s ? (*s).content : nullptr;
+}
 ;;SETTER
-static inline fn ScrollPanel_setContentPtr(ScrollPanel *sp, Element *v) { (*sp).content = v; }
+static fn ScrollPanel_setContentField(ScrollPanel *s, Panel *p)
+{
+    if (s)
+        (*s).content = p;
+}
+;;GETTER
+static f32 ScrollPanel_viewWField(const ScrollPanel *s)
+{
+    return s ? (*s).viewW : 0.0f;
+}
+;;GETTER
+static f32 ScrollPanel_viewHField(const ScrollPanel *s)
+{
+    return s ? (*s).viewH : 0.0f;
+}
 ;;SETTER
-static inline fn ScrollPanel_setViewW(ScrollPanel *sp, f32 v) { (*sp).viewW = v; }
+static fn ScrollPanel_setViewFields(ScrollPanel *s, f32 w, f32 h) {
+    if (!s)
+        return;
+    (*s).viewW = w > 0.0f ? w : 0.0f;
+    (*s).viewH = h > 0.0f ? h : 0.0f;
+}
+;;GETTER
+static f32 ScrollPanel_contentWField(const ScrollPanel *s)
+{
+    return s ? (*s).contentW : 0.0f;
+}
+;;GETTER
+static f32 ScrollPanel_contentHField(const ScrollPanel *s)
+{
+    return s ? (*s).contentH : 0.0f;
+}
 ;;SETTER
-static inline fn ScrollPanel_setViewH(ScrollPanel *sp, f32 v) { (*sp).viewH = v; }
+static fn ScrollPanel_setContentSizeFields(ScrollPanel *s, f32 w, f32 h) {
+    if (!s)
+        return;
+    (*s).contentW = w > 0.0f ? w : 0.0f;
+    (*s).contentH = h > 0.0f ? h : 0.0f;
+}
+;;GETTER
+static f32 ScrollPanel_offsetXField(const ScrollPanel *s)
+{
+    return s ? (*s).offsetX : 0.0f;
+}
+;;GETTER
+static f32 ScrollPanel_offsetYField(const ScrollPanel *s)
+{
+    return s ? (*s).offsetY : 0.0f;
+}
 ;;SETTER
-static inline fn ScrollPanel_setContentW(ScrollPanel *sp, f32 v) { (*sp).contentW = v; }
-;;SETTER
-static inline fn ScrollPanel_setContentH(ScrollPanel *sp, f32 v) { (*sp).contentH = v; }
-;;SETTER
-static inline fn ScrollPanel_setOffsetX(ScrollPanel *sp, f32 v) { (*sp).offsetX = v; }
-;;SETTER
-static inline fn ScrollPanel_setOffsetY(ScrollPanel *sp, f32 v) { (*sp).offsetY = v; }
-
-// Creates a zero-sized clipped viewport.
-ScrollPanel *ScrollPanel_0() { return ScrollPanel_2(0.0f, 0.0f); }
-// Creates a square clipped viewport with the given side length.
-ScrollPanel *ScrollPanel_1(f32 viewSize) { return ScrollPanel_2(viewSize, viewSize); }
-
-// Creates a clipped viewport with the requested width and height.
-ScrollPanel *ScrollPanel_2(f32 viewW, f32 viewH) {
-    ScrollPanel *sp = calloc(1, sizeof *sp);
-    if (!sp) return nullptr;
-    ScrollPanel_setViewport(sp, Element());
-    if (!ScrollPanel_viewport(sp)) { free(sp); return nullptr; }
-    Element_setSize(ScrollPanel_viewport(sp), viewW, viewH);
-    Element_setClip(ScrollPanel_viewport(sp), true);
-    ScrollPanel_setViewW(sp, viewW);
-    ScrollPanel_setViewH(sp, viewH);
-    return sp;
+static fn ScrollPanel_setOffsetFields(ScrollPanel *s, f32 x, f32 y) {
+    if (!s)
+        return;
+    (*s).offsetX = x;
+    (*s).offsetY = y;
 }
 
-// Destroys the viewport, its owned content subtree, and the wrapper.
-fn ScrollPanel_destroy(ScrollPanel *sp) {
-    if (!sp) return;
-    Element_destroy(ScrollPanel_viewport(sp));   // frees the viewport and its content child
-    free(sp);
-}
-
-// Returns the clipped viewport Element, or nullptr for a null wrapper.
-;;GETTER
-Element *ScrollPanel_graphics(const ScrollPanel *sp) { return sp ? (*sp).viewport : nullptr; }
-// Returns the content Element currently attached to the viewport.
-;;GETTER
-Element *ScrollPanel_content(const ScrollPanel *sp) { return sp ? (*sp).content : nullptr; }
-
-// Replaces the owned content child and re-clamps the current scroll offset.
-fn ScrollPanel_setContent(ScrollPanel *sp, Element *content) {
-    if (!sp) return;
-    if (ScrollPanel_content(sp)) Element_remove(ScrollPanel_content(sp));   // detach the old (owned) child
-    ScrollPanel_setContentPtr(sp, content);
+static fn scrollApplyToPanels(ScrollPanel *s) {
+    Panel *vp = ScrollPanel_viewportField(s);
+    if (vp) {
+        Panel_setSize(vp, ScrollPanel_viewWField(s), ScrollPanel_viewHField(s));
+        Panel_setClipsChildren(vp, true);
+    }
+    Panel *content = ScrollPanel_contentField(s);
     if (content) {
-        Element_add(ScrollPanel_viewport(sp), content);
-        ScrollPanel_setContentW(sp, Element_width(content));
-        ScrollPanel_setContentH(sp, Element_height(content));
-    } else {
-        ScrollPanel_setContentW(sp, 0.0f);
-        ScrollPanel_setContentH(sp, 0.0f);
+        Panel_setAnchor(content, PART_TOP_LEFT);
+        Panel_setPivot(content, PART_TOP_LEFT);
+        Panel_setOffset(content, -ScrollPanel_offsetXField(s), -ScrollPanel_offsetYField(s));
     }
-    ScrollPanel_setOffset(sp, ScrollPanel_getOffsetX(sp), ScrollPanel_getOffsetY(sp));   // re-clamp
 }
 
-// Updates the clipped viewport extent and re-clamps the current offset.
-fn ScrollPanel_setViewportSize(ScrollPanel *sp, f32 w, f32 h) {
-    if (!sp) return;
-    ScrollPanel_setViewW(sp, w);
-    ScrollPanel_setViewH(sp, h);
-    Element_setSize(ScrollPanel_viewport(sp), w, h);
-    ScrollPanel_setOffset(sp, ScrollPanel_getOffsetX(sp), ScrollPanel_getOffsetY(sp));   // re-clamp
-}
+static ScrollPanel *ScrollPanel_init(f32 viewW, f32 viewH) {
+    ScrollPanel *s = (ScrollPanel*) MemoryArena_alloc(Darling_arena(), 0, sizeof(ScrollPanel));
+    if (!s)
+        return nullptr;
+    memset(s, 0, sizeof(ScrollPanel));
 
-// Updates the content extent used to calculate the scroll range.
-fn ScrollPanel_setContentSize(ScrollPanel *sp, f32 w, f32 h) {
-    if (!sp) return;
-    ScrollPanel_setContentW(sp, w);
-    ScrollPanel_setContentH(sp, h);
-    ScrollPanel_setOffset(sp, ScrollPanel_getOffsetX(sp), ScrollPanel_getOffsetY(sp));   // re-clamp
-}
-
-// Returns the viewport width, or zero for a null wrapper.
-;;GETTER
-f32 ScrollPanel_viewportWidth(const ScrollPanel *sp) { return sp ? (*sp).viewW : 0.0f; }
-// Returns the viewport height, or zero for a null wrapper.
-;;GETTER
-f32 ScrollPanel_viewportHeight(const ScrollPanel *sp) { return sp ? (*sp).viewH : 0.0f; }
-// Returns the content width, or zero for a null wrapper.
-;;GETTER
-f32 ScrollPanel_contentWidth(const ScrollPanel *sp) { return sp ? (*sp).contentW : 0.0f; }
-// Returns the content height, or zero for a null wrapper.
-;;GETTER
-f32 ScrollPanel_contentHeight(const ScrollPanel *sp) { return sp ? (*sp).contentH : 0.0f; }
-
-// Returns the maximum horizontal offset, never less than zero.
-f32 ScrollPanel_maxX(const ScrollPanel *sp) {
-    if (!sp) return 0.0f;
-    f32 m = ScrollPanel_contentWidth(sp) - ScrollPanel_viewportWidth(sp);
-    return m > 0.0f ? m : 0.0f;
-}
-// Returns the maximum vertical offset, never less than zero.
-f32 ScrollPanel_maxY(const ScrollPanel *sp) {
-    if (!sp) return 0.0f;
-    f32 m = ScrollPanel_contentHeight(sp) - ScrollPanel_viewportHeight(sp);
-    return m > 0.0f ? m : 0.0f;
-}
-// Reports whether content extends beyond the viewport horizontally.
-bool ScrollPanel_canScrollX(const ScrollPanel *sp) { return ScrollPanel_maxX(sp) > 0.0f; }
-// Reports whether content extends beyond the viewport vertically.
-bool ScrollPanel_canScrollY(const ScrollPanel *sp) { return ScrollPanel_maxY(sp) > 0.0f; }
-
-// Sets both offsets, clamped independently to the current scroll ranges.
-fn ScrollPanel_setOffset(ScrollPanel *sp, f32 x, f32 y) {
-    if (!sp) return;
-    f32 mx = ScrollPanel_maxX(sp), my = ScrollPanel_maxY(sp);
-    if (x < 0.0f) x = 0.0f; if (x > mx) x = mx;   // THE clamp: one funnel
-    if (y < 0.0f) y = 0.0f; if (y > my) y = my;
-    ScrollPanel_setOffsetX(sp, x);
-    ScrollPanel_setOffsetY(sp, y);
-    ScrollPanel_revalidate(sp);
-}
-
-// Returns the current horizontal offset.
-;;GETTER
-f32 ScrollPanel_getOffsetX(const ScrollPanel *sp) {
-    return sp ? (*sp).offsetX : 0.0f;
-}
-
-// Returns the current vertical offset.
-;;GETTER
-f32 ScrollPanel_getOffsetY(const ScrollPanel *sp) {
-    return sp ? (*sp).offsetY : 0.0f;
-}
-
-// Applies a relative scroll delta through the clamping setter.
-fn ScrollPanel_scrollBy(ScrollPanel *sp, f32 dx, f32 dy) {
-    if (!sp) return;
-    ScrollPanel_setOffset(sp, ScrollPanel_getOffsetX(sp) + dx, ScrollPanel_getOffsetY(sp) + dy);
-}
-
-// Applies the negative offset to content and revalidates the viewport tree.
-fn ScrollPanel_revalidate(ScrollPanel *sp) {
-    if (!sp || !ScrollPanel_viewport(sp)) return;
-    if (ScrollPanel_content(sp)) {
-        // content is a TOP_LEFT child; a negative offset scrolls it up/left
-        Element_setOffset(ScrollPanel_content(sp), -ScrollPanel_getOffsetX(sp), -ScrollPanel_getOffsetY(sp));
+    Panel *vp = Panel(viewW, viewH);
+    if (!vp) {
+        MemoryArena_free(Darling_arena(), s);
+        return nullptr;
     }
-    Element_markDirty(ScrollPanel_viewport(sp));
-    Element_revalidate(Element_root(ScrollPanel_viewport(sp)));
+    Panel_setClipsChildren(vp, true);
+    Panel_setRadius(vp, 12.0f);
+    Panel_setBackground(vp, ColorRGBA_pack(16u, 21u, 33u, 255u));
+    Panel_setBorder(vp, ColorRGBA_pack(56u, 72u, 104u, 255u), 1.5f);
+
+    ScrollPanel_setViewportField(s, vp);
+    ScrollPanel_setViewFields(s, viewW, viewH);
+    return s;
 }
 
-// ── events ──────────────────────────────────────────────────────────────────
-// The `##` IS the class: these become ScrollPanel_addMouseEvent,
-// ScrollPanel_addScrollEvent, ScrollPanel_addZoomEvent, ScrollPanel_addKeyEvent,
-// ScrollPanel_addTouchEvent, ScrollPanel_addDocumentEvent.
-IMPLEMENT_EVENTS(ScrollPanel)
+ScrollPanel *ScrollPanel_0()
+{
+    return ScrollPanel_init(300.0f, 200.0f);
+}
+ScrollPanel *ScrollPanel_1(f32 viewSize)
+{
+    return ScrollPanel_init(viewSize, viewSize);
+}
+ScrollPanel *ScrollPanel_2(f32 viewW, f32 viewH)
+{
+    return ScrollPanel_init(viewW, viewH);
+}
+
+;;DECONSTRUCT
+fn ScrollPanel_destroy(ScrollPanel *scroll) {
+    if (!scroll)
+        return;
+    Panel *vp = ScrollPanel_viewportField(scroll);
+    if (vp && !Panel_parent(vp) && !Panel_isOwnedByFrame(vp)) {
+        Panel_destroy(vp);
+    }
+    MemoryArena_free(Darling_arena(), scroll);
+}
+
+Panel *ScrollPanel_panel(const ScrollPanel *scroll)
+{
+    return ScrollPanel_viewportField(scroll);
+}
+Panel *ScrollPanel_content(const ScrollPanel *scroll)
+{
+    return ScrollPanel_contentField(scroll);
+}
+
+bool ScrollPanel_setContent(ScrollPanel *scroll, Panel *content) {
+    if (!scroll || !content)
+        return false;
+    Panel *vp = ScrollPanel_viewportField(scroll);
+    if (!Panel_add(vp, content))
+        return false;
+    ScrollPanel_setContentField(scroll, content);
+    ScrollPanel_setContentSizeFields(scroll, Panel_width(content), Panel_height(content));
+    ScrollPanel_setOffset(scroll, ScrollPanel_offsetXField(scroll), ScrollPanel_offsetYField(scroll));
+    return true;
+}
+
+fn ScrollPanel_setViewportSize(ScrollPanel *scroll, f32 w, f32 h) {
+    if (!scroll)
+        return;
+    ScrollPanel_setViewFields(scroll, w, h);
+    ScrollPanel_setOffset(scroll, ScrollPanel_offsetXField(scroll), ScrollPanel_offsetYField(scroll));
+}
+
+fn ScrollPanel_setContentSize(ScrollPanel *scroll, f32 w, f32 h) {
+    if (!scroll)
+        return;
+    ScrollPanel_setContentSizeFields(scroll, w, h);
+    if (ScrollPanel_contentField(scroll)) {
+        Panel_setSize(ScrollPanel_contentField(scroll), w, h);
+    }
+    ScrollPanel_setOffset(scroll, ScrollPanel_offsetXField(scroll), ScrollPanel_offsetYField(scroll));
+}
+
+f32 ScrollPanel_viewportWidth(const ScrollPanel *scroll)
+{
+    return ScrollPanel_viewWField(scroll);
+}
+f32 ScrollPanel_viewportHeight(const ScrollPanel *scroll)
+{
+    return ScrollPanel_viewHField(scroll);
+}
+f32 ScrollPanel_contentWidth(const ScrollPanel *scroll)
+{
+    return ScrollPanel_contentWField(scroll);
+}
+f32 ScrollPanel_contentHeight(const ScrollPanel *scroll)
+{
+    return ScrollPanel_contentHField(scroll);
+}
+
+f32 ScrollPanel_maxX(const ScrollPanel *scroll) {
+    if (!scroll)
+        return 0.0f;
+    f32 diff = ScrollPanel_contentWField(scroll) - ScrollPanel_viewWField(scroll);
+    return diff > 0.0f ? diff : 0.0f;
+}
+
+f32 ScrollPanel_maxY(const ScrollPanel *scroll) {
+    if (!scroll)
+        return 0.0f;
+    f32 diff = ScrollPanel_contentHField(scroll) - ScrollPanel_viewHField(scroll);
+    return diff > 0.0f ? diff : 0.0f;
+}
+
+bool ScrollPanel_canScrollX(const ScrollPanel *scroll)
+{
+    return ScrollPanel_maxX(scroll) > 0.0f;
+}
+bool ScrollPanel_canScrollY(const ScrollPanel *scroll)
+{
+    return ScrollPanel_maxY(scroll) > 0.0f;
+}
+
+fn ScrollPanel_setOffset(ScrollPanel *scroll, f32 x, f32 y) {
+    if (!scroll)
+        return;
+    f32 mx = ScrollPanel_maxX(scroll);
+    f32 my = ScrollPanel_maxY(scroll);
+    if (x < 0.0f)
+        x = 0.0f;
+    if (x > mx)
+        x = mx;
+    if (y < 0.0f)
+        y = 0.0f;
+    if (y > my)
+        y = my;
+    ScrollPanel_setOffsetFields(scroll, x, y);
+    scrollApplyToPanels(scroll);
+}
+
+f32 ScrollPanel_getOffsetX(const ScrollPanel *scroll)
+{
+    return ScrollPanel_offsetXField(scroll);
+}
+f32 ScrollPanel_getOffsetY(const ScrollPanel *scroll)
+{
+    return ScrollPanel_offsetYField(scroll);
+}
+
+fn ScrollPanel_scrollBy(ScrollPanel *scroll, f32 dx, f32 dy) {
+    if (!scroll)
+        return;
+    ScrollPanel_setOffset(scroll, ScrollPanel_offsetXField(scroll) + dx,
+                          ScrollPanel_offsetYField(scroll) + dy);
+}
+
+fn ScrollPanel_revalidate(ScrollPanel *scroll) {
+    if (!scroll)
+        return;
+    Panel *content = ScrollPanel_contentField(scroll);
+    if (content) {
+        ScrollPanel_setContentSizeFields(scroll, Panel_width(content), Panel_height(content));
+    }
+    ScrollPanel_setOffset(scroll, ScrollPanel_offsetXField(scroll), ScrollPanel_offsetYField(scroll));
+}

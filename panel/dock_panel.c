@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * DockPanel — reserved R4 class home, not an implementation.
+ * DockPanel, reserved R4 class home, not an implementation.
  *
  * Panel composition with named dock regions and splitters, borrowing Frame geometry rather than owning native windows.
  *

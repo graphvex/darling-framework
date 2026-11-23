@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * TablePanel — reserved R4 class home, not an implementation.
+ * TablePanel, reserved R4 class home, not an implementation.
  *
  * Multi-column data-grid Panel with sorting, headers, resize and paginated or virtualized rows.
  *

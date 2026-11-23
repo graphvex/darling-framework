@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * GridPanel — reserved R4 class home, not an implementation.
+ * GridPanel, reserved R4 class home, not an implementation.
  *
  * Panel composition with rows, columns, independent gaps, cell placement and future spanning policies.
  *

@@ -1,13 +1,43 @@
 #ifndef DARLING_PANEL_FLEX_PANEL_H
 #define DARLING_PANEL_FLEX_PANEL_H
 
+/** darling/panel/flex_panel.h -- row/column flex layout container over darling Panel. */
+
 #include "vex.h"
+#include "panel/panel.h"
 
-// DRAFT ONLY: FlexPanel. No runtime API or storage is implemented.
-// Panel composition with row/column flow, wrapping, gap, justification, alignment and hug/fill/fixed sizing policies.
-// Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+;;CLASSNAME("FlexDirection")
 
-// Opaque future class; no constructors, events or accessors are promised yet.
+typedef enum FlexDirection {
+    FLEX_ROW    = 0,
+    FLEX_COLUMN = 1
+} FlexDirection;
+
+;;CLASSNAME("FlexAlign")
+
+typedef enum FlexAlign {
+    FLEX_START  = 0,
+    FLEX_CENTER = 1,
+    FLEX_END    = 2
+} FlexAlign;
+
+;;CLASSNAME("FlexPanel")
+
 typedef struct FlexPanel FlexPanel;
 
-#endif // DARLING_PANEL_FLEX_PANEL_H
+FlexPanel *FlexPanel_1(FlexDirection direction);
+FlexPanel *FlexPanel_3(FlexDirection direction, f32 width, f32 height);
+#define FLEX_PANEL_CHOOSER(_0, _1, _2, _3, NAME, ...) NAME
+#define FlexPanel(...) FLEX_PANEL_CHOOSER(dummy __VA_OPT__(,) __VA_ARGS__, FlexPanel_3, FlexPanel_1, FlexPanel_1, FlexPanel_1)(__VA_ARGS__)
+fn FlexPanel_destroy(FlexPanel *flex);
+
+Panel *FlexPanel_panel(const FlexPanel *flex);
+bool FlexPanel_add(FlexPanel *flex, Panel *child);
+
+fn FlexPanel_setDirection(FlexPanel *flex, FlexDirection direction);
+fn FlexPanel_setAlign(FlexPanel *flex, FlexAlign crossAlign);
+fn FlexPanel_setGap(FlexPanel *flex, f32 gap);
+fn FlexPanel_setPadding(FlexPanel *flex, f32 padX, f32 padY);
+fn FlexPanel_layout(FlexPanel *flex);
+
+#endif

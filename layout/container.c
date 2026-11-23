@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Container — reserved R4 class home, not an implementation.
+ * Container, reserved R4 class home, not an implementation.
  *
  * Layout policy adapter over the existing graphvex Element; anchors, pivots, padding and sizing policies must not introduce a second geometry authority.
  *

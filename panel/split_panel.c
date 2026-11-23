@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * SplitPanel — reserved R4 class home, not an implementation.
+ * SplitPanel, reserved R4 class home, not an implementation.
  *
  * Panel composition with pane ratios, divider interaction and min/max pane constraints; child ownership follows Panel.
  *

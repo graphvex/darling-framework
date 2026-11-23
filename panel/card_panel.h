@@ -1,13 +1,36 @@
 #ifndef DARLING_PANEL_CARD_PANEL_H
 #define DARLING_PANEL_CARD_PANEL_H
 
+/**
+ * darling/panel/card_panel.h -- elevated CardPanel with title/subtitle Labels,
+ * accent badge, hover/drag styling, and body content over darling Panel.
+ */
+
 #include "vex.h"
+#include "panel/panel.h"
+#include "label/label.h"
 
-// DRAFT ONLY: CardPanel. No runtime API or storage is implemented.
-// Compound Panel with header, title, description, body and footer roles; elevation and spacing are properties.
-// Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+;;CLASSNAME("CardPanel")
 
-// Opaque future class; no constructors, events or accessors are promised yet.
 typedef struct CardPanel CardPanel;
 
-#endif // DARLING_PANEL_CARD_PANEL_H
+CardPanel *CardPanel_4(const utf8 *title, const utf8 *subtitle, f32 width, f32 height);
+CardPanel *CardPanel_6(const TextAtlas *titleAtlas, const TextAtlas *subAtlas,
+                       const utf8 *title, const utf8 *subtitle,
+                       f32 width, f32 height);
+#define CARD_PANEL_CHOOSER(_0, _1, _2, _3, _4, _5, _6, NAME, ...) NAME
+#define CardPanel(...) CARD_PANEL_CHOOSER(dummy __VA_OPT__(,) __VA_ARGS__, \
+    CardPanel_6, CardPanel_4, CardPanel_4, CardPanel_4, CardPanel_4, CardPanel_4, CardPanel_4)(__VA_ARGS__)
+fn CardPanel_destroy(CardPanel *card);
+
+Panel *CardPanel_panel(const CardPanel *card);
+Label *CardPanel_titleLabel(const CardPanel *card);
+Label *CardPanel_subtitleLabel(const CardPanel *card);
+
+fn CardPanel_setAccent(CardPanel *card, u32 accentRGBA);
+fn CardPanel_setTitle(CardPanel *card, const utf8 *title);
+fn CardPanel_setSubtitle(CardPanel *card, const utf8 *subtitle);
+fn CardPanel_setSubtitleVisible(CardPanel *card, bool visible);
+bool CardPanel_setBodyImage(CardPanel *card, GraphicsImage image, i32 offsetX, i32 offsetY);
+
+#endif

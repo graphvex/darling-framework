@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * SvgPanel — reserved R4 class home, not an implementation.
+ * SvgPanel, reserved R4 class home, not an implementation.
  *
  * Retained SVG display Panel with path/layout interpretation and borrowed driver rendering resources.
  *

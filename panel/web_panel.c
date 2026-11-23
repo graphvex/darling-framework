@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * WebPanel — reserved R4 class home, not an implementation.
+ * WebPanel, reserved R4 class home, not an implementation.
  *
  * Capability-gated native-web-content Panel facade; platform handles are borrowed through a host bridge, not an embedded browser runtime.
  *

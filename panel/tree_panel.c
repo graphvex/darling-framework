@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * TreePanel — reserved R4 class home, not an implementation.
+ * TreePanel, reserved R4 class home, not an implementation.
  *
  * Hierarchical disclosure rows for file/scene trees, selection and large-tree virtualization policies.
  *

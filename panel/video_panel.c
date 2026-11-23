@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * VideoPanel — reserved R4 class home, not an implementation.
+ * VideoPanel, reserved R4 class home, not an implementation.
  *
  * Panel facade for decoded media frames; decoder/process supervision and image upload remain with their lower-level owners.
  *

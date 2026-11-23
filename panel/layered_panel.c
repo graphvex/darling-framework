@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * LayeredPanel — reserved R4 class home, not an implementation.
+ * LayeredPanel, reserved R4 class home, not an implementation.
  *
  * Overlapping child Panels with explicit ordering and topmost visible hit routing.
  *

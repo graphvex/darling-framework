@@ -3,11 +3,13 @@
 
 #include "vex.h"
 
-// DRAFT ONLY: TreePanel. No runtime API or storage is implemented.
-// Hierarchical disclosure rows for file/scene trees, selection and large-tree virtualization policies.
-// Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+/**
+ * DRAFT ONLY: TreePanel. No runtime API or storage is implemented.
+ * Hierarchical disclosure rows for file/scene trees, selection and large-tree virtualization policies.
+ * Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+ */
 
-// Opaque future class; no constructors, events or accessors are promised yet.
+/** Opaque future class; no constructors, events or accessors are promised yet. */
 typedef struct TreePanel TreePanel;
 
-#endif // DARLING_PANEL_TREE_PANEL_H
+#endif /** DARLING_PANEL_TREE_PANEL_H */

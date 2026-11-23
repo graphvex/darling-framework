@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * ListPanel — reserved R4 class home, not an implementation.
+ * ListPanel, reserved R4 class home, not an implementation.
  *
  * Panel composition with indexed horizontal/vertical stacking, gaps, cross-axis alignment and content sizing.
  *
