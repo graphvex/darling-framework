@@ -122,7 +122,7 @@ AnchoringPage *AnchoringPage_3(const DemoTheme *theme, f32 width, f32 height) {
         PART_LEFT, PART_CENTER, PART_RIGHT,
         PART_BOTTOM_LEFT, PART_BOTTOM, PART_BOTTOM_RIGHT
     };
-    static const utf8 *names[9] = {
+    static string names[9] = {
         "TOP_LEFT", "TOP", "TOP_RIGHT",
         "LEFT", "CENTER", "RIGHT",
         "BOTTOM_LEFT", "BOTTOM", "BOTTOM_RIGHT"
@@ -183,8 +183,8 @@ AnchoringPage *AnchoringPage_3(const DemoTheme *theme, f32 width, f32 height) {
     FlexPanel_setGap(strip, 14.0f);
     FlexPanel_setAlign(strip, FLEX_CENTER);
 
-    static const utf8 *chipTitles[4] = { "Flex Item 1", "Flex Item 2", "Flex Item 3", "Flex Item 4" };
-    static const utf8 *chipSubs[4]   = { "gap=14px", "pad=16px", "align=CENTER", "FLEX_ROW" };
+    static string chipTitles[4] = { "Flex Item 1", "Flex Item 2", "Flex Item 3", "Flex Item 4" };
+    static string chipSubs[4]   = { "gap=14px", "pad=16px", "align=CENTER", "FLEX_ROW" };
     static const u32 chipColors[4]   = { 0x60A5FAFFu, 0x34D399FFu, 0xF472B6FFu, 0xFBBF24FFu };
 
     for (u32 i = 0u; i < 4u; i++) {
@@ -224,9 +224,8 @@ fn AnchoringPage_destroy(AnchoringPage *page) {
         return;
     FlexPanel_destroy(anchoringGetFlex(page));
     Panel *root = anchoringGetRoot(page);
-    if (root && !Panel_parent(root) && !Panel_isOwnedByFrame(root)) {
+    if (root && !Panel_parent(root) && !Panel_isOwnedByFrame(root))
         Panel_destroy(root);
-    }
     MemoryArena_free(Darling_arena(), page);
 }
 

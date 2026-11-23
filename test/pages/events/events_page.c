@@ -126,9 +126,8 @@ static utf8 *eventsClickBuf(EventsPage *p)
 static fn formatClickLabel(utf8 *dst, u32 n) {
     static const utf8 prefix[9] = "Clicks: ";
     u32 pos = 0u;
-    for (u32 i = 0u; i < 8u; i++) {
+    for (u32 i = 0u; i < 8u; i++)
         dst[pos++] = prefix[i];
-    }
     utf8 digits[12] = { 0 };
     u32 d = 0u;
     u32 v = n;
@@ -140,9 +139,8 @@ static fn formatClickLabel(utf8 *dst, u32 n) {
             v /= 10u;
         }
     }
-    while (d > 0u) {
+    while (d > 0u)
         dst[pos++] = digits[--d];
-    }
     dst[pos] = '\0';
 }
 
@@ -155,9 +153,8 @@ static fn onHoverPad(Panel *panel, bool hovered, any ud) {
         ? ColorRGBA_pack(36u, 62u, 102u, 255u)
         : ColorRGBA_pack(24u, 33u, 52u, 255u));
     Label *lbl = eventsGetHoverStatus(page);
-    if (lbl) {
+    if (lbl)
         Label_setText(lbl, hovered ? "State: HOVERED" : "State: idle");
-    }
 }
 
 /** Increments the click counter when the Click Me button fires. */
@@ -182,9 +179,8 @@ static fn onResetEvents([[maybe_unused]] Button *btn, any ud) {
     formatClickLabel(buf, 0u);
     Label_setText(eventsGetClickStatus(page), buf);
     CardPanel *card = eventsGetDragCard(page);
-    if (card) {
+    if (card)
         Panel_setOffset(CardPanel_panel(card), 24.0f, 24.0f);
-    }
 }
 
 /** Builds the Events & Hit-Testing showcase page. */
@@ -325,9 +321,8 @@ fn EventsPage_destroy(EventsPage *page) {
     Button_destroy(eventsGetClickBtn(page));
     Button_destroy(eventsGetResetBtn(page));
     Panel *root = eventsGetRoot(page);
-    if (root && !Panel_parent(root) && !Panel_isOwnedByFrame(root)) {
+    if (root && !Panel_parent(root) && !Panel_isOwnedByFrame(root))
         Panel_destroy(root);
-    }
     MemoryArena_free(Darling_arena(), page);
 }
 

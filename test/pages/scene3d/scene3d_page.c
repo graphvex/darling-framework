@@ -102,9 +102,8 @@ fn Scene3dPage_destroy(Scene3dPage *page) {
     if (!page)
         return;
     Panel *root = scene3dGetRoot(page);
-    if (root && !Panel_parent(root) && !Panel_isOwnedByFrame(root)) {
+    if (root && !Panel_parent(root) && !Panel_isOwnedByFrame(root))
         Panel_destroy(root);
-    }
     MemoryArena_free(Darling_arena(), page);
 }
 

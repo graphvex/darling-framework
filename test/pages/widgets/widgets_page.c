@@ -209,7 +209,7 @@ WidgetsPage *WidgetsPage_3(const DemoTheme *theme, f32 width, f32 height) {
     FlexPanel_setPadding(list, 12.0f, 12.0f);
     FlexPanel_setGap(list, 12.0f);
 
-    static const utf8 *rowTitles[7] = {
+    static string rowTitles[7] = {
         "Panel (Base SDF + Clip)",
         "Label (CoreText R8 Atlas)",
         "Button (Hover + Click)",
@@ -218,7 +218,7 @@ WidgetsPage *WidgetsPage_3(const DemoTheme *theme, f32 width, f32 height) {
         "CardPanel (Title + Accent)",
         "TabPanel (Bar + Page Switch)"
     };
-    static const utf8 *rowSubs[7] = {
+    static string rowSubs[7] = {
         "Instanced rounded rects via collage RectBatch",
         "Bilinear alpha text rendered in linear light",
         "Interactive hover, press, and active state styling",
@@ -295,8 +295,8 @@ WidgetsPage *WidgetsPage_3(const DemoTheme *theme, f32 width, f32 height) {
         WidgetsPage_destroy(page);
         return nullptr;
     }
-    static const utf8 *cardTitles[3] = { "graphvex", "collage", "darling" };
-    static const utf8 *cardSubs[3]   = { "Pure Metal / UMA GPU", "Rect + Text Compositor", "Retained UI Framework" };
+    static string cardTitles[3] = { "graphvex", "collage", "darling" };
+    static string cardSubs[3]   = { "Pure Metal / UMA GPU", "Rect + Text Compositor", "Retained UI Framework" };
     static const u32 cardDots[3]     = { 0x60A5FAFFu, 0x34D399FFu, 0xF472B6FFu };
     for (u32 i = 0u; i < 3u; i++) {
         CardPanel *c = CardPanel(cardTitles[i], cardSubs[i], 274.0f, 220.0f);
@@ -321,9 +321,8 @@ WidgetsPage *WidgetsPage_3(const DemoTheme *theme, f32 width, f32 height) {
 fn WidgetsPage_destroy(WidgetsPage *page) {
     if (!page)
         return;
-    for (u32 i = 0u; i < 3u; i++) {
+    for (u32 i = 0u; i < 3u; i++)
         CardPanel_destroy(widgetsGetCard(page, i));
-    }
     Button_destroy(widgetsGetUpBtn(page));
     Button_destroy(widgetsGetDownBtn(page));
     Button_destroy(widgetsGetTopBtn(page));
@@ -332,9 +331,8 @@ fn WidgetsPage_destroy(WidgetsPage *page) {
     ScrollPanel_destroy(widgetsGetScroll(page));
     TabPanel_destroy(widgetsGetTabs(page));
     Panel *root = widgetsGetRoot(page);
-    if (root && !Panel_parent(root) && !Panel_isOwnedByFrame(root)) {
+    if (root && !Panel_parent(root) && !Panel_isOwnedByFrame(root))
         Panel_destroy(root);
-    }
     MemoryArena_free(Darling_arena(), page);
 }
 

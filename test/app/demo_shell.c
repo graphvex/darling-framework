@@ -1,6 +1,6 @@
 /**
  * darling/test/app/demo_shell.c -- unified [Left Sidebar] | [Active Test Page]
- * showcase shell for darling over collage -> graphvex.
+ * showcase shell for darling over collage  to  graphvex.
  */
 
 #include "vex.h"
@@ -380,7 +380,7 @@ DemoShell *DemoShell_1(Frame *frame) {
     FlexPanel_setPadding(navList, 4.0f, 4.0f);
     FlexPanel_setGap(navList, 8.0f);
 
-    static const utf8 *navNames[DEMO_PAGE_COUNT] = {
+    static string navNames[DEMO_PAGE_COUNT] = {
         "Anchoring",
         "Events",
         "Widgets",
@@ -479,9 +479,8 @@ fn DemoShell_destroy(DemoShell *shell) {
     MarkdownPage_destroy(shellGetMarkdown(shell));
     Scene3dPage_destroy(shellGetScene3d(shell));
 
-    for (u32 i = 0u; i < DEMO_PAGE_COUNT; i++) {
+    for (u32 i = 0u; i < DEMO_PAGE_COUNT; i++)
         Button_destroy(shellGetNavBtn(shell, i));
-    }
     FlexPanel_destroy(shellGetNavList(shell));
     LayoutPanel_destroy(shellGetLayout(shell));
 
@@ -497,9 +496,8 @@ fn DemoShell_selectPage(DemoShell *shell, u32 index) {
     if (!shell || index >= DEMO_PAGE_COUNT)
         return;
     DemoShell_setActive(shell, index);
-    for (u32 i = 0u; i < DEMO_PAGE_COUNT; i++) {
+    for (u32 i = 0u; i < DEMO_PAGE_COUNT; i++)
         Button_setActive(shellGetNavBtn(shell, i), i == index);
-    }
     (discard) LayoutPanel_setContentPanel(shellGetLayout(shell), 2u, shellGetPagePanel(shell, index));
 }
 

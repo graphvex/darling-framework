@@ -37,11 +37,11 @@ static fn TextPage_setRoot(TextPage *p, Panel *root)
 
 /** Helper to add a styled specimen card with a header and two sample lines. */
 static bool addSpecimen(Panel *parent, f32 x, f32 y, f32 w, f32 h, u32 borderRGBA,
-                        const utf8 *tagText,
-                        const utf8 *line1Family, f32 line1Size, bool line1Bold,
-                        const utf8 *line1Text, u32 line1RGBA,
-                        const utf8 *line2Family, f32 line2Size, bool line2Bold,
-                        const utf8 *line2Text, u32 line2RGBA) {
+                        string tagText,
+                        string line1Family, f32 line1Size, bool line1Bold,
+                        string line1Text, u32 line1RGBA,
+                        string line2Family, f32 line2Size, bool line2Bold,
+                        string line2Text, u32 line2RGBA) {
     Panel *card = Panel(w, h);
     if (!card)
         return false;
@@ -137,9 +137,8 @@ fn TextPage_destroy(TextPage *page) {
     if (!page)
         return;
     Panel *root = textGetRoot(page);
-    if (root && !Panel_parent(root) && !Panel_isOwnedByFrame(root)) {
+    if (root && !Panel_parent(root) && !Panel_isOwnedByFrame(root))
         Panel_destroy(root);
-    }
     MemoryArena_free(Darling_arena(), page);
 }
 

@@ -25,14 +25,13 @@
 i32 main(i32 argc, utf8 **argv) {
     bool headless = false;
     for (i32 i = 1; i < argc; i++) {
-        if (argv[i][0] == '-' && argv[i][1] == '-' && argv[i][2] == 'h') {
+        if (argv[i][0] == '-' && argv[i][1] == '-' && argv[i][2] == 'h')
             headless = true;
-        }
     }
 
     Frame *frame = headless
-        ? Frame_createHeadless(DEMO_WINDOW_W, DEMO_WINDOW_H)
-        : Frame("Darling Demo (darling -> collage -> graphvex)", DEMO_WINDOW_W, DEMO_WINDOW_H);
+        ? Frame_headless(DEMO_WINDOW_W, DEMO_WINDOW_H)
+        : Frame("Darling Demo (darling / collage / graphvex)", DEMO_WINDOW_W, DEMO_WINDOW_H);
     if (!frame)
         return 1;
 

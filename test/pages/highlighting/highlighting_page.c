@@ -101,9 +101,8 @@ fn HighlightingPage_destroy(HighlightingPage *page) {
     if (!page)
         return;
     Panel *root = highlightGetRoot(page);
-    if (root && !Panel_parent(root) && !Panel_isOwnedByFrame(root)) {
+    if (root && !Panel_parent(root) && !Panel_isOwnedByFrame(root))
         Panel_destroy(root);
-    }
     MemoryArena_free(Darling_arena(), page);
 }
 

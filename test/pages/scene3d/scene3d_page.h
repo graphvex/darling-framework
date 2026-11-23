@@ -3,7 +3,7 @@
 
 /**
  * darling/test/pages/scene3d/scene3d_page.h -- placeholder page for the upcoming
- * meld world engine -> ScenePanel -> collage SceneSource bridge.
+ * meld world engine  to  ScenePanel  to  collage SceneSource bridge.
  */
 
 #include "vex.h"

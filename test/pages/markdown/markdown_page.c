@@ -101,9 +101,8 @@ fn MarkdownPage_destroy(MarkdownPage *page) {
     if (!page)
         return;
     Panel *root = markdownGetRoot(page);
-    if (root && !Panel_parent(root) && !Panel_isOwnedByFrame(root)) {
+    if (root && !Panel_parent(root) && !Panel_isOwnedByFrame(root))
         Panel_destroy(root);
-    }
     MemoryArena_free(Darling_arena(), page);
 }
 

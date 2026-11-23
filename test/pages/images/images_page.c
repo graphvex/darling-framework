@@ -102,9 +102,8 @@ static fn fillImageSolid(const VideoPool *pool, const GraphicsImage *img, u32 rg
     u32 w = GraphicsImage_width(img);
     u32 h = GraphicsImage_height(img);
     for (u32 y = 0u; y < h; y++) {
-        for (u32 x = 0u; x < w; x++) {
+        for (u32 x = 0u; x < w; x++)
             putImagePixel(pool, img, x, y, rgba);
-        }
     }
 }
 
@@ -129,9 +128,8 @@ static fn fillImageChecker(const VideoPool *pool, const GraphicsImage *img) {
     u32 light = ColorRGBA_pack(39u, 45u, 61u, 255u);
     u32 dark  = ColorRGBA_pack(27u, 33u, 47u, 255u);
     for (u32 y = 0u; y < h; y++) {
-        for (u32 x = 0u; x < w; x++) {
+        for (u32 x = 0u; x < w; x++)
             putImagePixel(pool, img, x, y, ((x / 12u + y / 12u) % 2u) ? light : dark);
-        }
     }
 }
 
@@ -139,9 +137,9 @@ static fn fillImageChecker(const VideoPool *pool, const GraphicsImage *img) {
 static bool renderScopeCard(Graphics *g, VideoArena *arena, const TextAtlas *titleAtlas,
                             u32 which, GraphicsImage *outImage) {
     const VideoPool *pool = Graphics_pool(g);
-    GraphicsImage baseline = Graphics_createImage(
+    GraphicsImage baseline = GraphicsImage(
         g, arena, IMAGES_SCOPE_W, IMAGES_SCOPE_H, PIXEL_FORMAT_RGBA8_UNORM);
-    GraphicsImage decoration = Graphics_createImage(
+    GraphicsImage decoration = GraphicsImage(
         g, arena, 212u, 132u, PIXEL_FORMAT_RGBA8_UNORM);
     if (!GraphicsImage_isValid(&baseline) || !GraphicsImage_isValid(&decoration))
         return false;
@@ -157,9 +155,9 @@ static bool renderScopeCard(Graphics *g, VideoArena *arena, const TextAtlas *tit
                                : ColorRGBA_pack(138u, 76u, 119u, 255u);
     fillImageSolid(pool, &decoration, decColor);
 
-    GraphicsImage content = { 0 };
+    GraphicsImage content = GraphicsImage();
     if (which == 0u) {
-        content = Graphics_createImage(g, arena, 140u, 40u, PIXEL_FORMAT_RGBA8_UNORM);
+        content = GraphicsImage(g, arena, 140u, 40u, PIXEL_FORMAT_RGBA8_UNORM);
         if (!GraphicsImage_isValid(&content))
             return false;
         fillImageSolid(pool, &content, COLOR_CLEAR_RGBA);
@@ -181,7 +179,7 @@ static bool renderScopeCard(Graphics *g, VideoArena *arena, const TextAtlas *tit
                 return false;
         }
     } else {
-        content = Graphics_createImage(g, arena, 212u, 96u, PIXEL_FORMAT_RGBA8_UNORM);
+        content = GraphicsImage(g, arena, 212u, 96u, PIXEL_FORMAT_RGBA8_UNORM);
         if (!GraphicsImage_isValid(&content))
             return false;
         fillImagePattern(pool, &content);
@@ -235,8 +233,8 @@ ImagesPage *ImagesPage_3(const DemoTheme *theme, f32 width, f32 height) {
         Panel_addLabel(root, sub);
     }
 
-    static const utf8 *titles[3]  = { "Backdrop Blur", "Foreground Blur", "Element Blur" };
-    static const utf8 *details[3] = { "Blurs pixels behind card", "Blurs child clipped", "Blurs whole surface" };
+    static string titles[3]  = { "Backdrop Blur", "Foreground Blur", "Element Blur" };
+    static string details[3] = { "Blurs pixels behind card", "Blurs child clipped", "Blurs whole surface" };
     static const u32 accents[3]   = { 0x60A5FAFFu, 0x34D399FFu, 0xF472B6FFu };
 
     Graphics *g = imagesThemeGraphics(theme);
@@ -277,13 +275,11 @@ ImagesPage *ImagesPage_3(const DemoTheme *theme, f32 width, f32 height) {
 fn ImagesPage_destroy(ImagesPage *page) {
     if (!page)
         return;
-    for (u32 i = 0u; i < 3u; i++) {
+    for (u32 i = 0u; i < 3u; i++)
         CardPanel_destroy(imagesGetCard(page, i));
-    }
     Panel *root = imagesGetRoot(page);
-    if (root && !Panel_parent(root) && !Panel_isOwnedByFrame(root)) {
+    if (root && !Panel_parent(root) && !Panel_isOwnedByFrame(root))
         Panel_destroy(root);
-    }
     MemoryArena_free(Darling_arena(), page);
 }
 
