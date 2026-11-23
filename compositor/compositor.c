@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Compositor — reserved R4 class home, not an implementation.
+ * Compositor, reserved R4 class home, not an implementation.
  *
  * Order borrowed scene/content/overlay Boards into the single Frame presentation seam, with no second OS window or duplicate rendering loop.
  *

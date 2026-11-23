@@ -1,11 +1,13 @@
 #ifndef DARLING_COLOR_COLOR_H
 #define DARLING_COLOR_COLOR_H
 
-// DRAFT ONLY: Color helpers. No runtime API or storage is implemented.
-// UI color-format conversion policy using the existing graphvex Color scalar; do not introduce an incompatible second Color typedef.
-// Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+/**
+ * DRAFT ONLY: Color helpers. No runtime API or storage is implemented.
+ * UI color-format conversion policy using the existing graphvex Color scalar; do not introduce an incompatible second Color typedef.
+ * Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+ */
 
 #include "vex.h"
-#include "graphics/graphics.h"   // reuse the canonical Color representation
+#include "graphics/graphics.h" /** reuse the canonical Color representation */
 
-#endif // DARLING_COLOR_COLOR_H
+#endif /** DARLING_COLOR_COLOR_H */

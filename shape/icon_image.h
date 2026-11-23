@@ -3,11 +3,13 @@
 
 #include "vex.h"
 
-// DRAFT ONLY: IconImage. No runtime API or storage is implemented.
-// Vector/SDF icon-display widget requesting borrowed icon atlas resources and theme-driven sizing/color.
-// Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+/**
+ * DRAFT ONLY: IconImage. No runtime API or storage is implemented.
+ * Vector/SDF icon-display widget requesting borrowed icon atlas resources and theme-driven sizing/color.
+ * Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+ */
 
-// Opaque future class; no constructors, events or accessors are promised yet.
+/** Opaque future class; no constructors, events or accessors are promised yet. */
 typedef struct IconImage IconImage;
 
-#endif // DARLING_SHAPE_ICON_IMAGE_H
+#endif /** DARLING_SHAPE_ICON_IMAGE_H */

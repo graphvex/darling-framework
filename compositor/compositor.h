@@ -3,11 +3,13 @@
 
 #include "vex.h"
 
-// DRAFT ONLY: Compositor. No runtime API or storage is implemented.
-// Order borrowed scene/content/overlay Boards into the single Frame presentation seam, with no second OS window or duplicate rendering loop.
-// Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+/**
+ * DRAFT ONLY: Compositor. No runtime API or storage is implemented.
+ * Order borrowed scene/content/overlay Boards into the single Frame presentation seam, with no second OS window or duplicate rendering loop.
+ * Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+ */
 
-// Opaque future class; no constructors, events or accessors are promised yet.
+/** Opaque future class; no constructors, events or accessors are promised yet. */
 typedef struct Compositor Compositor;
 
-#endif // DARLING_COMPOSITOR_COMPOSITOR_H
+#endif /** DARLING_COMPOSITOR_COMPOSITOR_H */

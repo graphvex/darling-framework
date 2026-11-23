@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Cursor — reserved R4 class home, not an implementation.
+ * Cursor, reserved R4 class home, not an implementation.
  *
  * UI cursor-selection facade; native cursor handles and application remain with the R1 host.
  *

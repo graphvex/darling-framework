@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Scene — reserved R4 class home, not an implementation.
+ * Scene, reserved R4 class home, not an implementation.
  *
  * Common retained scene interface that borrows graphvex Board/Image targets and participates in the Frame revalidation cascade.
  *

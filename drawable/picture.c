@@ -1,9 +1,10 @@
 #include "vex.h"
 #include "drawable/picture.h"
+#include "nio/darling_memory.h"
 
 #include <math.h>
 #include <stdio.h>
-#include <stdlib.h>
+#include <string.h>
 
 ;;DEFINITION
 /**
@@ -34,25 +35,30 @@ struct Picture {
 };
 
 ;;SETTER
-static fn Picture_setGraphics(Picture *picture, Element *graphics) { (*picture).graphics = graphics; }
+static fn Picture_setGraphics(Picture *picture, Element *graphics)
+{
+    (*picture).graphics = graphics;
+}
 
-// Creates a Picture that borrows an optional drawable RGBA8 image.
+/** Creates a Picture that borrows an optional drawable RGBA8 image. */
 Picture *Picture_1(const Image *image) {
     if (image && (!Image_isValid(image) || Image_format(image) != IMAGE_FORMAT_RGBA8 ||
                   !Image_isDrawable(image))) {
         THROW("Picture requires a valid borrowed drawable RGBA8 Image");
         return nullptr;
     }
-    Picture *picture = calloc(1, sizeof *picture);
+    Picture *picture = (Picture*) MemoryArena_alloc(Darling_arena(), 0, sizeof *picture);
     if (!picture) {
         THROW("Picture allocation failed");
         return nullptr;
     }
-    ElementDesc desc = {.width = (f32) Image_width(image),
-                        .height = (f32) Image_height(image)};
+    memset(picture, 0, sizeof *picture);
+    ElementDesc desc = { 0 };
+    desc.width = (f32) Image_width(image);
+    desc.height = (f32) Image_height(image);
     Element *graphics = Element(&desc);
     if (!graphics) {
-        free(picture);
+        MemoryArena_free(Darling_arena(), picture);
         THROW("Picture Element allocation failed");
         return nullptr;
     }
@@ -61,32 +67,32 @@ Picture *Picture_1(const Image *image) {
     return picture;
 }
 
-// Creates an empty Picture with no borrowed image.
+/** Creates an empty Picture with no borrowed image. */
 Picture *Picture_0() {
     return Picture_1(nullptr);
 }
 
-// Detaches and destroys the Element wrapper; the borrowed Image remains owned by its caller.
+/** Detaches and destroys the Element wrapper; the borrowed Image remains owned by its caller. */
 fn Picture_destroy(Picture *picture) {
     if (!picture)
         return;
     Element *graphics = Picture_graphics(picture);
     Element_remove(graphics);
     Element_destroy(graphics);
-    free(picture);
+    MemoryArena_free(Darling_arena(), picture);
 }
 
-// Returns the owned Element, or nullptr for a null Picture.
+/** Returns the owned Element, or nullptr for a null Picture. */
 Element *Picture_graphics(const Picture *picture) {
     return picture ? (*picture).graphics : nullptr;
 }
 
-// Returns the borrowed Image currently assigned to the Picture.
+/** Returns the borrowed Image currently assigned to the Picture. */
 const Image *Picture_image(const Picture *picture) {
     return Element_image(Picture_graphics(picture));
 }
 
-// Replaces the borrowed drawable RGBA8 image after validating its metadata.
+/** Replaces the borrowed drawable RGBA8 image after validating its metadata. */
 fn Picture_setImage(Picture *picture, const Image *image) {
     if (!picture)
         return;
@@ -98,7 +104,7 @@ fn Picture_setImage(Picture *picture, const Image *image) {
     Element_setImage(Picture_graphics(picture), image);
 }
 
-// Sets finite, nonnegative display dimensions; invalid dimensions are rejected.
+/** Sets finite, nonnegative display dimensions; invalid dimensions are rejected. */
 fn Picture_setSize(Picture *picture, f32 width, f32 height) {
     if (!picture)
         return;
@@ -109,7 +115,7 @@ fn Picture_setSize(Picture *picture, f32 width, f32 height) {
     Element_setSize(Picture_graphics(picture), width, height);
 }
 
-// Sets the element offset when both coordinates are finite.
+/** Sets the element offset when both coordinates are finite. */
 fn Picture_setLocation(Picture *picture, f32 x, f32 y) {
     if (!picture)
         return;
@@ -120,21 +126,21 @@ fn Picture_setLocation(Picture *picture, f32 x, f32 y) {
     Element_setOffset(Picture_graphics(picture), x, y);
 }
 
-// Returns the displayed width, or the Element safe default for a null Picture.
+/** Returns the displayed width, or the Element safe default for a null Picture. */
 f32 Picture_width(const Picture *picture) {
     return Element_width(Picture_graphics(picture));
 }
-// Returns the displayed height, or the Element safe default for a null Picture.
+/** Returns the displayed height, or the Element safe default for a null Picture. */
 f32 Picture_height(const Picture *picture) {
     return Element_height(Picture_graphics(picture));
 }
-// Returns the event-bound origin of the Picture's Element.
+/** Returns the event-bound origin of the Picture's Element. */
 Point Picture_location(const Picture *picture) {
     Rect rect = Element_eventBound(Picture_graphics(picture), (Rect){0});
     return (Point){rect.x, rect.y};
 }
 
-static fn format(const Picture *picture, bool structure, char *dest, bytes cap,
+static fn format(const Picture *picture, bool structure, utf8 *dest, bytes cap,
                    bool *outTruncated) {
     if (!dest && cap) {
         if (outTruncated)
@@ -158,11 +164,11 @@ static fn format(const Picture *picture, bool structure, char *dest, bytes cap,
         *outTruncated = length < 0 || (bytes) length >= cap;
 }
 
-// Writes a bounded value summary and reports whether it was truncated.
-fn Picture_toString(const Picture *picture, char *dest, bytes cap, bool *outTruncated) {
+/** Writes a bounded value summary and reports whether it was truncated. */
+fn Picture_toString(const Picture *picture, utf8 *dest, bytes cap, bool *outTruncated) {
     format(picture, false, dest, cap, outTruncated);
 }
-// Writes a bounded one-level field projection and reports truncation.
-fn Picture_toStringStruct(const Picture *picture, char *dest, bytes cap, bool *outTruncated) {
+/** Writes a bounded one-level field projection and reports truncation. */
+fn Picture_toStringStruct(const Picture *picture, utf8 *dest, bytes cap, bool *outTruncated) {
     format(picture, true, dest, cap, outTruncated);
 }

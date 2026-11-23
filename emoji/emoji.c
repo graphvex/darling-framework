@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Emoji text support — reserved R4 operation/bridge home, not an implementation.
+ * Emoji text support, reserved R4 operation/bridge home, not an implementation.
  *
  * Text fallback/emoji presentation policy for Label and rich-text content; shaping and native font capabilities remain borrowed.
  *

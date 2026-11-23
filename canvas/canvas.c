@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Canvas — reserved R4 class home, not an implementation.
+ * Canvas, reserved R4 class home, not an implementation.
  *
  * Coordinate a root content tree and borrowed Surface/Boards; fan dirty branches and keep multiwindow presentation independent.
  *

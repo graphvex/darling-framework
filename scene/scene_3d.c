@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Scene3D — reserved R4 class home, not an implementation.
+ * Scene3D, reserved R4 class home, not an implementation.
  *
  * Retained 3D scene composition with camera, lighting and sizing policies; mesh rendering and resource retirement remain in graphvex.
  *

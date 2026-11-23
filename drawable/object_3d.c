@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Object3D — reserved R4 class home, not an implementation.
+ * Object3D, reserved R4 class home, not an implementation.
  *
  * UI scene-node wrapper for borrowed mesh/material resources and transform hierarchy; GPU mesh ownership remains in graphvex.
  *

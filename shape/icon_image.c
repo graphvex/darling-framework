@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * IconImage — reserved R4 class home, not an implementation.
+ * IconImage, reserved R4 class home, not an implementation.
  *
  * Vector/SDF icon-display widget requesting borrowed icon atlas resources and theme-driven sizing/color.
  *

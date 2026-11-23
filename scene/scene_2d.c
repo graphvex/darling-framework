@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Scene2D — reserved R4 class home, not an implementation.
+ * Scene2D, reserved R4 class home, not an implementation.
  *
  * Retained 2D scene composition with transforms, ordering and pixel/percentage sizing; GPU execution remains in graphvex.
  *

@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Viewer3D — reserved R4 class home, not an implementation.
+ * Viewer3D, reserved R4 class home, not an implementation.
  *
  * Scene3D viewer composition with orbit camera, lighting controls and Object3D content.
  *

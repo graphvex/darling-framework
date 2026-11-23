@@ -3,11 +3,13 @@
 
 #include "vex.h"
 
-// DRAFT ONLY: Scene2D. No runtime API or storage is implemented.
-// Retained 2D scene composition with transforms, ordering and pixel/percentage sizing; GPU execution remains in graphvex.
-// Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+/**
+ * DRAFT ONLY: Scene2D. No runtime API or storage is implemented.
+ * Retained 2D scene composition with transforms, ordering and pixel/percentage sizing; GPU execution remains in graphvex.
+ * Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+ */
 
-// Opaque future class; no constructors, events or accessors are promised yet.
+/** Opaque future class; no constructors, events or accessors are promised yet. */
 typedef struct Scene2D Scene2D;
 
-#endif // DARLING_SCENE_SCENE_2D_H
+#endif /** DARLING_SCENE_SCENE_2D_H */

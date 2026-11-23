@@ -3,11 +3,13 @@
 
 #include "vex.h"
 
-// DRAFT ONLY: Scene3D. No runtime API or storage is implemented.
-// Retained 3D scene composition with camera, lighting and sizing policies; mesh rendering and resource retirement remain in graphvex.
-// Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+/**
+ * DRAFT ONLY: Scene3D. No runtime API or storage is implemented.
+ * Retained 3D scene composition with camera, lighting and sizing policies; mesh rendering and resource retirement remain in graphvex.
+ * Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+ */
 
-// Opaque future class; no constructors, events or accessors are promised yet.
+/** Opaque future class; no constructors, events or accessors are promised yet. */
 typedef struct Scene3D Scene3D;
 
-#endif // DARLING_SCENE_SCENE_3D_H
+#endif /** DARLING_SCENE_SCENE_3D_H */

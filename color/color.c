@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Color helpers — reserved R4 operation/bridge home, not an implementation.
+ * Color helpers, reserved R4 operation/bridge home, not an implementation.
  *
  * UI color-format conversion policy using the existing graphvex Color scalar; do not introduce an incompatible second Color typedef.
  *
