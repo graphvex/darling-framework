@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Chip — reserved R4 class home, not an implementation.
+ * Chip, reserved R4 class home, not an implementation.
  *
  * Interactive tag Panel with dismiss action, optional avatar and selection/enabled policy.
  *

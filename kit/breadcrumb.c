@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Breadcrumb — reserved R4 class home, not an implementation.
+ * Breadcrumb, reserved R4 class home, not an implementation.
  *
  * Hierarchical navigation-path Panel with separators, current item and action intent.
  *

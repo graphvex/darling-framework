@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * StatCard — reserved R4 class home, not an implementation.
+ * StatCard, reserved R4 class home, not an implementation.
  *
  * KPI CardPanel composition with value, trend and borrowed Plot/sparkline content.
  *

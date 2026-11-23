@@ -3,11 +3,13 @@
 
 #include "vex.h"
 
-// DRAFT ONLY: Kbd. No runtime API or storage is implemented.
-// Keycap text badge with monospaced typography, key-symbol presentation and theme spacing.
-// Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+/**
+ * DRAFT ONLY: Kbd. No runtime API or storage is implemented.
+ * Keycap text badge with monospaced typography, key-symbol presentation and theme spacing.
+ * Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+ */
 
-// Opaque future class; no constructors, events or accessors are promised yet.
+/** Opaque future class; no constructors, events or accessors are promised yet. */
 typedef struct Kbd Kbd;
 
-#endif // DARLING_LABEL_KBD_H
+#endif /** DARLING_LABEL_KBD_H */

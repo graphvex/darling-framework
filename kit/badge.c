@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Badge — reserved R4 class home, not an implementation.
+ * Badge, reserved R4 class home, not an implementation.
  *
  * Status-badge Panel with semantic tone, size and text/icon slots.
  *

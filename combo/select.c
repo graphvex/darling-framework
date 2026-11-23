@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Select — reserved R4 class home, not an implementation.
+ * Select, reserved R4 class home, not an implementation.
  *
  * Compound selection widget with trigger/value/content/item roles, keyboard selection and overlay popup/filter policy.
  *

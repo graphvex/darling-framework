@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Kbd — reserved R4 class home, not an implementation.
+ * Kbd, reserved R4 class home, not an implementation.
  *
  * Keycap text badge with monospaced typography, key-symbol presentation and theme spacing.
  *

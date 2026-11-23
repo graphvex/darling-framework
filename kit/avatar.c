@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Avatar — reserved R4 class home, not an implementation.
+ * Avatar, reserved R4 class home, not an implementation.
  *
  * Photo/initials Panel composition with optional presence badge and image fallback policy.
  *

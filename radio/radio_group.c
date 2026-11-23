@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * RadioGroup — reserved R4 class home, not an implementation.
+ * RadioGroup, reserved R4 class home, not an implementation.
  *
  * Exclusive option-list Panel with selection, disabled-option policy and eventual arrow-key traversal.
  *

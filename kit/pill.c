@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Pill — reserved R4 class home, not an implementation.
+ * Pill, reserved R4 class home, not an implementation.
  *
  * Compact pill-shaped status/tag Panel, sharing Badge/theme conventions without duplicating layout machinery.
  *

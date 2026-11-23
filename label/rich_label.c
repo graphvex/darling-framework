@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * RichLabel — reserved R4 class home, not an implementation.
+ * RichLabel, reserved R4 class home, not an implementation.
  *
  * Text widget with multiple styled runs, shared selection coordinates and plain-text copy across markup.
  *

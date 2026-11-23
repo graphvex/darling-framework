@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Switch — reserved R4 class home, not an implementation.
+ * Switch, reserved R4 class home, not an implementation.
  *
  * Boolean-choice Panel with track/thumb composition, change notifications and eventual animated state transitions.
  *

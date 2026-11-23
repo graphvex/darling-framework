@@ -3,11 +3,13 @@
 
 #include "vex.h"
 
-// DRAFT ONLY: StatCard. No runtime API or storage is implemented.
-// KPI CardPanel composition with value, trend and borrowed Plot/sparkline content.
-// Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+/**
+ * DRAFT ONLY: StatCard. No runtime API or storage is implemented.
+ * KPI CardPanel composition with value, trend and borrowed Plot/sparkline content.
+ * Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+ */
 
-// Opaque future class; no constructors, events or accessors are promised yet.
+/** Opaque future class; no constructors, events or accessors are promised yet. */
 typedef struct StatCard StatCard;
 
-#endif // DARLING_KIT_STAT_CARD_H
+#endif /** DARLING_KIT_STAT_CARD_H */

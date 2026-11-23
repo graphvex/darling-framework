@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Pagination — reserved R4 class home, not an implementation.
+ * Pagination, reserved R4 class home, not an implementation.
  *
  * Page-navigation Panel with page count/current page, boundaries and previous/next actions.
  *

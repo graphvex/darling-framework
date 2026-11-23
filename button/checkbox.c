@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Checkbox — reserved R4 class home, not an implementation.
+ * Checkbox, reserved R4 class home, not an implementation.
  *
  * Checked/indeterminate Panel with label hit region, value notifications and keyboard activation intent.
  *
