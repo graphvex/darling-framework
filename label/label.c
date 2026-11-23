@@ -12,8 +12,8 @@
 
 struct Label {
     const TextAtlas *explicitAtlas;
-    const utf8 *text;
-    const utf8 *fontFamily;
+    string text;
+    string fontFamily;
     f32 fontSize;
     bool bold;
     f32 width;
@@ -59,23 +59,23 @@ static fn Label_setExplicitAtlasField(Label *l, const TextAtlas *a)
         (*l).explicitAtlas = a;
 }
 ;;GETTER
-static const utf8 *Label_textField(const Label *l)
+static string Label_textField(const Label *l)
 {
     return l ? (*l).text : nullptr;
 }
 ;;SETTER
-static fn Label_setTextField(Label *l, const utf8 *t)
+static fn Label_setTextField(Label *l, string t)
 {
     if (l)
         (*l).text = t;
 }
 ;;GETTER
-static const utf8 *Label_fontFamilyField(const Label *l)
+static string Label_fontFamilyField(const Label *l)
 {
     return l ? (*l).fontFamily : nullptr;
 }
 ;;SETTER
-static fn Label_setFontFamilyField(Label *l, const utf8 *f)
+static fn Label_setFontFamilyField(Label *l, string f)
 {
     if (l)
         (*l).fontFamily = f;
@@ -186,7 +186,7 @@ static VideoArena *LabelAtlasEntry_arena(const LabelAtlasEntry *e)
     return e ? (*e).arena : nullptr;
 }
 ;;GETTER
-static const utf8 *LabelAtlasEntry_family(const LabelAtlasEntry *e)
+static string LabelAtlasEntry_family(const LabelAtlasEntry *e)
 {
     return e ? (*e).family : "";
 }
@@ -207,7 +207,7 @@ static TextAtlas *LabelAtlasEntry_atlas(const LabelAtlasEntry *e)
 }
 ;;SETTER
 static fn LabelAtlasEntry_setFields(LabelAtlasEntry *e, Graphics *g, VideoArena *arena,
-                                    const utf8 *family, f32 pxH, bool bold, TextAtlas *atlas) {
+                                    string family, f32 pxH, bool bold, TextAtlas *atlas) {
     if (!e)
         return;
     memset(e, 0, sizeof(LabelAtlasEntry));
@@ -233,9 +233,9 @@ static f32 labelQuantizePx(f32 px) {
     return floorf(clamped * 2.0f + 0.5f) * 0.5f;
 }
 
-static bool labelFamilyEquals(const utf8 *a, const utf8 *b) {
-    const utf8 *sa = a ? a : "";
-    const utf8 *sb = b ? b : "";
+static bool labelFamilyEquals(string a, string b) {
+    string sa = a ? a : "";
+    string sb = b ? b : "";
     bytes i = 0u;
     while (i < LABEL_FAMILY_CAP) {
         if (sa[i] != sb[i])
@@ -248,7 +248,7 @@ static bool labelFamilyEquals(const utf8 *a, const utf8 *b) {
 }
 
 static const TextAtlas *labelCacheGet(Graphics *g, VideoArena *arena,
-                                      const utf8 *family, f32 pixelHeight, bool bold) {
+                                      string family, f32 pixelHeight, bool bold) {
     if (!g || !arena)
         return nullptr;
     f32 qh = labelQuantizePx(pixelHeight);
@@ -269,9 +269,8 @@ static const TextAtlas *labelCacheGet(Graphics *g, VideoArena *arena,
     u32 slot = s_atlasCacheCount;
     if (slot >= LABEL_ATLAS_CACHE_CAP) {
         TextAtlas_destroy(LabelAtlasEntry_atlas(&s_atlasCache[0]));
-        for (u32 i = 1u; i < LABEL_ATLAS_CACHE_CAP; i++) {
+        for (u32 i = 1u; i < LABEL_ATLAS_CACHE_CAP; i++)
             s_atlasCache[i - 1u] = s_atlasCache[i];
-        }
         slot = LABEL_ATLAS_CACHE_CAP - 1u;
     } else {
         s_atlasCacheCount = s_atlasCacheCount + 1u;
@@ -314,7 +313,7 @@ fn Label_unbindFontContext(Graphics *g, VideoArena *assetArena) {
 
 /** ---------------------------------------------------------------- Constructors & destructor */
 
-static Label *Label_init(const TextAtlas *atlas, const utf8 *text, u32 colorRGBA) {
+static Label *Label_init(const TextAtlas *atlas, string text, u32 colorRGBA) {
     Label *l = (Label*) MemoryArena_alloc(Darling_arena(), 0, sizeof(Label));
     if (!l)
         return nullptr;
@@ -335,15 +334,15 @@ Label *Label_0()
 {
     return Label_init(nullptr, "", LABEL_DEFAULT_COLOR);
 }
-Label *Label_1(const utf8 *text)
+Label *Label_1(string text)
 {
     return Label_init(nullptr, text ? text : "", LABEL_DEFAULT_COLOR);
 }
-Label *Label_2(const utf8 *text, u32 colorRGBA)
+Label *Label_2(string text, u32 colorRGBA)
 {
     return Label_init(nullptr, text ? text : "", colorRGBA);
 }
-Label *Label_3(const TextAtlas *atlas, const utf8 *text, u32 colorRGBA) {
+Label *Label_3(const TextAtlas *atlas, string text, u32 colorRGBA) {
     return Label_init(atlas, text ? text : "", colorRGBA);
 }
 
@@ -355,7 +354,7 @@ fn Label_destroy(Label *label) {
 
 /** ---------------------------------------------------------------- Setters & Queries */
 
-fn Label_setText(Label *label, const utf8 *text)
+fn Label_setText(Label *label, string text)
 {
     Label_setTextField(label, text ? text : "");
 }
@@ -367,7 +366,7 @@ fn Label_setFontSize(Label *label, f32 size) {
     Label_setExplicitAtlasField(label, nullptr);
 }
 
-fn Label_setFontFamily(Label *label, const utf8 *family) {
+fn Label_setFontFamily(Label *label, string family) {
     if (!label)
         return;
     Label_setFontFamilyField(label, family);
@@ -381,7 +380,7 @@ fn Label_setBold(Label *label, bool bold) {
     Label_setExplicitAtlasField(label, nullptr);
 }
 
-fn Label_setFont(Label *label, const utf8 *family, f32 size, bool bold) {
+fn Label_setFont(Label *label, string family, f32 size, bool bold) {
     if (!label)
         return;
     Label_setFontFamilyField(label, family);
@@ -416,7 +415,7 @@ fn Label_setVisible(Label *label, bool visible)
     Label_setVisibleField(label, visible);
 }
 
-const utf8 *Label_text(const Label *label)
+string Label_text(const Label *label)
 {
     return Label_textField(label);
 }
@@ -424,7 +423,7 @@ f32 Label_fontSize(const Label *label)
 {
     return Label_fontSizeField(label);
 }
-const utf8 *Label_fontFamily(const Label *label)
+string Label_fontFamily(const Label *label)
 {
     return Label_fontFamilyField(label);
 }
@@ -488,7 +487,7 @@ fn Label_measure(const Label *label, f32 *outW, f32 *outH) {
     f32 tw = 0.0f;
     f32 th = 0.0f;
     if (label) {
-        const utf8 *text = Label_textField(label);
+        string text = Label_textField(label);
         const TextAtlas *atlas = Label_atlas(label);
         if (atlas) {
             TextAtlas_measure(atlas, text, &tw, &th);
@@ -546,7 +545,7 @@ bool Label_pushScaled(const Label *label, TextBatch *batch, const TextAtlas *atl
                       f32 originX, f32 originY, f32 scale, Rect clip) {
     if (!label || !Label_visibleField(label))
         return true;
-    const utf8 *text = Label_textField(label);
+    string text = Label_textField(label);
     if (!atlas || !text || text[0] == '\0' || !batch)
         return true;
     f32 s = scale > 0.0f ? scale : 1.0f;
@@ -577,7 +576,7 @@ bool Label_render(const Label *label, TextBatch *batch, Graphics *g, VideoArena 
     if (!label || !Label_visibleField(label))
         return true;
     const TextAtlas *atlas = Label_resolveAtlas(label, g, arena, 1.0f);
-    const utf8 *text = Label_textField(label);
+    string text = Label_textField(label);
     if (!atlas || !text || text[0] == '\0' || !batch)
         return true;
     TextBatch_reset(batch);

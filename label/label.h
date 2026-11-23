@@ -43,11 +43,10 @@ typedef struct LabelAtlasEntry {
 } LabelAtlasEntry;
 
 Label *Label_0();
-Label *Label_1(const utf8 *text);
-Label *Label_2(const utf8 *text, u32 colorRGBA);
-Label *Label_3(const TextAtlas *atlas, const utf8 *text, u32 colorRGBA);
-#define LABEL_CHOOSER(_0, _1, _2, _3, NAME, ...) NAME
-#define Label(...) LABEL_CHOOSER(dummy __VA_OPT__(,) __VA_ARGS__, Label_3, Label_2, Label_1, Label_0)(__VA_ARGS__)
+Label *Label_1(string text);
+Label *Label_2(string text, u32 colorRGBA);
+Label *Label_3(const TextAtlas *atlas, string text, u32 colorRGBA);
+#define Label(...) CONSTRUCTOR_DISPATCH(Label, __VA_ARGS__)
 
 fn Label_destroy(Label *label);
 
@@ -56,11 +55,11 @@ fn Label_bindFontContext(Graphics *g, VideoArena *assetArena);
 fn Label_unbindFontContext(Graphics *g, VideoArena *assetArena);
 
 /** Swing-style setters */
-fn Label_setText(Label *label, const utf8 *text);
+fn Label_setText(Label *label, string text);
 fn Label_setFontSize(Label *label, f32 size);
-fn Label_setFontFamily(Label *label, const utf8 *family);
+fn Label_setFontFamily(Label *label, string family);
 fn Label_setBold(Label *label, bool bold);
-fn Label_setFont(Label *label, const utf8 *family, f32 size, bool bold);
+fn Label_setFont(Label *label, string family, f32 size, bool bold);
 fn Label_setSize(Label *label, f32 width, f32 height);
 fn Label_setPadding(Label *label, f32 padX, f32 padY);
 fn Label_setAtlas(Label *label, const TextAtlas *atlas);
@@ -69,9 +68,9 @@ fn Label_setOffset(Label *label, f32 x, f32 y);
 fn Label_setVisible(Label *label, bool visible);
 
 /** Queries (null-safe; width/height resolve SIZE_AUTO from font + text + padding) */
-const utf8 *Label_text(const Label *label);
+string Label_text(const Label *label);
 f32 Label_fontSize(const Label *label);
-const utf8 *Label_fontFamily(const Label *label);
+string Label_fontFamily(const Label *label);
 bool Label_isBold(const Label *label);
 f32 Label_width(const Label *label);
 f32 Label_height(const Label *label);
