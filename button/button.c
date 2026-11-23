@@ -209,12 +209,11 @@ static fn buttonOnPanelRelease(Panel *panel, f32 lx, f32 ly, any ud) {
     f32 w = Panel_width(panel);
     f32 h = Panel_height(panel);
     bool inside = lx >= 0.0f && ly >= 0.0f && lx <= w && ly <= h;
-    if (inside && Button_onClickFn(b)) {
+    if (inside && Button_onClickFn(b))
         Button_onClickFn(b)(b, Button_onClickData(b));
-    }
 }
 
-static Button *Button_init(const TextAtlas *atlas, const utf8 *text, f32 width, f32 height) {
+static Button *Button_init(const TextAtlas *atlas, string text, f32 width, f32 height) {
     Button *b = (Button*) MemoryArena_alloc(Darling_arena(), 0, sizeof(Button));
     if (!b)
         return nullptr;
@@ -260,15 +259,15 @@ Button *Button_0()
 {
     return Button_init(nullptr, "", SIZE_AUTO, SIZE_AUTO);
 }
-Button *Button_1(const utf8 *text)
+Button *Button_1(string text)
 {
     return Button_init(nullptr, text, SIZE_AUTO, SIZE_AUTO);
 }
-Button *Button_3(const utf8 *text, f32 width, f32 height)
+Button *Button_3(string text, f32 width, f32 height)
 {
     return Button_init(nullptr, text, width, height);
 }
-Button *Button_4(const TextAtlas *atlas, const utf8 *text, f32 width, f32 height) {
+Button *Button_4(const TextAtlas *atlas, string text, f32 width, f32 height) {
     return Button_init(atlas, text, width, height);
 }
 
@@ -277,9 +276,8 @@ fn Button_destroy(Button *button) {
     if (!button)
         return;
     Panel *p = Button_panelField(button);
-    if (p && !Panel_parent(p) && !Panel_isOwnedByFrame(p)) {
+    if (p && !Panel_parent(p) && !Panel_isOwnedByFrame(p))
         Panel_destroy(p);
-    }
     MemoryArena_free(Darling_arena(), button);
 }
 
@@ -292,7 +290,7 @@ Label *Button_label(const Button *button)
     return Button_labelField(button);
 }
 
-fn Button_setText(Button *button, const utf8 *text) {
+fn Button_setText(Button *button, string text) {
     if (!button)
         return;
     Label_setText(Button_labelField(button), text);
@@ -306,7 +304,7 @@ fn Button_setFontSize(Button *button, f32 size) {
     buttonSyncGeometry(button);
 }
 
-fn Button_setFont(Button *button, const utf8 *family, f32 size, bool bold) {
+fn Button_setFont(Button *button, string family, f32 size, bool bold) {
     if (!button)
         return;
     Label_setFont(Button_labelField(button), family, size, bold);

@@ -21,20 +21,19 @@ typedef struct Button Button;
 typedef fn (*ButtonClickFn)(Button *button, any userdata);
 
 Button *Button_0();
-Button *Button_1(const utf8 *text);
-Button *Button_3(const utf8 *text, f32 width, f32 height);
-Button *Button_4(const TextAtlas *atlas, const utf8 *text, f32 width, f32 height);
-#define BUTTON_CHOOSER(_0, _1, _2, _3, _4, NAME, ...) NAME
-#define Button(...) BUTTON_CHOOSER(dummy __VA_OPT__(,) __VA_ARGS__, Button_4, Button_3, Button_1, Button_1, Button_0)(__VA_ARGS__)
+Button *Button_1(string text);
+Button *Button_3(string text, f32 width, f32 height);
+Button *Button_4(const TextAtlas *atlas, string text, f32 width, f32 height);
+#define Button(...) CONSTRUCTOR_DISPATCH(Button, __VA_ARGS__)
 
 fn Button_destroy(Button *button);
 
 Panel *Button_panel(const Button *button);
 Label *Button_label(const Button *button);
 
-fn Button_setText(Button *button, const utf8 *text);
+fn Button_setText(Button *button, string text);
 fn Button_setFontSize(Button *button, f32 size);
-fn Button_setFont(Button *button, const utf8 *family, f32 size, bool bold);
+fn Button_setFont(Button *button, string family, f32 size, bool bold);
 fn Button_setSize(Button *button, f32 width, f32 height);
 fn Button_setColors(Button *button, u32 normalRGBA, u32 hoverRGBA, u32 pressRGBA);
 fn Button_setBorderColors(Button *button, u32 normalRGBA, u32 hoverRGBA, f32 width);
