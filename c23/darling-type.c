@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Darling type registry — reserved R4 operation/bridge home, not an implementation.
+ * Darling type registry, reserved R4 operation/bridge home, not an implementation.
  *
  * Future single Darling class registry; allocate no identities for unimplemented drafts and never duplicate lower-level registry IDs.
  *

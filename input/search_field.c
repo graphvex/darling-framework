@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * SearchField — reserved R4 class home, not an implementation.
+ * SearchField, reserved R4 class home, not an implementation.
  *
  * Compound text input with search icon, clear action and optional shortcut badge.
  *

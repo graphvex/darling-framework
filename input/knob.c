@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Knob — reserved R4 class home, not an implementation.
+ * Knob, reserved R4 class home, not an implementation.
  *
  * Rotary range-control Panel with angle math, detents, fine adjustment and value readout.
  *

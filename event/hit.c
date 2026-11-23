@@ -10,7 +10,7 @@
  * The coordinate resolver: pure math over a flat array of HitNodes. It answers
  * "which node is under this window point, and where is that point in the node's
  * own space and its parent's space?" No scene ownership, no allocation, no
- * callbacks — the caller owns the nodes and reads the Hit back.
+ * callbacks, the caller owns the nodes and reads the Hit back.
  *
  * A node wins when it contains the point, its whole visible chain is visible,
  * and the point survives every clipping ancestor. Ties break by depth, then by
@@ -26,7 +26,7 @@
  * ============================================================================
  * Coordinate resolution over a caller-owned HitNode array. No owned state.
  *
- * STRUCT FIELDS: none — no owned state (HitNode/Hit live in event/hit.h).
+ * STRUCT FIELDS: none, no owned state (HitNode/Hit live in event/hit.h).
  *
  * PRIVATE HELPERS:
  * ----------------------------------------------------------------------------
@@ -42,7 +42,7 @@
  * ============================================================================
  */
 
-// Sums ancestor offsets for node i, stopping at an invalid link or bounded walk.
+/** Sums ancestor offsets for node i, stopping at an invalid link or bounded walk. */
 static fn node_origin(const HitNode *n, i32 count, i32 i, f32 *ox, f32 *oy) {
     f32 x = 0.0f, y = 0.0f;
     i32 cur = i, guard = 0;
@@ -55,7 +55,7 @@ static fn node_origin(const HitNode *n, i32 count, i32 i, f32 *ox, f32 *oy) {
     *oy = y;
 }
 
-// Counts valid parent links above a node for hit-priority tie breaking.
+/** Counts valid parent links above a node for hit-priority tie breaking. */
 static i32 node_depth(const HitNode *n, i32 count, i32 i) {
     i32 d = 0, cur = n[i].parent, guard = 0;
     while (cur >= 0 && cur < count && guard++ <= count) {
@@ -65,17 +65,18 @@ static i32 node_depth(const HitNode *n, i32 count, i32 i) {
     return d;
 }
 
-// Checks visibility from the candidate through its valid ancestors.
+/** Checks visibility from the candidate through its valid ancestors. */
 static bool node_visible_chain(const HitNode *n, i32 count, i32 i) {
     i32 cur = i, guard = 0;
     while (cur >= 0 && cur < count && guard++ <= count) {
-        if (!n[cur].visible) return false;
+        if (!n[cur].visible)
+            return false;
         cur = n[cur].parent;
     }
     return true;
 }
 
-// every clipping ancestor (and self) must contain the point
+/** every clipping ancestor (and self) must contain the point */
 static bool node_clip_chain(const HitNode *n, i32 count, i32 i, f32 px, f32 py) {
     i32 cur = i, guard = 0;
     while (cur >= 0 && cur < count && guard++ <= count) {
@@ -83,7 +84,8 @@ static bool node_clip_chain(const HitNode *n, i32 count, i32 i, f32 px, f32 py) 
             f32 ox, oy;
             node_origin(n, count, cur, &ox, &oy);
             const Rect r = n[cur].rect;
-            if (!(px >= ox && px < ox + r.w && py >= oy && py < oy + r.h)) return false;
+            if (!(px >= ox && px < ox + r.width && py >= oy && py < oy + r.height))
+                return false;
         }
         cur = n[cur].parent;
     }
@@ -91,25 +93,50 @@ static bool node_clip_chain(const HitNode *n, i32 count, i32 i, f32 px, f32 py) 
 }
 
 ;;SETTER
-static fn Hit_setId(Hit *h, i32 id) { (*h).id = id; }
+static fn Hit_setId(Hit *h, i32 id)
+{
+    (*h).id = id;
+}
 ;;SETTER
-static fn Hit_setIndex(Hit *h, i32 idx) { (*h).index = idx; }
+static fn Hit_setIndex(Hit *h, i32 idx)
+{
+    (*h).index = idx;
+}
 ;;SETTER
-static fn Hit_setWinX(Hit *h, f32 x) { (*h).winX = x; }
+static fn Hit_setWinX(Hit *h, f32 x)
+{
+    (*h).winX = x;
+}
 ;;SETTER
-static fn Hit_setWinY(Hit *h, f32 y) { (*h).winY = y; }
+static fn Hit_setWinY(Hit *h, f32 y)
+{
+    (*h).winY = y;
+}
 ;;SETTER
-static fn Hit_setParentX(Hit *h, f32 x) { (*h).parentX = x; }
+static fn Hit_setParentX(Hit *h, f32 x)
+{
+    (*h).parentX = x;
+}
 ;;SETTER
-static fn Hit_setParentY(Hit *h, f32 y) { (*h).parentY = y; }
+static fn Hit_setParentY(Hit *h, f32 y)
+{
+    (*h).parentY = y;
+}
 ;;SETTER
-static fn Hit_setLocalX(Hit *h, f32 x) { (*h).localX = x; }
+static fn Hit_setLocalX(Hit *h, f32 x)
+{
+    (*h).localX = x;
+}
 ;;SETTER
-static fn Hit_setLocalY(Hit *h, f32 y) { (*h).localY = y; }
+static fn Hit_setLocalY(Hit *h, f32 y)
+{
+    (*h).localY = y;
+}
 
-// Resolves the topmost eligible node and returns its window, parent, and local coordinates.
+/** Resolves the topmost eligible node and returns its window, parent, and local coordinates. */
 bool Hit_resolve(const HitNode *nodes, i32 count, f32 winX, f32 winY, Hit *out) {
-    if (!nodes || count <= 0 || !out) return false;
+    if (!nodes || count <= 0 || !out)
+        return false;
     Hit_setId(out, -1);
     Hit_setIndex(out, -1);
     Hit_setWinX(out, winX);
@@ -121,13 +148,17 @@ bool Hit_resolve(const HitNode *nodes, i32 count, f32 winX, f32 winY, Hit *out) 
 
     i32 best = -1, bestDepth = -1, bestZ = 0;
     for (i32 i = 0; i < count; i++) {
-        if (!nodes[i].visible) continue;
+        if (!nodes[i].visible)
+            continue;
         f32 ox, oy;
         node_origin(nodes, count, i, &ox, &oy);
         const Rect r = nodes[i].rect;
-        if (!(winX >= ox && winX < ox + r.w && winY >= oy && winY < oy + r.h)) continue;
-        if (!node_visible_chain(nodes, count, i)) continue;
-        if (!node_clip_chain(nodes, count, i, winX, winY)) continue;
+        if (!(winX >= ox && winX < ox + r.width && winY >= oy && winY < oy + r.height))
+            continue;
+        if (!node_visible_chain(nodes, count, i))
+            continue;
+        if (!node_clip_chain(nodes, count, i, winX, winY))
+            continue;
         i32 depth = node_depth(nodes, count, i);
         i32 z = nodes[i].z;
         if (depth > bestDepth || (depth == bestDepth && z >= bestZ)) {
@@ -136,7 +167,8 @@ bool Hit_resolve(const HitNode *nodes, i32 count, f32 winX, f32 winY, Hit *out) 
             bestZ = z;
         }
     }
-    if (best < 0) return false;
+    if (best < 0)
+        return false;
 
     f32 sox, soy, pox = 0.0f, poy = 0.0f;
     node_origin(nodes, count, best, &sox, &soy);

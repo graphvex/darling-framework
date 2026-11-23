@@ -1,7 +1,7 @@
 #include "vex.h"
 #include "c23/event_invoke.h"
+#include "nio/darling_memory.h"
 
-#include <stdlib.h>
 #include <string.h>
 
 
@@ -22,7 +22,7 @@
  * subtree is freed, or the table keeps dangling keys.
  *
  * Dispatch: hit-test the tree to the deepest element under the point, then walk
- * ancestors — the child handler runs before its parent's (bubbling). Pointer
+ * ancestors, the child handler runs before its parent's (bubbling). Pointer
  * kinds (mouse/scroll/zoom) use the hit element; key/touch/document route to
  * the given root, since they carry no point to test.
  * ============================================================================
@@ -45,7 +45,7 @@
  * PRIVATE TYPES:
  * ----------------------------------------------------------------------------
  *   Handlers : union of MouseEvent/ScrollEvent/ZoomEvent/KeyEvent/TouchEvent/
- *              DocumentEvent — one row stores whichever group it is tagged with
+ *              DocumentEvent, one row stores whichever group it is tagged with
  *   Binding  : { Element *element; i32 group; Handlers h; }
  *   GRP_*    : mouse, scroll, zoom, key, touch, document group tags
  *
@@ -69,21 +69,6 @@
  * ============================================================================
  */
 
-typedef union Handlers {
-    MouseEvent    mouse;
-    ScrollEvent   scroll;
-    ZoomEvent     zoom;
-    KeyEvent      key;
-    TouchEvent    touch;
-    DocumentEvent document;
-} Handlers;
-
-typedef struct Binding {
-    Element *element;
-    i32      group;
-    Handlers h;
-} Binding;
-
 enum {
     GRP_MOUSE = 0,
     GRP_SCROLL,
@@ -93,13 +78,14 @@ enum {
     GRP_DOCUMENT,
 };
 
-static Binding *s_bindings = nullptr;
+static EventBinding *s_bindings = nullptr;
 static i32 s_count = 0;
 static i32 s_capacity = 0;
 
-// Stores one typed handler record for an Element and event group.
+/** Stores one typed handler record for an Element and event group. */
 static Element *bind(Element *element, i32 group, const_any handlers, bytes size) {
-    if (!element) return nullptr;
+    if (!element)
+        return nullptr;
     for (i32 i = 0; i < s_count; i++) {
         if (s_bindings[i].element == element && s_bindings[i].group == group) {
             memcpy(&s_bindings[i].h, handlers, size);
@@ -108,8 +94,9 @@ static Element *bind(Element *element, i32 group, const_any handlers, bytes size
     }
     if (s_count == s_capacity) {
         i32 next = s_capacity ? s_capacity * 2 : 16;
-        Binding *grown = realloc(s_bindings, (bytes)next * sizeof *grown);
-        if (!grown) return element;   // registration is best-effort
+        EventBinding *grown = (EventBinding*) MemoryArena_realloc(Darling_arena(), s_bindings, (bytes)next * sizeof *grown);
+        if (!grown)
+            return element;
         s_bindings = grown;
         s_capacity = next;
     }
@@ -120,21 +107,39 @@ static Element *bind(Element *element, i32 group, const_any handlers, bytes size
     return element;
 }
 
-// Registers the mouse handlers for an Element.
-Element *Element_addMouseEvent(Element *element, MouseEvent handlers)       { return bind(element, GRP_MOUSE,    &handlers, sizeof handlers); }
-// Registers the scroll handler for an Element.
-Element *Element_addScrollEvent(Element *element, ScrollEvent handlers)     { return bind(element, GRP_SCROLL,   &handlers, sizeof handlers); }
-// Registers the zoom handler for an Element.
-Element *Element_addZoomEvent(Element *element, ZoomEvent handlers)         { return bind(element, GRP_ZOOM,     &handlers, sizeof handlers); }
-// Registers the keyboard handlers for an Element.
-Element *Element_addKeyEvent(Element *element, KeyEvent handlers)           { return bind(element, GRP_KEY,      &handlers, sizeof handlers); }
-// Registers the touch handlers for an Element.
-Element *Element_addTouchEvent(Element *element, TouchEvent handlers)       { return bind(element, GRP_TOUCH,    &handlers, sizeof handlers); }
-// Registers the document handlers for an Element.
-Element *Element_addDocumentEvent(Element *element, DocumentEvent handlers) { return bind(element, GRP_DOCUMENT, &handlers, sizeof handlers); }
+/** Registers the mouse handlers for an Element. */
+Element *Element_addMouseEvent(Element *element, MouseEvent handlers)
+{
+    return bind(element, GRP_MOUSE,    &handlers, sizeof handlers);
+}
+/** Registers the scroll handler for an Element. */
+Element *Element_addScrollEvent(Element *element, ScrollEvent handlers)
+{
+    return bind(element, GRP_SCROLL,   &handlers, sizeof handlers);
+}
+/** Registers the zoom handler for an Element. */
+Element *Element_addZoomEvent(Element *element, ZoomEvent handlers)
+{
+    return bind(element, GRP_ZOOM,     &handlers, sizeof handlers);
+}
+/** Registers the keyboard handlers for an Element. */
+Element *Element_addKeyEvent(Element *element, KeyEvent handlers)
+{
+    return bind(element, GRP_KEY,      &handlers, sizeof handlers);
+}
+/** Registers the touch handlers for an Element. */
+Element *Element_addTouchEvent(Element *element, TouchEvent handlers)
+{
+    return bind(element, GRP_TOUCH,    &handlers, sizeof handlers);
+}
+/** Registers the document handlers for an Element. */
+Element *Element_addDocumentEvent(Element *element, DocumentEvent handlers)
+{
+    return bind(element, GRP_DOCUMENT, &handlers, sizeof handlers);
+}
 
-// Finds the handler record for one Element and group without mutating bindings.
-static const Binding *find(const Element *element, i32 group) {
+/** Finds the handler record for one Element and group without mutating bindings. */
+static const EventBinding *find(const Element *element, i32 group) {
     for (i32 i = 0; i < s_count; i++) {
         if (s_bindings[i].element == element && s_bindings[i].group == group) {
             return &s_bindings[i];
@@ -143,7 +148,7 @@ static const Binding *find(const Element *element, i32 group) {
     return nullptr;
 }
 
-// Maps each event kind to its handler-binding group, or -1 when unsupported.
+/** Maps each event kind to its handler-binding group, or -1 when unsupported. */
 static i32 group_of(i32 kind) {
     switch (kind) {
         case EV_MOUSE_DOWN: case EV_MOUSE_UP: case EV_MOUSE_MOVE:
@@ -169,56 +174,119 @@ typedef fn (*TouchFn)(Element *element, const Touch *touch, any userdata);
 typedef fn (*DocumentFn)(Element *element, const Document *document, any userdata);
 
 ;;GETTER
-static MouseFn MouseEvent_onDown(const MouseEvent *h) { return (*h).onDown; }
+static MouseFn MouseEvent_onDown(const MouseEvent *h)
+{
+    return (*h).onDown;
+}
 ;;GETTER
-static MouseFn MouseEvent_onUp(const MouseEvent *h) { return (*h).onUp; }
+static MouseFn MouseEvent_onUp(const MouseEvent *h)
+{
+    return (*h).onUp;
+}
 ;;GETTER
-static MouseFn MouseEvent_onMove(const MouseEvent *h) { return (*h).onMove; }
+static MouseFn MouseEvent_onMove(const MouseEvent *h)
+{
+    return (*h).onMove;
+}
 ;;GETTER
-static MouseFn MouseEvent_onDrag(const MouseEvent *h) { return (*h).onDrag; }
+static MouseFn MouseEvent_onDrag(const MouseEvent *h)
+{
+    return (*h).onDrag;
+}
 ;;GETTER
-static MouseFn MouseEvent_onEnter(const MouseEvent *h) { return (*h).onEnter; }
+static MouseFn MouseEvent_onEnter(const MouseEvent *h)
+{
+    return (*h).onEnter;
+}
 ;;GETTER
-static MouseFn MouseEvent_onLeave(const MouseEvent *h) { return (*h).onLeave; }
+static MouseFn MouseEvent_onLeave(const MouseEvent *h)
+{
+    return (*h).onLeave;
+}
 ;;GETTER
-static any MouseEvent_userdata(const MouseEvent *h) { return (*h).userdata; }
+static any MouseEvent_userdata(const MouseEvent *h)
+{
+    return (*h).userdata;
+}
 
 ;;GETTER
-static ScrollFn ScrollEvent_onScroll(const ScrollEvent *h) { return (*h).onScroll; }
+static ScrollFn ScrollEvent_onScroll(const ScrollEvent *h)
+{
+    return (*h).onScroll;
+}
 ;;GETTER
-static any ScrollEvent_userdata(const ScrollEvent *h) { return (*h).userdata; }
+static any ScrollEvent_userdata(const ScrollEvent *h)
+{
+    return (*h).userdata;
+}
 
 ;;GETTER
-static ZoomFn ZoomEvent_onZoom(const ZoomEvent *h) { return (*h).onZoom; }
+static ZoomFn ZoomEvent_onZoom(const ZoomEvent *h)
+{
+    return (*h).onZoom;
+}
 ;;GETTER
-static any ZoomEvent_userdata(const ZoomEvent *h) { return (*h).userdata; }
+static any ZoomEvent_userdata(const ZoomEvent *h)
+{
+    return (*h).userdata;
+}
 
 ;;GETTER
-static KeyFn KeyEvent_onDown(const KeyEvent *h) { return (*h).onDown; }
+static KeyFn KeyEvent_onDown(const KeyEvent *h)
+{
+    return (*h).onDown;
+}
 ;;GETTER
-static KeyFn KeyEvent_onUp(const KeyEvent *h) { return (*h).onUp; }
+static KeyFn KeyEvent_onUp(const KeyEvent *h)
+{
+    return (*h).onUp;
+}
 ;;GETTER
-static any KeyEvent_userdata(const KeyEvent *h) { return (*h).userdata; }
+static any KeyEvent_userdata(const KeyEvent *h)
+{
+    return (*h).userdata;
+}
 
 ;;GETTER
-static TouchFn TouchEvent_onDown(const TouchEvent *h) { return (*h).onDown; }
+static TouchFn TouchEvent_onDown(const TouchEvent *h)
+{
+    return (*h).onDown;
+}
 ;;GETTER
-static TouchFn TouchEvent_onMove(const TouchEvent *h) { return (*h).onMove; }
+static TouchFn TouchEvent_onMove(const TouchEvent *h)
+{
+    return (*h).onMove;
+}
 ;;GETTER
-static TouchFn TouchEvent_onUp(const TouchEvent *h) { return (*h).onUp; }
+static TouchFn TouchEvent_onUp(const TouchEvent *h)
+{
+    return (*h).onUp;
+}
 ;;GETTER
-static any TouchEvent_userdata(const TouchEvent *h) { return (*h).userdata; }
+static any TouchEvent_userdata(const TouchEvent *h)
+{
+    return (*h).userdata;
+}
 
 ;;GETTER
-static DocumentFn DocumentEvent_onChanged(const DocumentEvent *h) { return (*h).onChanged; }
+static DocumentFn DocumentEvent_onChanged(const DocumentEvent *h)
+{
+    return (*h).onChanged;
+}
 ;;GETTER
-static DocumentFn DocumentEvent_onSelected(const DocumentEvent *h) { return (*h).onSelected; }
+static DocumentFn DocumentEvent_onSelected(const DocumentEvent *h)
+{
+    return (*h).onSelected;
+}
 ;;GETTER
-static any DocumentEvent_userdata(const DocumentEvent *h) { return (*h).userdata; }
+static any DocumentEvent_userdata(const DocumentEvent *h)
+{
+    return (*h).userdata;
+}
 
-// Run the one handler a binding has for this kind; true if it ran.
-static bool invoke(const Binding *b, const Event *event) {
-    const Binding binding = *b;
+/** Run the one handler a binding has for this kind; true if it ran. */
+static bool invoke(const EventBinding *b, const Event *event) {
+    const EventBinding binding = *b;
     const Event ev = *event;
     Element *element = binding.element;
     switch (binding.group) {
@@ -250,63 +318,74 @@ static bool invoke(const Binding *b, const Event *event) {
             const Key key = { ev.key };
             const KeyEvent *h = &binding.h.key;
             KeyFn fn = nullptr;
-            if (ev.kind == EV_KEY_DOWN) fn = KeyEvent_onDown(h);
-            else if (ev.kind == EV_KEY_UP) fn = KeyEvent_onUp(h);
+            if (ev.kind == EV_KEY_DOWN)
+                fn = KeyEvent_onDown(h);
+            else if (ev.kind == EV_KEY_UP)
+                fn = KeyEvent_onUp(h);
             if (fn) { fn(element, &key, KeyEvent_userdata(h)); return true; }
         } break;
         case GRP_TOUCH: {
             const Touch touch = { ev.x, ev.y, ev.key };
             const TouchEvent *h = &binding.h.touch;
             TouchFn fn = nullptr;
-            if (ev.kind == EV_TOUCH_DOWN) fn = TouchEvent_onDown(h);
-            else if (ev.kind == EV_TOUCH_MOVE) fn = TouchEvent_onMove(h);
-            else if (ev.kind == EV_TOUCH_UP) fn = TouchEvent_onUp(h);
+            if (ev.kind == EV_TOUCH_DOWN)
+                fn = TouchEvent_onDown(h);
+            else if (ev.kind == EV_TOUCH_MOVE)
+                fn = TouchEvent_onMove(h);
+            else if (ev.kind == EV_TOUCH_UP)
+                fn = TouchEvent_onUp(h);
             if (fn) { fn(element, &touch, TouchEvent_userdata(h)); return true; }
         } break;
         case GRP_DOCUMENT: {
             const Document document = { nullptr, 0u, 0u };
             const DocumentEvent *h = &binding.h.document;
             DocumentFn fn = nullptr;
-            if (ev.kind == EV_DOCUMENT_CHANGED) fn = DocumentEvent_onChanged(h);
-            else if (ev.kind == EV_DOCUMENT_SELECTED) fn = DocumentEvent_onSelected(h);
+            if (ev.kind == EV_DOCUMENT_CHANGED)
+                fn = DocumentEvent_onChanged(h);
+            else if (ev.kind == EV_DOCUMENT_SELECTED)
+                fn = DocumentEvent_onSelected(h);
             if (fn) { fn(element, &document, DocumentEvent_userdata(h)); return true; }
         } break;
     }
     return false;
 }
 
-// Dispatches to the hit target (pointer events) or root and bubbles handlers to ancestors.
+/** Dispatches to the hit target (pointer events) or root and bubbles handlers to ancestors. */
 bool Element_dispatchEvent(Element *root, const Event *event) {
-    if (!root || !event) return false;
+    if (!root || !event)
+        return false;
     const Event ev = *event;
     i32 group = group_of(ev.kind);
-    if (group < 0) return false;
+    if (group < 0)
+        return false;
 
-    // KEY/TOUCH/DOCUMENT are routed to the root (no pointer to hit-test); the
-    // pointer kinds walk the deep element and bubble its ancestors.
     bool pointer = group == GRP_MOUSE || group == GRP_SCROLL || group == GRP_ZOOM;
     Element *start = pointer ? Element_hit(root, ev.x, ev.y) : root;
-    if (!start) return false;
+    if (!start)
+        return false;
 
     bool ran = false;
     for (Element *element = start; element; element = Element_parent(element)) {
-        const Binding *b = find(element, group);
-        if (b && invoke(b, event)) ran = true;
+        const EventBinding *b = find(element, group);
+        if (b && invoke(b, event))
+            ran = true;
     }
     return ran;
 }
 
-// Reports whether element is root or one of its descendants.
+/** Reports whether element is root or one of its descendants. */
 static bool under(Element *element, Element *root) {
     for (; element; element = Element_parent(element)) {
-        if (element == root) return true;
+        if (element == root)
+            return true;
     }
     return false;
 }
 
-// Removes registered handlers attached anywhere in the given element subtree.
+/** Removes registered handlers attached anywhere in the given element subtree. */
 fn Element_clearEvents(Element *root) {
-    if (!root) return;
+    if (!root)
+        return;
     for (i32 i = 0; i < s_count;) {
         if (under(s_bindings[i].element, root)) {
             s_bindings[i] = s_bindings[--s_count];
@@ -316,7 +395,7 @@ fn Element_clearEvents(Element *root) {
     }
 }
 
-// Returns the number of currently registered event bindings.
+/** Returns the number of currently registered event bindings. */
 i32 Element_eventBindingCount() {
     return s_count;
 }

@@ -2,39 +2,41 @@
 #define DARLING_EVENT_HIT_H
 
 #include "vex.h"
-#include "graphics/graphics.h"   // R4 borrows the R3 Rect shape (no driver handles)
+#include "collage.h" /** R4 borrows collage's Rect shape (no driver handles) */
 
-// darling R4 — event/hit.h
-//
-// RAW EVENTS IN, RESOLVED COORDINATES OUT. Widgets used to each re-derive the
-// pointer's position; instead ONE resolver walks the container tree (top-most
-// child first, honouring clip + visibility) and answers the pointer's position
-// in EVERY coordinate space at once:
-//
-//     window (0,0 top-left)  •  root  •  parent container  •  self/local
-//
-// The node model is deliberately tiny (rect + parent index + clip + z) so the
-// math is pure and headless; darling's Container/Panel maps 1:1 onto it
-// (x,y,w,h <- resolved layout rect in parent space).
+/**
+ * darling R4, event/hit.h
+ *
+ * RAW EVENTS IN, RESOLVED COORDINATES OUT. Widgets used to each re-derive the
+ * pointer's position; instead ONE resolver walks the container tree (top-most
+ * child first, honouring clip + visibility) and answers the pointer's position
+ * in EVERY coordinate space at once:
+ *
+ * window (0,0 top-left)  •  root  •  parent container  •  self/local
+ *
+ * The node model is deliberately tiny (rect + parent index + clip + z) so the
+ * math is pure and headless; darling's Container/Panel maps 1:1 onto it
+ * (x,y,w,h <- resolved layout rect in parent space).
+ */
 
 typedef struct HitNode {
-    i32 id;        // caller identity (Panel id, widget id, ...)
-    i32 parent;    // index into the array; -1 = root (rect is window space)
-    Rect    rect;      // layout rect in PARENT space (native px, Y-down)
-    bool    clip;      // clips descendants (and itself) to rect
-    bool    visible;   // hidden nodes never hit
-    i32 z;         // higher = on top among siblings
+    i32 id; /** caller identity (Panel id, widget id, ...) */
+    i32 parent; /** index into the array; -1 = root (rect is window space) */
+    Rect    rect; /** layout rect in PARENT space (native px, Y-down) */
+    bool    clip; /** clips descendants (and itself) to rect */
+    bool    visible; /** hidden nodes never hit */
+    i32 z; /** higher = on top among siblings */
 } HitNode;
 
 typedef struct Hit {
-    i32 id;        // hit node id, -1 = miss
-    i32 index;     // hit node index, -1 = miss
-    f32 winX, winY;       // pointer vs. window origin (0,0 top-left, native px)
-    f32 parentX, parentY; // pointer vs. the hit node's PARENT origin (0,0 top-left)
-    f32 localX, localY;   // pointer vs. the hit node's OWN origin (0,0 top-left)
+    i32 id; /** hit node id, -1 = miss */
+    i32 index; /** hit node index, -1 = miss */
+    f32 winX, winY; /** pointer vs. window origin (0,0 top-left, native px) */
+    f32 parentX, parentY; /** pointer vs. the hit node's PARENT origin (0,0 top-left) */
+    f32 localX, localY; /** pointer vs. the hit node's OWN origin (0,0 top-left) */
 } Hit;
 
-// Resolve a window-space point. Returns true and fills out on a hit.
+/** Resolve a window-space point. Returns true and fills out on a hit. */
 bool Hit_resolve(const HitNode *nodes, i32 count, f32 winX, f32 winY, Hit *out);
 
-#endif // DARLING_EVENT_HIT_H
+#endif /** DARLING_EVENT_HIT_H */

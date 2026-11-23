@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Action events — reserved R4 operation/bridge home, not an implementation.
+ * Action events, reserved R4 operation/bridge home, not an implementation.
  *
  * Abstract UI command dispatch and activation policy using borrowed handler/context lifetimes.
  *

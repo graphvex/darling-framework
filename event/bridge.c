@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Event bridge — reserved R4 operation/bridge home, not an implementation.
+ * Event bridge, reserved R4 operation/bridge home, not an implementation.
  *
  * Translate host event payloads into existing c23/event_invoke dispatch, preserving window-scoped coordinates and ownership.
  *

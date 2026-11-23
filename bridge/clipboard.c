@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Clipboard bridge — reserved R4 operation/bridge home, not an implementation.
+ * Clipboard bridge, reserved R4 operation/bridge home, not an implementation.
  *
  * Translate UI selection/copy/paste intent into existing vexspoke io/clipboard.h; do not redeclare or duplicate Clipboard_* native functions.
  *

@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Tree events — reserved R4 operation/bridge home, not an implementation.
+ * Tree events, reserved R4 operation/bridge home, not an implementation.
  *
  * Hierarchy mutation notification policy for attach/detach/dirty changes without duplicating the live tree operations.
  *

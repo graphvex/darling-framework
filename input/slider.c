@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Slider — reserved R4 class home, not an implementation.
+ * Slider, reserved R4 class home, not an implementation.
  *
  * Range-selection Panel with normalization, step snapping, orientation, track/thumb composition and keyboard nudging.
  *

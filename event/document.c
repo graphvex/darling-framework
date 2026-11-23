@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Document events — reserved R4 operation/bridge home, not an implementation.
+ * Document events, reserved R4 operation/bridge home, not an implementation.
  *
  * Text mutation notification policy for insertion/removal/replacement over existing document event carriers.
  *

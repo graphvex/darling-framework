@@ -3,8 +3,10 @@
 
 #include "vex.h"
 
-// DRAFT ONLY: Document events. No runtime API or storage is implemented.
-// Text mutation notification policy for insertion/removal/replacement over existing document event carriers.
-// Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+/**
+ * DRAFT ONLY: Document events. No runtime API or storage is implemented.
+ * Text mutation notification policy for insertion/removal/replacement over existing document event carriers.
+ * Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+ */
 
-#endif // DARLING_EVENT_DOCUMENT_H
+#endif /** DARLING_EVENT_DOCUMENT_H */

@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Textarea — reserved R4 class home, not an implementation.
+ * Textarea, reserved R4 class home, not an implementation.
  *
  * Multiline text-entry widget with document mutations, wrapping, line navigation and viewport/caret synchronization.
  *

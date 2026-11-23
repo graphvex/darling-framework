@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Window bridge — reserved R4 operation/bridge home, not an implementation.
+ * Window bridge, reserved R4 operation/bridge home, not an implementation.
  *
  * UI root attachment/resize/input glue over hotcwap Window; never a second Window class or native backend.
  *

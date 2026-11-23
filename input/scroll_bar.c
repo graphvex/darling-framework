@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * ScrollBar — reserved R4 class home, not an implementation.
+ * ScrollBar, reserved R4 class home, not an implementation.
  *
  * Track/thumb Panel composition driven by viewport/content ratios, seek/drag intent and horizontal/vertical orientation.
  *

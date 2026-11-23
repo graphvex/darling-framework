@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Focus events — reserved R4 operation/bridge home, not an implementation.
+ * Focus events, reserved R4 operation/bridge home, not an implementation.
  *
  * Focus acquisition/release, traversal, focus-visible and modal trapping policy over the retained tree.
  *

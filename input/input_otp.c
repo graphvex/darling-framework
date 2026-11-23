@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * InputOTP — reserved R4 class home, not an implementation.
+ * InputOTP, reserved R4 class home, not an implementation.
  *
  * Passcode-entry Panel with digit slots, focus advance, paste splitting and bounded code storage.
  *

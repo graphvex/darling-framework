@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Gesture events — reserved R4 operation/bridge home, not an implementation.
+ * Gesture events, reserved R4 operation/bridge home, not an implementation.
  *
  * Gesture-recognition policy over borrowed scroll/pinch/pan payloads and owner-driven timing.
  *

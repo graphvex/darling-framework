@@ -3,8 +3,10 @@
 
 #include "vex.h"
 
-// DRAFT ONLY: Event bridge. No runtime API or storage is implemented.
-// Translate host event payloads into existing c23/event_invoke dispatch, preserving window-scoped coordinates and ownership.
-// Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+/**
+ * DRAFT ONLY: Event bridge. No runtime API or storage is implemented.
+ * Translate host event payloads into existing c23/event_invoke dispatch, preserving window-scoped coordinates and ownership.
+ * Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+ */
 
-#endif // DARLING_EVENT_BRIDGE_H
+#endif /** DARLING_EVENT_BRIDGE_H */

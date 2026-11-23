@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Value events — reserved R4 operation/bridge home, not an implementation.
+ * Value events, reserved R4 operation/bridge home, not an implementation.
  *
  * Value-change notification policy for controls, with explicit delivery/reentrancy contracts to be defined.
  *

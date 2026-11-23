@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Font bake bridge — reserved R4 operation/bridge home, not an implementation.
+ * Font bake bridge, reserved R4 operation/bridge home, not an implementation.
  *
  * UI font request/cache binding over borrowed graphvex font resources; no new font baker.
  *

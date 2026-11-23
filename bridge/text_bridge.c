@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Text ObjC bridge — reserved R4 operation/bridge home, not an implementation.
+ * Text ObjC bridge, reserved R4 operation/bridge home, not an implementation.
  *
  * Platform-capability routing for text shaping/rasterization supplied by the driver/host, with no native implementation in this draft.
  *

@@ -3,8 +3,10 @@
 
 #include "vex.h"
 
-// DRAFT ONLY: Gesture events. No runtime API or storage is implemented.
-// Gesture-recognition policy over borrowed scroll/pinch/pan payloads and owner-driven timing.
-// Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+/**
+ * DRAFT ONLY: Gesture events. No runtime API or storage is implemented.
+ * Gesture-recognition policy over borrowed scroll/pinch/pan payloads and owner-driven timing.
+ * Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+ */
 
-#endif // DARLING_EVENT_GESTURE_H
+#endif /** DARLING_EVENT_GESTURE_H */

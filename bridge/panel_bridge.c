@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Panel Cocoa bridge — reserved R4 operation/bridge home, not an implementation.
+ * Panel Cocoa bridge, reserved R4 operation/bridge home, not an implementation.
  *
  * UI Panel/Board attachment and lifecycle glue over the existing single Frame presentation seam.
  *

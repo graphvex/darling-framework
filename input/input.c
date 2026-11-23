@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Input — reserved R4 class home, not an implementation.
+ * Input, reserved R4 class home, not an implementation.
  *
  * Single-line text-entry widget with buffer ownership, caret, selection, placeholder, clipboard and submit/change intent.
  *

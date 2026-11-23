@@ -6,7 +6,7 @@
 ;;INCOMPLETE
 ;;DEFINITION
 /**
- * Key events — reserved R4 operation/bridge home, not an implementation.
+ * Key events, reserved R4 operation/bridge home, not an implementation.
  *
  * Focused-target keyboard delivery policy over shared event carriers; no Key struct duplication or blanket widget opt-ins.
  *
