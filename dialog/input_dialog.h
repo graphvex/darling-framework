@@ -1,15 +1,34 @@
 #ifndef DARLING_DIALOG_INPUT_DIALOG_H
 #define DARLING_DIALOG_INPUT_DIALOG_H
 
-#include "vex.h"
-
 /**
- * DRAFT ONLY: InputDialog. No runtime API or storage is implemented.
- * Dialog composition for a text prompt, bounded input, submit/cancel results and focus return.
- * Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+ * darling/dialog/input_dialog.h -- Text prompt dialog composition over Dialog.
  */
 
-/** Opaque future class; no constructors, events or accessors are promised yet. */
-typedef struct InputDialog InputDialog;
+#include "vex.h"
+#include "dialog/dialog.h"
 
-#endif /** DARLING_DIALOG_INPUT_DIALOG_H */
+;;CLASSNAME("InputDialog")
+
+typedef struct InputDialog InputDialog;
+typedef fn (*InputDialogSubmitFn)(InputDialog *dialog, string value, any userdata);
+typedef fn (*InputDialogCancelFn)(InputDialog *dialog, any userdata);
+
+InputDialog *InputDialog_3(string title, string prompt, string defaultValue);
+#define InputDialog(...) CONSTRUCTOR_DISPATCH(InputDialog, __VA_ARGS__)
+fn InputDialog_destroy(InputDialog *i);
+
+fn InputDialog_setMode(InputDialog *i, DialogMode mode);
+fn InputDialog_setModal(InputDialog *i, bool modal);
+bool InputDialog_show(InputDialog *i, Frame *parent);
+fn InputDialog_close(InputDialog *i);
+
+string InputDialog_value(const InputDialog *i);
+fn InputDialog_setValue(InputDialog *i, string value);
+
+fn InputDialog_onSubmit(InputDialog *i, InputDialogSubmitFn cb, any userdata);
+fn InputDialog_onCancel(InputDialog *i, InputDialogCancelFn cb, any userdata);
+
+Dialog *InputDialog_dialog(const InputDialog *i);
+
+#endif

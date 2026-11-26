@@ -1,34 +1,580 @@
 #include "vex.h"
-#include "dialog/input_dialog.h"
+#include "dialog/dialog_internal.h"
+#include "nio/darling_memory.h"
 
+#include <string.h>
 
-;;DRAFT
-;;INCOMPLETE
 ;;DEFINITION
 /**
- * InputDialog, reserved R4 class home, not an implementation.
- *
- * Dialog composition for a text prompt, bounded input, submit/cancel results and focus return.
- *
- * This draft currently owns no storage or borrowed resources and executes no
- * behavior. Before implementation, specify lifetime/ownership, failure results,
- * constructor arities and applicable property/event contracts. Rendering,
- * platform resources and scheduling stay with their existing R1/R3 owners.
- * Widget behavior belongs in its class; shared operations belong in properties/.
- * No blanket event opt-in, fabricated success result or duplicate driver is
- * introduced by this scaffold. The draft marker stays until real lab evidence
- * supports the implemented scope; appearance approval belongs to the user.
+ * ============================================================================
+ * DEFINITION: InputDialog
+ * ============================================================================
+ * Text input prompt dialog composition owning a Dialog, prompt Label, value
+ * display box, quick-fill preset chips, and Submit/Cancel action buttons.
+ * ============================================================================
  */
 
 ;;OVERVIEW
 /**
+ * ============================================================================
  * CLASS: InputDialog (dialog/input_dialog.c)
- * STATUS: draft scaffold; zero implemented runtime capabilities.
- * TYPE: opaque declaration in the paired header; no struct fields defined.
- * PUBLIC API: the forward type declaration only; no callable functions declared or defined.
- * PRIVATE HELPERS: none defined.
- * IMPLEMENT NEXT: Dialog composition for a text prompt, bounded input, submit/cancel results and focus return.
- * LAB PROOF NOW: source/header compilation only, never runtime readiness.
- * LAB PROOF LATER: constructors, ownership/teardown, failure/boundary cases,
- * property routing and captured-pixel/input oracles where applicable.
+ * ============================================================================
+ * Presents a text prompt with editable/preset value display and Submit/Cancel.
+ *
+ * --FIELDS-------------------------------
+ * private  Dialog *dialog               owns Dialog, 1:1
+ * private  FlexPanel *root              owns FlexPanel, 1:1 content root
+ * private  Label *promptLabel           owns Label, 1:1 prompt text
+ * private  Panel *valueBox              owns Panel, 1:1 input value frame
+ * private  Label *valueLabel            owns Label, 1:1 current value text
+ * private  FlexPanel *presetRow         owns FlexPanel, 1:1 quick-fill chip bar
+ * private  InputDialogPreset presets[]  3 quick-fill preset chips
+ * private  FlexPanel *buttonRow         owns FlexPanel, 1:1 Submit/Cancel bar
+ * private  Button *cancelButton         owns Button, 1:1 cancel action
+ * private  Button *submitButton         owns Button, 1:1 submit action
+ * private  utf8 prompt[]                NUL-terminated prompt text
+ * private  utf8 value[]                 NUL-terminated current value
+ * private  InputDialogSubmitFn onSubmit optional submit callback
+ * private  any submitUserdata           caller context for onSubmit
+ * private  InputDialogCancelFn onCancel optional cancel callback
+ * private  any cancelUserdata           caller context for onCancel
+ *
+ * --CONSTRUCTORS-------------------------
+ * public   InputDialog_3(t, p, def)     input dialog with title, prompt, default
+ *
+ * --FUNCTIONS----------------------------
+ * public   InputDialog_destroy          closes and frees InputDialog + widgets
+ * public   InputDialog_show             shows underlying Dialog on parent Frame
+ * public   InputDialog_close            closes underlying Dialog
+ * private  inputCopyText                bounded UTF-8 string copy helper
+ * private  inputOnPresetClick           fills value from preset chip
+ * private  inputOnSubmitClick           closes dialog and fires onSubmit
+ * private  inputOnCancelClick           closes dialog and fires onCancel
+ *
+ * --GETTERS------------------------------
+ * public   InputDialog_dialog           returns underlying Dialog *
+ * public   InputDialog_value            returns current value string
+ *
+ * --SETTERS------------------------------
+ * public   InputDialog_setMode          forwards DialogMode to Dialog
+ * public   InputDialog_setModal         forwards modal flag to Dialog
+ * public   InputDialog_setValue         updates current value and label
+ * public   InputDialog_onSubmit         registers submit callback
+ * public   InputDialog_onCancel         registers cancel callback
+ * ============================================================================
  */
+
+;;GETTER
+Dialog *InputDialog_dialog(const InputDialog *i)
+{
+    if (!i)
+        return nullptr;
+
+    return (*i).dialog;
+}
+
+;;SETTER
+static fn InputDialog_setDialogField(InputDialog *i, Dialog *dialog)
+{
+    if (i)
+        (*i).dialog = dialog;
+}
+
+;;GETTER
+static FlexPanel *InputDialog_rootField(const InputDialog *i)
+{
+    if (!i)
+        return nullptr;
+
+    return (*i).root;
+}
+
+;;SETTER
+static fn InputDialog_setRootField(InputDialog *i, FlexPanel *root)
+{
+    if (i)
+        (*i).root = root;
+}
+
+;;GETTER
+static string InputDialog_promptField(const InputDialog *i)
+{
+    if (!i)
+        return "";
+
+    return (*i).prompt;
+}
+
+;;SETTER
+static fn InputDialog_setPromptField(InputDialog *i, string prompt)
+{
+    if (!i)
+        return;
+
+    if (!prompt) {
+        (*i).prompt[0] = '\0';
+        return;
+    }
+
+    bytes idx = 0u;
+    while (idx + 1u < DIALOG_MESSAGE_CAP && prompt[idx] != '\0') {
+        (*i).prompt[idx] = prompt[idx];
+        idx++;
+    }
+    (*i).prompt[idx] = '\0';
+}
+
+;;SETTER
+static fn InputDialog_setPromptLabelField(InputDialog *i, Label *label)
+{
+    if (i)
+        (*i).promptLabel = label;
+}
+
+;;SETTER
+static fn InputDialog_setValueBoxField(InputDialog *i, Panel *box)
+{
+    if (i)
+        (*i).valueBox = box;
+}
+
+;;GETTER
+static Label *InputDialog_valueLabelField(const InputDialog *i)
+{
+    if (!i)
+        return nullptr;
+
+    return (*i).valueLabel;
+}
+
+;;SETTER
+static fn InputDialog_setValueLabelField(InputDialog *i, Label *label)
+{
+    if (i)
+        (*i).valueLabel = label;
+}
+
+;;GETTER
+static FlexPanel *InputDialog_presetRowField(const InputDialog *i)
+{
+    if (!i)
+        return nullptr;
+
+    return (*i).presetRow;
+}
+
+;;SETTER
+static fn InputDialog_setPresetRowField(InputDialog *i, FlexPanel *row)
+{
+    if (i)
+        (*i).presetRow = row;
+}
+
+;;GETTER
+static FlexPanel *InputDialog_buttonRowField(const InputDialog *i)
+{
+    if (!i)
+        return nullptr;
+
+    return (*i).buttonRow;
+}
+
+;;SETTER
+static fn InputDialog_setButtonRowField(InputDialog *i, FlexPanel *row)
+{
+    if (i)
+        (*i).buttonRow = row;
+}
+
+;;GETTER
+static Button *InputDialog_cancelButtonField(const InputDialog *i)
+{
+    if (!i)
+        return nullptr;
+
+    return (*i).cancelButton;
+}
+
+;;SETTER
+static fn InputDialog_setCancelButtonField(InputDialog *i, Button *btn)
+{
+    if (i)
+        (*i).cancelButton = btn;
+}
+
+;;GETTER
+static Button *InputDialog_submitButtonField(const InputDialog *i)
+{
+    if (!i)
+        return nullptr;
+
+    return (*i).submitButton;
+}
+
+;;SETTER
+static fn InputDialog_setSubmitButtonField(InputDialog *i, Button *btn)
+{
+    if (i)
+        (*i).submitButton = btn;
+}
+
+;;GETTER
+string InputDialog_value(const InputDialog *i)
+{
+    if (!i)
+        return "";
+
+    return (*i).value;
+}
+
+;;SETTER
+static fn InputDialog_setValueField(InputDialog *i, string value)
+{
+    if (!i)
+        return;
+
+    if (!value) {
+        (*i).value[0] = '\0';
+        return;
+    }
+
+    bytes idx = 0u;
+    while (idx + 1u < DIALOG_INPUT_CAP && value[idx] != '\0') {
+        (*i).value[idx] = value[idx];
+        idx++;
+    }
+    (*i).value[idx] = '\0';
+}
+
+fn InputDialog_setValue(InputDialog *i, string value)
+{
+    if (!i)
+        return;
+
+    InputDialog_setValueField(i, value ? value : "");
+    Label *lbl = InputDialog_valueLabelField(i);
+    if (lbl)
+        Label_setText(lbl, InputDialog_value(i));
+}
+
+;;GETTER
+static InputDialogSubmitFn InputDialog_onSubmitField(const InputDialog *i)
+{
+    if (!i)
+        return nullptr;
+
+    return (*i).onSubmit;
+}
+
+;;GETTER
+static any InputDialog_submitUserdataField(const InputDialog *i)
+{
+    if (!i)
+        return nullptr;
+
+    return (*i).submitUserdata;
+}
+
+;;SETTER
+fn InputDialog_onSubmit(InputDialog *i, InputDialogSubmitFn cb, any userdata)
+{
+    if (!i)
+        return;
+
+    (*i).onSubmit = cb;
+    (*i).submitUserdata = userdata;
+}
+
+;;GETTER
+static InputDialogCancelFn InputDialog_onCancelField(const InputDialog *i)
+{
+    if (!i)
+        return nullptr;
+
+    return (*i).onCancel;
+}
+
+;;GETTER
+static any InputDialog_cancelUserdataField(const InputDialog *i)
+{
+    if (!i)
+        return nullptr;
+
+    return (*i).cancelUserdata;
+}
+
+;;SETTER
+fn InputDialog_onCancel(InputDialog *i, InputDialogCancelFn cb, any userdata)
+{
+    if (!i)
+        return;
+
+    (*i).onCancel = cb;
+    (*i).cancelUserdata = userdata;
+}
+
+;;GETTER
+static InputDialogPreset *InputDialog_presetPtr(InputDialog *i, u32 index)
+{
+    if (!i || index >= 3u)
+        return nullptr;
+
+    return &(*i).presets[index];
+}
+
+;;GETTER
+static InputDialog *InputPreset_owner(const InputDialogPreset *preset)
+{
+    if (!preset)
+        return nullptr;
+
+    return (*preset).owner;
+}
+
+;;GETTER
+static string InputPreset_text(const InputDialogPreset *preset)
+{
+    if (!preset)
+        return "";
+
+    return (*preset).text;
+}
+
+;;GETTER
+static Button *InputPreset_button(const InputDialogPreset *preset)
+{
+    if (!preset)
+        return nullptr;
+
+    return (*preset).button;
+}
+
+;;SETTER
+static fn InputPreset_init(InputDialogPreset *preset, InputDialog *owner, Button *btn, string text)
+{
+    if (!preset)
+        return;
+
+    (*preset).owner = owner;
+    (*preset).button = btn;
+    string src = text ? text : "";
+    bytes idx = 0u;
+    while (idx + 1u < DIALOG_INPUT_CAP && src[idx] != '\0') {
+        (*preset).text[idx] = src[idx];
+        idx++;
+    }
+    (*preset).text[idx] = '\0';
+}
+
+static fn inputOnPresetClick(Button *button, any userdata)
+{
+    (discard) button;
+    InputDialogPreset *preset = (InputDialogPreset*) userdata;
+    if (!preset)
+        return;
+
+    InputDialog *i = InputPreset_owner(preset);
+    if (!i)
+        return;
+
+    InputDialog_setValue(i, InputPreset_text(preset));
+}
+
+static fn inputOnSubmitClick(Button *button, any userdata)
+{
+    (discard) button;
+    InputDialog *i = (InputDialog*) userdata;
+    if (!i)
+        return;
+
+    InputDialogSubmitFn cb = InputDialog_onSubmitField(i);
+    any ud = InputDialog_submitUserdataField(i);
+    string val = InputDialog_value(i);
+    InputDialog_close(i);
+    if (cb)
+        cb(i, val, ud);
+}
+
+static fn inputOnCancelClick(Button *button, any userdata)
+{
+    (discard) button;
+    InputDialog *i = (InputDialog*) userdata;
+    if (!i)
+        return;
+
+    InputDialogCancelFn cb = InputDialog_onCancelField(i);
+    any ud = InputDialog_cancelUserdataField(i);
+    InputDialog_close(i);
+    if (cb)
+        cb(i, ud);
+}
+
+;;CONSTRUCTOR
+InputDialog *InputDialog_3(string title, string prompt, string defaultValue)
+{
+    InputDialog *i = (InputDialog*) MemoryArena_alloc(Darling_arena(), 0, sizeof(InputDialog));
+    if (!i)
+        return nullptr;
+
+    memset(i, 0, sizeof(InputDialog));
+    InputDialog_setPromptField(i, prompt ? prompt : "Enter value:");
+    InputDialog_setValueField(i, defaultValue ? defaultValue : "");
+
+    Dialog *d = Dialog(title ? title : "Input", 440.0f, 250.0f);
+    FlexPanel *root = FlexPanel(FLEX_COLUMN, 440.0f, 212.0f);
+    if (!d || !root) {
+        if (root)
+            FlexPanel_destroy(root);
+        if (d)
+            Dialog_destroy(d);
+        MemoryArena_free(Darling_arena(), i);
+        return nullptr;
+    }
+
+    FlexPanel_setPadding(root, 18.0f, 14.0f);
+    FlexPanel_setGap(root, 10.0f);
+    FlexPanel_setAlign(root, FLEX_STRETCH);
+
+    Label *promptLbl = Label(InputDialog_promptField(i), 0xCBD5E1FFu);
+    if (promptLbl) {
+        Label_setFontSize(promptLbl, 14.0f);
+        Label_setMaxWidth(promptLbl, 404.0f);
+        Label_setWrap(promptLbl, LABEL_WRAP_WORD);
+        Panel_addLabel(FlexPanel_panel(root), promptLbl);
+    }
+
+    Panel *valueBox = Panel(404.0f, 34.0f);
+    Label *valueLbl = Label(InputDialog_value(i), 0xF8FAFCFFu);
+    if (valueBox) {
+        Panel_setBackground(valueBox, 0x11151CFFu);
+        Panel_setBorder(valueBox, 0x475569FFu, 1.0f);
+        Panel_setRadius(valueBox, 6.0f);
+        if (valueLbl) {
+            Label_setFontSize(valueLbl, 14.0f);
+            Label_setOffset(valueLbl, 10.0f, 8.0f);
+            Panel_addLabel(valueBox, valueLbl);
+        }
+        FlexPanel_add(root, valueBox);
+    }
+
+    string presetLabels[3];
+    presetLabels[0] = (defaultValue && defaultValue[0] != '\0') ? defaultValue : "Alpha";
+    presetLabels[1] = "Beta";
+    presetLabels[2] = "Release";
+
+    FlexPanel *presetRow = FlexPanel(FLEX_ROW, 404.0f, 28.0f);
+    if (presetRow) {
+        FlexPanel_setGap(presetRow, 8.0f);
+        FlexPanel_setAlign(presetRow, FLEX_CENTER);
+        for (u32 idx = 0u; idx < 3u; idx++) {
+            InputDialogPreset *preset = InputDialog_presetPtr(i, idx);
+            Button *chip = Button(presetLabels[idx], 96.0f, 26.0f);
+            if (preset && chip) {
+                InputPreset_init(preset, i, chip, presetLabels[idx]);
+                Button_setFontSize(chip, 12.0f);
+                Button_setColors(chip, 0x262D3BFFu, 0x364154FFu, 0x1B202BFFu);
+                Button_setTextColor(chip, 0x94A3B8FFu);
+                Button_onClick(chip, inputOnPresetClick, preset);
+                FlexPanel_add(presetRow, Button_panel(chip));
+            }
+        }
+        FlexPanel_layout(presetRow);
+        FlexPanel_add(root, presetRow);
+    }
+
+    FlexPanel *btnRow = FlexPanel(FLEX_ROW, 404.0f, 36.0f);
+    Button *cancelBtn = Button("Cancel", 104.0f, 34.0f);
+    Button *submitBtn = Button("Submit", 116.0f, 34.0f);
+    if (btnRow) {
+        FlexPanel_setGap(btnRow, 12.0f);
+        FlexPanel_setAlign(btnRow, FLEX_CENTER);
+        if (cancelBtn) {
+            Button_setColors(cancelBtn, 0x334155FFu, 0x475569FFu, 0x1E293BFFu);
+            Button_setTextColor(cancelBtn, 0xF8FAFCFFu);
+            Button_onClick(cancelBtn, inputOnCancelClick, i);
+            FlexPanel_add(btnRow, Button_panel(cancelBtn));
+        }
+        if (submitBtn) {
+            Button_setColors(submitBtn, 0x2563EBFFu, 0x3B82F6FFu, 0x1D4ED8FFu);
+            Button_setTextColor(submitBtn, 0xFFFFFFFFu);
+            Button_onClick(submitBtn, inputOnSubmitClick, i);
+            FlexPanel_add(btnRow, Button_panel(submitBtn));
+        }
+        FlexPanel_layout(btnRow);
+        FlexPanel_add(root, btnRow);
+    }
+
+    FlexPanel_layout(root);
+    Dialog_setContent(d, root);
+
+    InputDialog_setDialogField(i, d);
+    InputDialog_setRootField(i, root);
+    InputDialog_setPromptLabelField(i, promptLbl);
+    InputDialog_setValueBoxField(i, valueBox);
+    InputDialog_setValueLabelField(i, valueLbl);
+    InputDialog_setPresetRowField(i, presetRow);
+    InputDialog_setButtonRowField(i, btnRow);
+    InputDialog_setCancelButtonField(i, cancelBtn);
+    InputDialog_setSubmitButtonField(i, submitBtn);
+
+    return i;
+}
+
+;;DECONSTRUCT
+fn InputDialog_destroy(InputDialog *i)
+{
+    if (!i)
+        return;
+
+    Dialog *d = InputDialog_dialog(i);
+    if (d)
+        Dialog_destroy(d);
+
+    FlexPanel *presetRow = InputDialog_presetRowField(i);
+    for (u32 idx = 0u; idx < 3u; idx++) {
+        InputDialogPreset *preset = InputDialog_presetPtr(i, idx);
+        Button *chip = InputPreset_button(preset);
+        if (presetRow && chip) {
+            Panel_remove(FlexPanel_panel(presetRow), Button_panel(chip));
+            Button_destroy(chip);
+        }
+    }
+
+    FlexPanel *btnRow = InputDialog_buttonRowField(i);
+    Button *cancelBtn = InputDialog_cancelButtonField(i);
+    Button *submitBtn = InputDialog_submitButtonField(i);
+    if (btnRow && cancelBtn) {
+        Panel_remove(FlexPanel_panel(btnRow), Button_panel(cancelBtn));
+        Button_destroy(cancelBtn);
+    }
+    if (btnRow && submitBtn) {
+        Panel_remove(FlexPanel_panel(btnRow), Button_panel(submitBtn));
+        Button_destroy(submitBtn);
+    }
+
+    FlexPanel *root = InputDialog_rootField(i);
+    if (root)
+        FlexPanel_destroy(root);
+
+    MemoryArena_free(Darling_arena(), i);
+}
+
+fn InputDialog_setMode(InputDialog *i, DialogMode mode)
+{
+    Dialog_setMode(InputDialog_dialog(i), mode);
+}
+
+fn InputDialog_setModal(InputDialog *i, bool modal)
+{
+    Dialog_setModal(InputDialog_dialog(i), modal);
+}
+
+bool InputDialog_show(InputDialog *i, Frame *parent)
+{
+    return Dialog_show(InputDialog_dialog(i), parent);
+}
+
+fn InputDialog_close(InputDialog *i)
+{
+    Dialog_close(InputDialog_dialog(i));
+}

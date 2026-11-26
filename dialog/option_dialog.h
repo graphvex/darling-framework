@@ -1,15 +1,33 @@
 #ifndef DARLING_DIALOG_OPTION_DIALOG_H
 #define DARLING_DIALOG_OPTION_DIALOG_H
 
-#include "vex.h"
-
 /**
- * DRAFT ONLY: OptionDialog. No runtime API or storage is implemented.
- * Dialog composition for action choices and explicit result/cancellation ownership.
- * Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+ * darling/dialog/option_dialog.h -- Multi-choice option dialog composition over Dialog.
  */
 
-/** Opaque future class; no constructors, events or accessors are promised yet. */
-typedef struct OptionDialog OptionDialog;
+#include "vex.h"
+#include "dialog/dialog.h"
 
-#endif /** DARLING_DIALOG_OPTION_DIALOG_H */
+#define OPTION_DIALOG_MAX_OPTIONS 6u
+
+;;CLASSNAME("OptionDialog")
+
+typedef struct OptionDialog OptionDialog;
+typedef fn (*OptionDialogSelectFn)(OptionDialog *dialog, i32 index, any userdata);
+
+OptionDialog *OptionDialog_2(string title, string message);
+#define OptionDialog(...) CONSTRUCTOR_DISPATCH(OptionDialog, __VA_ARGS__)
+fn OptionDialog_destroy(OptionDialog *o);
+
+bool OptionDialog_addOption(OptionDialog *o, string label);
+fn OptionDialog_setMode(OptionDialog *o, DialogMode mode);
+fn OptionDialog_setModal(OptionDialog *o, bool modal);
+bool OptionDialog_show(OptionDialog *o, Frame *parent);
+fn OptionDialog_close(OptionDialog *o);
+
+i32 OptionDialog_selectedIndex(const OptionDialog *o);
+fn OptionDialog_onSelect(OptionDialog *o, OptionDialogSelectFn cb, any userdata);
+
+Dialog *OptionDialog_dialog(const OptionDialog *o);
+
+#endif
