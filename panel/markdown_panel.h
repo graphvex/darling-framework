@@ -1,15 +1,29 @@
 #ifndef DARLING_PANEL_MARKDOWN_PANEL_H
 #define DARLING_PANEL_MARKDOWN_PANEL_H
 
-#include "vex.h"
-
 /**
- * DRAFT ONLY: MarkdownPanel. No runtime API or storage is implemented.
- * Markdown block/inline parsing into retained text children, with selection, links and future code/table composition.
- * Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+ * darling/panel/markdown_panel.h -- Markdown block/inline parser and layout
+ * Panel inheriting Panel at offset 0.
  */
 
-/** Opaque future class; no constructors, events or accessors are promised yet. */
+#include "vex.h"
+#include "panel/panel.h"
+
+;;CLASSNAME("MarkdownPanel")
+
 typedef struct MarkdownPanel MarkdownPanel;
 
-#endif /** DARLING_PANEL_MARKDOWN_PANEL_H */
+MarkdownPanel *MarkdownPanel_0();
+MarkdownPanel *MarkdownPanel_2(f32 width, f32 height);
+#define MarkdownPanel(...) CONSTRUCTOR_DISPATCH(MarkdownPanel, __VA_ARGS__)
+fn MarkdownPanel_destroy(MarkdownPanel *mp);
+
+Panel *MarkdownPanel_panel(const MarkdownPanel *mp);
+
+fn MarkdownPanel_setMarkdown(MarkdownPanel *mp, string md);
+fn MarkdownPanel_setFontFamily(MarkdownPanel *mp, string family);
+fn MarkdownPanel_setMonoFamily(MarkdownPanel *mp, string family);
+fn MarkdownPanel_setBaseFontSize(MarkdownPanel *mp, f32 px);
+f32 MarkdownPanel_contentHeight(const MarkdownPanel *mp);
+
+#endif
