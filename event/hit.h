@@ -30,6 +30,8 @@
  * bool clipDown  - clip bottom edge of rect
  * bool visible   - hidden nodes never hit
  * i32 z          - higher = on top among siblings
+ * bool hasInvH   - true when invH holds a screen-to-resolvedRect inverse homography
+ * f32 invH[9]    - inverse 3x3 homography mapping screen coords to resolvedRect
  */
 typedef struct HitNode {
     i32 id;
@@ -42,6 +44,8 @@ typedef struct HitNode {
     bool clipDown;
     bool visible;
     i32 z;
+    bool hasInvH;
+    f32 invH[9];
 } HitNode;
 
 /**

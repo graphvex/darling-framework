@@ -134,6 +134,25 @@ static bool node_visible_chain(const HitNode *n, i32 count, i32 i) {
  * @param py    pointer Y in window space
  * @return true when point survives every ancestor clip edge
  */
+static bool hitUnproject(HitNode node, f32 wx, f32 wy, f32 *outLx, f32 *outLy)
+{
+    if (!node.hasInvH) {
+        *outLx = wx;
+        *outLy = wy;
+        return true;
+    }
+
+    f32 hx = node.invH[0] * wx + node.invH[1] * wy + node.invH[2];
+    f32 hy = node.invH[3] * wx + node.invH[4] * wy + node.invH[5];
+    f32 hw = node.invH[6] * wx + node.invH[7] * wy + node.invH[8];
+    if (hw > -1e-5f && hw < 1e-5f)
+        return false;
+
+    *outLx = hx / hw;
+    *outLy = hy / hw;
+    return true;
+}
+
 static bool node_clip_chain(const HitNode *n, i32 count, i32 i, f32 px, f32 py)
 {
     i32 cur = i;
@@ -148,14 +167,18 @@ static bool node_clip_chain(const HitNode *n, i32 count, i32 i, f32 px, f32 py)
             f32 ox = 0.0f;
             f32 oy = 0.0f;
             node_origin(n, count, cur, &ox, &oy);
+            f32 lx = px;
+            f32 ly = py;
+            if (!hitUnproject(n[cur], px, py, &lx, &ly))
+                return false;
             const Rect r = n[cur].rect;
-            if (cL && px < ox)
+            if (cL && lx < ox)
                 return false;
-            if (cR && px >= ox + r.width)
+            if (cR && lx >= ox + r.width)
                 return false;
-            if (cU && py < oy)
+            if (cU && ly < oy)
                 return false;
-            if (cD && py >= oy + r.height)
+            if (cD && ly >= oy + r.height)
                 return false;
         }
         cur = n[cur].parent;
@@ -218,20 +241,29 @@ bool Hit_resolve(const HitNode *nodes, i32 count, f32 winX, f32 winY, Hit *out) 
     Hit_setLocalY(out, 0.0f);
 
     i32 best = -1;
+    f32 bestLx = winX;
+    f32 bestLy = winY;
     for (i32 i = 0; i < count; i++) {
         if (!nodes[i].visible)
             continue;
         f32 ox, oy;
         node_origin(nodes, count, i, &ox, &oy);
+        f32 lx = winX;
+        f32 ly = winY;
+        if (!hitUnproject(nodes[i], winX, winY, &lx, &ly))
+            continue;
         const Rect r = nodes[i].rect;
-        if (!(winX >= ox && winX < ox + r.width && winY >= oy && winY < oy + r.height))
+        if (!(lx >= ox && lx < ox + r.width && ly >= oy && ly < oy + r.height))
             continue;
         if (!node_visible_chain(nodes, count, i))
             continue;
         if (!node_clip_chain(nodes, count, i, winX, winY))
             continue;
-        if (nodeIsAbove(nodes, count, i, best))
+        if (nodeIsAbove(nodes, count, i, best)) {
             best = i;
+            bestLx = lx;
+            bestLy = ly;
+        }
     }
     if (best < 0)
         return false;
@@ -242,8 +274,8 @@ bool Hit_resolve(const HitNode *nodes, i32 count, f32 winX, f32 winY, Hit *out) 
     if (parent >= 0 && parent < count) {
         node_origin(nodes, count, parent, &pox, &poy);
     } else {
-        pox = winX;
-        poy = winY;
+        pox = bestLx;
+        poy = bestLy;
     }
     i32 root = best, guard = 0;
     while (nodes[root].parent >= 0 && nodes[root].parent < count && guard++ <= count)
@@ -251,9 +283,9 @@ bool Hit_resolve(const HitNode *nodes, i32 count, f32 winX, f32 winY, Hit *out) 
 
     Hit_setId(out, nodes[best].id);
     Hit_setIndex(out, best);
-    Hit_setParentX(out, best == root ? winX : winX - pox);
-    Hit_setParentY(out, best == root ? winY : winY - poy);
-    Hit_setLocalX(out, winX - sox);
-    Hit_setLocalY(out, winY - soy);
+    Hit_setParentX(out, best == root ? bestLx : bestLx - pox);
+    Hit_setParentY(out, best == root ? bestLy : bestLy - poy);
+    Hit_setLocalX(out, bestLx - sox);
+    Hit_setLocalY(out, bestLy - soy);
     return true;
 }
