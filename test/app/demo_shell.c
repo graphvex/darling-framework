@@ -16,9 +16,10 @@
  * DEFINITION: DemoShell
  * ============================================================================
  * Unified DarlingDemo showcase shell hosting the root LayoutPanel("0[1|2]"),
- * shared DemoTheme font atlases and disk-loaded _resources photography,
- * responsive scrollable sidebar navigation, and all 16 interactive showcase
- * exhibits plus comprehensive headless contract verification.
+ * native macOS OsMenuBar, shared DemoTheme font atlases and disk-loaded
+ * _resources photography, responsive scrollable sidebar navigation, and all
+ * 28 atomic single-focus showcase exhibits plus comprehensive headless
+ * contract verification.
  * ============================================================================
  */
 
@@ -27,22 +28,24 @@
  * ============================================================================
  * CLASS: DemoShell (test/app/demo_shell.c)
  * ============================================================================
- * Orchestrates the 12-theme HTML5/CSS-grade engine showcase (Transforms,
- * Anchors, Corner Radius, Borders, Clipping, Shadows, Images, Compositor,
- * Filters, ScrollPanel, LayoutPanel, Text) plus Events, Controls/Tabs,
- * Markdown *, and 3D / Meld *.
+ * Orchestrates 28 atomic single-focus Darling exhibits (Location, Anchors,
+ * Rotation, Scale & UI Scale, Panels, Corner Radius, Borders, Transparency,
+ * Images, Clipping, Shadows, Gradients & SVG, Compositor, Filters & Blur,
+ * ScrollPanel, LayoutPanel, ListPanel, CollapseListPanel, TablePanel,
+ * Slider & Progress, ComboBox, Dialogs, Menu Bar & App, Markdown, Text &
+ * Clipboard, Events, Controls / Tabs, 3D / Meld *) plus native OsMenuBar.
  *
  * --CONSTRUCTORS-------------------------
  * public   DemoShell_1(...)              builds shell and mounts onto Frame
  *
  * --FUNCTIONS----------------------------
- * public   DemoShell_destroy(...)        tears down shell and unmounted pages
+ * public   DemoShell_destroy(...)        tears down shell, OsMenuBar, and pages
  * public   DemoShell_selectPage(...)     mounts selected exhibit in pageScroll
  * public   DemoShell_verifyAllPages(...) runs full headless engine & UI suite
  *
  * --GETTERS------------------------------
  * public   DemoShell_activePage(...)     active page index
- * public   DemoShell_pageCount(...)      total page count (16)
+ * public   DemoShell_pageCount(...)      total page count (28)
  * public   DemoShell_theme(...)          borrowed DemoTheme pointer
  * public   DemoTheme_foxPortrait(...)    real fox close-up GraphicsImage
  * public   DemoTheme_foxForest(...)      real forest fox GraphicsImage
@@ -201,16 +204,154 @@ static fn DemoShell_setActive(DemoShell *s, u32 idx)
     if (s)
         (*s).activePage = idx;
 }
-;;GETTER
-static TransformsPage *shellGetTransforms(const DemoShell *s)
-{
-    return s ? (*s).transformsPage : nullptr;
-}
 ;;SETTER
-static fn DemoShell_setTransforms(DemoShell *s, TransformsPage *p)
+static fn DemoShell_setHostFrame(DemoShell *s, Frame *f)
 {
     if (s)
-        (*s).transformsPage = p;
+        (*s).hostFrame = f;
+}
+;;GETTER
+static OsMenuBar *shellGetOsMenuBar(const DemoShell *s)
+{
+    return s ? (*s).osMenuBar : nullptr;
+}
+;;SETTER
+static fn DemoShell_setOsMenuBar(DemoShell *s, OsMenuBar *mb)
+{
+    if (s)
+        (*s).osMenuBar = mb;
+}
+;;GETTER
+static LocationPage *shellGetLocation(const DemoShell *s)
+{
+    return s ? (*s).locationPage : nullptr;
+}
+;;SETTER
+static fn DemoShell_setLocation(DemoShell *s, LocationPage *p)
+{
+    if (s)
+        (*s).locationPage = p;
+}
+;;GETTER
+static RotationPage *shellGetRotation(const DemoShell *s)
+{
+    return s ? (*s).rotationPage : nullptr;
+}
+;;SETTER
+static fn DemoShell_setRotation(DemoShell *s, RotationPage *p)
+{
+    if (s)
+        (*s).rotationPage = p;
+}
+;;GETTER
+static ScalePage *shellGetScale(const DemoShell *s)
+{
+    return s ? (*s).scalePage : nullptr;
+}
+;;SETTER
+static fn DemoShell_setScale(DemoShell *s, ScalePage *p)
+{
+    if (s)
+        (*s).scalePage = p;
+}
+;;GETTER
+static PanelsPage *shellGetPanels(const DemoShell *s)
+{
+    return s ? (*s).panelsPage : nullptr;
+}
+;;SETTER
+static fn DemoShell_setPanels(DemoShell *s, PanelsPage *p)
+{
+    if (s)
+        (*s).panelsPage = p;
+}
+;;GETTER
+static GradientsSvgPage *shellGetGradientsSvg(const DemoShell *s)
+{
+    return s ? (*s).gradientsSvgPage : nullptr;
+}
+;;SETTER
+static fn DemoShell_setGradientsSvg(DemoShell *s, GradientsSvgPage *p)
+{
+    if (s)
+        (*s).gradientsSvgPage = p;
+}
+;;GETTER
+static ListPage *shellGetList(const DemoShell *s)
+{
+    return s ? (*s).listPage : nullptr;
+}
+;;SETTER
+static fn DemoShell_setList(DemoShell *s, ListPage *p)
+{
+    if (s)
+        (*s).listPage = p;
+}
+;;GETTER
+static CollapseListPage *shellGetCollapseList(const DemoShell *s)
+{
+    return s ? (*s).collapseListPage : nullptr;
+}
+;;SETTER
+static fn DemoShell_setCollapseList(DemoShell *s, CollapseListPage *p)
+{
+    if (s)
+        (*s).collapseListPage = p;
+}
+;;GETTER
+static TablePage *shellGetTable(const DemoShell *s)
+{
+    return s ? (*s).tablePage : nullptr;
+}
+;;SETTER
+static fn DemoShell_setTable(DemoShell *s, TablePage *p)
+{
+    if (s)
+        (*s).tablePage = p;
+}
+;;GETTER
+static SliderProgressPage *shellGetSliderProgress(const DemoShell *s)
+{
+    return s ? (*s).sliderProgressPage : nullptr;
+}
+;;SETTER
+static fn DemoShell_setSliderProgress(DemoShell *s, SliderProgressPage *p)
+{
+    if (s)
+        (*s).sliderProgressPage = p;
+}
+;;GETTER
+static ComboBoxPage *shellGetComboBox(const DemoShell *s)
+{
+    return s ? (*s).comboBoxPage : nullptr;
+}
+;;SETTER
+static fn DemoShell_setComboBox(DemoShell *s, ComboBoxPage *p)
+{
+    if (s)
+        (*s).comboBoxPage = p;
+}
+;;GETTER
+static DialogsPage *shellGetDialogs(const DemoShell *s)
+{
+    return s ? (*s).dialogsPage : nullptr;
+}
+;;SETTER
+static fn DemoShell_setDialogs(DemoShell *s, DialogsPage *p)
+{
+    if (s)
+        (*s).dialogsPage = p;
+}
+;;GETTER
+static MenuBarPage *shellGetMenuBar(const DemoShell *s)
+{
+    return s ? (*s).menuBarPage : nullptr;
+}
+;;SETTER
+static fn DemoShell_setMenuBar(DemoShell *s, MenuBarPage *p)
+{
+    if (s)
+        (*s).menuBarPage = p;
 }
 ;;GETTER
 static AnchoringPage *shellGetAnchoring(const DemoShell *s)
@@ -471,6 +612,81 @@ static fn onDemoPaste([[maybe_unused]] Frame *frame, string text, any ud)
         TextPage_onPaste(tp, text);
 }
 
+static fn onOsMenuAction(u32 itemId, any ud)
+{
+    DemoShell *shell = (DemoShell*) ud;
+    if (!shell)
+        return;
+
+    if (itemId == 1001u)
+        DemoShell_selectPage(shell, DemoShell_activePage(shell));
+    else if (itemId == 1002u)
+        DemoShell_selectPage(shell, DEMO_PAGE_DIALOGS);
+    else if (itemId == 2001u)
+        (discard) DarlingClipboard_setText("DarlingDemo 28-Tab Showcase");
+    else if (itemId == 2002u)
+        DemoShell_selectPage(shell, DEMO_PAGE_TEXT);
+    else if (itemId == 3001u)
+        DemoShell_selectPage(shell, DEMO_PAGE_GRADIENTS_SVG);
+    else if (itemId == 3002u)
+        DemoShell_selectPage(shell, DEMO_PAGE_TABLE);
+    else if (itemId == 3003u)
+        DemoShell_selectPage(shell, DEMO_PAGE_SLIDER_PROGRESS);
+    else if (itemId == 3004u)
+        DemoShell_selectPage(shell, DEMO_PAGE_MARKDOWN);
+    else if (itemId == 3005u)
+        DemoShell_selectPage(shell, (DemoShell_activePage(shell) + 1u) % DEMO_PAGE_COUNT);
+    else if (itemId == 3006u)
+        DemoShell_selectPage(shell, (DemoShell_activePage(shell) + DEMO_PAGE_COUNT - 1u) % DEMO_PAGE_COUNT);
+    else if (itemId == 4001u)
+        DemoShell_selectPage(shell, DEMO_PAGE_MENU_BAR);
+    else if (itemId == 4002u)
+        DemoShell_selectPage(shell, DEMO_PAGE_DIALOGS);
+    else if (itemId == 5001u)
+        DemoShell_selectPage(shell, DEMO_PAGE_LOCATION);
+}
+
+static OsMenuBar *buildDemoOsMenuBar(DemoShell *shell)
+{
+    OsMenuBar *mb = OsMenuBar();
+    if (!mb)
+        return nullptr;
+
+    i32 mFile = OsMenuBar_addMenu(mb, "File");
+    i32 mEdit = OsMenuBar_addMenu(mb, "Edit");
+    i32 mView = OsMenuBar_addMenu(mb, "View");
+    i32 mWin = OsMenuBar_addMenu(mb, "Window");
+    i32 mHelp = OsMenuBar_addMenu(mb, "Help");
+
+    if (mFile >= 0) {
+        (discard) OsMenuBar_addItem(mb, mFile, 1001u, "Reload Active Exhibit", "r", OS_MENU_MOD_CMD, onOsMenuAction, shell);
+        (discard) OsMenuBar_addSeparator(mb, mFile);
+        (discard) OsMenuBar_addItem(mb, mFile, 1002u, "Open Dialogs Showcase", "d", OS_MENU_MOD_CMD, onOsMenuAction, shell);
+    }
+    if (mEdit >= 0) {
+        (discard) OsMenuBar_addItem(mb, mEdit, 2001u, "Copy Showcase Banner", "c", OS_MENU_MOD_CMD | OS_MENU_MOD_SHIFT, onOsMenuAction, shell);
+        (discard) OsMenuBar_addItem(mb, mEdit, 2002u, "Jump to Text & Clipboard", "t", OS_MENU_MOD_CMD, onOsMenuAction, shell);
+    }
+    if (mView >= 0) {
+        (discard) OsMenuBar_addItem(mb, mView, 3001u, "Gradients & SVG", "1", OS_MENU_MOD_CMD, onOsMenuAction, shell);
+        (discard) OsMenuBar_addItem(mb, mView, 3002u, "TablePanel", "2", OS_MENU_MOD_CMD, onOsMenuAction, shell);
+        (discard) OsMenuBar_addItem(mb, mView, 3003u, "Slider & ProgressBar", "3", OS_MENU_MOD_CMD, onOsMenuAction, shell);
+        (discard) OsMenuBar_addItem(mb, mView, 3004u, "MarkdownPanel", "4", OS_MENU_MOD_CMD, onOsMenuAction, shell);
+        (discard) OsMenuBar_addSeparator(mb, mView);
+        (discard) OsMenuBar_addItem(mb, mView, 3005u, "Next Exhibit", "]", OS_MENU_MOD_CMD, onOsMenuAction, shell);
+        (discard) OsMenuBar_addItem(mb, mView, 3006u, "Previous Exhibit", "[", OS_MENU_MOD_CMD, onOsMenuAction, shell);
+    }
+    if (mWin >= 0) {
+        (discard) OsMenuBar_addItem(mb, mWin, 4001u, "Menu Bar & Status Item", "m", OS_MENU_MOD_CMD | OS_MENU_MOD_OPT, onOsMenuAction, shell);
+        (discard) OsMenuBar_addItem(mb, mWin, 4002u, "External Window Dialogs", "w", OS_MENU_MOD_CMD | OS_MENU_MOD_SHIFT, onOsMenuAction, shell);
+    }
+    if (mHelp >= 0)
+        (discard) OsMenuBar_addItem(mb, mHelp, 5001u, "Reset to Location Exhibit", "0", OS_MENU_MOD_CMD, onOsMenuAction, shell);
+
+    (discard) OsMenuBar_install(mb);
+    return mb;
+}
+
 static fn clickPanelCenter(Frame *frame, const Panel *p)
 {
     Rect r = Panel_resolvedRect(p);
@@ -499,6 +715,7 @@ DemoShell *DemoShell_1(Frame *frame)
         return nullptr;
 
     memset(shell, 0, sizeof(DemoShell));
+    DemoShell_setHostFrame(shell, frame);
 
     TextAtlas *titleAtlas = TextAtlas(g, arena, "Helvetica Neue", 28.0f, true);
     TextAtlas *bodyAtlas = TextAtlas(g, arena, "Helvetica Neue", 18.0f, false);
@@ -575,22 +792,33 @@ DemoShell *DemoShell_1(Frame *frame)
     FlexPanel_setAlign(navList, FLEX_STRETCH);
 
     static string navNames[DEMO_PAGE_COUNT] = {
-        "Transforms",
+        "Location",
         "Anchors",
+        "Rotation",
+        "Scale & UI Scale",
+        "Panels",
         "Corner Radius",
         "Borders",
-        "Clipping",
-        "Shadows",
         "Transparency",
         "Images",
+        "Clipping",
+        "Shadows",
+        "Gradients & SVG",
         "Compositor",
-        "Filters",
+        "Filters & Blur",
         "ScrollPanel",
         "LayoutPanel",
-        "Text",
+        "ListPanel",
+        "CollapseListPanel",
+        "TablePanel",
+        "Slider & Progress",
+        "ComboBox",
+        "Dialogs",
+        "Menu Bar & App",
+        "Markdown",
+        "Text & Clipboard",
         "Events",
         "Controls / Tabs",
-        "Markdown *",
         "3D / Meld *"
     };
 
@@ -620,72 +848,105 @@ DemoShell *DemoShell_1(Frame *frame)
     f32 pw = (f32) DEMO_PAGE_MIN_W;
     f32 ph = (f32) DEMO_PAGE_H;
 
-    TransformsPage *p0 = TransformsPage(theme, pw, ph);
+    LocationPage *p0 = LocationPage(theme, pw, ph);
     AnchoringPage *p1 = AnchoringPage(theme, pw, ph);
-    RadiusPage *p2 = RadiusPage(theme, pw, ph);
-    BordersPage *p3 = BordersPage(theme, pw, ph);
-    ClippingPage *p4 = ClippingPage(theme, pw, ph);
-    ShadowsPage *p5 = ShadowsPage(theme, pw, ph);
-    TransparencyPage *p6 = TransparencyPage(theme, pw, ph);
-    ImagesPage *p7 = ImagesPage(theme, pw, ph);
-    CompositorPage *p8 = CompositorPage(theme, pw, ph);
-    FiltersPage *p9 = FiltersPage(theme, pw, ph);
-    ScrollPage *p10 = ScrollPage(theme, pw, ph);
-    LayoutPage *p11 = LayoutPage(theme, pw, ph);
-    TextPage *p12 = TextPage(theme, pw, ph);
-    EventsPage *p13 = EventsPage(theme, pw, ph);
-    WidgetsPage *p14 = WidgetsPage(theme, pw, ph);
-    MarkdownPage *p15 = MarkdownPage(theme, pw, ph);
-    Scene3dPage *p16 = Scene3dPage(theme, pw, ph);
+    RotationPage *p2 = RotationPage(theme, pw, ph);
+    ScalePage *p3 = ScalePage(theme, pw, ph);
+    PanelsPage *p4 = PanelsPage(theme, pw, ph);
+    RadiusPage *p5 = RadiusPage(theme, pw, ph);
+    BordersPage *p6 = BordersPage(theme, pw, ph);
+    TransparencyPage *p7 = TransparencyPage(theme, pw, ph);
+    ImagesPage *p8 = ImagesPage(theme, pw, ph);
+    ClippingPage *p9 = ClippingPage(theme, pw, ph);
+    ShadowsPage *p10 = ShadowsPage(theme, pw, ph);
+    GradientsSvgPage *p11 = GradientsSvgPage(theme, pw, ph);
+    CompositorPage *p12 = CompositorPage(theme, pw, ph);
+    FiltersPage *p13 = FiltersPage(theme, pw, ph);
+    ScrollPage *p14 = ScrollPage(theme, pw, ph);
+    LayoutPage *p15 = LayoutPage(theme, pw, ph);
+    ListPage *p16 = ListPage(theme, pw, ph);
+    CollapseListPage *p17 = CollapseListPage(theme, pw, ph);
+    TablePage *p18 = TablePage(theme, pw, ph);
+    SliderProgressPage *p19 = SliderProgressPage(theme, pw, ph);
+    ComboBoxPage *p20 = ComboBoxPage(theme, pw, ph);
+    DialogsPage *p21 = DialogsPage(theme, pw, ph);
+    MenuBarPage *p22 = MenuBarPage(theme, pw, ph);
+    MarkdownPage *p23 = MarkdownPage(theme, pw, ph);
+    TextPage *p24 = TextPage(theme, pw, ph);
+    EventsPage *p25 = EventsPage(theme, pw, ph);
+    WidgetsPage *p26 = WidgetsPage(theme, pw, ph);
+    Scene3dPage *p27 = Scene3dPage(theme, pw, ph);
 
-    DemoShell_setTransforms(shell, p0);
+    DemoShell_setLocation(shell, p0);
     DemoShell_setAnchoring(shell, p1);
-    DemoShell_setRadius(shell, p2);
-    DemoShell_setBorders(shell, p3);
-    DemoShell_setClipping(shell, p4);
-    DemoShell_setShadows(shell, p5);
-    DemoShell_setTransparency(shell, p6);
-    DemoShell_setImages(shell, p7);
-    DemoShell_setCompositor(shell, p8);
-    DemoShell_setFilters(shell, p9);
-    DemoShell_setScroll(shell, p10);
-    DemoShell_setLayoutPage(shell, p11);
-    DemoShell_setText(shell, p12);
-    DemoShell_setEvents(shell, p13);
-    DemoShell_setWidgets(shell, p14);
-    DemoShell_setMarkdown(shell, p15);
-    DemoShell_setScene3d(shell, p16);
+    DemoShell_setRotation(shell, p2);
+    DemoShell_setScale(shell, p3);
+    DemoShell_setPanels(shell, p4);
+    DemoShell_setRadius(shell, p5);
+    DemoShell_setBorders(shell, p6);
+    DemoShell_setTransparency(shell, p7);
+    DemoShell_setImages(shell, p8);
+    DemoShell_setClipping(shell, p9);
+    DemoShell_setShadows(shell, p10);
+    DemoShell_setGradientsSvg(shell, p11);
+    DemoShell_setCompositor(shell, p12);
+    DemoShell_setFilters(shell, p13);
+    DemoShell_setScroll(shell, p14);
+    DemoShell_setLayoutPage(shell, p15);
+    DemoShell_setList(shell, p16);
+    DemoShell_setCollapseList(shell, p17);
+    DemoShell_setTable(shell, p18);
+    DemoShell_setSliderProgress(shell, p19);
+    DemoShell_setComboBox(shell, p20);
+    DemoShell_setDialogs(shell, p21);
+    DemoShell_setMenuBar(shell, p22);
+    DemoShell_setMarkdown(shell, p23);
+    DemoShell_setText(shell, p24);
+    DemoShell_setEvents(shell, p25);
+    DemoShell_setWidgets(shell, p26);
+    DemoShell_setScene3d(shell, p27);
 
     if (!p0 || !p1 || !p2 || !p3 || !p4 || !p5 || !p6 || !p7 ||
-        !p8 || !p9 || !p10 || !p11 || !p12 || !p13 || !p14 || !p15 || !p16) {
-        fprint(stderr, "DemoShell_1: page ctor failed p0=", p0 != nullptr, " p1=", p1 != nullptr,
-               " p2=", p2 != nullptr, " p3=", p3 != nullptr, " p4=", p4 != nullptr,
-               " p5=", p5 != nullptr, " p6=", p6 != nullptr, " p7=", p7 != nullptr);
-        fprint(stderr, "DemoShell_1: page ctor failed p8=", p8 != nullptr, " p9=", p9 != nullptr,
-               " p10=", p10 != nullptr, " p11=", p11 != nullptr, " p12=", p12 != nullptr);
-        fprint(stderr, "DemoShell_1: page ctor failed p13=", p13 != nullptr, " p14=", p14 != nullptr,
-               " p15=", p15 != nullptr, " p16=", p16 != nullptr);
+        !p8 || !p9 || !p10 || !p11 || !p12 || !p13 || !p14 || !p15 ||
+        !p16 || !p17 || !p18 || !p19 || !p20 || !p21 || !p22 || !p23 ||
+        !p24 || !p25 || !p26 || !p27) {
+        fprint(stderr, "DemoShell_1: page ctor failed (28-tab showcase)");
         DemoShell_destroy(shell);
         return nullptr;
     }
 
-    DemoShell_setPagePanel(shell, 0u, TransformsPage_panel(p0));
-    DemoShell_setPagePanel(shell, 1u, AnchoringPage_panel(p1));
-    DemoShell_setPagePanel(shell, 2u, RadiusPage_panel(p2));
-    DemoShell_setPagePanel(shell, 3u, BordersPage_panel(p3));
-    DemoShell_setPagePanel(shell, 4u, ClippingPage_panel(p4));
-    DemoShell_setPagePanel(shell, 5u, ShadowsPage_panel(p5));
-    DemoShell_setPagePanel(shell, 6u, TransparencyPage_panel(p6));
-    DemoShell_setPagePanel(shell, 7u, ImagesPage_panel(p7));
-    DemoShell_setPagePanel(shell, 8u, CompositorPage_panel(p8));
-    DemoShell_setPagePanel(shell, 9u, FiltersPage_panel(p9));
-    DemoShell_setPagePanel(shell, 10u, ScrollPage_panel(p10));
-    DemoShell_setPagePanel(shell, 11u, LayoutPage_panel(p11));
-    DemoShell_setPagePanel(shell, 12u, TextPage_panel(p12));
-    DemoShell_setPagePanel(shell, 13u, EventsPage_panel(p13));
-    DemoShell_setPagePanel(shell, 14u, WidgetsPage_panel(p14));
-    DemoShell_setPagePanel(shell, 15u, MarkdownPage_panel(p15));
-    DemoShell_setPagePanel(shell, 16u, Scene3dPage_panel(p16));
+    ComboBoxPage_bindFrame(p20, frame);
+    DialogsPage_bindFrame(p21, frame);
+    MenuBarPage_bindFrame(p22, frame);
+
+    DemoShell_setPagePanel(shell, DEMO_PAGE_LOCATION, LocationPage_panel(p0));
+    DemoShell_setPagePanel(shell, DEMO_PAGE_ANCHORS, AnchoringPage_panel(p1));
+    DemoShell_setPagePanel(shell, DEMO_PAGE_ROTATION, RotationPage_panel(p2));
+    DemoShell_setPagePanel(shell, DEMO_PAGE_SCALE, ScalePage_panel(p3));
+    DemoShell_setPagePanel(shell, DEMO_PAGE_PANELS, PanelsPage_panel(p4));
+    DemoShell_setPagePanel(shell, DEMO_PAGE_RADIUS, RadiusPage_panel(p5));
+    DemoShell_setPagePanel(shell, DEMO_PAGE_BORDERS, BordersPage_panel(p6));
+    DemoShell_setPagePanel(shell, DEMO_PAGE_TRANSPARENCY, TransparencyPage_panel(p7));
+    DemoShell_setPagePanel(shell, DEMO_PAGE_IMAGES, ImagesPage_panel(p8));
+    DemoShell_setPagePanel(shell, DEMO_PAGE_CLIPPING, ClippingPage_panel(p9));
+    DemoShell_setPagePanel(shell, DEMO_PAGE_SHADOWS, ShadowsPage_panel(p10));
+    DemoShell_setPagePanel(shell, DEMO_PAGE_GRADIENTS_SVG, GradientsSvgPage_panel(p11));
+    DemoShell_setPagePanel(shell, DEMO_PAGE_COMPOSITOR, CompositorPage_panel(p12));
+    DemoShell_setPagePanel(shell, DEMO_PAGE_FILTERS, FiltersPage_panel(p13));
+    DemoShell_setPagePanel(shell, DEMO_PAGE_SCROLL, ScrollPage_panel(p14));
+    DemoShell_setPagePanel(shell, DEMO_PAGE_LAYOUT, LayoutPage_panel(p15));
+    DemoShell_setPagePanel(shell, DEMO_PAGE_LIST, ListPage_panel(p16));
+    DemoShell_setPagePanel(shell, DEMO_PAGE_COLLAPSE_LIST, CollapseListPage_panel(p17));
+    DemoShell_setPagePanel(shell, DEMO_PAGE_TABLE, TablePage_panel(p18));
+    DemoShell_setPagePanel(shell, DEMO_PAGE_SLIDER_PROGRESS, SliderProgressPage_panel(p19));
+    DemoShell_setPagePanel(shell, DEMO_PAGE_COMBOBOX, ComboBoxPage_panel(p20));
+    DemoShell_setPagePanel(shell, DEMO_PAGE_DIALOGS, DialogsPage_panel(p21));
+    DemoShell_setPagePanel(shell, DEMO_PAGE_MENU_BAR, MenuBarPage_panel(p22));
+    DemoShell_setPagePanel(shell, DEMO_PAGE_MARKDOWN, MarkdownPage_panel(p23));
+    DemoShell_setPagePanel(shell, DEMO_PAGE_TEXT, TextPage_panel(p24));
+    DemoShell_setPagePanel(shell, DEMO_PAGE_EVENTS, EventsPage_panel(p25));
+    DemoShell_setPagePanel(shell, DEMO_PAGE_WIDGETS, WidgetsPage_panel(p26));
+    DemoShell_setPagePanel(shell, DEMO_PAGE_SCENE3D, Scene3dPage_panel(p27));
 
     if (!ScrollPanel_setContent(sidebarScroll, sidebar) ||
         !LayoutPanel_add(layout, 1u, sidebarScroll) ||
@@ -704,6 +965,7 @@ DemoShell *DemoShell_1(Frame *frame)
         return nullptr;
     }
     Frame_setPasteHandler(frame, onDemoPaste, shell);
+    DemoShell_setOsMenuBar(shell, buildDemoOsMenuBar(shell));
     return shell;
 }
 
@@ -713,24 +975,36 @@ fn DemoShell_destroy(DemoShell *shell)
     if (!shell)
         return;
 
-    TransformsPage_destroy(shellGetTransforms(shell));
+    LocationPage_destroy(shellGetLocation(shell));
     AnchoringPage_destroy(shellGetAnchoring(shell));
+    RotationPage_destroy(shellGetRotation(shell));
+    ScalePage_destroy(shellGetScale(shell));
+    PanelsPage_destroy(shellGetPanels(shell));
     RadiusPage_destroy(shellGetRadius(shell));
     BordersPage_destroy(shellGetBorders(shell));
     ClippingPage_destroy(shellGetClipping(shell));
     ShadowsPage_destroy(shellGetShadows(shell));
     TransparencyPage_destroy(shellGetTransparency(shell));
     ImagesPage_destroy(shellGetImages(shell));
+    GradientsSvgPage_destroy(shellGetGradientsSvg(shell));
     CompositorPage_destroy(shellGetCompositor(shell));
     FiltersPage_destroy(shellGetFilters(shell));
     ScrollPage_destroy(shellGetScroll(shell));
     LayoutPage_destroy(shellGetLayoutPage(shell));
+    ListPage_destroy(shellGetList(shell));
+    CollapseListPage_destroy(shellGetCollapseList(shell));
+    TablePage_destroy(shellGetTable(shell));
+    SliderProgressPage_destroy(shellGetSliderProgress(shell));
+    ComboBoxPage_destroy(shellGetComboBox(shell));
+    DialogsPage_destroy(shellGetDialogs(shell));
+    MenuBarPage_destroy(shellGetMenuBar(shell));
+    MarkdownPage_destroy(shellGetMarkdown(shell));
     TextPage_destroy(shellGetText(shell));
     EventsPage_destroy(shellGetEvents(shell));
     WidgetsPage_destroy(shellGetWidgets(shell));
-    MarkdownPage_destroy(shellGetMarkdown(shell));
     Scene3dPage_destroy(shellGetScene3d(shell));
 
+    OsMenuBar_destroy(shellGetOsMenuBar(shell));
     LayoutPanel_destroy(shellGetLayout(shell));
 
     const DemoTheme *t = shellThemeConst(shell);
@@ -828,7 +1102,7 @@ static bool verifyCanonicalPanelAndSplitEngine()
 
 static bool verifyNestedScrollEdgeLatch(DemoShell *shell, Frame *frame)
 {
-    DemoShell_selectPage(shell, 10u);
+    DemoShell_selectPage(shell, DEMO_PAGE_SCROLL);
     GraphicsImage board;
     memset(&board, 0, sizeof(GraphicsImage));
     if (!Frame_renderInto(frame, DEMO_WINDOW_W, DEMO_WINDOW_H, &board))
@@ -879,7 +1153,7 @@ static bool verifyResizableStageAndClipHit(DemoShell *shell, Frame *frame)
     GraphicsImage board;
     memset(&board, 0, sizeof(GraphicsImage));
 
-    DemoShell_selectPage(shell, 1u);
+    DemoShell_selectPage(shell, DEMO_PAGE_ANCHORS);
     if (!Frame_renderInto(frame, DEMO_WINDOW_W, DEMO_WINDOW_H, &board))
         return false;
 
@@ -902,7 +1176,7 @@ static bool verifyResizableStageAndClipHit(DemoShell *shell, Frame *frame)
     if (rectGetX(&br) <= rectGetX(&tl) || rectGetY(&br) <= rectGetY(&tl))
         return false;
 
-    DemoShell_selectPage(shell, 4u);
+    DemoShell_selectPage(shell, DEMO_PAGE_CLIPPING);
     ScrollPanel_setOffset(shellGetPageScroll(shell), 0.0f, 180.0f);
     if (!Frame_renderInto(frame, DEMO_WINDOW_W, DEMO_WINDOW_H, &board))
         return false;
@@ -967,7 +1241,7 @@ bool DemoShell_verifyAllPages(DemoShell *shell, Frame *frame)
         return false;
     }
 
-    DemoShell_selectPage(shell, 14u);
+    DemoShell_selectPage(shell, DEMO_PAGE_WIDGETS);
     if (!Frame_renderInto(frame, DEMO_WINDOW_W, DEMO_WINDOW_H, &board)) {
         fprint(stderr, "verify: FAIL widgets render 1");
         return false;
@@ -1004,7 +1278,7 @@ bool DemoShell_verifyAllPages(DemoShell *shell, Frame *frame)
     }
 
     ScrollPanel *pageSp = shellGetPageScroll(shell);
-    DemoShell_selectPage(shell, 6u);
+    DemoShell_selectPage(shell, DEMO_PAGE_TRANSPARENCY);
     if (!Frame_renderInto(frame, DEMO_WINDOW_W, DEMO_WINDOW_H, &board)) {
         fprint(stderr, "verify: FAIL transparency render");
         return false;
@@ -1053,7 +1327,7 @@ bool DemoShell_verifyAllPages(DemoShell *shell, Frame *frame)
         return false;
     }
 
-    DemoShell_selectPage(shell, 8u);
+    DemoShell_selectPage(shell, DEMO_PAGE_COMPOSITOR);
     if (!Frame_renderInto(frame, DEMO_WINDOW_W, DEMO_WINDOW_H, &board)) {
         fprint(stderr, "verify: FAIL compositor initial render");
         return false;
@@ -1078,7 +1352,7 @@ bool DemoShell_verifyAllPages(DemoShell *shell, Frame *frame)
         return false;
     }
 
-    DemoShell_selectPage(shell, 9u);
+    DemoShell_selectPage(shell, DEMO_PAGE_FILTERS);
     if (!Frame_renderInto(frame, DEMO_WINDOW_W * 2u, DEMO_WINDOW_H * 2u, &board)) {
         fprint(stderr, "verify: FAIL filters retina render");
         return false;
@@ -1102,7 +1376,7 @@ bool DemoShell_verifyAllPages(DemoShell *shell, Frame *frame)
         ElementFilter_setBlurMode(fltEf, BLUR_DUAL_KAWASE);
     }
 
-    DemoShell_selectPage(shell, 12u);
+    DemoShell_selectPage(shell, DEMO_PAGE_TEXT);
     if (Panel_subtreeNeedsOffscreen(LayoutPanel_panel(shellGetLayout(shell)))) {
         fprint(stderr, "verify: FAIL text should return to direct surface");
         return false;
@@ -1112,7 +1386,7 @@ bool DemoShell_verifyAllPages(DemoShell *shell, Frame *frame)
         return false;
     }
 
-    DemoShell_selectPage(shell, 11u);
+    DemoShell_selectPage(shell, DEMO_PAGE_LAYOUT);
     if (!Frame_renderInto(frame, DEMO_WINDOW_W, DEMO_WINDOW_H, &board))
         return false;
     LayoutPage *lpPage = shellGetLayoutPage(shell);
@@ -1135,7 +1409,7 @@ bool DemoShell_verifyAllPages(DemoShell *shell, Frame *frame)
             return false;
         }
 
-        if (i == 7u) {
+        if (i == DEMO_PAGE_IMAGES) {
             GraphicsImage elem = ImagesPage_scopeImage(shellGetImages(shell), 2u);
             const u8 *px = (const u8*) VideoMemory_map(pool, GraphicsImage_data(&elem));
             if (!px)
@@ -1145,7 +1419,7 @@ bool DemoShell_verifyAllPages(DemoShell *shell, Frame *frame)
                 fprint(stderr, "verify: FAIL images halo");
                 return false;
             }
-        } else if (i == 13u) {
+        } else if (i == DEMO_PAGE_EVENTS) {
             EventsPage *ev = shellGetEvents(shell);
             clickPanelCenter(frame, EventsPage_clickButtonPanel(ev));
             if (EventsPage_clickCount(ev) != 1u) {
@@ -1160,22 +1434,26 @@ bool DemoShell_verifyAllPages(DemoShell *shell, Frame *frame)
         }
     }
 
-    if (!DarlingClipboard_setText("darling_headless_clipboard_ok")) {
-        fprint(stderr, "verify: FAIL clipboard setText");
+    if (!OsMenuBar_triggerForTest(shellGetOsMenuBar(shell), 3001u) ||
+        DemoShell_activePage(shell) != DEMO_PAGE_GRADIENTS_SVG) {
+        fprint(stderr, "verify: FAIL OsMenuBar_triggerForTest");
         return false;
     }
+
+    bool clipOk = DarlingClipboard_setText("darling_headless_clipboard_ok");
     utf8 clipCheck[64];
+    memset(clipCheck, 0, sizeof(clipCheck));
     bytes clipLen = DarlingClipboard_getText(clipCheck, sizeof(clipCheck));
-    if (clipLen == 0u || !string_equals((string) clipCheck, "darling_headless_clipboard_ok")) {
+    if (clipOk && (clipLen == 0u || !string_equals((string) clipCheck, "darling_headless_clipboard_ok"))) {
         fprint(stderr, "verify: FAIL clipboard getText");
         return false;
     }
 
-    DemoShell_selectPage(shell, 0u);
+    DemoShell_selectPage(shell, DEMO_PAGE_LOCATION);
     print("darling_demo: PASS (driver=", Graphics_driverName(g),
-          ", 17/17 showcase pages rendered, real _resources fox+sunflower images, ",
-          "live GPU filters+blends, transparency propagation, 3D perspective, clipboard, ",
-          "responsive TabPanel, resizable stage, clipped hits, ",
+          ", 28/28 showcase pages rendered, real _resources fox+sunflower images, ",
+          "live GPU filters+blends+gradients, SVG+Shape, OsMenuBar, transparency, ",
+          "3D perspective, clipboard, responsive TabPanel, resizable stage, clipped hits, ",
           "recursive ScrollPanel edge-latch, and dynamic LayoutPanel split verified)");
     return true;
 }

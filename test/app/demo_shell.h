@@ -4,7 +4,8 @@
 /**
  * darling/test/app/demo_shell.h -- unified sidebar showcase shell for darling.
  * Owns shared glyph atlases, real disk-loaded _resources images, left
- * navigation sidebar inside a LayoutPanel, and 16 responsive showcase pages.
+ * navigation sidebar inside a LayoutPanel, native OsMenuBar, and 28 atomic
+ * responsive showcase pages.
  */
 
 #include "vex.h"
@@ -13,13 +14,41 @@
 #include "panel/panel.h"
 
 enum {
-    DEMO_WINDOW_W   = 1280,
-    DEMO_WINDOW_H   = 760,
-    DEMO_SIDEBAR_W  = 260,
-    DEMO_PAGE_W     = 1020,
-    DEMO_PAGE_MIN_W = 860,
-    DEMO_PAGE_H     = 760,
-    DEMO_PAGE_COUNT = 17
+    DEMO_WINDOW_W             = 1280,
+    DEMO_WINDOW_H             = 760,
+    DEMO_SIDEBAR_W            = 260,
+    DEMO_PAGE_W               = 1020,
+    DEMO_PAGE_MIN_W           = 860,
+    DEMO_PAGE_H               = 760,
+    DEMO_PAGE_LOCATION        = 0,
+    DEMO_PAGE_ANCHORS         = 1,
+    DEMO_PAGE_ROTATION        = 2,
+    DEMO_PAGE_SCALE           = 3,
+    DEMO_PAGE_PANELS          = 4,
+    DEMO_PAGE_RADIUS          = 5,
+    DEMO_PAGE_BORDERS         = 6,
+    DEMO_PAGE_TRANSPARENCY    = 7,
+    DEMO_PAGE_IMAGES          = 8,
+    DEMO_PAGE_CLIPPING        = 9,
+    DEMO_PAGE_SHADOWS         = 10,
+    DEMO_PAGE_GRADIENTS_SVG   = 11,
+    DEMO_PAGE_COMPOSITOR      = 12,
+    DEMO_PAGE_FILTERS         = 13,
+    DEMO_PAGE_SCROLL          = 14,
+    DEMO_PAGE_LAYOUT          = 15,
+    DEMO_PAGE_LIST            = 16,
+    DEMO_PAGE_COLLAPSE_LIST   = 17,
+    DEMO_PAGE_TABLE           = 18,
+    DEMO_PAGE_SLIDER_PROGRESS = 19,
+    DEMO_PAGE_COMBOBOX        = 20,
+    DEMO_PAGE_DIALOGS         = 21,
+    DEMO_PAGE_MENU_BAR        = 22,
+    DEMO_PAGE_MARKDOWN        = 23,
+    DEMO_PAGE_TEXT            = 24,
+    DEMO_PAGE_EVENTS          = 25,
+    DEMO_PAGE_WIDGETS         = 26,
+    DEMO_PAGE_SCENE3D         = 27,
+    DEMO_PAGE_COUNT           = 28
 };
 
 ;;CLASSNAME("DemoTheme")
