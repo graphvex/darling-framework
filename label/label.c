@@ -7,15 +7,53 @@
 #include <math.h>
 #include <string.h>
 
-#define LABEL_ATLAS_CACHE_CAP 64u
-#define LABEL_DEFAULT_COLOR   ColorRGBA_pack(226u, 236u, 255u, 255u)
+#define LABEL_ATLAS_CACHE_INIT_CAP 64u
+#define LABEL_DEFAULT_COLOR        ColorRGBA_pack(226u, 236u, 255u, 255u)
+#define LABEL_DEFAULT_HIGHLIGHT    ColorRGBA_pack(59u, 130u, 246u, 128u)
 
+/**
+ * Opaque Label backing storage.
+ *
+ * const TextAtlas *explicitAtlas - optional caller-supplied TextAtlas override
+ * string text                    - borrowed UTF-8/ASCII display text
+ * string fontFamily              - borrowed font family name
+ * f32 fontSize                   - font height in Frame units
+ * bool bold                      - true for bold weight
+ * LabelWrap wrap                 - line wrap policy (NONE, WORD, CHAR)
+ * f32 maxWidth                   - explicit wrap width (<= 0 falls back to rawWidth)
+ * bool ligatures                 - true when typographic/programming ligatures are enabled
+ * bool underline                 - true to draw underline beneath every line
+ * utf8 mnemonic                  - mnemonic trigger character ('\0' when unset)
+ * i32 mnemonicIndex              - resolved byte index for mnemonic underline (-1 if none)
+ * bool highlightable             - true when pointer drag-selection is enabled
+ * u32 highlightColorRGBA         - packed RGBA8 selection quad fill color
+ * i32 selStart                   - selection anchor byte index
+ * i32 selEnd                     - selection focus byte index
+ * f32 width                      - explicit width or SIZE_AUTO
+ * f32 height                     - explicit height or SIZE_AUTO
+ * f32 padX                       - horizontal inner padding
+ * f32 padY                       - vertical inner padding
+ * f32 offsetX                    - X offset inside parent Panel
+ * f32 offsetY                    - Y offset inside parent Panel
+ * u32 colorRGBA                  - packed RGBA8 glyph fill color
+ * bool visible                   - visibility flag
+ */
 struct Label {
     const TextAtlas *explicitAtlas;
     string text;
     string fontFamily;
     f32 fontSize;
     bool bold;
+    LabelWrap wrap;
+    f32 maxWidth;
+    bool ligatures;
+    bool underline;
+    utf8 mnemonic;
+    i32 mnemonicIndex;
+    bool highlightable;
+    u32 highlightColorRGBA;
+    i32 selStart;
+    i32 selEnd;
     f32 width;
     f32 height;
     f32 padX;
@@ -28,21 +66,31 @@ struct Label {
 
 static Graphics *s_fontGraphics = nullptr;
 static VideoArena *s_fontArena = nullptr;
-static LabelAtlasEntry s_atlasCache[LABEL_ATLAS_CACHE_CAP];
+static LabelAtlasEntry *s_atlasCache = nullptr;
 static u32 s_atlasCacheCount = 0u;
+static u32 s_atlasCacheCap = 0u;
 
 ;;DEFINITION
 /**
  * Swing-style text Label widget backed by collage TextBatch and a cached
- * TextAtlas table keyed by Graphics device, VideoArena, family, size, and weight.
+ * TextAtlas table with word/char/newline wrapping, ligatures, underlines,
+ * mnemonics, and highlightable text selection.
  */
 
 ;;OVERVIEW
 /**
  * CLASS: Label (label/label.c)
- * Owns typography, padding, color, and visibility state; borrows text and
- * font family strings. Resolves SIZE_AUTO via TextAtlas_measure and pushes
- * scaled glyphs into a caller-supplied TextBatch.
+ * Owns typography, wrapping, ligature, underline, mnemonic, highlightable
+ * selection, padding, color, and visibility state; borrows text and font
+ * family strings. Resolves SIZE_AUTO via TextAtlas metrics across wrapped
+ * lines and pushes selection quads, glyphs, and underline/mnemonic bars.
+ */
+
+;;LAYERS
+/**
+ * <underline and mnemonic bar>
+ * <glyphs>
+ * <selection highlight quads>
  */
 
 /** ---------------------------------------------------------------- Internal accessors */
@@ -101,6 +149,111 @@ static fn Label_setBoldField(Label *l, bool b)
 {
     if (l)
         (*l).bold = b;
+}
+;;GETTER
+static LabelWrap Label_wrapField(const Label *l)
+{
+    return l ? (*l).wrap : LABEL_WRAP_NONE;
+}
+;;SETTER
+static fn Label_setWrapField(Label *l, LabelWrap w)
+{
+    if (l)
+        (*l).wrap = w;
+}
+;;GETTER
+static f32 Label_maxWidthField(const Label *l)
+{
+    return l ? (*l).maxWidth : 0.0f;
+}
+;;SETTER
+static fn Label_setMaxWidthField(Label *l, f32 w)
+{
+    if (l)
+        (*l).maxWidth = w > 0.0f ? w : 0.0f;
+}
+;;GETTER
+static bool Label_ligaturesField(const Label *l)
+{
+    return l ? (*l).ligatures : false;
+}
+;;SETTER
+static fn Label_setLigaturesField(Label *l, bool v)
+{
+    if (l)
+        (*l).ligatures = v;
+}
+;;GETTER
+static bool Label_underlineField(const Label *l)
+{
+    return l ? (*l).underline : false;
+}
+;;SETTER
+static fn Label_setUnderlineField(Label *l, bool v)
+{
+    if (l)
+        (*l).underline = v;
+}
+;;GETTER
+static utf8 Label_mnemonicField(const Label *l)
+{
+    return l ? (*l).mnemonic : '\0';
+}
+;;SETTER
+static fn Label_setMnemonicField(Label *l, utf8 ch)
+{
+    if (l)
+        (*l).mnemonic = ch;
+}
+;;GETTER
+static i32 Label_mnemonicIndexField(const Label *l)
+{
+    return l ? (*l).mnemonicIndex : -1;
+}
+;;SETTER
+static fn Label_setMnemonicIndexField(Label *l, i32 idx)
+{
+    if (l)
+        (*l).mnemonicIndex = idx;
+}
+;;GETTER
+static bool Label_highlightableField(const Label *l)
+{
+    return l ? (*l).highlightable : false;
+}
+;;SETTER
+static fn Label_setHighlightableField(Label *l, bool v)
+{
+    if (l)
+        (*l).highlightable = v;
+}
+;;GETTER
+static u32 Label_highlightColorField(const Label *l)
+{
+    return l ? (*l).highlightColorRGBA : LABEL_DEFAULT_HIGHLIGHT;
+}
+;;SETTER
+static fn Label_setHighlightColorField(Label *l, u32 rgba)
+{
+    if (l)
+        (*l).highlightColorRGBA = rgba;
+}
+;;GETTER
+static i32 Label_selStartField(const Label *l)
+{
+    return l ? (*l).selStart : 0;
+}
+;;GETTER
+static i32 Label_selEndField(const Label *l)
+{
+    return l ? (*l).selEnd : 0;
+}
+;;SETTER
+static fn Label_setSelFields(Label *l, i32 start, i32 end) {
+    if (!l)
+        return;
+    (*l).selStart = start;
+    (*l).selEnd = end;
 }
 ;;GETTER
 static f32 Label_widthField(const Label *l)
@@ -169,7 +322,6 @@ static bool Label_visibleField(const Label *l)
 {
     return l ? (*l).visible : false;
 }
-
 ;;SETTER
 static fn Label_setVisibleField(Label *l, bool v) {
     if (l)
@@ -247,6 +399,25 @@ static bool labelFamilyEquals(string a, string b) {
     return true;
 }
 
+static LabelAtlasEntry *LabelAtlasCache_initEntries(u32 cap) {
+    return (LabelAtlasEntry*) Memory_alloc(
+        0, Darling_arena(), (bytes) cap * sizeof(LabelAtlasEntry));
+}
+
+static bool labelCacheGrow() {
+    u32 nextCap = s_atlasCacheCap > 0u ? s_atlasCacheCap * 2u : LABEL_ATLAS_CACHE_INIT_CAP;
+    LabelAtlasEntry *next = LabelAtlasCache_initEntries(nextCap);
+    if (!next)
+        return false;
+    if (s_atlasCache && s_atlasCacheCount > 0u)
+        memcpy(next, s_atlasCache, (bytes) s_atlasCacheCount * sizeof(LabelAtlasEntry));
+    if (s_atlasCache)
+        MemoryArena_free(Darling_arena(), s_atlasCache);
+    s_atlasCache = next;
+    s_atlasCacheCap = nextCap;
+    return true;
+}
+
 static const TextAtlas *labelCacheGet(Graphics *g, VideoArena *arena,
                                       string family, f32 pixelHeight, bool bold) {
     if (!g || !arena)
@@ -266,24 +437,23 @@ static const TextAtlas *labelCacheGet(Graphics *g, VideoArena *arena,
     if (!created)
         return nullptr;
 
-    u32 slot = s_atlasCacheCount;
-    if (slot >= LABEL_ATLAS_CACHE_CAP) {
-        TextAtlas_destroy(LabelAtlasEntry_atlas(&s_atlasCache[0]));
-        for (u32 i = 1u; i < LABEL_ATLAS_CACHE_CAP; i++)
-            s_atlasCache[i - 1u] = s_atlasCache[i];
-        slot = LABEL_ATLAS_CACHE_CAP - 1u;
-    } else {
-        s_atlasCacheCount = s_atlasCacheCount + 1u;
+    if (s_atlasCacheCount >= s_atlasCacheCap) {
+        if (!labelCacheGrow()) {
+            TextAtlas_destroy(created);
+            return nullptr;
+        }
     }
 
+    u32 slot = s_atlasCacheCount;
+    s_atlasCacheCount = s_atlasCacheCount + 1u;
     LabelAtlasEntry_setFields(&s_atlasCache[slot], g, arena, family, qh, bold, created);
     return created;
 }
 
 /**
- * Binds the font context
- * @param g             graphics
- * @param assetArena    the asset arena that it is used
+ * Binds the font context used for automatic TextAtlas caching.
+ * @param g          active Graphics context
+ * @param assetArena VideoArena backing cached glyph atlases
  */
 fn Label_bindFontContext(Graphics *g, VideoArena *assetArena) {
     if (!g || !assetArena)
@@ -305,10 +475,147 @@ fn Label_unbindFontContext(Graphics *g, VideoArena *assetArena) {
         }
     }
     s_atlasCacheCount = write;
+    if (s_atlasCacheCount == 0u && s_atlasCache != nullptr) {
+        MemoryArena_free(Darling_arena(), s_atlasCache);
+        s_atlasCache = nullptr;
+        s_atlasCacheCap = 0u;
+    }
     if (s_fontGraphics == g && s_fontArena == assetArena) {
         s_fontGraphics = nullptr;
         s_fontArena = nullptr;
     }
+}
+
+/** ---------------------------------------------------------------- Line wrapping & mnemonic helpers */
+
+static utf8 labelToLower(utf8 ch) {
+    if (ch >= 'A' && ch <= 'Z')
+        return (utf8) (ch + ('a' - 'A'));
+    return ch;
+}
+
+static i32 labelResolveMnemonic(const Label *label) {
+    if (!label)
+        return -1;
+    i32 explicitIdx = Label_mnemonicIndexField(label);
+    string text = Label_textField(label);
+    if (!text)
+        return -1;
+    bytes len = strlen(text);
+    if (explicitIdx >= 0 && (bytes) explicitIdx < len)
+        return explicitIdx;
+    utf8 target = Label_mnemonicField(label);
+    if (target == '\0')
+        return -1;
+    utf8 lowerTarget = labelToLower(target);
+    for (bytes i = 0u; i < len; i++) {
+        if (labelToLower(text[i]) == lowerTarget)
+            return (i32) i;
+    }
+    return -1;
+}
+
+static f32 labelEffectiveWrapLimit(const Label *label, f32 scale) {
+    if (!label)
+        return 0.0f;
+    f32 mw = Label_maxWidthField(label);
+    if (mw > 0.0f)
+        return mw * scale;
+    f32 rw = Label_widthField(label);
+    if (rw > 0.0f) {
+        f32 inner = rw - Label_padXField(label) * 2.0f;
+        return inner > 0.0f ? inner * scale : 0.0f;
+    }
+    return 0.0f;
+}
+
+static f32 labelCharWidth(const TextAtlas *atlas, f32 fallbackFontPx, utf8 ch) {
+    if (atlas)
+        return TextAtlas_glyphAdvance(atlas, ch);
+    u8 c = (u8) ch;
+    return (c >= 32u && c <= 126u) ? fallbackFontPx * 0.56f : 0.0f;
+}
+
+/**
+ * Splits text into wrapped LabelLineSpan records honoring explicit '\n' in all
+ * modes plus LABEL_WRAP_WORD and LABEL_WRAP_CHAR when maxLinePx > 0.
+ * @param text           source string
+ * @param atlas          baked TextAtlas (optional; falls back to font metric estimate)
+ * @param fallbackFontPx scaled font size used when atlas is nullptr
+ * @param wrap           wrap mode (NONE, WORD, CHAR)
+ * @param maxLinePx      maximum line width in atlas pixels (<= 0 disables auto-wrap)
+ * @param outLines       output array of LabelLineSpan entries
+ * @param maxLines       capacity of outLines
+ * @return number of computed lines
+ */
+static u32 labelComputeLines(string text, const TextAtlas *atlas, f32 fallbackFontPx,
+                             LabelWrap wrap, f32 maxLinePx,
+                             LabelLineSpan *outLines, u32 maxLines) {
+    if (!text || !outLines || maxLines == 0u)
+        return 0u;
+    bytes len = strlen(text);
+    if (len == 0u) {
+        outLines[0].start = 0u;
+        outLines[0].end = 0u;
+        outLines[0].width = 0.0f;
+        return 1u;
+    }
+
+    u32 count = 0u;
+    bytes lineStart = 0u;
+    while (lineStart <= len && count < maxLines) {
+        bytes i = lineStart;
+        f32 lineW = 0.0f;
+        i32 lastSpaceIdx = -1;
+        f32 widthAtLastSpace = 0.0f;
+        bool wrapped = false;
+
+        while (i < len && text[i] != '\n') {
+            utf8 ch = text[i];
+            f32 cw = labelCharWidth(atlas, fallbackFontPx, ch);
+            if (wrap != LABEL_WRAP_NONE && maxLinePx > 0.0f && i > lineStart && (lineW + cw) > maxLinePx) {
+                if (wrap == LABEL_WRAP_WORD && lastSpaceIdx >= 0 && (bytes) lastSpaceIdx > lineStart) {
+                    outLines[count].start = lineStart;
+                    outLines[count].end = (bytes) lastSpaceIdx;
+                    outLines[count].width = widthAtLastSpace;
+                    count = count + 1u;
+                    lineStart = (bytes) lastSpaceIdx + 1u;
+                    while (lineStart < len && text[lineStart] == ' ')
+                        lineStart = lineStart + 1u;
+                    wrapped = true;
+                    break;
+                }
+                outLines[count].start = lineStart;
+                outLines[count].end = i;
+                outLines[count].width = lineW;
+                count = count + 1u;
+                lineStart = i;
+                wrapped = true;
+                break;
+            }
+            if (ch == ' ' || ch == '\t') {
+                lastSpaceIdx = (i32) i;
+                widthAtLastSpace = lineW;
+            }
+            lineW += cw;
+            i = i + 1u;
+        }
+
+        if (wrapped)
+            continue;
+
+        outLines[count].start = lineStart;
+        outLines[count].end = i;
+        outLines[count].width = lineW;
+        count = count + 1u;
+
+        if (i < len && text[i] == '\n') {
+            lineStart = i + 1u;
+        } else {
+            break;
+        }
+    }
+    return count;
 }
 
 /** ---------------------------------------------------------------- Constructors & destructor */
@@ -323,6 +630,15 @@ static Label *Label_init(const TextAtlas *atlas, string text, u32 colorRGBA) {
     Label_setFontFamilyField(l, nullptr);
     Label_setFontSizeField(l, LABEL_DEFAULT_FONT_SIZE);
     Label_setBoldField(l, false);
+    Label_setWrapField(l, LABEL_WRAP_NONE);
+    Label_setMaxWidthField(l, 0.0f);
+    Label_setLigaturesField(l, false);
+    Label_setUnderlineField(l, false);
+    Label_setMnemonicField(l, '\0');
+    Label_setMnemonicIndexField(l, -1);
+    Label_setHighlightableField(l, false);
+    Label_setHighlightColorField(l, LABEL_DEFAULT_HIGHLIGHT);
+    Label_setSelFields(l, 0, 0);
     Label_setSizeFields(l, SIZE_AUTO, SIZE_AUTO);
     Label_setPadFields(l, 0.0f, 0.0f);
     Label_setColorField(l, colorRGBA);
@@ -330,18 +646,25 @@ static Label *Label_init(const TextAtlas *atlas, string text, u32 colorRGBA) {
     return l;
 }
 
+;;CONSTRUCTOR
 Label *Label_0()
 {
     return Label_init(nullptr, "", LABEL_DEFAULT_COLOR);
 }
+
+;;CONSTRUCTOR
 Label *Label_1(string text)
 {
     return Label_init(nullptr, text ? text : "", LABEL_DEFAULT_COLOR);
 }
+
+;;CONSTRUCTOR
 Label *Label_2(string text, u32 colorRGBA)
 {
     return Label_init(nullptr, text ? text : "", colorRGBA);
 }
+
+;;CONSTRUCTOR
 Label *Label_3(const TextAtlas *atlas, string text, u32 colorRGBA) {
     return Label_init(atlas, text ? text : "", colorRGBA);
 }
@@ -354,9 +677,9 @@ fn Label_destroy(Label *label) {
 
 /** ---------------------------------------------------------------- Setters & Queries */
 
-fn Label_setText(Label *label, string text)
-{
+fn Label_setText(Label *label, string text) {
     Label_setTextField(label, text ? text : "");
+    Label_setSelFields(label, 0, 0);
 }
 
 fn Label_setFontSize(Label *label, f32 size) {
@@ -392,6 +715,123 @@ fn Label_setFont(Label *label, string family, f32 size, bool bold) {
 fn Label_setSize(Label *label, f32 width, f32 height)
 {
     Label_setSizeFields(label, width, height);
+}
+
+/**
+ * Sets the maximum line width in Frame units for word or character wrapping.
+ * Passing <= 0 clears the explicit wrap limit.
+ * @param label    target Label
+ * @param maxWidth maximum line width in Frame units
+ */
+fn Label_setMaxWidth(Label *label, f32 maxWidth)
+{
+    Label_setMaxWidthField(label, maxWidth);
+}
+
+/**
+ * Sets the line-wrapping policy (NONE, WORD, or CHAR). Explicit '\n' characters
+ * always start a new line regardless of wrap mode.
+ * @param label target Label
+ * @param wrap  LABEL_WRAP_NONE, LABEL_WRAP_WORD, or LABEL_WRAP_CHAR
+ */
+fn Label_setWrap(Label *label, LabelWrap wrap)
+{
+    Label_setWrapField(label, wrap);
+}
+
+/**
+ * Enables or disables typographic and programming ligature shaping.
+ * @param label   target Label
+ * @param enabled true to enable ligatures
+ */
+fn Label_setLigatures(Label *label, bool enabled)
+{
+    Label_setLigaturesField(label, enabled);
+}
+
+/**
+ * Enables or disables full-line underline rendering.
+ * @param label   target Label
+ * @param enabled true to underline all rendered lines
+ */
+fn Label_setUnderline(Label *label, bool enabled)
+{
+    Label_setUnderlineField(label, enabled);
+}
+
+/**
+ * Sets a Swing-style mnemonic character (case-insensitive first match in text)
+ * underlined to indicate keyboard shortcut access. Passing '\0' clears it.
+ * @param label target Label
+ * @param ch    ASCII mnemonic character or '\0'
+ */
+fn Label_setMnemonic(Label *label, utf8 ch) {
+    if (!label)
+        return;
+    Label_setMnemonicField(label, ch);
+    Label_setMnemonicIndexField(label, -1);
+}
+
+/**
+ * Explicitly overrides the byte index of the underlined mnemonic character.
+ * Passing < 0 clears the explicit index override.
+ * @param label target Label
+ * @param index zero-based byte index into text, or -1
+ */
+fn Label_setMnemonicIndex(Label *label, i32 index) {
+    if (!label)
+        return;
+    Label_setMnemonicIndexField(label, index >= 0 ? index : -1);
+}
+
+/**
+ * Enables or disables interactive pointer drag-selection on this Label.
+ * @param label   target Label
+ * @param enabled true to allow drag-highlighting text
+ */
+fn Label_setHighlightable(Label *label, bool enabled) {
+    if (!label)
+        return;
+    Label_setHighlightableField(label, enabled);
+    if (!enabled)
+        Label_setSelFields(label, 0, 0);
+}
+
+/**
+ * Sets the packed RGBA8 fill color for selection highlight quads.
+ * @param label target Label
+ * @param rgba  packed RGBA8 highlight color
+ */
+fn Label_setHighlightColor(Label *label, u32 rgba)
+{
+    Label_setHighlightColorField(label, rgba);
+}
+
+/**
+ * Sets the active selection range in byte offsets (clamped to text length).
+ * @param label target Label
+ * @param start anchor byte offset
+ * @param end   focus byte offset
+ */
+fn Label_setSelection(Label *label, i32 start, i32 end) {
+    if (!label)
+        return;
+    string text = Label_textField(label);
+    i32 maxLen = text ? (i32) strlen(text) : 0;
+    if (start < 0)
+        start = 0;
+    if (start > maxLen)
+        start = maxLen;
+    if (end < 0)
+        end = 0;
+    if (end > maxLen)
+        end = maxLen;
+    Label_setSelFields(label, start, end);
+}
+
+fn Label_clearSelection(Label *label)
+{
+    Label_setSelFields(label, 0, 0);
 }
 
 fn Label_setPadding(Label *label, f32 padX, f32 padY) {
@@ -430,6 +870,46 @@ string Label_fontFamily(const Label *label)
 bool Label_isBold(const Label *label)
 {
     return Label_boldField(label);
+}
+LabelWrap Label_wrap(const Label *label)
+{
+    return Label_wrapField(label);
+}
+f32 Label_maxWidth(const Label *label)
+{
+    return Label_maxWidthField(label);
+}
+bool Label_hasLigatures(const Label *label)
+{
+    return Label_ligaturesField(label);
+}
+bool Label_isUnderlined(const Label *label)
+{
+    return Label_underlineField(label);
+}
+utf8 Label_mnemonic(const Label *label)
+{
+    return Label_mnemonicField(label);
+}
+i32 Label_mnemonicIndex(const Label *label)
+{
+    return labelResolveMnemonic(label);
+}
+bool Label_isHighlightable(const Label *label)
+{
+    return Label_highlightableField(label);
+}
+u32 Label_highlightColor(const Label *label)
+{
+    return Label_highlightColorField(label);
+}
+i32 Label_selectionStart(const Label *label)
+{
+    return Label_selStartField(label);
+}
+i32 Label_selectionEnd(const Label *label)
+{
+    return Label_selEndField(label);
 }
 f32 Label_rawWidth(const Label *label)
 {
@@ -483,18 +963,165 @@ const TextAtlas *Label_atlas(const Label *label) {
     return Label_resolveAtlas(label, s_fontGraphics, s_fontArena, 1.0f);
 }
 
+/**
+ * Maps a local pointer coordinate (relative to the Label's top-left offset in
+ * its owning Panel) onto the nearest byte index in Label_text across wrapped lines.
+ * @param label  target Label
+ * @param localX pointer X relative to Label's top-left in Frame units
+ * @param localY pointer Y relative to Label's top-left in Frame units
+ * @return byte index in [0, strlen(text)]
+ */
+/**
+ * Classifies an ASCII character for word-boundary double-click selection:
+ * 2 for word characters (alphanumeric or underscore), 1 for whitespace, 0 for punctuation.
+ * @param ch character byte to classify
+ * @return class bucket in {0, 1, 2}
+ */
+static i32 labelCharClass(utf8 ch) {
+    if ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') ||
+        (ch >= '0' && ch <= '9') || ch == '_') {
+        return 2;
+    }
+    if (ch == ' ' || ch == '\t' || ch == '\r' || ch == '\n')
+        return 1;
+    return 0;
+}
+
+/**
+ * Expands a character offset into the enclosing word token bounds [outStart, outEnd)
+ * for double-click selection.
+ * @param label     target Label
+ * @param charIndex hit character index
+ * @param outStart  receives inclusive start byte offset
+ * @param outEnd    receives exclusive end byte offset
+ */
+fn Label_wordBounds(const Label *label, i32 charIndex, i32 *outStart, i32 *outEnd) {
+    if (outStart)
+        *outStart = 0;
+    if (outEnd)
+        *outEnd = 0;
+    string text = Label_text(label);
+    if (!text)
+        return;
+    i32 len = (i32) strlen(text);
+    if (len <= 0)
+        return;
+    i32 idx = charIndex;
+    if (idx < 0)
+        idx = 0;
+    if (idx >= len)
+        idx = len - 1;
+    if (idx > 0 && labelCharClass(text[idx]) != 2 && labelCharClass(text[idx - 1]) == 2)
+        idx = idx - 1;
+    i32 cls = labelCharClass(text[idx]);
+    i32 s = idx;
+    i32 e = idx + 1;
+    while (s > 0 && labelCharClass(text[s - 1]) == cls && text[s - 1] != '\n')
+        s = s - 1;
+    while (e < len && labelCharClass(text[e]) == cls && text[e] != '\n')
+        e = e + 1;
+    if (outStart)
+        *outStart = s;
+    if (outEnd)
+        *outEnd = e;
+}
+
+/**
+ * Expands a character offset into the enclosing hard-newline ('\n'-delimited)
+ * line bounds [outStart, outEnd) for triple-click selection.
+ * @param label     target Label
+ * @param charIndex hit character index
+ * @param outStart  receives inclusive line start byte offset
+ * @param outEnd    receives exclusive line end byte offset
+ */
+fn Label_lineBounds(const Label *label, i32 charIndex, i32 *outStart, i32 *outEnd) {
+    if (outStart)
+        *outStart = 0;
+    if (outEnd)
+        *outEnd = 0;
+    string text = Label_text(label);
+    if (!text)
+        return;
+    i32 len = (i32) strlen(text);
+    if (len <= 0)
+        return;
+    i32 idx = charIndex;
+    if (idx < 0)
+        idx = 0;
+    if (idx > len)
+        idx = len;
+    if (idx == len && idx > 0)
+        idx = idx - 1;
+    i32 s = idx;
+    while (s > 0 && text[s - 1] != '\n')
+        s = s - 1;
+    i32 e = idx;
+    while (e < len && text[e] != '\n')
+        e = e + 1;
+    if (outStart)
+        *outStart = s;
+    if (outEnd)
+        *outEnd = e;
+}
+
+i32 Label_hitIndex(const Label *label, f32 localX, f32 localY) {
+    if (!label)
+        return 0;
+    string text = Label_textField(label);
+    if (!text || text[0] == '\0')
+        return 0;
+    const TextAtlas *atlas = Label_atlas(label);
+    f32 lh = atlas ? TextAtlas_lineHeight(atlas) : (Label_fontSizeField(label) * 1.25f);
+    if (lh <= 0.0f)
+        lh = Label_fontSizeField(label) * 1.25f;
+
+    LabelLineSpan lines[LABEL_MAX_LINES];
+    f32 wrapLimit = labelEffectiveWrapLimit(label, 1.0f);
+    u32 lineCount = labelComputeLines(text, atlas, Label_fontSizeField(label),
+                                      Label_wrapField(label), wrapLimit,
+                                      lines, LABEL_MAX_LINES);
+    if (lineCount == 0u)
+        return 0;
+
+    f32 relX = localX - Label_padXField(label);
+    f32 relY = localY - Label_padYField(label);
+    i32 lineIdx = relY <= 0.0f ? 0 : (i32) floorf(relY / lh);
+    if (lineIdx < 0)
+        lineIdx = 0;
+    if ((u32) lineIdx >= lineCount)
+        lineIdx = (i32) (lineCount - 1u);
+
+    LabelLineSpan span = lines[lineIdx];
+    if (atlas)
+        return (i32) TextAtlas_hitIndex(atlas, text, span.start, span.end, relX);
+    f32 cw = Label_fontSizeField(label) * 0.56f;
+    if (relX <= 0.0f || cw <= 0.0f)
+        return (i32) span.start;
+    bytes off = (bytes) floorf(relX / cw + 0.5f);
+    bytes idx = span.start + off;
+    if (idx > span.end)
+        idx = span.end;
+    return (i32) idx;
+}
+
 fn Label_measure(const Label *label, f32 *outW, f32 *outH) {
     f32 tw = 0.0f;
     f32 th = 0.0f;
     if (label) {
         string text = Label_textField(label);
         const TextAtlas *atlas = Label_atlas(label);
-        if (atlas) {
-            TextAtlas_measure(atlas, text, &tw, &th);
-        } else if (text) {
-            f32 sz = Label_fontSizeField(label);
-            tw = (f32) strlen(text) * sz * 0.56f;
-            th = sz * 1.25f;
+        f32 lh = atlas ? TextAtlas_lineHeight(atlas) : (Label_fontSizeField(label) * 1.25f);
+        if (text) {
+            LabelLineSpan lines[LABEL_MAX_LINES];
+            f32 wrapLimit = labelEffectiveWrapLimit(label, 1.0f);
+            u32 lineCount = labelComputeLines(text, atlas, Label_fontSizeField(label),
+                                              Label_wrapField(label), wrapLimit,
+                                              lines, LABEL_MAX_LINES);
+            for (u32 i = 0u; i < lineCount; i++) {
+                if (lines[i].width > tw)
+                    tw = lines[i].width;
+            }
+            th = (f32) (lineCount > 0u ? lineCount : 1u) * lh;
         }
     }
     if (outW)
@@ -541,29 +1168,205 @@ static Rect labelIntersectClip(Rect a, Rect b) {
     return Rect_4(x0, y0, x1 > x0 ? x1 - x0 : 0.0f, y1 > y0 ? y1 - y0 : 0.0f);
 }
 
-bool Label_pushScaled(const Label *label, TextBatch *batch, const TextAtlas *atlas,
-                      f32 originX, f32 originY, f32 scale, Rect clip) {
-    if (!label || !Label_visibleField(label))
+static Rect labelEffectiveClip(const Label *label, f32 originX, f32 originY, f32 scale, Rect clip) {
+    f32 rawW = Label_widthField(label);
+    f32 rawH = Label_heightField(label);
+    if (rawW >= 0.0f || rawH >= 0.0f) {
+        f32 boxW = (rawW >= 0.0f ? rawW : Label_width(label)) * scale;
+        f32 boxH = (rawH >= 0.0f ? rawH : Label_height(label)) * scale;
+        Rect box = Rect_4((originX + Label_offXField(label)) * scale,
+                          (originY + Label_offYField(label)) * scale,
+                          boxW, boxH);
+        return labelIntersectClip(clip, box);
+    }
+    return clip;
+}
+
+/**
+ * Pushes selection highlight quads for a highlightable Label into rectBatch
+ * behind the rendered glyphs.
+ * @param label     target Label
+ * @param rectBatch destination RectBatch
+ * @param atlas     scaled TextAtlas matching scale
+ * @param originX   parent Panel X in Frame units
+ * @param originY   parent Panel Y in Frame units
+ * @param scale     backing pixel scale
+ * @param clip      clip rectangle in target pixels
+ * @return true on success, false on RectBatch push failure
+ */
+static u32 labelScaleColorAlpha(u32 rgba, f32 opacity) {
+    if (opacity >= 0.999f)
+        return rgba;
+    if (opacity <= 0.0f)
+        return rgba & 0xFFFFFF00u;
+    u32 a = (u32) ((f32) ColorRGBA_alpha(rgba) * opacity + 0.5f);
+    if (a > 255u)
+        a = 255u;
+    return (rgba & 0xFFFFFF00u) | a;
+}
+
+bool Label_pushHighlightsScaledOpacity(const Label *label, RectBatch *rectBatch, const TextAtlas *atlas,
+                                       f32 originX, f32 originY, f32 scale, f32 opacity, Rect clip) {
+    if (!label || !rectBatch || !atlas || !Label_visibleField(label) || !Label_highlightableField(label))
         return true;
+    if (opacity <= 0.0f)
+        return true;
+    i32 s0 = Label_selStartField(label);
+    i32 s1 = Label_selEndField(label);
+    if (s0 == s1)
+        return true;
+    bytes selLo = (bytes) (s0 < s1 ? s0 : s1);
+    bytes selHi = (bytes) (s0 < s1 ? s1 : s0);
+
     string text = Label_textField(label);
-    if (!atlas || !text || text[0] == '\0' || !batch)
+    if (!text || text[0] == '\0')
         return true;
     f32 s = scale > 0.0f ? scale : 1.0f;
     f32 px = (originX + Label_offXField(label) + Label_padXField(label)) * s;
     f32 py = (originY + Label_offYField(label) + Label_padYField(label)) * s;
+    Rect useClip = labelEffectiveClip(label, originX, originY, s, clip);
+    f32 lh = TextAtlas_lineHeight(atlas);
 
-    Rect useClip = clip;
-    f32 rawW = Label_widthField(label);
-    f32 rawH = Label_heightField(label);
-    if (rawW >= 0.0f || rawH >= 0.0f) {
-        f32 boxW = (rawW >= 0.0f ? rawW : Label_width(label)) * s;
-        f32 boxH = (rawH >= 0.0f ? rawH : Label_height(label)) * s;
-        Rect box = Rect_4((originX + Label_offXField(label)) * s,
-                          (originY + Label_offYField(label)) * s,
-                          boxW, boxH);
-        useClip = labelIntersectClip(clip, box);
+    LabelLineSpan lines[LABEL_MAX_LINES];
+    f32 wrapLimit = labelEffectiveWrapLimit(label, s);
+    u32 lineCount = labelComputeLines(text, atlas, Label_fontSizeField(label) * s,
+                                      Label_wrapField(label), wrapLimit,
+                                      lines, LABEL_MAX_LINES);
+    u32 hlColor = labelScaleColorAlpha(Label_highlightColorField(label), opacity);
+    CornerRadius cr = CornerRadius(3.0f * s);
+    for (u32 i = 0u; i < lineCount; i++) {
+        bytes lo = selLo > lines[i].start ? selLo : lines[i].start;
+        bytes hi = selHi < lines[i].end ? selHi : lines[i].end;
+        if (hi <= lo)
+            continue;
+        f32 x0 = px + TextAtlas_measureRange(atlas, text, lines[i].start, lo);
+        f32 x1 = px + TextAtlas_measureRange(atlas, text, lines[i].start, hi);
+        if (x1 <= x0)
+            continue;
+        Rect hr = Rect_4(x0, py + (f32) i * lh, x1 - x0, lh);
+        if (!RectBatch_pushRect(rectBatch, hr, cr, hlColor, 0u, 0.0f, useClip))
+            return false;
     }
-    return TextBatch_pushText(batch, atlas, px, py, text, Label_colorField(label), useClip);
+    return true;
+}
+
+bool Label_pushHighlightsScaled(const Label *label, RectBatch *rectBatch, const TextAtlas *atlas,
+                                f32 originX, f32 originY, f32 scale, Rect clip) {
+    return Label_pushHighlightsScaledOpacity(label, rectBatch, atlas, originX, originY, scale, 1.0f, clip);
+}
+
+bool Label_pushDecorationsScaledOpacity(const Label *label, RectBatch *rectBatch, const TextAtlas *atlas,
+                                        f32 originX, f32 originY, f32 scale, f32 opacity, Rect clip) {
+    if (!label || !rectBatch || !atlas || !Label_visibleField(label))
+        return true;
+    if (opacity <= 0.0f)
+        return true;
+    bool underlined = Label_underlineField(label);
+    i32 mnIdx = labelResolveMnemonic(label);
+    if (!underlined && mnIdx < 0)
+        return true;
+
+    string text = Label_textField(label);
+    if (!text || text[0] == '\0')
+        return true;
+
+    f32 s = scale > 0.0f ? scale : 1.0f;
+    f32 px = (originX + Label_offXField(label) + Label_padXField(label)) * s;
+    f32 py = (originY + Label_offYField(label) + Label_padYField(label)) * s;
+    Rect useClip = labelEffectiveClip(label, originX, originY, s, clip);
+    f32 lh = TextAtlas_lineHeight(atlas);
+    f32 asc = TextAtlas_ascent(atlas);
+    f32 desc = TextAtlas_descent(atlas);
+    f32 barOffY = asc + (desc * 0.35f > 2.0f * s ? desc * 0.35f : 2.0f * s);
+    f32 barThick = Label_fontSizeField(label) * 0.07f * s;
+    if (barThick < 1.5f)
+        barThick = 1.5f;
+
+    LabelLineSpan lines[LABEL_MAX_LINES];
+    f32 wrapLimit = labelEffectiveWrapLimit(label, s);
+    u32 lineCount = labelComputeLines(text, atlas, Label_fontSizeField(label) * s,
+                                      Label_wrapField(label), wrapLimit,
+                                      lines, LABEL_MAX_LINES);
+    u32 color = labelScaleColorAlpha(Label_colorField(label), opacity);
+    CornerRadius flat = CornerRadius(0.0f);
+
+    for (u32 i = 0u; i < lineCount; i++) {
+        f32 lineY = py + (f32) i * lh + barOffY;
+        if (underlined && lines[i].width > 0.0f) {
+            Rect ur = Rect_4(px, lineY, lines[i].width, barThick);
+            if (!RectBatch_pushRect(rectBatch, ur, flat, color, 0u, 0.0f, useClip))
+                return false;
+        }
+        if (!underlined && mnIdx >= 0 &&
+            (bytes) mnIdx >= lines[i].start && (bytes) mnIdx < lines[i].end) {
+            f32 mx = px + TextAtlas_measureRange(atlas, text, lines[i].start, (bytes) mnIdx);
+            f32 mw = TextAtlas_glyphAdvance(atlas, text[mnIdx]);
+            if (mw > 0.0f) {
+                Rect mr = Rect_4(mx, lineY, mw, barThick);
+                if (!RectBatch_pushRect(rectBatch, mr, flat, color, 0u, 0.0f, useClip))
+                    return false;
+            }
+        }
+    }
+    return true;
+}
+
+bool Label_pushDecorationsScaled(const Label *label, RectBatch *rectBatch, const TextAtlas *atlas,
+                                 f32 originX, f32 originY, f32 scale, Rect clip) {
+    return Label_pushDecorationsScaledOpacity(label, rectBatch, atlas, originX, originY, scale, 1.0f, clip);
+}
+
+bool Label_pushScaledTransform(const Label *label, TextBatch *batch, const TextAtlas *atlas,
+                               f32 originX, f32 originY, f32 scale, f32 opacity,
+                               f32 rotXRad, f32 rotYRad, f32 rotZRad,
+                               f32 perspective, f32 pivotX, f32 pivotY, Rect clip)
+{
+    if (!label || !Label_visibleField(label) || opacity <= 0.0f)
+        return true;
+
+    string text = Label_textField(label);
+    if (!atlas || !text || text[0] == '\0' || !batch)
+        return true;
+
+    f32 s = scale > 0.0f ? scale : 1.0f;
+    f32 px = (originX + Label_offXField(label) + Label_padXField(label)) * s;
+    f32 py = (originY + Label_offYField(label) + Label_padYField(label)) * s;
+    Rect useClip = labelEffectiveClip(label, originX, originY, s, clip);
+    f32 lh = TextAtlas_lineHeight(atlas);
+
+    LabelLineSpan lines[LABEL_MAX_LINES];
+    f32 wrapLimit = labelEffectiveWrapLimit(label, s);
+    u32 lineCount = labelComputeLines(text, atlas, Label_fontSizeField(label) * s,
+                                      Label_wrapField(label), wrapLimit,
+                                      lines, LABEL_MAX_LINES);
+    bool lig = Label_ligaturesField(label);
+    u32 color = labelScaleColorAlpha(Label_colorField(label), opacity);
+    for (u32 i = 0u; i < lineCount; i++) {
+        if (lines[i].end <= lines[i].start)
+            continue;
+        if (!TextBatch_pushTextRangeTransform(batch, (TextAtlas*) atlas, px, py + (f32) i * lh,
+                                              text, lines[i].start, lines[i].end,
+                                              lig, color, rotXRad, rotYRad, rotZRad,
+                                              perspective, pivotX, pivotY, useClip)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool Label_pushScaledRotated(const Label *label, TextBatch *batch, const TextAtlas *atlas,
+                             f32 originX, f32 originY, f32 scale,
+                             f32 rotationRad, f32 pivotX, f32 pivotY, Rect clip)
+{
+    return Label_pushScaledTransform(label, batch, atlas, originX, originY, scale, 1.0f,
+                                     0.0f, 0.0f, rotationRad, 0.0f, pivotX, pivotY, clip);
+}
+
+bool Label_pushScaled(const Label *label, TextBatch *batch, const TextAtlas *atlas,
+                      f32 originX, f32 originY, f32 scale, Rect clip)
+{
+    return Label_pushScaledRotated(label, batch, atlas, originX, originY, scale,
+                                   0.0f, 0.0f, 0.0f, clip);
 }
 
 bool Label_push(const Label *label, TextBatch *batch,
