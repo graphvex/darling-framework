@@ -1,34 +1,182 @@
+/**
+ * darling/bridge/clipboard.c -- Darling clipboard bridge over re/clipboard/clipboard.h.
+ */
+
 #include "vex.h"
 #include "bridge/clipboard.h"
+#include "label/label.h"
+#include "nio/darling_memory.h"
 
+#include <string.h>
 
-;;DRAFT
-;;INCOMPLETE
 ;;DEFINITION
 /**
- * Clipboard bridge, reserved R4 operation/bridge home, not an implementation.
- *
- * Translate UI selection/copy/paste intent into existing vexspoke io/clipboard.h; do not redeclare or duplicate Clipboard_* native functions.
- *
- * This draft currently owns no storage or borrowed resources and executes no
- * behavior. Before implementation, specify lifetime/ownership, failure results,
- * constructor arities and applicable property/event contracts. Rendering,
- * platform resources and scheduling stay with their existing R1/R3 owners.
- * Widget behavior belongs in its class; shared operations belong in properties/.
- * No blanket event opt-in, fabricated success result or duplicate driver is
- * introduced by this scaffold. The draft marker stays until real lab evidence
- * supports the implemented scope; appearance approval belongs to the user.
+ * ============================================================================
+ * DEFINITION: DarlingClipboard
+ * ============================================================================
+ * Bridges darling UI text selection and paste actions to the native
+ * re/clipboard/clipboard.h subsystem without duplicating platform drivers.
+ * Owns no persistent heap state; temporary copy buffers come from
+ * Darling_arena() and are freed before returning.
+ * ============================================================================
  */
 
 ;;OVERVIEW
 /**
- * MODULE: Clipboard bridge (bridge/clipboard.c)
- * STATUS: draft scaffold; zero implemented runtime capabilities.
- * STORAGE: none; this is a procedural operation/bridge placeholder.
- * PUBLIC API: none added; no callable functions declared or defined.
- * PRIVATE HELPERS: none defined.
- * IMPLEMENT NEXT: Translate UI selection/copy/paste intent into existing vexspoke io/clipboard.h; do not redeclare or duplicate Clipboard_* native functions.
- * LAB PROOF NOW: source/header compilation only, never runtime readiness.
- * LAB PROOF LATER: constructors, ownership/teardown, failure/boundary cases,
- * property routing and captured-pixel/input oracles where applicable.
+ * ============================================================================
+ * MODULE: DarlingClipboard (bridge/clipboard.c)
+ * ============================================================================
+ *
+ * --FUNCTIONS----------------------------
+ * public   DarlingClipboard_hasText()              queries OS clipboard text state
+ * public   DarlingClipboard_getText(...)           reads OS clipboard UTF-8 text
+ * public   DarlingClipboard_setText(...)           writes UTF-8 text to OS clipboard
+ * public   DarlingClipboard_clear()                clears OS clipboard
+ * public   DarlingClipboard_copyPanelSelection()   copies selected Label text in subtree
+ * public   DarlingClipboard_selectAllInPanel()     selects all highlightable Labels in subtree
+ * private  clipboardCollectPanel(...)              recursive selection collector
+ * private  clipboardSelectAllRecursive(...)        recursive select-all walker
+ * ============================================================================
  */
+
+static fn clipboardCollectPanel(const Panel *panel, utf8 *buf, bytes cap, bytes *used)
+{
+    if (!panel || !Panel_isVisible(panel) || !buf || !used)
+        return;
+
+    u32 lcount = Panel_labelCount(panel);
+    for (u32 i = 0u; i < lcount; i++) {
+        const Label *lbl = Panel_label(panel, i);
+        if (!lbl || !Label_isVisible(lbl) || !Label_isHighlightable(lbl))
+            continue;
+
+        i32 s0 = Label_selectionStart(lbl);
+        i32 s1 = Label_selectionEnd(lbl);
+        if (s0 == s1)
+            continue;
+
+        string txt = Label_text(lbl);
+        if (!txt)
+            continue;
+
+        bytes len = (bytes) strlen(txt);
+        i32 lo = s0 < s1 ? s0 : s1;
+        i32 hi = s0 < s1 ? s1 : s0;
+        if (lo < 0)
+            lo = 0;
+
+        if ((bytes) hi > len)
+            hi = (i32) len;
+
+        if (hi <= lo)
+            continue;
+
+        if (*used > 0u && (*used + 1u) < cap) {
+            buf[*used] = '\n';
+            *used = *used + 1u;
+        }
+        bytes segLen = (bytes) (hi - lo);
+        bytes avail = cap > (*used + 1u) ? (cap - 1u - *used) : 0u;
+        if (segLen > avail)
+            segLen = avail;
+
+        if (segLen > 0u) {
+            memcpy(buf + *used, txt + lo, segLen);
+            *used = *used + segLen;
+        }
+    }
+
+    i32 ccount = Panel_childCount(panel);
+    for (i32 i = 0; i < ccount; i++)
+        clipboardCollectPanel(Panel_child(panel, i), buf, cap, used);
+}
+
+static bool clipboardSelectAllRecursive(Panel *panel)
+{
+    if (!panel || !Panel_isVisible(panel))
+        return false;
+
+    bool any = false;
+    u32 lcount = Panel_labelCount(panel);
+    for (u32 i = 0u; i < lcount; i++) {
+        Label *lbl = Panel_label(panel, i);
+        if (!lbl || !Label_isVisible(lbl) || !Label_isHighlightable(lbl))
+            continue;
+
+        string txt = Label_text(lbl);
+        if (!txt)
+            continue;
+
+        bytes len = (bytes) strlen(txt);
+        Label_setSelection(lbl, 0, (i32) len);
+        any = true;
+    }
+
+    i32 ccount = Panel_childCount(panel);
+    for (i32 i = 0; i < ccount; i++) {
+        if (clipboardSelectAllRecursive(Panel_child(panel, i)))
+            any = true;
+    }
+    return any;
+}
+
+bool DarlingClipboard_hasText()
+{
+    return Clipboard_hasText();
+}
+
+bytes DarlingClipboard_getText(utf8 *dest, bytes maxBytes)
+{
+    if (!dest || maxBytes == 0u)
+        return 0u;
+
+    return Clipboard_getText(dest, maxBytes);
+}
+
+bool DarlingClipboard_setText(string text)
+{
+    if (!text)
+        return false;
+
+    return Clipboard_setText(text);
+}
+
+fn DarlingClipboard_clear()
+{
+    Clipboard_clear();
+}
+
+static utf8 *ClipboardBuf_init(bytes cap)
+{
+    return (utf8*) Memory_alloc(0, Darling_arena(), cap);
+}
+
+bool DarlingClipboard_copyPanelSelection(const Panel *scope)
+{
+    if (!scope)
+        return false;
+
+    bytes cap = 16384u;
+    utf8 *buf = ClipboardBuf_init(cap);
+    if (!buf)
+        return false;
+
+    bytes used = 0u;
+    clipboardCollectPanel(scope, buf, cap, &used);
+    if (used == 0u) {
+        MemoryArena_free(Darling_arena(), buf);
+        return false;
+    }
+    buf[used] = '\0';
+    bool ok = Clipboard_setText((string) buf);
+    MemoryArena_free(Darling_arena(), buf);
+    return ok;
+}
+
+bool DarlingClipboard_selectAllInPanel(Panel *scope)
+{
+    if (!scope)
+        return false;
+
+    return clipboardSelectAllRecursive(scope);
+}
