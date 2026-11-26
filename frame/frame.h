@@ -19,6 +19,7 @@
 ;;CLASSNAME("Frame")
 
 typedef struct Frame Frame;
+typedef struct OverlayRoot OverlayRoot;
 
 Frame *Frame_0();
 Frame *Frame_1(string title);
@@ -50,6 +51,9 @@ fn Frame_removePanels(Frame *frame);
 i32 Frame_count(const Frame *frame);
 Panel *Frame_panel(const Frame *frame, i32 index);
 Rect Frame_root(const Frame *frame);
+OverlayRoot *Frame_overlay(Frame *frame);
+bool Frame_registerChildFrame(Frame *parent, Frame *child);
+fn Frame_unregisterChildFrame(Frame *parent, Frame *child);
 
 /** Input & hit-testing (native physical pixels, top-left origin) */
 typedef fn (*FramePasteFn)(Frame *frame, string text, any userdata);

@@ -5,6 +5,7 @@
 
 #include "vex.h"
 #include "frame/frame.h"
+#include "overlay/overlay_root.h"
 #include "bridge/clipboard.h"
 #include "event/hit.h"
 #include "nio/darling_memory.h"
@@ -15,12 +16,13 @@
 #include <math.h>
 #include <string.h>
 
-#define FRAME_DEFAULT_POOL_BYTES (16u * 1024u * 1024u)
+#define FRAME_DEFAULT_POOL_BYTES (1024u * 1024u)
 #define FRAME_BUFFER_COUNT       2u
 #define FRAME_MAX_HIT_NODES      2048
 #define FRAME_MAX_PRESENT_MISSES 60u
 #define FRAME_DEMAND_INTERVAL_MS 8u
 #define FRAME_MAX_SELECT_LABELS  128u
+#define FRAME_MAX_CHILD_FRAMES   16u
 
 struct Frame {
     string title;
@@ -42,6 +44,9 @@ struct Frame {
     Panel **panels;
     i32 panelCount;
     i32 panelCap;
+    OverlayRoot *overlayRoot;
+    struct Frame *childFrames[FRAME_MAX_CHILD_FRAMES];
+    u32 childFrameCount;
 
     Panel *hoveredPanel;
     Panel *pressedPanel;
@@ -617,6 +622,19 @@ Frame *Frame_headless(i32 widthPx, i32 heightPx)
     return Frame_init("headless", widthPx, heightPx, true);
 }
 
+;;GETTER
+static OverlayRoot *Frame_overlayField(const Frame *frame)
+{
+    return frame ? (*frame).overlayRoot : nullptr;
+}
+
+;;SETTER
+static fn Frame_setOverlayField(Frame *frame, OverlayRoot *ov)
+{
+    if (frame)
+        (*frame).overlayRoot = ov;
+}
+
 ;;DECONSTRUCT
 fn Frame_destroy(Frame *frame) {
     if (!frame)
@@ -633,6 +651,11 @@ fn Frame_destroy(Frame *frame) {
        Panel_destroy(panels[i]);
     if (panels)
         MemoryArena_free(Darling_arena(), panels);
+    OverlayRoot *ov = Frame_overlayField(frame);
+    if (ov) {
+        OverlayRoot_destroy(ov);
+        Frame_setOverlayField(frame, nullptr);
+    }
     Label_unbindFontContext(Frame_graphicsField(frame), Frame_assetArenaField(frame));
     TextBatch_destroy(Frame_textBatchField(frame));
     RectBatch_destroy(Frame_batchField(frame));
@@ -912,6 +935,84 @@ Rect Frame_root(const Frame *frame) {
     return Rect_4(0.0f, 0.0f, (f32) Frame_initW(frame), (f32) Frame_initH(frame));
 }
 
+;;GETTER
+static u32 Frame_childFrameCountField(const Frame *frame)
+{
+    return frame ? (*frame).childFrameCount : 0u;
+}
+
+;;SETTER
+static fn Frame_setChildFrameCountField(Frame *frame, u32 count)
+{
+    if (frame)
+        (*frame).childFrameCount = count;
+}
+
+;;GETTER
+static Frame *Frame_childFrameAt(const Frame *frame, u32 idx)
+{
+    if (!frame || idx >= FRAME_MAX_CHILD_FRAMES)
+        return nullptr;
+
+    return (*frame).childFrames[idx];
+}
+
+;;SETTER
+static fn Frame_setChildFrameAt(Frame *frame, u32 idx, Frame *child)
+{
+    if (frame && idx < FRAME_MAX_CHILD_FRAMES)
+        (*frame).childFrames[idx] = child;
+}
+
+OverlayRoot *Frame_overlay(Frame *frame)
+{
+    if (!frame)
+        return nullptr;
+
+    OverlayRoot *ov = Frame_overlayField(frame);
+    if (!ov) {
+        Rect root = Frame_root(frame);
+        ov = OverlayRoot(root.width, root.height);
+        Frame_setOverlayField(frame, ov);
+    }
+    return ov;
+}
+
+bool Frame_registerChildFrame(Frame *parent, Frame *child)
+{
+    if (!parent || !child || parent == child)
+        return false;
+
+    u32 count = Frame_childFrameCountField(parent);
+    for (u32 i = 0u; i < count; i++) {
+        if (Frame_childFrameAt(parent, i) == child)
+            return true;
+    }
+    if (count >= FRAME_MAX_CHILD_FRAMES)
+        return false;
+
+    Frame_setChildFrameAt(parent, count, child);
+    Frame_setChildFrameCountField(parent, count + 1u);
+    return true;
+}
+
+fn Frame_unregisterChildFrame(Frame *parent, Frame *child)
+{
+    if (!parent || !child)
+        return;
+
+    u32 count = Frame_childFrameCountField(parent);
+    for (u32 i = 0u; i < count; i++) {
+        if (Frame_childFrameAt(parent, i) == child) {
+            for (u32 j = i; j + 1u < count; j++)
+                Frame_setChildFrameAt(parent, j, Frame_childFrameAt(parent, j + 1u));
+            Frame_setChildFrameAt(parent, count - 1u, nullptr);
+            Frame_setChildFrameCountField(parent, count - 1u);
+            return;
+        }
+    }
+}
+
 fn Frame_invalidate(Frame *frame) {
     if (frame)
         CompositeScheduler_markWidgetDirty(Frame_schedulerPtr(frame));
@@ -925,6 +1026,13 @@ static fn frameResolveAllLayouts(Frame *frame, f32 width, f32 height) {
     Panel **panels = Frame_panelsField(frame);
     for (i32 i = 0; i < n; i++)
         Panel_resolveLayout(panels[i], root);
+    OverlayRoot *ov = Frame_overlayField(frame);
+    if (ov) {
+        Panel *ovPanel = OverlayRoot_panel(ov);
+        (Panel_setSize)(ovPanel, width, height);
+        (Panel_setOffset)(ovPanel, 0.0f, 0.0f);
+        Panel_resolveLayout(ovPanel, root);
+    }
 }
 
 static fn frameCollectHitNodes(Panel *panel, i32 parentIdx, i32 z,
@@ -939,7 +1047,9 @@ static fn frameCollectHitNodes(Panel *panel, i32 parentIdx, i32 z,
         local = Rect_4(r.x - pr.x, r.y - pr.y, r.width, r.height);
     }
     i32 effectiveZ = Panel_zIndex(panel) != 0 ? Panel_zIndex(panel) : z;
-    bool hitVisible = Panel_isVisible(panel) && Panel_pointerEvents(panel) == PANEL_POINTER_AUTO;
+    bool hitVisible = Panel_isVisible(panel) &&
+                      Panel_pointerEvents(panel) == PANEL_POINTER_AUTO &&
+                      Panel_homographyInvertible(panel);
     HitNode node;
     memset(&node, 0, sizeof(HitNode));
     node.id = idx;
@@ -952,6 +1062,8 @@ static fn frameCollectHitNodes(Panel *panel, i32 parentIdx, i32 z,
     node.clipDown = Panel_isClipDown(panel);
     node.visible = hitVisible;
     node.z = effectiveZ;
+    if (Panel_hasTransform(panel))
+        node.hasInvH = Panel_copyInvHomography(panel, node.invH);
     nodes[idx] = node;
     panelMap[idx] = panel;
     *count = idx + 1;
@@ -1408,7 +1520,31 @@ bool Frame_handlePointer(Frame *frame, f32 x, f32 y, bool down) {
     Hit hit;
     memset(&hit, 0, sizeof(Hit));
     Panel *hitPanel = nullptr;
-    if (inside) {
+    OverlayRoot *ov = Frame_overlayField(frame);
+    bool overlayActive = ov && OverlayRoot_count(ov) > 0u;
+    bool overlayConsumed = false;
+    if (inside && overlayActive) {
+        HitNode ovNodes[FRAME_MAX_HIT_NODES];
+        Panel *ovMap[FRAME_MAX_HIT_NODES];
+        i32 ovCount = 0;
+        frameCollectHitNodes(OverlayRoot_panel(ov), -1, 0, ovNodes, ovMap, &ovCount);
+        if (Hit_resolve(ovNodes, ovCount, x, y, &hit) && hit.index >= 0 && hit.index < ovCount) {
+            Panel *cand = ovMap[hit.index];
+            if (cand != OverlayRoot_panel(ov) && !OverlayRoot_isScrimPanel(ov, cand)) {
+                hitPanel = cand;
+                overlayConsumed = true;
+            }
+        }
+        if (!overlayConsumed) {
+            if (down && !prevDown && OverlayRoot_topDismissOnOutside(ov)) {
+                OverlayRoot_dismissTop(ov);
+                changed = true;
+            }
+            if (OverlayRoot_hasModal(ov))
+                overlayConsumed = true;
+        }
+    }
+    if (inside && !overlayConsumed) {
         HitNode nodes[FRAME_MAX_HIT_NODES];
         Panel *panelMap[FRAME_MAX_HIT_NODES];
         i32 nodeCount = 0;
@@ -1539,6 +1675,30 @@ bool Frame_handleScrollAt(Frame *frame, f32 x, f32 y, f32 dx, f32 dy, u64 nowMs)
     if (x < 0.0f || y < 0.0f || x >= root.width || y >= root.height)
         return false;
 
+    OverlayRoot *ov = Frame_overlayField(frame);
+    u64 ts = nowMs > 0u ? nowMs : 1u;
+    if (ov && OverlayRoot_count(ov) > 0u) {
+        HitNode ovNodes[FRAME_MAX_HIT_NODES];
+        Panel *ovMap[FRAME_MAX_HIT_NODES];
+        i32 ovCount = 0;
+        frameCollectHitNodes(OverlayRoot_panel(ov), -1, 0, ovNodes, ovMap, &ovCount);
+        Hit ovHit;
+        memset(&ovHit, 0, sizeof(Hit));
+        if (Hit_resolve(ovNodes, ovCount, x, y, &ovHit) && ovHit.index >= 0 && ovHit.index < ovCount) {
+            Panel *cur = ovMap[ovHit.index];
+            while (cur) {
+                if (Panel_fireScrollAt(cur, dx, dy, ts)) {
+                    Frame_setLastScrollField(frame, cur);
+                    Frame_invalidate(frame);
+                    return true;
+                }
+                cur = Panel_parent(cur);
+            }
+        }
+        if (OverlayRoot_hasModal(ov))
+            return false;
+    }
+
     HitNode nodes[FRAME_MAX_HIT_NODES];
     Panel *panelMap[FRAME_MAX_HIT_NODES];
     i32 nodeCount = 0;
@@ -1557,7 +1717,6 @@ bool Frame_handleScrollAt(Frame *frame, f32 x, f32 y, f32 dx, f32 dy, u64 nowMs)
     if (lastScroll && !framePanelIsDescendantOf(hitPanel, lastScroll))
         frameResetAllScrollLatches(frame);
 
-    u64 ts = nowMs > 0u ? nowMs : 1u;
     Panel *cur = hitPanel;
     while (cur) {
         if (Panel_fireScrollAt(cur, dx, dy, ts)) {
@@ -1601,6 +1760,9 @@ bool Frame_step(Frame *frame, f32 dtSeconds) {
         if (Panel_tickTree(panels[i], dtSeconds))
             active = true;
     }
+    OverlayRoot *ov = Frame_overlayField(frame);
+    if (ov && Panel_tickTree(OverlayRoot_panel(ov), dtSeconds))
+        active = true;
     if (active)
         Frame_invalidate(frame);
     return active;
@@ -1633,6 +1795,11 @@ bool Frame_renderInto(Frame *frame, u32 width, u32 height, GraphicsImage *outIma
     Panel **panels = Frame_panelsField(frame);
     for (i32 i = 0; i < n; i++) {
         if (!Panel_renderScaled(panels[i], batch, textBatch, g, assetArena, arena, &board, noClip, s))
+            return false;
+    }
+    OverlayRoot *ov = Frame_overlayField(frame);
+    if (ov && OverlayRoot_count(ov) > 0u) {
+        if (!Panel_renderScaled(OverlayRoot_panel(ov), batch, textBatch, g, assetArena, arena, &board, noClip, s))
             return false;
     }
 
@@ -1672,7 +1839,7 @@ static bool frameRenderDirect(Frame *frame, Window *win, u32 w, u32 h, bool sync
     VideoArena *assetArena = Frame_assetArenaField(frame);
     Frame_rotateFrameArena(frame);
     VideoArena *arena = Frame_frameArenaField(frame);
-    VideoArena_reset(arena);
+    VideoArena_trim(arena);
 
     GraphicsImage board = GraphicsImage_surface(w, h, PIXEL_FORMAT_RGBA8_UNORM);
     if (!GraphicsImage_isValid(&board))
@@ -1690,6 +1857,11 @@ static bool frameRenderDirect(Frame *frame, Window *win, u32 w, u32 h, bool sync
         if (!Panel_renderScaled(panels[i], batch, textBatch, g, assetArena, arena, &board, noClip, s))
             return false;
     }
+    OverlayRoot *ov = Frame_overlayField(frame);
+    if (ov && OverlayRoot_count(ov) > 0u) {
+        if (!Panel_renderScaled(OverlayRoot_panel(ov), batch, textBatch, g, assetArena, arena, &board, noClip, s))
+            return false;
+    }
 
     u32 surfW = w;
     u32 surfH = h;
@@ -1705,6 +1877,9 @@ static bool frameNeedsOffscreen(const Frame *frame)
         if (Panel_subtreeNeedsOffscreen(panels[i]))
             return true;
     }
+    OverlayRoot *ov = Frame_overlayField(frame);
+    if (ov && OverlayRoot_count(ov) > 0u && Panel_subtreeNeedsOffscreen(OverlayRoot_panel(ov)))
+        return true;
     return false;
 }
 
@@ -1758,6 +1933,22 @@ static fn frameOnWindowResize(any userdata) {
     Window *win = Frame_windowField(frame);
     bool live = win != nullptr && Window_isLiveResizing(win);
     (discard) frameRenderWindowIfNeeded(frame, false, live);
+}
+
+static fn frameOnOcclusionChanged(any self, [[maybe_unused]] Window *win, bool visible)
+{
+    Frame *frame = (Frame*) self;
+    if (!frame)
+        return;
+
+    if (!visible) {
+        Graphics_setSurfacePurgeable(Frame_graphicsField(frame), true);
+        for (u32 i = 0u; i < FRAME_BUFFER_COUNT; i++)
+            VideoArena_trim(Frame_frameArenaAt(frame, i));
+    } else {
+        Graphics_setSurfacePurgeable(Frame_graphicsField(frame), false);
+        Frame_invalidate(frame);
+    }
 }
 
 /**
@@ -1864,6 +2055,11 @@ bool Frame_run(Frame *frame) {
     Frame_setPresenterField(frame, Presenter(Frame_graphicsField(frame), Window_contentView(win)));
     Frame_setLastSizeState(frame, 0u, 0u, false);
     Window_setResizeRenderHook(win, frameOnWindowResize, frame);
+    WindowEvent *lc = Window_getLifecycle(win);
+    if (lc) {
+        WindowEvent_setSelf(lc, frame);
+        WindowEvent_setOnOcclusionChanged(lc, frameOnOcclusionChanged);
+    }
 
     MouseHandler scrollHandler = { 0 };
     scrollHandler.self = frame;
@@ -1945,6 +2141,31 @@ bool Frame_run(Frame *frame) {
                     break;
                 }
             }
+        }
+
+        for (u32 ci = 0u; ci < Frame_childFrameCountField(frame); ci++) {
+            Frame *cf = Frame_childFrameAt(frame, ci);
+            if (!cf)
+                continue;
+            Window *cwin = Frame_windowField(cf);
+            if (!cwin || Window_shouldClose(cwin)) {
+                Frame_unregisterChildFrame(frame, cf);
+                if (ci > 0u)
+                    ci = ci - 1u;
+                continue;
+            }
+            Window_dispatchEvents(cwin);
+            if (Window_isFocused(cwin)) {
+                f32 cs = Frame_scale(cf);
+                f32 cmx = (f32) Mouse_x() / cs;
+                f32 cmy = (f32) Mouse_y() / cs;
+                (discard) Frame_handlePointer(cf, cmx, cmy, Mouse_isDown(MOUSE_LEFT));
+            } else {
+                (discard) Frame_handlePointer(cf, -1.0f, -1.0f, false);
+            }
+            if (dt > 0.0f)
+                (discard) Frame_step(cf, dt);
+            (discard) frameRenderWindowIfNeeded(cf, false, false);
         }
     }
 
