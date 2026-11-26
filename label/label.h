@@ -150,6 +150,9 @@ bool Label_pushScaledTransform(const Label *label, TextBatch *batch, const TextA
                                f32 originX, f32 originY, f32 scale, f32 opacity,
                                f32 rotXRad, f32 rotYRad, f32 rotZRad,
                                f32 perspective, f32 pivotX, f32 pivotY, Rect clip);
+bool Label_pushScaledMatrix(const Label *label, TextBatch *batch, const TextAtlas *atlas,
+                            f32 originX, f32 originY, f32 scale, f32 opacity,
+                            const f32 h[9], Rect clip);
 bool Label_pushScaled(const Label *label, TextBatch *batch, const TextAtlas *atlas,
                       f32 originX, f32 originY, f32 scale, Rect clip);
 bool Label_push(const Label *label, TextBatch *batch,

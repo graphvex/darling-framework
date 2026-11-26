@@ -1354,6 +1354,42 @@ bool Label_pushScaledTransform(const Label *label, TextBatch *batch, const TextA
     return true;
 }
 
+bool Label_pushScaledMatrix(const Label *label, TextBatch *batch, const TextAtlas *atlas,
+                            f32 originX, f32 originY, f32 scale, f32 opacity,
+                            const f32 h[9], Rect clip)
+{
+    if (!label || !Label_visibleField(label) || opacity <= 0.0f)
+        return true;
+
+    string text = Label_textField(label);
+    if (!atlas || !text || text[0] == '\0' || !batch)
+        return true;
+
+    f32 s = scale > 0.0f ? scale : 1.0f;
+    f32 px = (originX + Label_offXField(label) + Label_padXField(label)) * s;
+    f32 py = (originY + Label_offYField(label) + Label_padYField(label)) * s;
+    Rect useClip = labelEffectiveClip(label, originX, originY, s, clip);
+    f32 lh = TextAtlas_lineHeight(atlas);
+
+    LabelLineSpan lines[LABEL_MAX_LINES];
+    f32 wrapLimit = labelEffectiveWrapLimit(label, s);
+    u32 lineCount = labelComputeLines(text, atlas, Label_fontSizeField(label) * s,
+                                      Label_wrapField(label), wrapLimit,
+                                      lines, LABEL_MAX_LINES);
+    bool lig = Label_ligaturesField(label);
+    u32 color = labelScaleColorAlpha(Label_colorField(label), opacity);
+    for (u32 i = 0u; i < lineCount; i++) {
+        if (lines[i].end <= lines[i].start)
+            continue;
+        if (!TextBatch_pushTextRangeMatrix(batch, (TextAtlas*) atlas, px, py + (f32) i * lh,
+                                            text, lines[i].start, lines[i].end,
+                                            lig, color, h, useClip)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 bool Label_pushScaledRotated(const Label *label, TextBatch *batch, const TextAtlas *atlas,
                              f32 originX, f32 originY, f32 scale,
                              f32 rotationRad, f32 pivotX, f32 pivotY, Rect clip)
