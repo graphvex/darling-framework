@@ -239,6 +239,17 @@ typedef struct LayeredPanel LayeredPanel;
 typedef struct CardPanel CardPanel;
 typedef struct TabPanel TabPanel;
 typedef struct Button Button;
+typedef struct OverlayRoot OverlayRoot;
+typedef struct ProgressBar ProgressBar;
+typedef struct Slider Slider;
+typedef struct ComboBox ComboBox;
+typedef struct ListPanel ListPanel;
+typedef struct CollapseListPanel CollapseListPanel;
+typedef struct TablePanel TablePanel;
+typedef struct MarkdownPanel MarkdownPanel;
+typedef struct SvgPanel SvgPanel;
+typedef struct Menu Menu;
+typedef struct MenuBar MenuBar;
 
 Panel *ScrollPanel_panel(const ScrollPanel *scroll);
 Panel *FlexPanel_panel(const FlexPanel *flex);
@@ -248,6 +259,17 @@ Panel *LayeredPanel_panel(const LayeredPanel *layered);
 Panel *CardPanel_panel(const CardPanel *card);
 Panel *TabPanel_panel(const TabPanel *tab);
 Panel *Button_panel(const Button *button);
+Panel *OverlayRoot_panel(const OverlayRoot *root);
+Panel *ProgressBar_panel(const ProgressBar *bar);
+Panel *Slider_panel(const Slider *slider);
+Panel *ComboBox_panel(const ComboBox *box);
+Panel *ListPanel_panel(const ListPanel *list);
+Panel *CollapseListPanel_panel(const CollapseListPanel *tree);
+Panel *TablePanel_panel(const TablePanel *table);
+Panel *MarkdownPanel_panel(const MarkdownPanel *mp);
+Panel *SvgPanel_panel(const SvgPanel *svg);
+Panel *Menu_panel(const Menu *menu);
+Panel *MenuBar_panel(const MenuBar *bar);
 
 ;;CLASSNAME("PanelKind")
 
@@ -263,9 +285,20 @@ typedef enum PanelKind {
     PANEL_KIND_LAYOUT  = 4,
     PANEL_KIND_GRID    = 5,
     PANEL_KIND_LAYERED = 6,
-    PANEL_KIND_CARD    = 7,
-    PANEL_KIND_TAB     = 8,
-    PANEL_KIND_BUTTON  = 9
+    PANEL_KIND_CARD          = 7,
+    PANEL_KIND_TAB           = 8,
+    PANEL_KIND_BUTTON        = 9,
+    PANEL_KIND_OVERLAY       = 10,
+    PANEL_KIND_PROGRESS_BAR  = 11,
+    PANEL_KIND_SLIDER        = 12,
+    PANEL_KIND_COMBO_BOX     = 13,
+    PANEL_KIND_LIST          = 14,
+    PANEL_KIND_COLLAPSE_LIST = 15,
+    PANEL_KIND_TABLE         = 16,
+    PANEL_KIND_MARKDOWN      = 17,
+    PANEL_KIND_SVG           = 18,
+    PANEL_KIND_MENU          = 19,
+    PANEL_KIND_MENU_BAR      = 20
 } PanelKind;
 
 ;;CLASSNAME("PanelHandler")
@@ -369,6 +402,105 @@ static inline PanelHandler PanelHandler_fromConstButton(const Button *p) {
     PanelHandler h = { mp, (any) p, p ? PANEL_KIND_BUTTON : PANEL_KIND_NONE };
     return h;
 }
+static inline PanelHandler PanelHandler_fromOverlay(OverlayRoot *p) {
+    PanelHandler h = { OverlayRoot_panel(p), p, p ? PANEL_KIND_OVERLAY : PANEL_KIND_NONE };
+    return h;
+}
+static inline PanelHandler PanelHandler_fromConstOverlay(const OverlayRoot *p) {
+    Panel *mp = OverlayRoot_panel(p);
+    PanelHandler h = { mp, (any) p, p ? PANEL_KIND_OVERLAY : PANEL_KIND_NONE };
+    return h;
+}
+static inline PanelHandler PanelHandler_fromProgressBar(ProgressBar *p) {
+    PanelHandler h = { ProgressBar_panel(p), p, p ? PANEL_KIND_PROGRESS_BAR : PANEL_KIND_NONE };
+    return h;
+}
+static inline PanelHandler PanelHandler_fromConstProgressBar(const ProgressBar *p) {
+    Panel *mp = ProgressBar_panel(p);
+    PanelHandler h = { mp, (any) p, p ? PANEL_KIND_PROGRESS_BAR : PANEL_KIND_NONE };
+    return h;
+}
+static inline PanelHandler PanelHandler_fromSlider(Slider *p) {
+    PanelHandler h = { Slider_panel(p), p, p ? PANEL_KIND_SLIDER : PANEL_KIND_NONE };
+    return h;
+}
+static inline PanelHandler PanelHandler_fromConstSlider(const Slider *p) {
+    Panel *mp = Slider_panel(p);
+    PanelHandler h = { mp, (any) p, p ? PANEL_KIND_SLIDER : PANEL_KIND_NONE };
+    return h;
+}
+static inline PanelHandler PanelHandler_fromComboBox(ComboBox *p) {
+    PanelHandler h = { ComboBox_panel(p), p, p ? PANEL_KIND_COMBO_BOX : PANEL_KIND_NONE };
+    return h;
+}
+static inline PanelHandler PanelHandler_fromConstComboBox(const ComboBox *p) {
+    Panel *mp = ComboBox_panel(p);
+    PanelHandler h = { mp, (any) p, p ? PANEL_KIND_COMBO_BOX : PANEL_KIND_NONE };
+    return h;
+}
+static inline PanelHandler PanelHandler_fromList(ListPanel *p) {
+    PanelHandler h = { ListPanel_panel(p), p, p ? PANEL_KIND_LIST : PANEL_KIND_NONE };
+    return h;
+}
+static inline PanelHandler PanelHandler_fromConstList(const ListPanel *p) {
+    Panel *mp = ListPanel_panel(p);
+    PanelHandler h = { mp, (any) p, p ? PANEL_KIND_LIST : PANEL_KIND_NONE };
+    return h;
+}
+static inline PanelHandler PanelHandler_fromCollapseList(CollapseListPanel *p) {
+    PanelHandler h = { CollapseListPanel_panel(p), p, p ? PANEL_KIND_COLLAPSE_LIST : PANEL_KIND_NONE };
+    return h;
+}
+static inline PanelHandler PanelHandler_fromConstCollapseList(const CollapseListPanel *p) {
+    Panel *mp = CollapseListPanel_panel(p);
+    PanelHandler h = { mp, (any) p, p ? PANEL_KIND_COLLAPSE_LIST : PANEL_KIND_NONE };
+    return h;
+}
+static inline PanelHandler PanelHandler_fromTable(TablePanel *p) {
+    PanelHandler h = { TablePanel_panel(p), p, p ? PANEL_KIND_TABLE : PANEL_KIND_NONE };
+    return h;
+}
+static inline PanelHandler PanelHandler_fromConstTable(const TablePanel *p) {
+    Panel *mp = TablePanel_panel(p);
+    PanelHandler h = { mp, (any) p, p ? PANEL_KIND_TABLE : PANEL_KIND_NONE };
+    return h;
+}
+static inline PanelHandler PanelHandler_fromMarkdown(MarkdownPanel *p) {
+    PanelHandler h = { MarkdownPanel_panel(p), p, p ? PANEL_KIND_MARKDOWN : PANEL_KIND_NONE };
+    return h;
+}
+static inline PanelHandler PanelHandler_fromConstMarkdown(const MarkdownPanel *p) {
+    Panel *mp = MarkdownPanel_panel(p);
+    PanelHandler h = { mp, (any) p, p ? PANEL_KIND_MARKDOWN : PANEL_KIND_NONE };
+    return h;
+}
+static inline PanelHandler PanelHandler_fromSvg(SvgPanel *p) {
+    PanelHandler h = { SvgPanel_panel(p), p, p ? PANEL_KIND_SVG : PANEL_KIND_NONE };
+    return h;
+}
+static inline PanelHandler PanelHandler_fromConstSvg(const SvgPanel *p) {
+    Panel *mp = SvgPanel_panel(p);
+    PanelHandler h = { mp, (any) p, p ? PANEL_KIND_SVG : PANEL_KIND_NONE };
+    return h;
+}
+static inline PanelHandler PanelHandler_fromMenu(Menu *p) {
+    PanelHandler h = { Menu_panel(p), p, p ? PANEL_KIND_MENU : PANEL_KIND_NONE };
+    return h;
+}
+static inline PanelHandler PanelHandler_fromConstMenu(const Menu *p) {
+    Panel *mp = Menu_panel(p);
+    PanelHandler h = { mp, (any) p, p ? PANEL_KIND_MENU : PANEL_KIND_NONE };
+    return h;
+}
+static inline PanelHandler PanelHandler_fromMenuBar(MenuBar *p) {
+    PanelHandler h = { MenuBar_panel(p), p, p ? PANEL_KIND_MENU_BAR : PANEL_KIND_NONE };
+    return h;
+}
+static inline PanelHandler PanelHandler_fromConstMenuBar(const MenuBar *p) {
+    Panel *mp = MenuBar_panel(p);
+    PanelHandler h = { mp, (any) p, p ? PANEL_KIND_MENU_BAR : PANEL_KIND_NONE };
+    return h;
+}
 
 #define PanelHandler_of(target) _Generic((target), \
     PanelHandler: PanelHandler_fromSelf, \
@@ -389,7 +521,29 @@ static inline PanelHandler PanelHandler_fromConstButton(const Button *p) {
     TabPanel *: PanelHandler_fromTab, \
     const TabPanel *: PanelHandler_fromConstTab, \
     Button *: PanelHandler_fromButton, \
-    const Button *: PanelHandler_fromConstButton \
+    const Button *: PanelHandler_fromConstButton, \
+    OverlayRoot *: PanelHandler_fromOverlay, \
+    const OverlayRoot *: PanelHandler_fromConstOverlay, \
+    ProgressBar *: PanelHandler_fromProgressBar, \
+    const ProgressBar *: PanelHandler_fromConstProgressBar, \
+    Slider *: PanelHandler_fromSlider, \
+    const Slider *: PanelHandler_fromConstSlider, \
+    ComboBox *: PanelHandler_fromComboBox, \
+    const ComboBox *: PanelHandler_fromConstComboBox, \
+    ListPanel *: PanelHandler_fromList, \
+    const ListPanel *: PanelHandler_fromConstList, \
+    CollapseListPanel *: PanelHandler_fromCollapseList, \
+    const CollapseListPanel *: PanelHandler_fromConstCollapseList, \
+    TablePanel *: PanelHandler_fromTable, \
+    const TablePanel *: PanelHandler_fromConstTable, \
+    MarkdownPanel *: PanelHandler_fromMarkdown, \
+    const MarkdownPanel *: PanelHandler_fromConstMarkdown, \
+    SvgPanel *: PanelHandler_fromSvg, \
+    const SvgPanel *: PanelHandler_fromConstSvg, \
+    Menu *: PanelHandler_fromMenu, \
+    const Menu *: PanelHandler_fromConstMenu, \
+    MenuBar *: PanelHandler_fromMenuBar, \
+    const MenuBar *: PanelHandler_fromConstMenuBar \
 )(target)
 
 #define Panel_as(target) (PanelHandler_of(target).panel)
@@ -556,6 +710,8 @@ fn Panel_setMaxRotation(Panel *panel, f32 maxDegrees);
 /** Colors (u8 0..255), Borders, Radius, Shadow, Opacity, BlendMode & ElementFilter slots */
 fn Panel_setBackgroundColor(Panel *panel, u8 r, u8 g, u8 b, u8 a);
 fn Panel_setBackground(Panel *panel, u32 rgba);
+fn Panel_setBackgroundGradient(Panel *panel, Gradient grad);
+fn Panel_clearBackgroundGradient(Panel *panel);
 fn Panel_setForegroundColor(Panel *panel, u8 r, u8 g, u8 b, u8 a);
 fn Panel_setBorderColor(Panel *panel, u8 r, u8 g, u8 b, u8 a);
 fn Panel_setBorderWidth(Panel *panel, f32 width);
@@ -710,6 +866,13 @@ bool Panel_isPressed(const Panel *panel);
 bool Panel_isDraggable(const Panel *panel);
 bool Panel_fillsParent(const Panel *panel);
 Rect Panel_resolvedRect(const Panel *panel);
+f32 Panel_effectiveUiScale(const Panel *panel);
+Rect Panel_screenBounds(const Panel *panel);
+bool Panel_projectPoint(const Panel *panel, f32 localX, f32 localY, f32 *outX, f32 *outY);
+bool Panel_unprojectPoint(const Panel *panel, f32 screenX, f32 screenY, f32 *outLocalX, f32 *outLocalY);
+bool Panel_hasTransform(const Panel *panel);
+bool Panel_homographyInvertible(const Panel *panel);
+bool Panel_copyInvHomography(const Panel *panel, f32 outInvH[9]);
 
 /**
  * Layout resolution (single source of truth for both Hit_resolve and rendering)
@@ -783,6 +946,8 @@ bool Panel_tickTree(Panel *panel, f32 dtSeconds);
 #define Panel_setPerspective(p, d) (Panel_setPerspective)(Panel_as(p), (d))
 #define Panel_setBackgroundColor(p, r, g, b, a) (Panel_setBackgroundColor)(Panel_as(p), (r), (g), (b), (a))
 #define Panel_setBackground(p, rgba) (Panel_setBackground)(Panel_as(p), (rgba))
+#define Panel_setBackgroundGradient(p, grad) (Panel_setBackgroundGradient)(Panel_as(p), (grad))
+#define Panel_clearBackgroundGradient(p) (Panel_clearBackgroundGradient)(Panel_as(p))
 #define Panel_setForegroundColor(p, r, g, b, a) (Panel_setForegroundColor)(Panel_as(p), (r), (g), (b), (a))
 #define Panel_setBorderColor(p, r, g, b, a) (Panel_setBorderColor)(Panel_as(p), (r), (g), (b), (a))
 #define Panel_setBorderWidth(p, w) (Panel_setBorderWidth)(Panel_as(p), (w))

@@ -21,6 +21,17 @@
 #include "panel/card_panel.h"
 #include "panel/tab_panel.h"
 #include "button/button.h"
+#include "overlay/overlay_root.h"
+#include "feedback/progress_bar.h"
+#include "input/slider.h"
+#include "combo/combo_box.h"
+#include "list/list_panel.h"
+#include "list/collapse_list_panel.h"
+#include "panel/table_panel.h"
+#include "panel/markdown_panel.h"
+#include "panel/svg_panel.h"
+#include "overlay/menu.h"
+#include "overlay/menu_bar.h"
 
 #define PANEL_MAX_IMAGES   4u
 #define PANEL_MAX_LABELS   8u
@@ -60,6 +71,14 @@
  * CornerRadius radius             - four independent corner radii (TL/TR/BR/BL)
  * f32 minRadius / maxRadius       - corner radius clamp bounds
  * u32 backgroundRGBA              - packed RGBA8 fill color
+ * Gradient backgroundGradient     - optional multi-stop fill gradient
+ * bool hasBackgroundGradient      - true when backgroundGradient is active
+ * f32 resolvedUiScale             - inherited effective UI scale down the subtree
+ * mat4f worldMatrix               - composed 3D model matrix in Frame units
+ * f32 worldHomography[9]          - composed 3x3 planar homography to screen space
+ * f32 invHomography[9]            - inverse 3x3 planar homography for hit-testing
+ * bool hasWorldTransform          - true when any ancestor or self has transform
+ * bool homographyInvertible       - true when worldHomography determinant is non-zero
  * u32 foregroundRGBA              - default RGBA8 text color for Labels
  * u32 borderRGBA                  - packed RGBA8 border stroke color
  * f32 borderWidth                 - scalar/max border width in Frame units
@@ -156,6 +175,14 @@ struct Panel {
     f32 minRadius;
     f32 maxRadius;
     u32 backgroundRGBA;
+    Gradient backgroundGradient;
+    bool hasBackgroundGradient;
+    f32 resolvedUiScale;
+    mat4f worldMatrix;
+    f32 worldHomography[9];
+    f32 invHomography[9];
+    bool hasWorldTransform;
+    bool homographyInvertible;
     u32 foregroundRGBA;
     u32 borderRGBA;
     f32 borderWidth;
@@ -460,6 +487,11 @@ fn GridPanel_onResolveLayout(GridPanel *grid, Rect resolvedRect);
 fn TabPanel_onResolveLayout(TabPanel *tabs, Rect resolvedRect);
 fn CardPanel_onResolveLayout(CardPanel *card, Rect resolvedRect);
 fn Button_onResolveLayout(Button *button, Rect resolvedRect);
+fn OverlayRoot_onResolveLayout(OverlayRoot *root, Rect resolvedRect);
+fn MarkdownPanel_onResolveLayout(MarkdownPanel *mp, Rect resolvedRect);
+fn MarkdownPanel_onCleanup(MarkdownPanel *mp);
+fn SvgPanel_onResolveLayout(SvgPanel *p, Rect resolvedRect);
+fn SvgPanel_onCleanup(SvgPanel *p);
 fn LayeredPanel_onCleanup(LayeredPanel *layered);
 
 /** Clock-aware scroll dispatch & latch helpers used by darling/frame. */
