@@ -5,15 +5,22 @@
 
 #include "vex.h"
 #include "frame/frame.h"
+#include "bridge/clipboard.h"
 #include "event/hit.h"
 #include "nio/darling_memory.h"
+#include "input/key.h"
 #include "input/mouse.h"
+#include "vexspoke/time/nanotime.h"
 
+#include <math.h>
 #include <string.h>
 
-#define FRAME_DEFAULT_POOL_BYTES (128u * 1024u * 1024u)
-#define FRAME_MAX_HIT_NODES      512
+#define FRAME_DEFAULT_POOL_BYTES (16u * 1024u * 1024u)
+#define FRAME_BUFFER_COUNT       2u
+#define FRAME_MAX_HIT_NODES      2048
 #define FRAME_MAX_PRESENT_MISSES 60u
+#define FRAME_DEMAND_INTERVAL_MS 8u
+#define FRAME_MAX_SELECT_LABELS  128u
 
 struct Frame {
     string title;
@@ -23,7 +30,8 @@ struct Frame {
 
     VideoPool *pool;
     VideoArena *assetArena;
-    VideoArena *frameArena;
+    VideoArena *frameArenas[FRAME_BUFFER_COUNT];
+    u32 frameArenaIndex;
     Graphics *graphics;
     Window *window;
     Presenter presenter;
@@ -37,6 +45,17 @@ struct Frame {
 
     Panel *hoveredPanel;
     Panel *pressedPanel;
+    Panel *resizingPanel;
+    u32 resizeEdges;
+    Panel *lastScrollPanel;
+    Panel *selectScope;
+    f32 selectStartX;
+    f32 selectStartY;
+    bool selectDragging;
+    u64 lastClickMs;
+    f32 lastClickX;
+    f32 lastClickY;
+    u32 clickStreak;
     f32 lastMouseX;
     f32 lastMouseY;
     bool lastMouseDown;
@@ -44,10 +63,17 @@ struct Frame {
 
     u32 lastW;
     u32 lastH;
+    u32 surfaceW;
+    u32 surfaceH;
     bool wasLiveResizing;
     bool headless;
     bool scalingAgnostic;
     f32 customScale;
+    Clock clock;
+    u64 lastTickMs;
+    u64 lastPresentMs;
+    FramePasteFn onPasteCb;
+    any onPasteUd;
 };
 
 ;;DEFINITION
@@ -107,6 +133,23 @@ static fn Frame_setBgField(Frame *f, u32 rgba)
         (*f).backgroundRGBA = rgba;
 }
 ;;GETTER
+static FramePasteFn Frame_onPasteCbField(const Frame *f)
+{
+    return f ? (*f).onPasteCb : nullptr;
+}
+;;GETTER
+static any Frame_onPasteUdField(const Frame *f)
+{
+    return f ? (*f).onPasteUd : nullptr;
+}
+;;SETTER
+static fn Frame_setPasteFields(Frame *f, FramePasteFn cb, any ud) {
+    if (!f)
+        return;
+    (*f).onPasteCb = cb;
+    (*f).onPasteUd = ud;
+}
+;;GETTER
 static VideoPool *Frame_poolField(const Frame *f)
 {
     return f ? (*f).pool : nullptr;
@@ -129,15 +172,31 @@ static fn Frame_setAssetArenaField(Frame *f, VideoArena *v)
         (*f).assetArena = v;
 }
 ;;GETTER
-static VideoArena *Frame_frameArenaField(const Frame *f)
+static VideoArena *Frame_frameArenaAt(const Frame *f, u32 idx)
 {
-    return f ? (*f).frameArena : nullptr;
+    return (f && idx < FRAME_BUFFER_COUNT) ? (*f).frameArenas[idx] : nullptr;
 }
 ;;SETTER
-static fn Frame_setFrameArenaField(Frame *f, VideoArena *v)
+static fn Frame_setFrameArenaAt(Frame *f, u32 idx, VideoArena *v)
+{
+    if (f && idx < FRAME_BUFFER_COUNT)
+        (*f).frameArenas[idx] = v;
+}
+;;GETTER
+static u32 Frame_frameArenaIndex(const Frame *f)
+{
+    return f ? (*f).frameArenaIndex : 0u;
+}
+;;GETTER
+static VideoArena *Frame_frameArenaField(const Frame *f)
+{
+    return f ? (*f).frameArenas[Frame_frameArenaIndex(f) % FRAME_BUFFER_COUNT] : nullptr;
+}
+;;SETTER
+static fn Frame_rotateFrameArena(Frame *f)
 {
     if (f)
-        (*f).frameArena = v;
+        (*f).frameArenaIndex = (Frame_frameArenaIndex(f) + 1u) % FRAME_BUFFER_COUNT;
 }
 ;;GETTER
 static Graphics *Frame_graphicsField(const Frame *f)
@@ -261,6 +320,93 @@ static fn Frame_setPressedField(Frame *f, Panel *p)
         (*f).pressedPanel = p;
 }
 ;;GETTER
+static Panel *Frame_resizingField(const Frame *f)
+{
+    return f ? (*f).resizingPanel : nullptr;
+}
+;;GETTER
+static u32 Frame_resizeEdgesField(const Frame *f)
+{
+    return f ? (*f).resizeEdges : 0u;
+}
+;;SETTER
+static fn Frame_setResizingState(Frame *f, Panel *p, u32 edges)
+{
+    if (!f)
+        return;
+    (*f).resizingPanel = p;
+    (*f).resizeEdges = edges;
+}
+;;GETTER
+static Panel *Frame_lastScrollField(const Frame *f)
+{
+    return f ? (*f).lastScrollPanel : nullptr;
+}
+;;SETTER
+static fn Frame_setLastScrollField(Frame *f, Panel *p)
+{
+    if (f)
+        (*f).lastScrollPanel = p;
+}
+;;GETTER
+static Panel *Frame_selectScopeField(const Frame *f)
+{
+    return f ? (*f).selectScope : nullptr;
+}
+;;GETTER
+static f32 Frame_selectStartXField(const Frame *f)
+{
+    return f ? (*f).selectStartX : 0.0f;
+}
+;;GETTER
+static f32 Frame_selectStartYField(const Frame *f)
+{
+    return f ? (*f).selectStartY : 0.0f;
+}
+;;GETTER
+static bool Frame_selectDraggingField(const Frame *f)
+{
+    return f ? (*f).selectDragging : false;
+}
+;;SETTER
+static fn Frame_setSelectScope(Frame *f, Panel *scope, f32 sx, f32 sy, bool dragging) {
+    if (!f)
+        return;
+    (*f).selectScope = scope;
+    (*f).selectStartX = sx;
+    (*f).selectStartY = sy;
+    (*f).selectDragging = dragging;
+}
+;;GETTER
+static u64 Frame_lastClickMs(const Frame *f)
+{
+    return f ? (*f).lastClickMs : 0u;
+}
+;;GETTER
+static f32 Frame_lastClickX(const Frame *f)
+{
+    return f ? (*f).lastClickX : 0.0f;
+}
+;;GETTER
+static f32 Frame_lastClickY(const Frame *f)
+{
+    return f ? (*f).lastClickY : 0.0f;
+}
+;;GETTER
+static u32 Frame_clickStreak(const Frame *f)
+{
+    return f ? (*f).clickStreak : 0u;
+}
+;;SETTER
+static fn Frame_setClickState(Frame *f, u64 ms, f32 x, f32 y, u32 streak) {
+    if (!f)
+        return;
+    (*f).lastClickMs = ms;
+    (*f).lastClickX = x;
+    (*f).lastClickY = y;
+    (*f).clickStreak = streak;
+}
+;;GETTER
 static f32 Frame_lastMouseX(const Frame *f)
 {
     return f ? (*f).lastMouseX : 0.0f;
@@ -298,6 +444,23 @@ static u32 Frame_lastW(const Frame *f)
 static u32 Frame_lastH(const Frame *f)
 {
     return f ? (*f).lastH : 0u;
+}
+;;GETTER
+static u32 Frame_surfaceW(const Frame *f)
+{
+    return f ? (*f).surfaceW : 0u;
+}
+;;GETTER
+static u32 Frame_surfaceH(const Frame *f)
+{
+    return f ? (*f).surfaceH : 0u;
+}
+;;SETTER
+static fn Frame_setSurfaceSize(Frame *f, u32 w, u32 h) {
+    if (!f)
+        return;
+    (*f).surfaceW = w;
+    (*f).surfaceH = h;
 }
 ;;GETTER
 static bool Frame_wasLiveResizing(const Frame *f)
@@ -345,6 +508,39 @@ static fn Frame_setCustomScaleField(Frame *f, f32 v)
     if (f)
         (*f).customScale = v;
 }
+;;GETTER
+static Clock *Frame_clockPtr(Frame *f)
+{
+    return f ? &(*f).clock : nullptr;
+}
+;;SETTER
+static fn Frame_setClockField(Frame *f, Clock c)
+{
+    if (f)
+        (*f).clock = c;
+}
+;;GETTER
+static u64 Frame_lastTickMs(const Frame *f)
+{
+    return f ? (*f).lastTickMs : 0u;
+}
+;;SETTER
+static fn Frame_setLastTickMs(Frame *f, u64 ms)
+{
+    if (f)
+        (*f).lastTickMs = ms;
+}
+;;GETTER
+static u64 Frame_lastPresentMs(const Frame *f)
+{
+    return f ? (*f).lastPresentMs : 0u;
+}
+;;SETTER
+static fn Frame_setLastPresentMs(Frame *f, u64 ms)
+{
+    if (f)
+        (*f).lastPresentMs = ms;
+}
 
 /** ---------------------------------------------------------------- Lifecycle */
 
@@ -358,15 +554,17 @@ static Frame *Frame_init(string title, i32 widthPx, i32 heightPx, bool headless)
     i32 h = heightPx > 0 ? heightPx : 600;
     VideoPool *pool = VideoPool(FRAME_DEFAULT_POOL_BYTES);
     VideoArena *assetArena = pool ? VideoArena(pool, VIDEO_MEMORY_SHARED, 0u) : nullptr;
-    VideoArena *frameArena = pool ? VideoArena(pool, VIDEO_MEMORY_SHARED, 0u) : nullptr;
+    VideoArena *frameArena0 = pool ? VideoArena(pool, VIDEO_MEMORY_SHARED, 0u) : nullptr;
+    VideoArena *frameArena1 = pool ? VideoArena(pool, VIDEO_MEMORY_SHARED, 0u) : nullptr;
     Graphics *g = pool ? Graphics(pool) : nullptr;
     RectBatch *batch = RectBatch(32u);
     TextBatch *textBatch = TextBatch(128u);
-    if (!pool || !assetArena || !frameArena || !g || !batch || !textBatch) {
+    if (!pool || !assetArena || !frameArena0 || !frameArena1 || !g || !batch || !textBatch) {
         TextBatch_destroy(textBatch);
         RectBatch_destroy(batch);
         Graphics_destroy(g);
-        VideoArena_destroy(frameArena);
+        VideoArena_destroy(frameArena1);
+        VideoArena_destroy(frameArena0);
         VideoArena_destroy(assetArena);
         VideoPool_destroy(pool);
         MemoryArena_free(Darling_arena(), f);
@@ -378,7 +576,8 @@ static Frame *Frame_init(string title, i32 widthPx, i32 heightPx, bool headless)
     Frame_setBgField(f, ColorRGBA_pack(11u, 15u, 24u, 255u));
     Frame_setPoolField(f, pool);
     Frame_setAssetArenaField(f, assetArena);
-    Frame_setFrameArenaField(f, frameArena);
+    Frame_setFrameArenaAt(f, 0u, frameArena0);
+    Frame_setFrameArenaAt(f, 1u, frameArena1);
     Frame_setGraphicsField(f, g);
     Frame_setBatchField(f, batch);
     Frame_setTextBatchField(f, textBatch);
@@ -387,6 +586,9 @@ static Frame *Frame_init(string title, i32 widthPx, i32 heightPx, bool headless)
     Frame_setHeadless(f, headless);
     Frame_setScalingAgnosticField(f, true);
     Frame_setCustomScaleField(f, 0.0f);
+    Clock clk = Clock();
+    Frame_setClockField(f, clk);
+    Frame_setLastTickMs(f, Clock_virtualTimeMillis(Frame_clockPtr(f)));
     Label_bindFontContext(g, assetArena);
     return f;
 }
@@ -435,7 +637,8 @@ fn Frame_destroy(Frame *frame) {
     TextBatch_destroy(Frame_textBatchField(frame));
     RectBatch_destroy(Frame_batchField(frame));
     Graphics_destroy(Frame_graphicsField(frame));
-    VideoArena_destroy(Frame_frameArenaField(frame));
+    for (u32 i = 0u; i < FRAME_BUFFER_COUNT; i++)
+        VideoArena_destroy(Frame_frameArenaAt(frame, i));
     VideoArena_destroy(Frame_assetArenaField(frame));
     VideoPool_destroy(Frame_poolField(frame));
     MemoryArena_free(Darling_arena(), frame);
@@ -462,6 +665,10 @@ VideoArena *Frame_assetArena(const Frame *frame)
 VideoArena *Frame_frameArena(const Frame *frame)
 {
     return Frame_frameArenaField(frame);
+}
+Clock *Frame_clock(Frame *frame)
+{
+    return Frame_clockPtr(frame);
 }
 
 fn Frame_setTitle(Frame *frame, string title) {
@@ -506,6 +713,21 @@ bool Frame_add(Frame *frame, Panel *panel) {
 }
 
 /**
+ * Replaces the Frame's root panel tree with a single content Panel configured
+ * to fill the entire Frame viewport (stack overlays via LayeredPanel).
+ * @param frame target Frame
+ * @param panel root content Panel (accepts any extends-Panel via Frame_setContentPanel)
+ * @return true on success, false on null arguments or Frame_add failure
+ */
+bool Frame_setContentPanelRaw(Frame *frame, Panel *panel) {
+    if (!frame || !panel)
+        return false;
+    Frame_removePanels(frame);
+    Panel_setFillParent(panel, true);
+    return Frame_add(frame, panel);
+}
+
+/**
  * Destroys all panels currently owned by the frame and resets the panel count.
  * @param frame target frame
  */
@@ -522,6 +744,9 @@ fn Frame_removePanels(Frame *frame)
     Frame_setPanelCountField(frame, 0);
     Frame_setHoveredField(frame, nullptr);
     Frame_setPressedField(frame, nullptr);
+    Frame_setResizingState(frame, nullptr, 0u);
+    Frame_setLastScrollField(frame, nullptr);
+    Frame_setSelectScope(frame, nullptr, 0.0f, 0.0f, false);
     Frame_invalidate(frame);
 }
 
@@ -538,6 +763,14 @@ Panel *Frame_panel(const Frame *frame, i32 index) {
 
 /** ---------------------------------------------------------------- Frame Scaling System */
 
+/**
+ * Computes the backing-pixel scale factor for the frame.
+ * When scale-agnostic is enabled (default), returns Window_getPhysicalScale
+ * (currentBackingWidth / nativePanelPixelWidth) so Frame coordinates map 1:1
+ * to true physical monitor pixels regardless of macOS display scaling presets.
+ * @param frame target frame
+ * @return positive scale multiplier (defaults to 1.0 in headless mode)
+ */
 f32 Frame_scale(const Frame *frame) {
     if (!frame)
         return 1.0f;
@@ -553,6 +786,11 @@ f32 Frame_scale(const Frame *frame) {
     return s > 0.0f ? s : 1.0f;
 }
 
+/**
+ * Applies the frame's requested size to its native Window using Frame_scale so
+ * that in scale-agnostic mode the window occupies exact physical monitor pixels.
+ * @param frame target frame
+ */
 static fn frameApplyWindowScaleSize(Frame *frame) {
     if (!frame)
         return;
@@ -565,7 +803,35 @@ static fn frameApplyWindowScaleSize(Frame *frame) {
     Window_setSize(win, pxW > 1 ? pxW : 1, pxH > 1 ? pxH : 1);
 }
 
-fn Frame_setScalingAgnostic(Frame *frame, bool agnostic) {
+/**
+ * Sets the frame size in physical monitor pixels (when scale-agnostic) or
+ * OS-scaled logical units (when OS scaling is active) and resizes the live
+ * window if already open.
+ * @param frame    target frame
+ * @param widthPx  desired width in Frame units (physical pixels when scale-agnostic)
+ * @param heightPx desired height in Frame units (physical pixels when scale-agnostic)
+ */
+static bool frameRenderWindowIfNeeded(Frame *frame, bool force, bool syncPresent);
+
+fn Frame_setSize(Frame *frame, i32 widthPx, i32 heightPx) {
+    if (!frame || widthPx <= 0 || heightPx <= 0)
+        return;
+    Frame_setInitSize(frame, widthPx, heightPx);
+    frameApplyWindowScaleSize(frame);
+    Frame_setLastSizeState(frame, 0u, 0u, false);
+    Frame_invalidate(frame);
+    if (Frame_windowField(frame))
+        (discard) frameRenderWindowIfNeeded(frame, true, true);
+}
+
+/**
+ * Enables or disables monitor-physical scale-agnostic sizing.
+ * When true, Frame_setSize(frame, 1280, 720) maps directly to 1280x720 true
+ * physical pixels on the display regardless of macOS More Space / Larger Text.
+ * @param frame    target frame
+ * @param agnostic true for physical monitor pixels, false for OS display scaling
+ */
+fn Frame_setScaleAgnostic(Frame *frame, bool agnostic) {
     if (!frame)
         return;
     bool prev = Frame_scalingAgnosticField(frame);
@@ -577,8 +843,31 @@ fn Frame_setScalingAgnostic(Frame *frame, bool agnostic) {
     }
 }
 
-bool Frame_isScalingAgnostic(const Frame *frame) {
+/**
+ * Returns whether the frame is currently in physical-pixel scale-agnostic mode.
+ * @param frame target frame
+ * @return true if scale-agnostic, false if following OS scaling
+ */
+bool Frame_isScaleAgnostic(const Frame *frame) {
     return Frame_scalingAgnosticField(frame);
+}
+
+/**
+ * Alias for Frame_setScaleAgnostic retained for existing callers.
+ * @param frame    target frame
+ * @param agnostic true for physical monitor pixels, false for OS display scaling
+ */
+fn Frame_setScalingAgnostic(Frame *frame, bool agnostic) {
+    Frame_setScaleAgnostic(frame, agnostic);
+}
+
+/**
+ * Alias for Frame_isScaleAgnostic retained for existing callers.
+ * @param frame target frame
+ * @return true if scale-agnostic, false if following OS scaling
+ */
+bool Frame_isScalingAgnostic(const Frame *frame) {
+    return Frame_isScaleAgnostic(frame);
 }
 
 fn Frame_setScale(Frame *frame, f32 scale) {
@@ -640,7 +929,7 @@ static fn frameResolveAllLayouts(Frame *frame, f32 width, f32 height) {
 
 static fn frameCollectHitNodes(Panel *panel, i32 parentIdx, i32 z,
                                HitNode *nodes, Panel **panelMap, i32 *count) {
-    if (!panel || *count >= FRAME_MAX_HIT_NODES)
+    if (!panel || !Panel_isVisible(panel) || *count >= FRAME_MAX_HIT_NODES)
         return;
     i32 idx = *count;
     Rect r = Panel_resolvedRect(panel);
@@ -649,20 +938,411 @@ static fn frameCollectHitNodes(Panel *panel, i32 parentIdx, i32 z,
         Rect pr = Panel_resolvedRect(panelMap[parentIdx]);
         local = Rect_4(r.x - pr.x, r.y - pr.y, r.width, r.height);
     }
-    nodes[idx] = (HitNode){
-        .id = idx,
-        .parent = parentIdx,
-        .rect = local,
-        .clip = Panel_clipsChildren(panel),
-        .visible = Panel_isVisible(panel),
-        .z = z,
-    };
+    i32 effectiveZ = Panel_zIndex(panel) != 0 ? Panel_zIndex(panel) : z;
+    bool hitVisible = Panel_isVisible(panel) && Panel_pointerEvents(panel) == PANEL_POINTER_AUTO;
+    HitNode node;
+    memset(&node, 0, sizeof(HitNode));
+    node.id = idx;
+    node.parent = parentIdx;
+    node.rect = local;
+    node.clip = Panel_clipsChildren(panel);
+    node.clipLeft = Panel_isClipLeft(panel);
+    node.clipRight = Panel_isClipRight(panel);
+    node.clipUp = Panel_isClipUp(panel);
+    node.clipDown = Panel_isClipDown(panel);
+    node.visible = hitVisible;
+    node.z = effectiveZ;
+    nodes[idx] = node;
     panelMap[idx] = panel;
     *count = idx + 1;
 
     i32 kids = Panel_childCount(panel);
     for (i32 i = 0; i < kids; i++)
         frameCollectHitNodes(Panel_child(panel, i), idx, i, nodes, panelMap, count);
+}
+
+/**
+ * Computes balanced, sub-linear hitbox padding for a highlightable label.
+ * Small and single-digit pixel text receives a minimum 24 px vertical grab
+ * band, while larger text grows gently via square root and caps tightly
+ * instead of scaling linearly with text height.
+ * @param textHeight label height in frame pixels
+ * @param outPadX    receives clamped horizontal padding [6, 12]
+ * @param outPadY    receives clamped vertical padding [4, 10]
+ */
+static fn frameTextHitPad(f32 textHeight, f32 *outPadX, f32 *outPadY) {
+    f32 h = textHeight > 1.0f ? textHeight : 1.0f;
+    f32 root = sqrtf(h);
+    f32 padX = 6.0f + 0.6f * root;
+    if (padX < 6.0f)
+        padX = 6.0f;
+    if (padX > 12.0f)
+        padX = 12.0f;
+    f32 baseY = 4.0f + 0.4f * root;
+    f32 floorY = (24.0f - h) * 0.5f;
+    f32 padY = floorY > baseY ? floorY : baseY;
+    if (padY < 4.0f)
+        padY = 4.0f;
+    if (padY > 10.0f)
+        padY = 10.0f;
+    *outPadX = padX;
+    *outPadY = padY;
+}
+
+/**
+ * Recursively collects all visible highlightable Labels inside a scope Panel
+ * subtree along with their owning Panels.
+ * @param panel  subtree root to traverse
+ * @param owners output array of owning Panel pointers
+ * @param labels output array of highlightable Label pointers
+ * @param count  in-out count of collected entries
+ * @param cap    maximum entries in owners/labels
+ */
+static fn frameCollectHighlightLabels(Panel *panel, Panel **owners, Label **labels,
+                                      u32 *count, u32 cap) {
+    if (!panel || !Panel_isVisible(panel) || *count >= cap)
+        return;
+    u32 lc = Panel_labelCount(panel);
+    for (u32 i = 0u; i < lc && *count < cap; i++) {
+        Label *lbl = Panel_label(panel, i);
+        if (lbl && Label_isVisible(lbl) && Label_isHighlightable(lbl)) {
+            owners[*count] = panel;
+            labels[*count] = lbl;
+            *count = *count + 1u;
+        }
+    }
+    i32 kids = Panel_childCount(panel);
+    for (i32 i = 0; i < kids && *count < cap; i++)
+        frameCollectHighlightLabels(Panel_child(panel, i), owners, labels, count, cap);
+}
+
+/**
+ * Returns true when panel or any visible descendant owns a highlightable Label.
+ * @param panel candidate scope Panel
+ * @return true if at least one highlightable Label exists in the subtree
+ */
+static bool frameSubtreeHasHighlightable(Panel *panel) {
+    if (!panel || !Panel_isVisible(panel))
+        return false;
+    u32 lc = Panel_labelCount(panel);
+    for (u32 i = 0u; i < lc; i++) {
+        Label *lbl = Panel_label(panel, i);
+        if (lbl && Label_isVisible(lbl) && Label_isHighlightable(lbl))
+            return true;
+    }
+    i32 kids = Panel_childCount(panel);
+    for (i32 i = 0; i < kids; i++) {
+        if (frameSubtreeHasHighlightable(Panel_child(panel, i)))
+            return true;
+    }
+    return false;
+}
+
+/**
+ * Finds the nearest selectable text-drag scope Panel for a pointer press.
+ * Draggable panels always take priority over text selection.
+ * @param hitPanel topmost hit Panel
+ * @return scope Panel hosting highlightable Labels, or nullptr
+ */
+static Panel *frameFindTextScope(Panel *hitPanel) {
+    if (!hitPanel || Panel_isDraggable(hitPanel))
+        return nullptr;
+    if (frameSubtreeHasHighlightable(hitPanel))
+        return hitPanel;
+    Panel *cur = Panel_parent(hitPanel);
+    while (cur) {
+        if (Panel_isDraggable(cur))
+            return nullptr;
+        if (frameSubtreeHasHighlightable(cur))
+            return cur;
+        cur = Panel_parent(cur);
+    }
+    return nullptr;
+}
+
+/**
+ * Clears active selections on all highlightable Labels inside scope.
+ * @param scope owning scope Panel
+ * @return true if any Label selection changed
+ */
+static bool frameClearScopeSelections(Panel *scope) {
+    if (!scope)
+        return false;
+    Panel *owners[FRAME_MAX_SELECT_LABELS];
+    Label *labels[FRAME_MAX_SELECT_LABELS];
+    u32 count = 0u;
+    frameCollectHighlightLabels(scope, owners, labels, &count, FRAME_MAX_SELECT_LABELS);
+    bool changed = false;
+    for (u32 i = 0u; i < count; i++) {
+        if (Label_selectionStart(labels[i]) != 0 || Label_selectionEnd(labels[i]) != 0) {
+            Label_setSelection(labels[i], 0, 0);
+            changed = true;
+        }
+    }
+    return changed;
+}
+
+/**
+ * Updates multi-label scope text selections between (startX, startY) and
+ * (curX, curY) in document order, respecting balanced non-scalar hitbox
+ * padding on each Label, and populates outEv for TextDragEvent dispatch.
+ * @param scope    owning scope Panel
+ * @param startX   drag start X in Frame units
+ * @param startY   drag start Y in Frame units
+ * @param curX     current pointer X in Frame units
+ * @param curY     current pointer Y in Frame units
+ * @param dragging true while drag is active, false on release
+ * @param outEv    receives populated TextDragEvent snapshot
+ * @return true if any Label selection changed
+ */
+;;SETTER
+static fn TextDragEvent_setBegin(TextDragEvent *ev, Panel *scope, f32 startX, f32 startY,
+                                 f32 curX, f32 curY, bool dragging) {
+    if (!ev)
+        return;
+    memset(ev, 0, sizeof(TextDragEvent));
+    (*ev).scope = scope;
+    (*ev).startX = startX;
+    (*ev).startY = startY;
+    (*ev).currentX = curX;
+    (*ev).currentY = curY;
+    (*ev).dragging = dragging;
+}
+
+;;SETTER
+static fn TextDragEvent_setSpan(TextDragEvent *ev, Label *firstLbl, Label *lastLbl,
+                                i32 firstIdx, i32 lastIdx, u32 selCount) {
+    if (!ev)
+        return;
+    (*ev).anchorLabel = firstLbl;
+    (*ev).focusLabel = lastLbl;
+    (*ev).anchorIndex = firstIdx;
+    (*ev).focusIndex = lastIdx;
+    (*ev).selectedLabels = selCount;
+}
+
+static bool frameUpdateScopeSelection(Panel *scope, f32 startX, f32 startY,
+                                      f32 curX, f32 curY, bool dragging,
+                                      TextDragEvent *outEv) {
+    TextDragEvent_setBegin(outEv, scope, startX, startY, curX, curY, dragging);
+    if (!scope)
+        return false;
+
+    Panel *owners[FRAME_MAX_SELECT_LABELS];
+    Label *labels[FRAME_MAX_SELECT_LABELS];
+    u32 count = 0u;
+    frameCollectHighlightLabels(scope, owners, labels, &count, FRAME_MAX_SELECT_LABELS);
+    if (count == 0u)
+        return false;
+
+    for (u32 i = 1u; i < count; i++) {
+        Panel *keyOwner = owners[i];
+        Label *keyLbl = labels[i];
+        Rect kr = Panel_resolvedRect(keyOwner);
+        f32 ky = kr.y + Label_offsetY(keyLbl);
+        f32 kx = kr.x + Label_offsetX(keyLbl);
+        u32 j = i;
+        while (j > 0u) {
+            Rect pr = Panel_resolvedRect(owners[j - 1u]);
+            f32 py = pr.y + Label_offsetY(labels[j - 1u]);
+            f32 px = pr.x + Label_offsetX(labels[j - 1u]);
+            if (py < ky - 2.0f || (fabsf(py - ky) <= 2.0f && px <= kx))
+                break;
+            owners[j] = owners[j - 1u];
+            labels[j] = labels[j - 1u];
+            j = j - 1u;
+        }
+        owners[j] = keyOwner;
+        labels[j] = keyLbl;
+    }
+
+    bool swapPts = false;
+    if (fabsf(curY - startY) < 6.0f)
+        swapPts = curX < startX;
+    else
+        swapPts = curY < startY;
+    f32 topX = swapPts ? curX : startX;
+    f32 topY = swapPts ? curY : startY;
+    f32 botX = swapPts ? startX : curX;
+    f32 botY = swapPts ? startY : curY;
+
+    bool changed = false;
+    u32 selCount = 0u;
+    Label *firstLbl = nullptr;
+    Label *lastLbl = nullptr;
+    i32 firstIdx = 0;
+    i32 lastIdx = 0;
+
+    for (u32 i = 0u; i < count; i++) {
+        Rect r = Panel_resolvedRect(owners[i]);
+        Label *lbl = labels[i];
+        f32 x0 = r.x + Label_offsetX(lbl);
+        f32 y0 = r.y + Label_offsetY(lbl);
+        f32 lw = Label_width(lbl);
+        f32 lh = Label_height(lbl);
+        f32 padX = 0.0f;
+        f32 padY = 0.0f;
+        frameTextHitPad(lh, &padX, &padY);
+        f32 yMin = y0 - padY;
+        f32 yMax = y0 + lh + padY;
+        string txt = Label_text(lbl);
+        i32 len = txt ? (i32) strlen(txt) : 0;
+
+        bool startsBefore = topY < yMin;
+        bool startsInside = topY >= yMin && topY <= yMax;
+        bool endsAfter = botY > yMax;
+        bool endsInside = botY >= yMin && botY <= yMax;
+
+        i32 a = 0;
+        i32 b = 0;
+        if (startsInside && endsInside) {
+            bool xHit = (botX >= x0 - padX && topX <= x0 + lw + padX) || fabsf(botY - topY) >= 6.0f;
+            if (xHit) {
+                a = Label_hitIndex(lbl, topX - x0, topY - y0);
+                b = Label_hitIndex(lbl, botX - x0, botY - y0);
+            }
+        } else if (startsInside && endsAfter) {
+            a = Label_hitIndex(lbl, topX - x0, topY - y0);
+            b = len;
+        } else if (startsBefore && endsInside) {
+            a = 0;
+            b = Label_hitIndex(lbl, botX - x0, botY - y0);
+        } else if (startsBefore && endsAfter) {
+            a = 0;
+            b = len;
+        }
+
+        if (Label_selectionStart(lbl) != a || Label_selectionEnd(lbl) != b) {
+            Label_setSelection(lbl, a, b);
+            changed = true;
+        }
+        if (a != b) {
+            if (!firstLbl) {
+                firstLbl = lbl;
+                firstIdx = a;
+            }
+            lastLbl = lbl;
+            lastIdx = b;
+            selCount = selCount + 1u;
+        }
+    }
+
+    TextDragEvent_setSpan(outEv, firstLbl, lastLbl, firstIdx, lastIdx, selCount);
+    return changed;
+}
+
+/**
+ * Applies multi-click text selection inside scope: double-click selects the
+ * enclosing word, triple-click selects the '\n'-delimited line, and
+ * quadruple-click selects all highlightable text in the scope.
+ * @param scope  owning scope Panel
+ * @param x      click X in Frame units
+ * @param y      click Y in Frame units
+ * @param streak click count (2 = word, 3 = '\n'-line, >= 4 = whole text)
+ * @param outEv  receives populated TextDragEvent snapshot
+ * @return true if a multi-click selection was applied
+ */
+static bool frameApplyMultiClickSelection(Panel *scope, f32 x, f32 y, u32 streak,
+                                          TextDragEvent *outEv) {
+    TextDragEvent_setBegin(outEv, scope, x, y, x, y, false);
+    if (!scope || streak < 2u)
+        return false;
+    Panel *owners[FRAME_MAX_SELECT_LABELS];
+    Label *labels[FRAME_MAX_SELECT_LABELS];
+    u32 count = 0u;
+    frameCollectHighlightLabels(scope, owners, labels, &count, FRAME_MAX_SELECT_LABELS);
+    if (count == 0u)
+        return false;
+
+    if (streak >= 4u) {
+        Label *firstLbl = nullptr;
+        Label *lastLbl = nullptr;
+        i32 lastLen = 0;
+        u32 selCount = 0u;
+        for (u32 i = 0u; i < count; i++) {
+            string txt = Label_text(labels[i]);
+            i32 len = txt ? (i32) strlen(txt) : 0;
+            Label_setSelection(labels[i], 0, len);
+            if (len > 0) {
+                if (!firstLbl)
+                    firstLbl = labels[i];
+                lastLbl = labels[i];
+                lastLen = len;
+                selCount = selCount + 1u;
+            }
+        }
+        TextDragEvent_setSpan(outEv, firstLbl, lastLbl, 0, lastLen, selCount);
+        return selCount > 0u;
+    }
+
+    for (u32 i = 0u; i < count; i++) {
+        Rect r = Panel_resolvedRect(owners[i]);
+        Label *lbl = labels[i];
+        f32 lx = x - r.x - Label_offsetX(lbl);
+        f32 ly = y - r.y - Label_offsetY(lbl);
+        f32 lw = Label_width(lbl);
+        f32 lh = Label_height(lbl);
+        f32 padX = 0.0f;
+        f32 padY = 0.0f;
+        frameTextHitPad(lh, &padX, &padY);
+        if (lx >= -padX && ly >= -padY && lx <= lw + padX && ly <= lh + padY) {
+            i32 idx = Label_hitIndex(lbl, lx, ly);
+            i32 a = 0;
+            i32 b = 0;
+            if (streak == 2u)
+                Label_wordBounds(lbl, idx, &a, &b);
+            else
+                Label_lineBounds(lbl, idx, &a, &b);
+            Label_setSelection(lbl, a, b);
+            TextDragEvent_setSpan(outEv, lbl, lbl, a, b, a != b ? 1u : 0u);
+            return a != b;
+        }
+    }
+    return false;
+}
+
+static u32 frameHitResizeEdges(const Panel *panel, f32 x, f32 y)
+{
+    if (!panel || !Panel_isResizable(panel) || Panel_isSizeLocked(panel))
+        return 0u;
+
+    Rect r = Panel_resolvedRect(panel);
+    bool inX = x >= r.x && x <= r.x + r.width + 4.0f;
+    bool inY = y >= r.y && y <= r.y + r.height + 4.0f;
+    if (!inX || !inY)
+        return 0u;
+
+    bool cornerX = x >= r.x + r.width - 20.0f;
+    bool cornerY = y >= r.y + r.height - 20.0f;
+    if (cornerX && cornerY)
+        return 3u;
+
+    if (x >= r.x + r.width - 10.0f)
+        return 1u;
+
+    if (y >= r.y + r.height - 10.0f)
+        return 2u;
+
+    return 0u;
+}
+
+static bool framePanelIsDescendantOf(const Panel *node, const Panel *ancestor)
+{
+    const Panel *cur = node;
+    while (cur) {
+        if (cur == ancestor)
+            return true;
+        cur = Panel_parent(cur);
+    }
+    return false;
+}
+
+static fn frameResetAllScrollLatches(Frame *frame)
+{
+    i32 n = Frame_panelCountField(frame);
+    Panel **panels = Frame_panelsField(frame);
+    for (i32 i = 0; i < n; i++)
+        Panel_resetScrollLatches(panels[i]);
 }
 
 bool Frame_handlePointer(Frame *frame, f32 x, f32 y, bool down) {
@@ -681,8 +1361,40 @@ bool Frame_handlePointer(Frame *frame, f32 x, f32 y, bool down) {
     bool changed = false;
     bool inside = (x >= 0.0f && y >= 0.0f && x < root.width && y < root.height);
     Panel *pressed = Frame_pressedField(frame);
+    Panel *resizing = Frame_resizingField(frame);
 
-    if (pressed && down && hadPtr && Panel_isDraggable(pressed)) {
+    if (resizing && down && hadPtr) {
+        f32 dx = x - prevX;
+        f32 dy = y - prevY;
+        if (dx != 0.0f || dy != 0.0f) {
+            u32 edges = Frame_resizeEdgesField(frame);
+            f32 nw = Panel_width(resizing);
+            f32 nh = Panel_height(resizing);
+            if ((edges & 1u) != 0u)
+                nw += dx;
+            if ((edges & 2u) != 0u)
+                nh += dy;
+            if (nw < 40.0f)
+                nw = 40.0f;
+            if (nh < 40.0f)
+                nh = 40.0f;
+            Panel_setSize(resizing, nw, nh);
+            frameResolveAllLayouts(frame, root.width, root.height);
+            changed = true;
+        }
+    }
+
+    Panel *selScope = Frame_selectScopeField(frame);
+    if (!resizing && selScope && Frame_selectDraggingField(frame) && down && hadPtr) {
+        TextDragEvent ev;
+        if (frameUpdateScopeSelection(selScope, Frame_selectStartXField(frame),
+                                      Frame_selectStartYField(frame), x, y, true, &ev)) {
+            changed = true;
+        }
+        Panel_fireTextDrag(selScope, &ev);
+    }
+
+    if (!resizing && pressed && down && hadPtr && Panel_isDraggable(pressed)) {
         f32 dx = x - prevX;
         f32 dy = y - prevY;
         if (dx != 0.0f || dy != 0.0f) {
@@ -693,7 +1405,8 @@ bool Frame_handlePointer(Frame *frame, f32 x, f32 y, bool down) {
         }
     }
 
-    Hit hit = { 0 };
+    Hit hit;
+    memset(&hit, 0, sizeof(Hit));
     Panel *hitPanel = nullptr;
     if (inside) {
         HitNode nodes[FRAME_MAX_HIT_NODES];
@@ -707,7 +1420,7 @@ bool Frame_handlePointer(Frame *frame, f32 x, f32 y, bool down) {
             hitPanel = panelMap[hit.index];
     }
 
-    Panel *nextHover = (pressed && down) ? pressed : hitPanel;
+    Panel *nextHover = (resizing && down) ? resizing : ((pressed && down) ? pressed : hitPanel);
     Panel *prevHover = Frame_hoveredField(frame);
     if (nextHover != prevHover) {
         if (prevHover) {
@@ -719,20 +1432,95 @@ bool Frame_handlePointer(Frame *frame, f32 x, f32 y, bool down) {
             Panel_fireHover(nextHover, true);
         }
         Frame_setHoveredField(frame, nextHover);
+        Panel *lastScroll = Frame_lastScrollField(frame);
+        if (lastScroll && !framePanelIsDescendantOf(nextHover, lastScroll)) {
+            frameResetAllScrollLatches(frame);
+            Frame_setLastScrollField(frame, nullptr);
+        }
         changed = true;
     }
 
     if (down && !prevDown && inside && hitPanel) {
-        Panel_setPressed(hitPanel, true);
-        Frame_setPressedField(frame, hitPanel);
-        Panel_firePress(hitPanel, hit.localX, hit.localY);
-        changed = true;
-    } else if (!down && prevDown && pressed) {
-        Rect pr = Panel_resolvedRect(pressed);
-        Panel_setPressed(pressed, false);
-        Frame_setPressedField(frame, nullptr);
-        Panel_fireRelease(pressed, x - pr.x, y - pr.y);
-        changed = true;
+        Panel *resizeTarget = nullptr;
+        u32 resizeMask = frameHitResizeEdges(hitPanel, x, y);
+        if (resizeMask != 0u) {
+            resizeTarget = hitPanel;
+        } else if (!Panel_isDraggable(hitPanel) && Panel_kind(hitPanel) != PANEL_KIND_BUTTON) {
+            Panel *anc = Panel_parent(hitPanel);
+            while (anc) {
+                u32 am = frameHitResizeEdges(anc, x, y);
+                if (am != 0u) {
+                    resizeTarget = anc;
+                    resizeMask = am;
+                    break;
+                }
+                anc = Panel_parent(anc);
+            }
+        }
+
+        if (resizeTarget) {
+            Frame_setResizingState(frame, resizeTarget, resizeMask);
+            Frame_setSelectScope(frame, nullptr, 0.0f, 0.0f, false);
+            Panel_setPressed(resizeTarget, true);
+            Frame_setPressedField(frame, resizeTarget);
+            changed = true;
+        } else {
+            Panel_setPressed(hitPanel, true);
+            Frame_setPressedField(frame, hitPanel);
+            u64 nowMs = Clock_virtualTimeMillis(Frame_clockPtr(frame));
+            u64 dtClick = nowMs >= Frame_lastClickMs(frame) ? (nowMs - Frame_lastClickMs(frame)) : 1000u;
+            bool nearPrev = fabsf(x - Frame_lastClickX(frame)) <= 6.0f &&
+                            fabsf(y - Frame_lastClickY(frame)) <= 6.0f;
+            u32 streak = (dtClick <= 400u && nearPrev) ? (Frame_clickStreak(frame) + 1u) : 1u;
+            if (streak > 4u)
+                streak = 1u;
+            Frame_setClickState(frame, nowMs, x, y, streak);
+
+            if (selScope && frameClearScopeSelections(selScope))
+                changed = true;
+            Panel *nextScope = frameFindTextScope(hitPanel);
+            if (nextScope) {
+                if (frameClearScopeSelections(nextScope))
+                    changed = true;
+                if (streak >= 2u) {
+                    TextDragEvent ev;
+                    if (frameApplyMultiClickSelection(nextScope, x, y, streak, &ev)) {
+                        Panel_fireTextDrag(nextScope, &ev);
+                        Frame_setSelectScope(frame, nextScope, x, y, false);
+                    } else {
+                        Frame_setSelectScope(frame, nextScope, x, y, true);
+                    }
+                } else {
+                    Frame_setSelectScope(frame, nextScope, x, y, true);
+                }
+            } else {
+                Frame_setSelectScope(frame, nullptr, 0.0f, 0.0f, false);
+            }
+            Panel_firePress(hitPanel, hit.localX, hit.localY);
+            changed = true;
+        }
+    } else if (!down && prevDown) {
+        if (resizing) {
+            Frame_setResizingState(frame, nullptr, 0u);
+            changed = true;
+        }
+        if (selScope && Frame_selectDraggingField(frame)) {
+            TextDragEvent ev;
+            if (frameUpdateScopeSelection(selScope, Frame_selectStartXField(frame),
+                                          Frame_selectStartYField(frame), x, y, false, &ev)) {
+                changed = true;
+            }
+            Panel_fireTextDrag(selScope, &ev);
+            Frame_setSelectScope(frame, selScope, Frame_selectStartXField(frame),
+                                 Frame_selectStartYField(frame), false);
+        }
+        if (pressed) {
+            Rect pr = Panel_resolvedRect(pressed);
+            Panel_setPressed(pressed, false);
+            Frame_setPressedField(frame, nullptr);
+            Panel_fireRelease(pressed, x - pr.x, y - pr.y);
+            changed = true;
+        }
     }
 
     Frame_setPointerState(frame, x, y, down, true);
@@ -741,7 +1529,82 @@ bool Frame_handlePointer(Frame *frame, f32 x, f32 y, bool down) {
     return changed;
 }
 
+bool Frame_handleScrollAt(Frame *frame, f32 x, f32 y, f32 dx, f32 dy, u64 nowMs)
+{
+    if (!frame || (dx == 0.0f && dy == 0.0f))
+        return false;
+
+    Rect root = Frame_root(frame);
+    frameResolveAllLayouts(frame, root.width, root.height);
+    if (x < 0.0f || y < 0.0f || x >= root.width || y >= root.height)
+        return false;
+
+    HitNode nodes[FRAME_MAX_HIT_NODES];
+    Panel *panelMap[FRAME_MAX_HIT_NODES];
+    i32 nodeCount = 0;
+    i32 n = Frame_panelCountField(frame);
+    Panel **panels = Frame_panelsField(frame);
+    for (i32 i = 0; i < n; i++)
+        frameCollectHitNodes(panels[i], -1, i, nodes, panelMap, &nodeCount);
+
+    Hit hit;
+    memset(&hit, 0, sizeof(Hit));
+    if (!Hit_resolve(nodes, nodeCount, x, y, &hit) || hit.index < 0 || hit.index >= nodeCount)
+        return false;
+
+    Panel *hitPanel = panelMap[hit.index];
+    Panel *lastScroll = Frame_lastScrollField(frame);
+    if (lastScroll && !framePanelIsDescendantOf(hitPanel, lastScroll))
+        frameResetAllScrollLatches(frame);
+
+    u64 ts = nowMs > 0u ? nowMs : 1u;
+    Panel *cur = hitPanel;
+    while (cur) {
+        if (Panel_fireScrollAt(cur, dx, dy, ts)) {
+            Frame_setLastScrollField(frame, cur);
+            Frame_invalidate(frame);
+            return true;
+        }
+        cur = Panel_parent(cur);
+    }
+    return false;
+}
+
+bool Frame_handleScroll(Frame *frame, f32 x, f32 y, f32 dx, f32 dy)
+{
+    if (!frame)
+        return false;
+
+    u64 nowMs = Clock_virtualTimeMillis(Frame_clockPtr(frame));
+    if (nowMs == 0u)
+        nowMs = NanoTime_now() / 1000000ull;
+
+    return Frame_handleScrollAt(frame, x, y, dx, dy, nowMs > 0u ? nowMs : 1u);
+}
+
 /** ---------------------------------------------------------------- Rendering & Run Loop */
+
+/**
+ * Advances all Panel_onTick callbacks (such as ScrollPanel inertia and stretch
+ * spring-back) across the frame's panel tree by dtSeconds.
+ * @param frame     target Frame
+ * @param dtSeconds elapsed clock seconds (> 0)
+ * @return true if any panel animated and invalidated the frame
+ */
+bool Frame_step(Frame *frame, f32 dtSeconds) {
+    if (!frame || dtSeconds <= 0.0f)
+        return false;
+    bool active = false;
+    i32 n = Frame_panelCountField(frame);
+    Panel **panels = Frame_panelsField(frame);
+    for (i32 i = 0; i < n; i++) {
+        if (Panel_tickTree(panels[i], dtSeconds))
+            active = true;
+    }
+    if (active)
+        Frame_invalidate(frame);
+    return active;
+}
 
 bool Frame_renderInto(Frame *frame, u32 width, u32 height, GraphicsImage *outImage) {
     if (!frame || !outImage || width == 0u || height == 0u)
@@ -752,6 +1615,7 @@ bool Frame_renderInto(Frame *frame, u32 width, u32 height, GraphicsImage *outIma
 
     Graphics *g = Frame_graphicsField(frame);
     VideoArena *assetArena = Frame_assetArenaField(frame);
+    Frame_rotateFrameArena(frame);
     VideoArena *arena = Frame_frameArenaField(frame);
     VideoArena_reset(arena);
 
@@ -778,7 +1642,73 @@ bool Frame_renderInto(Frame *frame, u32 width, u32 height, GraphicsImage *outIma
     return true;
 }
 
-static bool frameRenderWindowIfNeeded(Frame *frame, bool force) {
+static fn frameEnsureSurfaceBounds(Frame *frame, Window *win, u32 w, u32 h,
+                                   u32 *outSurfW, u32 *outSurfH) {
+    u32 sw = Frame_surfaceW(frame);
+    u32 sh = Frame_surfaceH(frame);
+    if (sw == 0u || sh == 0u) {
+        i32 nw = 0;
+        i32 nh = 0;
+        Window_getNativePixels(win, &nw, &nh);
+        if (nw > 0 && nh > 0) {
+            sw = (u32) nw;
+            sh = (u32) nh;
+        }
+    }
+    if (w > sw)
+        sw = w;
+    if (h > sh)
+        sh = h;
+    Frame_setSurfaceSize(frame, sw, sh);
+    *outSurfW = sw;
+    *outSurfH = sh;
+}
+
+static bool frameRenderDirect(Frame *frame, Window *win, u32 w, u32 h, bool sync) {
+    f32 s = Frame_scale(frame);
+    frameResolveAllLayouts(frame, (f32) w / s, (f32) h / s);
+
+    Graphics *g = Frame_graphicsField(frame);
+    VideoArena *assetArena = Frame_assetArenaField(frame);
+    Frame_rotateFrameArena(frame);
+    VideoArena *arena = Frame_frameArenaField(frame);
+    VideoArena_reset(arena);
+
+    GraphicsImage board = GraphicsImage_surface(w, h, PIXEL_FORMAT_RGBA8_UNORM);
+    if (!GraphicsImage_isValid(&board))
+        return false;
+    Graphics_setTarget(g, &board);
+    if (!Graphics_clear(g, Frame_bgField(frame)))
+        return false;
+
+    Rect noClip = Rect_0();
+    RectBatch *batch = Frame_batchField(frame);
+    TextBatch *textBatch = Frame_textBatchField(frame);
+    i32 n = Frame_panelCountField(frame);
+    Panel **panels = Frame_panelsField(frame);
+    for (i32 i = 0; i < n; i++) {
+        if (!Panel_renderScaled(panels[i], batch, textBatch, g, assetArena, arena, &board, noClip, s))
+            return false;
+    }
+
+    u32 surfW = w;
+    u32 surfH = h;
+    frameEnsureSurfaceBounds(frame, win, w, h, &surfW, &surfH);
+    return Presenter_submitDirect(Frame_presenterPtr(frame), w, h, surfW, surfH, sync);
+}
+
+static bool frameNeedsOffscreen(const Frame *frame)
+{
+    i32 n = Frame_panelCountField(frame);
+    Panel **panels = Frame_panelsField(frame);
+    for (i32 i = 0; i < n; i++) {
+        if (Panel_subtreeNeedsOffscreen(panels[i]))
+            return true;
+    }
+    return false;
+}
+
+static bool frameRenderWindowIfNeeded(Frame *frame, bool force, bool syncPresent) {
     Window *win = Frame_windowField(frame);
     if (!win)
         return false;
@@ -796,10 +1726,20 @@ static bool frameRenderWindowIfNeeded(Frame *frame, bool force) {
     if (!force && !resized && !resizeEnded && !dirty)
         return true;
 
-    GraphicsImage board = GraphicsImage();
-    if (!Frame_renderInto(frame, w, h, &board))
-        return false;
-    if (!Presenter_present(Frame_presenterPtr(frame), &board))
+    bool useSync = syncPresent || live;
+    Graphics *g = Frame_graphicsField(frame);
+    bool presented = false;
+    if (Graphics_supportsDirectSurface(g) && !frameNeedsOffscreen(frame)) {
+        presented = frameRenderDirect(frame, win, w, h, useSync);
+    } else {
+        GraphicsImage board = GraphicsImage();
+        if (!Frame_renderInto(frame, w, h, &board))
+            return false;
+        presented = useSync
+            ? Presenter_presentSync(Frame_presenterPtr(frame), &board)
+            : Presenter_present(Frame_presenterPtr(frame), &board);
+    }
+    if (!presented)
         return false;
 
     CompositeScheduler_markComposed(Frame_schedulerPtr(frame));
@@ -808,13 +1748,106 @@ static bool frameRenderWindowIfNeeded(Frame *frame, bool force) {
 }
 
 bool Frame_render(Frame *frame) {
-    return frameRenderWindowIfNeeded(frame, true);
+    return frameRenderWindowIfNeeded(frame, true, false);
 }
 
 static fn frameOnWindowResize(any userdata) {
     Frame *frame = (Frame*) userdata;
-    if (frame)
-        (discard) frameRenderWindowIfNeeded(frame, false);
+    if (!frame)
+        return;
+    Window *win = Frame_windowField(frame);
+    bool live = win != nullptr && Window_isLiveResizing(win);
+    (discard) frameRenderWindowIfNeeded(frame, false, live);
+}
+
+/**
+ * MouseHandler scroll callback forwarding OS wheel/trackpad deltas into
+ * Frame_handleScroll at the current pointer position.
+ * @param self owning Frame pointer
+ * @param dx   horizontal scroll delta
+ * @param dy   vertical scroll delta
+ */
+static fn frameOnMouseScroll(any self, d64 dx, d64 dy) {
+    Frame *frame = (Frame*) self;
+    if (!frame)
+        return;
+    f32 scale = Frame_scale(frame);
+    f32 mx = (f32) Mouse_x() / scale;
+    f32 my = (f32) Mouse_y() / scale;
+    (discard) Frame_handleScroll(frame, mx, my, (f32) dx / scale, (f32) dy / scale);
+}
+
+fn Frame_setPasteHandler(Frame *frame, FramePasteFn cb, any userdata)
+{
+    Frame_setPasteFields(frame, cb, userdata);
+}
+
+bool Frame_copySelection(Frame *frame) {
+    if (!frame)
+        return false;
+
+    Panel *scope = Frame_selectScopeField(frame);
+    if (scope && DarlingClipboard_copyPanelSelection(scope))
+        return true;
+
+    i32 n = Frame_panelCountField(frame);
+    Panel **panels = Frame_panelsField(frame);
+    for (i32 i = n - 1; i >= 0; i--) {
+        if (DarlingClipboard_copyPanelSelection(panels[i]))
+            return true;
+    }
+    return false;
+}
+
+bool Frame_selectAllInScope(Frame *frame) {
+    if (!frame)
+        return false;
+
+    bool any = false;
+    Panel *scope = Frame_selectScopeField(frame);
+    if (scope) {
+        any = DarlingClipboard_selectAllInPanel(scope);
+    } else {
+        i32 n = Frame_panelCountField(frame);
+        Panel **panels = Frame_panelsField(frame);
+        for (i32 i = 0; i < n; i++) {
+            if (DarlingClipboard_selectAllInPanel(panels[i]))
+                any = true;
+        }
+    }
+    if (any)
+        Frame_invalidate(frame);
+
+    return any;
+}
+
+static fn frameOnKeyDown(any self, i32 keyEvent, u64 exactNanos) {
+    (discard) exactNanos;
+    Frame *frame = (Frame*) self;
+    if (!frame)
+        return;
+
+    bool mod = Key_isDown(KEY_LEFT_SUPER) || Key_isDown(KEY_RIGHT_SUPER) ||
+               Key_isDown(KEY_LEFT_CONTROL) || Key_isDown(KEY_RIGHT_CONTROL);
+    if (!mod)
+        return;
+
+    i32 code = Key_code(keyEvent);
+    if (code == KEY_C) {
+        (discard) Frame_copySelection(frame);
+    } else if (code == KEY_A) {
+        (discard) Frame_selectAllInScope(frame);
+    } else if (code == KEY_V) {
+        FramePasteFn cb = Frame_onPasteCbField(frame);
+        if (cb) {
+            utf8 buf[4096];
+            bytes len = DarlingClipboard_getText(buf, sizeof(buf));
+            if (len > 0u) {
+                cb(frame, (string) buf, Frame_onPasteUdField(frame));
+                Frame_invalidate(frame);
+            }
+        }
+    }
 }
 
 bool Frame_run(Frame *frame) {
@@ -831,16 +1864,47 @@ bool Frame_run(Frame *frame) {
     Frame_setPresenterField(frame, Presenter(Frame_graphicsField(frame), Window_contentView(win)));
     Frame_setLastSizeState(frame, 0u, 0u, false);
     Window_setResizeRenderHook(win, frameOnWindowResize, frame);
+
+    MouseHandler scrollHandler = { 0 };
+    scrollHandler.self = frame;
+    scrollHandler.onMouseScroll = frameOnMouseScroll;
+    Window_addMouseAdapter(win, &scrollHandler);
+
+    KeyHandler keyHandler;
+    memset(&keyHandler, 0, sizeof(KeyHandler));
+    keyHandler.self = frame;
+    keyHandler.onKeyDown = frameOnKeyDown;
+    Window_addKeyAdapter(win, &keyHandler);
     Window_show(win);
 
-    bool ok = frameRenderWindowIfNeeded(frame, true);
+    Clock *clk = Frame_clockPtr(frame);
+    Clock_reset(clk);
+    u64 startMs = Clock_virtualTimeMillis(clk);
+    Frame_setLastTickMs(frame, startMs);
+    Frame_setLastPresentMs(frame, startMs);
+    bool animating = false;
+    bool ok = frameRenderWindowIfNeeded(frame, true, false);
     u32 consecutiveMisses = ok ? 0u : 1u;
     while (!Window_shouldClose(win)) {
-        i32 waitMs = (consecutiveMisses > 0u || CompositeScheduler_needsComposite(Frame_schedulerPtr(frame)))
-            ? 16
-            : 0;
+        u64 loopMs = Clock_virtualTimeMillis(clk);
+        bool hasDemand = animating || consecutiveMisses > 0u ||
+                         CompositeScheduler_needsComposite(Frame_schedulerPtr(frame));
+        i32 waitMs = 0;
+        if (hasDemand) {
+            u64 sincePresent = loopMs >= Frame_lastPresentMs(frame)
+                ? (loopMs - Frame_lastPresentMs(frame))
+                : FRAME_DEMAND_INTERVAL_MS;
+            u64 rem = sincePresent < FRAME_DEMAND_INTERVAL_MS
+                ? (FRAME_DEMAND_INTERVAL_MS - sincePresent)
+                : 1u;
+            waitMs = (i32) rem;
+        }
         Window_waitEvents(win, waitMs);
+        if (Window_shouldClose(win))
+            break;
         Window_pollEvents();
+        if (Window_shouldClose(win))
+            break;
         Window_dispatchEvents(win);
         if (Window_isFocused(win)) {
             f32 scale = Frame_scale(frame);
@@ -850,19 +1914,42 @@ bool Frame_run(Frame *frame) {
         } else {
             (discard) Frame_handlePointer(frame, -1.0f, -1.0f, false);
         }
-        if (frameRenderWindowIfNeeded(frame, false)) {
-            ok = true;
-            consecutiveMisses = 0u;
-        } else {
-            Frame_invalidate(frame);
-            consecutiveMisses = consecutiveMisses + 1u;
-            if (consecutiveMisses >= FRAME_MAX_PRESENT_MISSES) {
-                ok = false;
-                break;
+        Clock_tick(clk);
+        u64 nowMs = Clock_virtualTimeMillis(clk);
+        u64 prevMs = Frame_lastTickMs(frame);
+        Frame_setLastTickMs(frame, nowMs);
+        f32 dt = nowMs > prevMs ? (f32) (nowMs - prevMs) * 0.001f : 0.0f;
+        if (dt > 0.1f)
+            dt = 0.1f;
+        animating = dt > 0.0f ? Frame_step(frame, dt) : false;
+
+        u32 curW = 0u;
+        u32 curH = 0u;
+        frameActiveSurfaceSize(frame, &curW, &curH);
+        bool sizeChanged = (curW != Frame_lastW(frame)) || (curH != Frame_lastH(frame));
+        u64 elapsed = nowMs >= Frame_lastPresentMs(frame)
+            ? (nowMs - Frame_lastPresentMs(frame))
+            : FRAME_DEMAND_INTERVAL_MS;
+        bool dueForPresent = sizeChanged || elapsed >= FRAME_DEMAND_INTERVAL_MS;
+        if (dueForPresent && (sizeChanged || animating || consecutiveMisses > 0u ||
+                              CompositeScheduler_needsComposite(Frame_schedulerPtr(frame)))) {
+            if (frameRenderWindowIfNeeded(frame, false, false)) {
+                ok = true;
+                consecutiveMisses = 0u;
+                Frame_setLastPresentMs(frame, nowMs);
+            } else {
+                Frame_invalidate(frame);
+                consecutiveMisses = consecutiveMisses + 1u;
+                if (consecutiveMisses >= FRAME_MAX_PRESENT_MISSES) {
+                    ok = false;
+                    break;
+                }
             }
         }
     }
 
+    (discard) Window_removeKeyAdapter(win, &keyHandler);
+    (discard) Window_removeMouseAdapter(win, &scrollHandler);
     Window_setResizeRenderHook(win, nullptr, nullptr);
     Window_destroy(win);
     Frame_setWindowField(frame, nullptr);
