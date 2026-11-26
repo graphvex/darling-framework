@@ -1,36 +1,48 @@
 /**
  * darling/test/pages/events/events_page.c -- demonstrates darling pointer events:
- * hover feedback, click counter Button, draggable CardPanel, and Reset action.
+ * hover feedback, click counter, hold & release live timer, and wide drag arena.
  */
 
 #include "vex.h"
 #include "pages/events/events_page.h"
-#include "panel/card_panel.h"
-#include "button/button.h"
-#include "label/label.h"
+#include "panel/grid_panel.h"
 #include "nio/darling_memory.h"
 
+#include <stdio.h>
 #include <string.h>
 
-struct EventsPage {
-    Panel *root;
-    Panel *hoverPad;
-    Label *hoverStatus;
-    Label *clickStatus;
-    Button *clickBtn;
-    Button *resetBtn;
-    CardPanel *dragCard;
-    u32 clicks;
-    utf8 clickText[32];
-};
-
 ;;DEFINITION
-/** Demonstrates hover callbacks, click counting, and clipped CardPanel dragging. */
+/**
+ * ============================================================================
+ * DEFINITION: EventsPage
+ * ============================================================================
+ * Interactive Hit_resolve showcase featuring a 3-column top sensor strip
+ * (Hover Sensor Pad, Click Counter, Hold & Release Timer) and a wide lower
+ * clipped Drag Arena with live coordinate telemetry.
+ * ============================================================================
+ */
 
 ;;OVERVIEW
 /**
+ * ============================================================================
  * CLASS: EventsPage (test/pages/events/events_page.c)
- * Wires hover pad, click/reset buttons, and draggable card over Hit_resolve.
+ * ============================================================================
+ *
+ * --CONSTRUCTORS-------------------------
+ * public   EventsPage_3(...)             builds top 3-col sensors + wide drag arena
+ * public   EventsPage_destroy(...)       releases EventsPage wrapper
+ *
+ * --FUNCTIONS----------------------------
+ * public   EventsPage_panel(...)         returns root Panel*
+ * public   EventsPage_dragCard(...)      returns draggable CardPanel base Panel*
+ * public   EventsPage_clickButtonPanel() returns Click Me Button base Panel*
+ * public   EventsPage_resetButtonPanel() returns Reset Button base Panel*
+ * public   EventsPage_clickCount(...)    returns current click count
+ * private  eventsUpdateHover(...)        updates hover status label
+ * private  eventsUpdateClicks(...)       updates click counter label
+ * private  eventsUpdateHold(...)         updates hold & release status label
+ * private  eventsUpdateDrag(...)         updates drag coordinates label
+ * ============================================================================
  */
 
 ;;GETTER
@@ -39,13 +51,13 @@ static Panel *eventsGetRoot(const EventsPage *p)
     return p ? (*p).root : nullptr;
 }
 ;;SETTER
-static fn EventsPage_setRoot(EventsPage *p, Panel *root)
+static fn eventsSetRoot(EventsPage *p, Panel *r)
 {
     if (p)
-        (*p).root = root;
+        (*p).root = r;
 }
 ;;SETTER
-static fn EventsPage_setHoverPad(EventsPage *p, Panel *pad)
+static fn eventsSetHoverPad(EventsPage *p, Panel *pad)
 {
     if (p)
         (*p).hoverPad = pad;
@@ -56,10 +68,10 @@ static Label *eventsGetHoverStatus(const EventsPage *p)
     return p ? (*p).hoverStatus : nullptr;
 }
 ;;SETTER
-static fn EventsPage_setHoverStatus(EventsPage *p, Label *lbl)
+static fn eventsSetHoverStatus(EventsPage *p, Label *l)
 {
     if (p)
-        (*p).hoverStatus = lbl;
+        (*p).hoverStatus = l;
 }
 ;;GETTER
 static Label *eventsGetClickStatus(const EventsPage *p)
@@ -67,10 +79,10 @@ static Label *eventsGetClickStatus(const EventsPage *p)
     return p ? (*p).clickStatus : nullptr;
 }
 ;;SETTER
-static fn EventsPage_setClickStatus(EventsPage *p, Label *lbl)
+static fn eventsSetClickStatus(EventsPage *p, Label *l)
 {
     if (p)
-        (*p).clickStatus = lbl;
+        (*p).clickStatus = l;
 }
 ;;GETTER
 static Button *eventsGetClickBtn(const EventsPage *p)
@@ -78,10 +90,10 @@ static Button *eventsGetClickBtn(const EventsPage *p)
     return p ? (*p).clickBtn : nullptr;
 }
 ;;SETTER
-static fn EventsPage_setClickBtn(EventsPage *p, Button *btn)
+static fn eventsSetClickBtn(EventsPage *p, Button *b)
 {
     if (p)
-        (*p).clickBtn = btn;
+        (*p).clickBtn = b;
 }
 ;;GETTER
 static Button *eventsGetResetBtn(const EventsPage *p)
@@ -89,10 +101,33 @@ static Button *eventsGetResetBtn(const EventsPage *p)
     return p ? (*p).resetBtn : nullptr;
 }
 ;;SETTER
-static fn EventsPage_setResetBtn(EventsPage *p, Button *btn)
+static fn eventsSetResetBtn(EventsPage *p, Button *b)
 {
     if (p)
-        (*p).resetBtn = btn;
+        (*p).resetBtn = b;
+}
+;;SETTER
+static fn eventsSetHoldPad(EventsPage *p, Panel *pad)
+{
+    if (p)
+        (*p).holdPad = pad;
+}
+;;GETTER
+static Label *eventsGetHoldStatus(const EventsPage *p)
+{
+    return p ? (*p).holdStatus : nullptr;
+}
+;;SETTER
+static fn eventsSetHoldStatus(EventsPage *p, Label *l)
+{
+    if (p)
+        (*p).holdStatus = l;
+}
+;;SETTER
+static fn eventsSetDragArena(EventsPage *p, Panel *a)
+{
+    if (p)
+        (*p).dragArena = a;
 }
 ;;GETTER
 static CardPanel *eventsGetDragCard(const EventsPage *p)
@@ -100,10 +135,21 @@ static CardPanel *eventsGetDragCard(const EventsPage *p)
     return p ? (*p).dragCard : nullptr;
 }
 ;;SETTER
-static fn EventsPage_setDragCard(EventsPage *p, CardPanel *card)
+static fn eventsSetDragCard(EventsPage *p, CardPanel *c)
 {
     if (p)
-        (*p).dragCard = card;
+        (*p).dragCard = c;
+}
+;;GETTER
+static Label *eventsGetDragStatus(const EventsPage *p)
+{
+    return p ? (*p).dragStatus : nullptr;
+}
+;;SETTER
+static fn eventsSetDragStatus(EventsPage *p, Label *l)
+{
+    if (p)
+        (*p).dragStatus = l;
 }
 ;;GETTER
 static u32 eventsGetClicks(const EventsPage *p)
@@ -111,246 +157,510 @@ static u32 eventsGetClicks(const EventsPage *p)
     return p ? (*p).clicks : 0u;
 }
 ;;SETTER
-static fn EventsPage_setClicks(EventsPage *p, u32 clicks)
+static fn eventsSetClicks(EventsPage *p, u32 c)
 {
     if (p)
-        (*p).clicks = clicks;
+        (*p).clicks = c;
 }
 ;;GETTER
-static utf8 *eventsClickBuf(EventsPage *p)
+static u32 eventsGetHoverCount(const EventsPage *p)
+{
+    return p ? (*p).hoverCount : 0u;
+}
+;;SETTER
+static fn eventsSetHoverCount(EventsPage *p, u32 c)
+{
+    if (p)
+        (*p).hoverCount = c;
+}
+;;GETTER
+static u32 eventsGetReleaseCount(const EventsPage *p)
+{
+    return p ? (*p).releaseCount : 0u;
+}
+;;SETTER
+static fn eventsSetReleaseCount(EventsPage *p, u32 c)
+{
+    if (p)
+        (*p).releaseCount = c;
+}
+;;GETTER
+static bool eventsGetHolding(const EventsPage *p)
+{
+    return p ? (*p).holding : false;
+}
+;;SETTER
+static fn eventsSetHolding(EventsPage *p, bool h)
+{
+    if (p)
+        (*p).holding = h;
+}
+;;GETTER
+static f32 eventsGetHoldSeconds(const EventsPage *p)
+{
+    return p ? (*p).holdSeconds : 0.0f;
+}
+;;SETTER
+static fn eventsSetHoldSeconds(EventsPage *p, f32 s)
+{
+    if (p)
+        (*p).holdSeconds = s;
+}
+;;GETTER
+static f32 eventsGetLastReleaseX(const EventsPage *p)
+{
+    return p ? (*p).lastReleaseX : 0.0f;
+}
+;;GETTER
+static f32 eventsGetLastReleaseY(const EventsPage *p)
+{
+    return p ? (*p).lastReleaseY : 0.0f;
+}
+;;SETTER
+static fn eventsSetLastRelease(EventsPage *p, f32 x, f32 y) {
+    if (!p)
+        return;
+    (*p).lastReleaseX = x;
+    (*p).lastReleaseY = y;
+}
+;;GETTER
+static utf8 *eventsGetHoverText(EventsPage *p)
+{
+    return p ? (*p).hoverText : nullptr;
+}
+;;GETTER
+static utf8 *eventsGetClickText(EventsPage *p)
 {
     return p ? (*p).clickText : nullptr;
 }
+;;GETTER
+static utf8 *eventsGetHoldText(EventsPage *p)
+{
+    return p ? (*p).holdText : nullptr;
+}
+;;GETTER
+static utf8 *eventsGetDragText(EventsPage *p)
+{
+    return p ? (*p).dragText : nullptr;
+}
+;;GETTER
+static TextAtlas *eventsThemeTitle(const DemoTheme *t)
+{
+    return t ? (*t).titleAtlas : nullptr;
+}
+;;GETTER
+static TextAtlas *eventsThemeBody(const DemoTheme *t)
+{
+    return t ? (*t).bodyAtlas : nullptr;
+}
+;;GETTER
+static TextAtlas *eventsThemeSmall(const DemoTheme *t)
+{
+    return t ? (*t).smallAtlas : nullptr;
+}
 
-/** Formats "Clicks: <n>" into dst without libc formatting calls. */
-static fn formatClickLabel(utf8 *dst, u32 n) {
-    static const utf8 prefix[9] = "Clicks: ";
-    u32 pos = 0u;
-    for (u32 i = 0u; i < 8u; i++)
-        dst[pos++] = prefix[i];
-    utf8 digits[12] = { 0 };
-    u32 d = 0u;
-    u32 v = n;
-    if (v == 0u) {
-        digits[d++] = '0';
-    } else {
-        while (v > 0u && d < 10u) {
-            digits[d++] = (utf8) ('0' + (v % 10u));
-            v /= 10u;
-        }
+static fn eventsUpdateHover(EventsPage *page, bool hovered)
+{
+    Label *hs = eventsGetHoverStatus(page);
+    utf8 *buf = eventsGetHoverText(page);
+    if (!hs || !buf)
+        return;
+
+    if (hovered)
+        eventsSetHoverCount(page, eventsGetHoverCount(page) + 1u);
+
+    snprintf(buf, 64u,
+             "State: %s  (entries: %u)",
+             hovered ? "HOVERED" : "idle",
+             eventsGetHoverCount(page));
+    Label_setText(hs, (string) buf);
+    Label_setColor(hs,
+                   hovered ? ColorRGBA_pack(134u, 239u, 172u, 255u)
+                           : ColorRGBA_pack(125u, 211u, 252u, 255u));
+}
+
+static fn eventsUpdateClicks(EventsPage *page)
+{
+    Label *cs = eventsGetClickStatus(page);
+    utf8 *buf = eventsGetClickText(page);
+    if (!cs || !buf)
+        return;
+
+    snprintf(buf, 32u, "Clicks: %u", eventsGetClicks(page));
+    Label_setText(cs, (string) buf);
+}
+
+static fn eventsUpdateHold(EventsPage *page)
+{
+    Label *hs = eventsGetHoldStatus(page);
+    utf8 *buf = eventsGetHoldText(page);
+    if (!hs || !buf)
+        return;
+
+    snprintf(buf, 96u,
+             "%s %.2fs\nReleases: %u (%.0f, %.0f)",
+             eventsGetHolding(page) ? "HOLDING:" : "Last hold:",
+             (d64) eventsGetHoldSeconds(page),
+             eventsGetReleaseCount(page),
+             (d64) eventsGetLastReleaseX(page),
+             (d64) eventsGetLastReleaseY(page));
+    Label_setText(hs, (string) buf);
+}
+
+static fn eventsUpdateDrag(EventsPage *page)
+{
+    Label *ds = eventsGetDragStatus(page);
+    CardPanel *dc = eventsGetDragCard(page);
+    utf8 *buf = eventsGetDragText(page);
+    if (!ds || !dc || !buf)
+        return;
+
+    f32 ox = Panel_offsetX(dc);
+    f32 oy = Panel_offsetY(dc);
+    snprintf(buf, 96u,
+             "Card Offset: (%.0f, %.0f)  -- drag anywhere inside this arena",
+             (d64) ox, (d64) oy);
+    Label_setText(ds, (string) buf);
+}
+
+static fn onHoverPad(Panel *panel, bool hovered, any ud)
+{
+    EventsPage *page = (EventsPage*) ud;
+    if (!page || !panel)
+        return;
+
+    eventsUpdateHover(page, hovered);
+    Panel_setBackgroundColor(panel,
+                             hovered ? 26u : 18u,
+                             hovered ? 42u : 25u,
+                             hovered ? 68u : 40u,
+                             255u);
+}
+
+static fn onClickMe([[maybe_unused]] Button *btn, any ud)
+{
+    EventsPage *page = (EventsPage*) ud;
+    if (!page)
+        return;
+
+    eventsSetClicks(page, eventsGetClicks(page) + 1u);
+    eventsUpdateClicks(page);
+}
+
+static fn onResetClicks([[maybe_unused]] Button *btn, any ud)
+{
+    EventsPage *page = (EventsPage*) ud;
+    if (!page)
+        return;
+
+    eventsSetClicks(page, 0u);
+    eventsSetHoverCount(page, 0u);
+    eventsSetReleaseCount(page, 0u);
+    eventsSetHoldSeconds(page, 0.0f);
+    eventsSetHolding(page, false);
+    eventsUpdateClicks(page);
+    eventsUpdateHover(page, false);
+    eventsUpdateHold(page);
+    CardPanel *dc = eventsGetDragCard(page);
+    if (dc) {
+        Panel_setOffset(dc, 28.0f, 56.0f);
+        eventsUpdateDrag(page);
     }
-    while (d > 0u)
-        dst[pos++] = digits[--d];
-    dst[pos] = '\0';
 }
 
-/** Updates the hover status label when the pointer enters or leaves the hover pad. */
-static fn onHoverPad(Panel *panel, bool hovered, any ud) {
+static fn onHoldPress(Panel *panel, [[maybe_unused]] f32 localX, [[maybe_unused]] f32 localY, any ud)
+{
+    EventsPage *page = (EventsPage*) ud;
+    if (!page || !panel)
+        return;
+
+    eventsSetHolding(page, true);
+    eventsSetHoldSeconds(page, 0.0f);
+    Panel_setBackgroundColor(panel, 44u, 28u, 68u, 255u);
+    Panel_setBorderColor(panel, 192u, 132u, 252u, 255u);
+    eventsUpdateHold(page);
+}
+
+static fn onHoldRelease(Panel *panel, f32 localX, f32 localY, any ud)
+{
+    EventsPage *page = (EventsPage*) ud;
+    if (!page || !panel)
+        return;
+
+    eventsSetHolding(page, false);
+    eventsSetReleaseCount(page, eventsGetReleaseCount(page) + 1u);
+    eventsSetLastRelease(page, localX, localY);
+    Panel_setBackgroundColor(panel, 18u, 25u, 40u, 255u);
+    Panel_setBorderColor(panel, 139u, 92u, 246u, 255u);
+    eventsUpdateHold(page);
+}
+
+static bool onHoldTick([[maybe_unused]] Panel *panel, f32 dtSeconds, any ud)
+{
+    EventsPage *page = (EventsPage*) ud;
+    if (!page || !eventsGetHolding(page))
+        return false;
+
+    eventsSetHoldSeconds(page, eventsGetHoldSeconds(page) + dtSeconds);
+    eventsUpdateHold(page);
+    return true;
+}
+
+static fn onCardDrag([[maybe_unused]] Panel *panel, [[maybe_unused]] f32 dx, [[maybe_unused]] f32 dy, any ud)
+{
     EventsPage *page = (EventsPage*) ud;
     if (!page)
         return;
-    Panel_setBackground(panel, hovered
-        ? ColorRGBA_pack(36u, 62u, 102u, 255u)
-        : ColorRGBA_pack(24u, 33u, 52u, 255u));
-    Label *lbl = eventsGetHoverStatus(page);
-    if (lbl)
-        Label_setText(lbl, hovered ? "State: HOVERED" : "State: idle");
+
+    eventsUpdateDrag(page);
 }
 
-/** Increments the click counter when the Click Me button fires. */
-static fn onClickCounter([[maybe_unused]] Button *btn, any ud) {
-    EventsPage *page = (EventsPage*) ud;
-    if (!page)
-        return;
-    u32 next = eventsGetClicks(page) + 1u;
-    EventsPage_setClicks(page, next);
-    utf8 *buf = eventsClickBuf(page);
-    formatClickLabel(buf, next);
-    Label_setText(eventsGetClickStatus(page), buf);
-}
-
-/** Resets the draggable card position and click counter back to baseline. */
-static fn onResetEvents([[maybe_unused]] Button *btn, any ud) {
-    EventsPage *page = (EventsPage*) ud;
-    if (!page)
-        return;
-    EventsPage_setClicks(page, 0u);
-    utf8 *buf = eventsClickBuf(page);
-    formatClickLabel(buf, 0u);
-    Label_setText(eventsGetClickStatus(page), buf);
-    CardPanel *card = eventsGetDragCard(page);
-    if (card)
-        Panel_setOffset(CardPanel_panel(card), 24.0f, 24.0f);
-}
-
-/** Builds the Events & Hit-Testing showcase page. */
 ;;CONSTRUCTOR
-EventsPage *EventsPage_3(const DemoTheme *theme, f32 width, f32 height) {
-    if (!theme)
-        return nullptr;
-
-    EventsPage *page = (EventsPage*) MemoryArena_alloc(Darling_arena(), 0, sizeof(EventsPage));
+EventsPage *EventsPage_3(const DemoTheme *theme, f32 width, f32 height)
+{
+    EventsPage *page = (EventsPage*) Memory_alloc(0, Darling_arena(), sizeof(EventsPage));
     if (!page)
         return nullptr;
+
     memset(page, 0, sizeof(EventsPage));
 
-    Panel *root = Panel(width, height);
+    f32 w = width > 320.0f ? width : 860.0f;
+    f32 h = height > 680.0f ? height : 680.0f;
+    Panel *root = Panel(w, h);
     if (!root) {
-        MemoryArena_free(Darling_arena(), page);
+        EventsPage_destroy(page);
         return nullptr;
     }
-    Panel_setRadius(root, 0.0f);
-    Panel_setBackground(root, ColorRGBA_pack(17u, 22u, 34u, 255u));
-    Panel_setBorder(root, ColorRGBA_pack(44u, 58u, 86u, 255u), 1.0f);
-    Panel_setTag(root, "page_events");
-    EventsPage_setRoot(page, root);
-    EventsPage_setClicks(page, 0u);
-    formatClickLabel(eventsClickBuf(page), 0u);
+    eventsSetRoot(page, root);
 
-    Label *hdr = Label("Events & Hit-Testing", ColorRGBA_pack(236u, 243u, 255u, 255u));
-    Label *sub = Label("Hover callbacks, click counters, and live Panel dragging via Hit_resolve",
-                       ColorRGBA_pack(148u, 174u, 214u, 255u));
-    if (hdr) {
-        Label_setFont(hdr, "Comic Sans MS", 24.0f, true);
-        Label_setOffset(hdr, 24.0f, 18.0f);
-        Panel_addLabel(root, hdr);
+    TextAtlas *ta = eventsThemeTitle(theme);
+    TextAtlas *ba = eventsThemeBody(theme);
+    TextAtlas *sa = eventsThemeSmall(theme);
+
+    Label *title = ta
+        ? Label(ta, "Events & Hit-Testing", ColorRGBA_pack(241u, 245u, 249u, 255u))
+        : Label("Events & Hit-Testing", ColorRGBA_pack(241u, 245u, 249u, 255u));
+    Label *sub = sa
+        ? Label(sa,
+                "Hover, click, press-hold timer, release coordinates, and wide clipped dragging via Hit_resolve.",
+                ColorRGBA_pack(148u, 163u, 184u, 255u))
+        : Label("Hover, click, press-hold timer, release coordinates, and wide clipped dragging via Hit_resolve.",
+                ColorRGBA_pack(148u, 163u, 184u, 255u));
+    if (title) {
+        Label_setOffset(title, 24.0f, 18.0f);
+        Panel_addLabel(root, title);
     }
     if (sub) {
-        Label_setFont(sub, "Comic Sans MS", 14.0f, false);
-        Label_setOffset(sub, 24.0f, 52.0f);
+        Label_setWrap(sub, LABEL_WRAP_WORD);
+        Label_setMaxWidth(sub, w - 48.0f);
+        Label_setOffset(sub, 24.0f, 54.0f);
         Panel_addLabel(root, sub);
     }
 
-    Panel *hoverPad = Panel(380.0f, 120.0f);
-    if (!hoverPad) {
-        EventsPage_destroy(page);
-        return nullptr;
-    }
-    Panel_setOffset(hoverPad, 24.0f, 96.0f);
-    Panel_setRadius(hoverPad, 12.0f);
-    Panel_setBackground(hoverPad, ColorRGBA_pack(24u, 33u, 52u, 255u));
-    Panel_setBorder(hoverPad, 0x60A5FAFFu, 1.5f);
-    Panel_setHoverStyle(hoverPad, 0x93C5FDFFu, 2.0f, -2.0f);
-    Panel_onHover(hoverPad, onHoverPad, page);
+    f32 innerW = w - 48.0f;
+    GridPanel *topRow = GridPanel(3u, innerW, 184.0f);
+    if (topRow) {
+        Panel_setLocation(topRow, 24.0f, 92.0f);
+        Panel_setStickiness(topRow, true, true, false, false);
+        GridPanel_setGap(topRow, 14.0f, 0.0f);
+        GridPanel_setRowHeight(topRow, 180.0f);
+        Panel_add(root, topRow);
 
-    Label *hpTitle = Label("Hover Sensor Pad", ColorRGBA_pack(236u, 243u, 255u, 255u));
-    Label *hpState = Label("State: idle", ColorRGBA_pack(148u, 214u, 255u, 255u));
-    if (hpTitle) {
-        Label_setFont(hpTitle, "Comic Sans MS", 18.0f, false);
-        Label_setOffset(hpTitle, 18.0f, 22.0f);
-        Panel_addLabel(hoverPad, hpTitle);
-    }
-    if (hpState) {
-        Label_setFont(hpState, "Comic Sans MS", 14.0f, false);
-        Label_setOffset(hpState, 18.0f, 62.0f);
-        Panel_addLabel(hoverPad, hpState);
-    }
-    EventsPage_setHoverStatus(page, hpState);
-    EventsPage_setHoverPad(page, hoverPad);
-    Panel_add(root, hoverPad);
+        Panel *hoverPad = Panel(280.0f, 180.0f);
+        if (hoverPad) {
+            Panel_setBackgroundColor(hoverPad, 18u, 25u, 40u, 255u);
+            Panel_setBorderColor(hoverPad, 59u, 130u, 246u, 255u);
+            Panel_setBorderWidth(hoverPad, 1.5f);
+            Panel_setRadius(hoverPad, 12.0f);
+            Panel_onHover(hoverPad, onHoverPad, page);
 
-    Panel *clickBox = Panel(380.0f, 140.0f);
-    if (!clickBox) {
-        EventsPage_destroy(page);
-        return nullptr;
-    }
-    Panel_setOffset(clickBox, 24.0f, 236.0f);
-    Panel_setRadius(clickBox, 12.0f);
-    Panel_setBackground(clickBox, ColorRGBA_pack(24u, 33u, 52u, 255u));
-    Panel_setBorder(clickBox, 0x34D399FFu, 1.5f);
+            Label *hl = ba
+                ? Label(ba, "Hover Sensor Pad", ColorRGBA_pack(226u, 232u, 240u, 255u))
+                : Label("Hover Sensor Pad", ColorRGBA_pack(226u, 232u, 240u, 255u));
+            Label *hs = sa
+                ? Label(sa, "State: idle  (entries: 0)", ColorRGBA_pack(125u, 211u, 252u, 255u))
+                : Label("State: idle  (entries: 0)", ColorRGBA_pack(125u, 211u, 252u, 255u));
+            if (hl) {
+                Label_setOffset(hl, 16.0f, 16.0f);
+                Panel_addLabel(hoverPad, hl);
+            }
+            if (hs) {
+                Label_setWrap(hs, LABEL_WRAP_WORD);
+                Label_setMaxWidth(hs, 240.0f);
+                Label_setOffset(hs, 16.0f, 50.0f);
+                Panel_addLabel(hoverPad, hs);
+                eventsSetHoverStatus(page, hs);
+            }
+            eventsSetHoverPad(page, hoverPad);
+            GridPanel_add(topRow, hoverPad);
+        }
 
-    Label *clickLbl = Label(eventsClickBuf(page), ColorRGBA_pack(236u, 243u, 255u, 255u));
-    if (clickLbl) {
-        Label_setFont(clickLbl, "Comic Sans MS", 18.0f, false);
-        Label_setOffset(clickLbl, 18.0f, 20.0f);
-        Panel_addLabel(clickBox, clickLbl);
-    }
-    EventsPage_setClickStatus(page, clickLbl);
+        Panel *clickCard = Panel(280.0f, 180.0f);
+        if (clickCard) {
+            Panel_setBackgroundColor(clickCard, 18u, 25u, 40u, 255u);
+            Panel_setBorderColor(clickCard, 52u, 211u, 153u, 255u);
+            Panel_setBorderWidth(clickCard, 1.5f);
+            Panel_setRadius(clickCard, 12.0f);
 
-    Button *clickBtn = Button("Click Me", 150.0f, 42.0f);
-    Button *resetBtn = Button("Reset", 140.0f, 42.0f);
-    if (!clickBtn || !resetBtn) {
-        Button_destroy(clickBtn);
-        Button_destroy(resetBtn);
-        EventsPage_destroy(page);
-        return nullptr;
-    }
-    Button_setFont(clickBtn, "Comic Sans MS", 14.0f, false);
-    Button_setFont(resetBtn, "Comic Sans MS", 14.0f, false);
-    Panel_setOffset(Button_panel(clickBtn), 18.0f, 76.0f);
-    Panel_setOffset(Button_panel(resetBtn), 184.0f, 76.0f);
-    Button_onClick(clickBtn, onClickCounter, page);
-    Button_onClick(resetBtn, onResetEvents, page);
-    Panel_add(clickBox, Button_panel(clickBtn));
-    Panel_add(clickBox, Button_panel(resetBtn));
-    EventsPage_setClickBtn(page, clickBtn);
-    EventsPage_setResetBtn(page, resetBtn);
-    Panel_add(root, clickBox);
+            Label *cs = ba
+                ? Label(ba, "Clicks: 0", ColorRGBA_pack(226u, 232u, 240u, 255u))
+                : Label("Clicks: 0", ColorRGBA_pack(226u, 232u, 240u, 255u));
+            if (cs) {
+                Label_setOffset(cs, 16.0f, 16.0f);
+                Panel_addLabel(clickCard, cs);
+                eventsSetClickStatus(page, cs);
+            }
 
-    Panel *dragArena = Panel(480.0f, 520.0f);
-    if (!dragArena) {
-        EventsPage_destroy(page);
-        return nullptr;
-    }
-    Panel_setOffset(dragArena, 428.0f, 96.0f);
-    Panel_setRadius(dragArena, 12.0f);
-    Panel_setBackground(dragArena, ColorRGBA_pack(12u, 16u, 26u, 255u));
-    Panel_setBorder(dragArena, ColorRGBA_pack(56u, 76u, 112u, 255u), 1.5f);
-    Panel_setClipsChildren(dragArena, true);
+            Button *cb = sa ? Button(sa, "Click Me", 112.0f, 38.0f) : Button("Click Me", 112.0f, 38.0f);
+            if (cb) {
+                Panel_setLocation(cb, 16.0f, 64.0f);
+                if (!sa)
+                    Button_setFont(cb, "Helvetica Neue", 14.0f, true);
+                Button_setColors(cb,
+                                 ColorRGBA_pack(26u, 44u, 72u, 255u),
+                                 ColorRGBA_pack(37u, 99u, 235u, 255u),
+                                 ColorRGBA_pack(29u, 78u, 216u, 255u));
+                Button_setBorderColors(cb,
+                                       ColorRGBA_pack(96u, 165u, 250u, 255u),
+                                       ColorRGBA_pack(147u, 197u, 253u, 255u),
+                                       1.5f);
+                Panel_setRadius(cb, 8.0f);
+                Button_onClick(cb, onClickMe, page);
+                Panel_add(clickCard, cb);
+                eventsSetClickBtn(page, cb);
+            }
 
-    CardPanel *dragCard = CardPanel("Drag Me", "Clipped inside drag arena", 260.0f, 150.0f);
-    if (!dragCard) {
-        EventsPage_destroy(page);
-        return nullptr;
+            Button *rb = sa ? Button(sa, "Reset All", 112.0f, 38.0f) : Button("Reset All", 112.0f, 38.0f);
+            if (rb) {
+                Panel_setLocation(rb, 140.0f, 64.0f);
+                if (!sa)
+                    Button_setFont(rb, "Helvetica Neue", 14.0f, false);
+                Button_setColors(rb,
+                                 ColorRGBA_pack(30u, 36u, 52u, 255u),
+                                 ColorRGBA_pack(56u, 68u, 96u, 255u),
+                                 ColorRGBA_pack(71u, 85u, 105u, 255u));
+                Button_setBorderColors(rb,
+                                       ColorRGBA_pack(94u, 112u, 148u, 255u),
+                                       ColorRGBA_pack(148u, 163u, 184u, 255u),
+                                       1.5f);
+                Panel_setRadius(rb, 8.0f);
+                Button_onClick(rb, onResetClicks, page);
+                Panel_add(clickCard, rb);
+                eventsSetResetBtn(page, rb);
+            }
+            GridPanel_add(topRow, clickCard);
+        }
+
+        Panel *holdPad = Panel(280.0f, 180.0f);
+        if (holdPad) {
+            Panel_setBackgroundColor(holdPad, 18u, 25u, 40u, 255u);
+            Panel_setBorderColor(holdPad, 139u, 92u, 246u, 255u);
+            Panel_setBorderWidth(holdPad, 1.5f);
+            Panel_setRadius(holdPad, 12.0f);
+            Panel_onPress(holdPad, onHoldPress, page);
+            Panel_onRelease(holdPad, onHoldRelease, page);
+            Panel_onTick(holdPad, onHoldTick, page);
+
+            Label *ht = ba
+                ? Label(ba, "Hold & Release Pad", ColorRGBA_pack(226u, 232u, 240u, 255u))
+                : Label("Hold & Release Pad", ColorRGBA_pack(226u, 232u, 240u, 255u));
+            Label *hs = sa
+                ? Label(sa, "Last hold: 0.00s\nReleases: 0 (0, 0)", ColorRGBA_pack(216u, 180u, 254u, 255u))
+                : Label("Last hold: 0.00s\nReleases: 0 (0, 0)", ColorRGBA_pack(216u, 180u, 254u, 255u));
+            if (ht) {
+                Label_setOffset(ht, 16.0f, 16.0f);
+                Panel_addLabel(holdPad, ht);
+            }
+            if (hs) {
+                Label_setWrap(hs, LABEL_WRAP_WORD);
+                Label_setMaxWidth(hs, 248.0f);
+                Label_setOffset(hs, 16.0f, 50.0f);
+                Panel_addLabel(holdPad, hs);
+                eventsSetHoldStatus(page, hs);
+            }
+            eventsSetHoldPad(page, holdPad);
+            GridPanel_add(topRow, holdPad);
+        }
     }
-    CardPanel_setAccent(dragCard, 0xF472B6FFu);
-    Panel_setOffset(CardPanel_panel(dragCard), 24.0f, 24.0f);
-    Panel_setDraggable(CardPanel_panel(dragCard), true);
-    Panel_add(dragArena, CardPanel_panel(dragCard));
-    EventsPage_setDragCard(page, dragCard);
-    Panel_add(root, dragArena);
+
+    Panel *arena = Panel(innerW, 330.0f);
+    if (arena) {
+        Panel_setLocation(arena, 24.0f, 298.0f);
+        Panel_setStickiness(arena, true, true, false, true);
+        Panel_setBackgroundColor(arena, 11u, 16u, 26u, 255u);
+        Panel_setBorderColor(arena, 45u, 64u, 96u, 255u);
+        Panel_setBorderWidth(arena, 1.5f);
+        Panel_setRadius(arena, 14.0f);
+        Panel_setClipsChildren(arena, true);
+
+        Label *arenaTitle = ba
+            ? Label(ba, "Drag Arena", ColorRGBA_pack(244u, 114u, 182u, 255u))
+            : Label("Drag Arena", ColorRGBA_pack(244u, 114u, 182u, 255u));
+        Label *arenaMeta = sa
+            ? Label(sa, "", ColorRGBA_pack(148u, 163u, 184u, 255u))
+            : Label("", ColorRGBA_pack(148u, 163u, 184u, 255u));
+        if (arenaTitle) {
+            Label_setOffset(arenaTitle, 18.0f, 14.0f);
+            Panel_addLabel(arena, arenaTitle);
+        }
+        if (arenaMeta) {
+            Label_setOffset(arenaMeta, 128.0f, 17.0f);
+            Panel_addLabel(arena, arenaMeta);
+            eventsSetDragStatus(page, arenaMeta);
+        }
+
+        CardPanel *dc = CardPanel(
+            ba,
+            sa,
+            "Drag Me",
+            "Wide clipped arena with live pointer drag tracking",
+            260.0f, 116.0f);
+        if (dc) {
+            Panel_setLocation(dc, 28.0f, 56.0f);
+            Panel_setBorderColor(dc, 244u, 114u, 182u, 255u);
+            Panel_setBorderWidth(dc, 2.0f);
+            Panel_setDraggable(dc, true);
+            CardPanel_setAccent(dc, ColorRGBA_pack(244u, 114u, 182u, 255u));
+            Panel_onDrag(dc, onCardDrag, page);
+            Panel_add(arena, dc);
+            eventsSetDragCard(page, dc);
+        }
+        eventsSetDragArena(page, arena);
+        eventsUpdateDrag(page);
+        Panel_add(root, arena);
+    }
 
     return page;
 }
 
 ;;DECONSTRUCT
-fn EventsPage_destroy(EventsPage *page) {
-    if (!page)
-        return;
-    CardPanel_destroy(eventsGetDragCard(page));
-    Button_destroy(eventsGetClickBtn(page));
-    Button_destroy(eventsGetResetBtn(page));
-    Panel *root = eventsGetRoot(page);
-    if (root && !Panel_parent(root) && !Panel_isOwnedByFrame(root))
-        Panel_destroy(root);
-    MemoryArena_free(Darling_arena(), page);
+fn EventsPage_destroy(EventsPage *page)
+{
+    if (page)
+        MemoryArena_free(Darling_arena(), page);
 }
 
-Panel *EventsPage_panel(const EventsPage *page) {
-    return page ? eventsGetRoot(page) : nullptr;
+Panel *EventsPage_panel(const EventsPage *page)
+{
+    return eventsGetRoot(page);
 }
 
-Panel *EventsPage_dragCard(const EventsPage *page) {
-    if (!page)
-        return nullptr;
-    CardPanel *card = eventsGetDragCard(page);
-    return card ? CardPanel_panel(card) : nullptr;
+Panel *EventsPage_dragCard(const EventsPage *page)
+{
+    return eventsGetDragCard(page) ? CardPanel_panel(eventsGetDragCard(page)) : nullptr;
 }
 
-Panel *EventsPage_clickButtonPanel(const EventsPage *page) {
-    if (!page)
-        return nullptr;
-    Button *btn = eventsGetClickBtn(page);
-    return btn ? Button_panel(btn) : nullptr;
+Panel *EventsPage_clickButtonPanel(const EventsPage *page)
+{
+    return eventsGetClickBtn(page) ? Button_panel(eventsGetClickBtn(page)) : nullptr;
 }
 
-Panel *EventsPage_resetButtonPanel(const EventsPage *page) {
-    if (!page)
-        return nullptr;
-    Button *btn = eventsGetResetBtn(page);
-    return btn ? Button_panel(btn) : nullptr;
+Panel *EventsPage_resetButtonPanel(const EventsPage *page)
+{
+    return eventsGetResetBtn(page) ? Button_panel(eventsGetResetBtn(page)) : nullptr;
 }
 
-u32 EventsPage_clickCount(const EventsPage *page) {
-    return page ? eventsGetClicks(page) : 0u;
+u32 EventsPage_clickCount(const EventsPage *page)
+{
+    return eventsGetClicks(page);
 }

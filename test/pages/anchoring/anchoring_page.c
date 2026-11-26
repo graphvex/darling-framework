@@ -1,30 +1,38 @@
-/**
- * darling/test/pages/anchoring/anchoring_page.c -- demonstrates all 9 PanelAnchor
- * positions inside a bounded stage plus a horizontal FlexPanel strip underneath.
- */
-
 #include "vex.h"
 #include "pages/anchoring/anchoring_page.h"
-#include "panel/flex_panel.h"
-#include "label/label.h"
 #include "nio/darling_memory.h"
 
+#include <stdio.h>
 #include <string.h>
 
-struct AnchoringPage {
-    Panel *root;
-    Panel *stage;
-    Panel *badges[9];
-    FlexPanel *flexStrip;
-};
-
 ;;DEFINITION
-/** Demonstrates all 9 PanelAnchor positions and a horizontal FlexPanel strip. */
+/**
+ * ============================================================================
+ * DEFINITION: AnchoringPage
+ * ============================================================================
+ * Interactive DarlingDemo exhibit showcasing a live drag-resizable anchor
+ * stage (Panel_setResizable) hosting all 9 PanelAnchor + pivot points, 4-edge
+ * sticky stretch bars, margin vs padding insets, and a bounded draggable puck.
+ * ============================================================================
+ */
 
 ;;OVERVIEW
 /**
+ * ============================================================================
  * CLASS: AnchoringPage (test/pages/anchoring/anchoring_page.c)
- * Builds a bounded anchor stage with 9 pivoted badges and a 4-item FlexPanel row.
+ * ============================================================================
+ * Scrollable vertical FlexPanel hosting a resizable 9-point anchor stage plus
+ * a 4-edge stickiness + bounded drag puck sandbox.
+ *
+ * --CONSTRUCTORS-------------------------
+ * public   AnchoringPage_3(...)       builds the Anchors exhibit
+ *
+ * --FUNCTIONS----------------------------
+ * public   AnchoringPage_destroy(...) frees page wrapper and unmounted root
+ * public   AnchoringPage_panel(...)   returns root Panel
+ * public   AnchoringPage_anchorBox    returns anchor badge 0..8
+ * public   AnchoringPage_stage        returns drag-resizable stage Panel
+ * ============================================================================
  */
 
 ;;GETTER
@@ -39,6 +47,17 @@ static fn AnchoringPage_setRoot(AnchoringPage *p, Panel *root)
         (*p).root = root;
 }
 ;;SETTER
+static fn AnchoringPage_setPageFlow(AnchoringPage *p, FlexPanel *flow)
+{
+    if (p)
+        (*p).pageFlow = flow;
+}
+;;GETTER
+static Panel *anchoringGetStage(const AnchoringPage *p)
+{
+    return p ? (*p).stage : nullptr;
+}
+;;SETTER
 static fn AnchoringPage_setStage(AnchoringPage *p, Panel *stage)
 {
     if (p)
@@ -47,192 +66,286 @@ static fn AnchoringPage_setStage(AnchoringPage *p, Panel *stage)
 ;;GETTER
 static Panel *anchoringGetBadge(const AnchoringPage *p, u32 idx)
 {
-    return p ? (*p).badges[idx] : nullptr;
+    return (p && idx < 9u) ? (*p).badges[idx] : nullptr;
 }
 ;;SETTER
 static fn AnchoringPage_setBadge(AnchoringPage *p, u32 idx, Panel *badge)
 {
-    if (p)
+    if (p && idx < 9u)
         (*p).badges[idx] = badge;
 }
 ;;GETTER
-static FlexPanel *anchoringGetFlex(const AnchoringPage *p)
+static Label *anchoringGetReadout(const AnchoringPage *p)
 {
-    return p ? (*p).flexStrip : nullptr;
+    return p ? (*p).stageReadout : nullptr;
 }
 ;;SETTER
-static fn AnchoringPage_setFlex(AnchoringPage *p, FlexPanel *flex)
+static fn AnchoringPage_setReadout(AnchoringPage *p, Label *l)
 {
     if (p)
-        (*p).flexStrip = flex;
+        (*p).stageReadout = l;
+}
+;;GETTER
+static utf8 *anchoringGetBuf(AnchoringPage *p)
+{
+    return p ? (*p).sizeBuf : nullptr;
 }
 
+static fn onStageLayout([[maybe_unused]] Panel *stage, Rect r, any ud)
+{
+    AnchoringPage *page = (AnchoringPage*) ud;
+    if (!page)
+        return;
 
-/** Builds the Anchoring & Layout showcase page. */
+    Label *ro = anchoringGetReadout(page);
+    utf8 *buf = anchoringGetBuf(page);
+    if (ro && buf) {
+        snprintf(buf, 128u,
+                 "Resizable Stage: %.0f x %.0f px (grab the glowing bottom-right corner grip or right/bottom edge to drag-resize!)",
+                 (d64) r.width, (d64) r.height);
+        Label_setText(ro, buf);
+    }
+}
+
 ;;CONSTRUCTOR
-AnchoringPage *AnchoringPage_3(const DemoTheme *theme, f32 width, f32 height) {
+AnchoringPage *AnchoringPage_3(const DemoTheme *theme, f32 width, f32 height)
+{
     if (!theme)
         return nullptr;
 
     AnchoringPage *page = (AnchoringPage*) MemoryArena_alloc(Darling_arena(), 0, sizeof(AnchoringPage));
     if (!page)
         return nullptr;
+
     memset(page, 0, sizeof(AnchoringPage));
 
-    Panel *root = Panel(width, height);
-    if (!root) {
+    f32 pageH = height > 980.0f ? height : 980.0f;
+    Panel *root = Panel(width, pageH);
+    FlexPanel *pageFlow = FlexPanel(FLEX_COLUMN, width, pageH);
+    if (!root || !pageFlow) {
+        Panel_destroy(root);
+        FlexPanel_destroy(pageFlow);
         MemoryArena_free(Darling_arena(), page);
         return nullptr;
     }
+
     Panel_setRadius(root, 0.0f);
-    Panel_setBackground(root, ColorRGBA_pack(17u, 22u, 34u, 255u));
-    Panel_setBorder(root, ColorRGBA_pack(44u, 58u, 86u, 255u), 1.0f);
+    Panel_setBackground(root, ColorRGBA_pack(14u, 19u, 30u, 255u));
     Panel_setTag(root, "page_anchoring");
     AnchoringPage_setRoot(page, root);
+    AnchoringPage_setPageFlow(page, pageFlow);
 
-    Label *hdr = Label("Anchoring & Layout", ColorRGBA_pack(236u, 243u, 255u, 255u));
-    Label *sub = Label("9-point PanelAnchor + pivot stage and horizontal FlexPanel flow",
-                       ColorRGBA_pack(148u, 174u, 214u, 255u));
-    if (hdr) {
-        Label_setFont(hdr, "Comic Sans MS", 24.0f, true);
-        Label_setOffset(hdr, 24.0f, 18.0f);
-        Panel_addLabel(root, hdr);
+    Panel_setRadius(pageFlow, 0.0f);
+    Panel_setBackground(pageFlow, ColorRGBA_pack(0u, 0u, 0u, 0u));
+    Panel_setFillParent(pageFlow, true);
+    FlexPanel_setPadding(pageFlow, 24.0f, 20.0f);
+    FlexPanel_setGap(pageFlow, 18.0f);
+    FlexPanel_setAlign(pageFlow, FLEX_STRETCH);
+    Panel_add(root, pageFlow);
+
+    f32 innerW = width - 48.0f;
+
+    Panel *headerBox = Panel(innerW, 70.0f);
+    if (headerBox) {
+        Panel_setBackground(headerBox, ColorRGBA_pack(0u, 0u, 0u, 0u));
+        Label *hdr = Label("Anchors -- Drag-Resizable 9-Point Stage & 4-Edge Stickiness",
+                           ColorRGBA_pack(240u, 246u, 255u, 255u));
+        Label *sub = Label("Drag the bottom-right corner handle of the stage below to watch all 9 anchors and sticky bars react live",
+                           ColorRGBA_pack(146u, 174u, 214u, 255u));
+        if (hdr) {
+            Label_setFont(hdr, "Helvetica Neue", 28.0f, true);
+            Label_setOffset(hdr, 0.0f, 0.0f);
+            Panel_addLabel(headerBox, hdr);
+        }
+        if (sub) {
+            Label_setFont(sub, "Helvetica Neue", 17.0f, false);
+            Label_setOffset(sub, 0.0f, 40.0f);
+            Panel_addLabel(headerBox, sub);
+        }
+        FlexPanel_add(pageFlow, headerBox);
     }
-    if (sub) {
-        Label_setFont(sub, "Comic Sans MS", 14.0f, false);
-        Label_setOffset(sub, 24.0f, 52.0f);
-        Panel_addLabel(root, sub);
-    }
 
-    Panel *stage = Panel(width - 48.0f, 390.0f);
-    if (!stage) {
-        AnchoringPage_destroy(page);
-        return nullptr;
-    }
-    Panel_setOffset(stage, 24.0f, 88.0f);
-    Panel_setRadius(stage, 12.0f);
-    Panel_setBackground(stage, ColorRGBA_pack(12u, 16u, 26u, 255u));
-    Panel_setBorder(stage, ColorRGBA_pack(56u, 76u, 112u, 255u), 1.5f);
-    Panel_setClipsChildren(stage, true);
-    Panel_add(root, stage);
-    AnchoringPage_setStage(page, stage);
+    Panel *stageHost = Panel(innerW, 470.0f);
+    if (stageHost) {
+        Panel_setRadius(stageHost, 14.0f);
+        Panel_setBackground(stageHost, ColorRGBA_pack(19u, 26u, 42u, 255u));
+        Panel_setBorder(stageHost, ColorRGBA_pack(56u, 78u, 118u, 255u), 1.0f);
 
-    static const PanelAnchor anchors[9] = {
-        PART_TOP_LEFT, PART_TOP, PART_TOP_RIGHT,
-        PART_LEFT, PART_CENTER, PART_RIGHT,
-        PART_BOTTOM_LEFT, PART_BOTTOM, PART_BOTTOM_RIGHT
-    };
-    static string names[9] = {
-        "TOP_LEFT", "TOP", "TOP_RIGHT",
-        "LEFT", "CENTER", "RIGHT",
-        "BOTTOM_LEFT", "BOTTOM", "BOTTOM_RIGHT"
-    };
-    static const f32 offX[9] = {
-        16.0f, 0.0f, -16.0f,
-        16.0f, 0.0f, -16.0f,
-        16.0f, 0.0f, -16.0f
-    };
-    static const f32 offY[9] = {
-        16.0f, 16.0f, 16.0f,
-        0.0f, 0.0f, 0.0f,
-        -16.0f, -16.0f, -16.0f
-    };
-    static const u32 tints[9] = {
-        0x60A5FAFFu, 0x38BDF8FFu, 0x818CF8FFu,
-        0x34D399FFu, 0xFBBF24FFu, 0xF472B6FFu,
-        0xFB923CFFu, 0xA78BFAFFu, 0x2DD4BFFFu
-    };
+        Label *ro = Label("Resizable Stage: 740 x 360 px", ColorRGBA_pack(94u, 234u, 212u, 255u));
+        if (ro) {
+            Label_setFont(ro, "Menlo", 15.0f, false);
+            Label_setOffset(ro, 18.0f, 14.0f);
+            Panel_addLabel(stageHost, ro);
+            AnchoringPage_setReadout(page, ro);
+        }
 
-    for (u32 i = 0u; i < 9u; i++) {
-        Panel *box = Panel(156.0f, 54.0f);
-        if (!box) {
+        Panel *stage = Panel(740.0f, 360.0f);
+        if (!stage) {
             AnchoringPage_destroy(page);
             return nullptr;
         }
-        Panel_setAnchor(box, anchors[i]);
-        Panel_setPivot(box, anchors[i]);
-        Panel_setOffset(box, offX[i], offY[i]);
-        Panel_setRadius(box, 10.0f);
-        Panel_setBackground(box, ColorRGBA_pack(24u, 33u, 52u, 255u));
-        Panel_setBorder(box, tints[i], 1.5f);
-        Panel_setHoverStyle(box, ColorRGBA_pack(255u, 255u, 255u, 220u), 2.0f, -2.0f);
-        Panel_setTag(box, names[i]);
+        Panel_setOffset(stage, 18.0f, 44.0f);
+        Panel_setMinSize(stage, 440.0f, 220.0f);
+        Panel_setMaxSize(stage, 940.0f, 412.0f);
+        Panel_setResizable(stage, true);
+        Panel_setRadius(stage, 14.0f);
+        Panel_setBackground(stage, ColorRGBA_pack(11u, 15u, 24u, 255u));
+        Panel_setBorder(stage, ColorRGBA_pack(96u, 165u, 250u, 220u), 2.0f);
+        Panel_setMarginEdges(stage, 14.0f, 14.0f, 14.0f, 14.0f);
+        Panel_setClipsChildren(stage, true);
+        Panel_setOnLayout(stage, onStageLayout, page);
+        Panel_add(stageHost, stage);
+        AnchoringPage_setStage(page, stage);
 
-        Label *lbl = Label(names[i], ColorRGBA_pack(236u, 243u, 255u, 255u));
-        if (lbl) {
-            Label_setFont(lbl, "Comic Sans MS", 14.0f, false);
-            f32 tw = Label_width(lbl);
-            f32 th = Label_height(lbl);
-            Label_setOffset(lbl, (156.0f - tw) * 0.5f, (54.0f - th) * 0.5f);
-            Panel_addLabel(box, lbl);
+        Panel *stickyH = Panel(200.0f, 6.0f);
+        if (stickyH) {
+            Panel_setStickiness(stickyH, true, true, false, false);
+            Panel_setPaddingEdges(stickyH, 0.0f, 148.0f, 0.0f, 148.0f);
+            Panel_setAnchor(stickyH, PART_TOP);
+            Panel_setPivot(stickyH, PART_TOP);
+            Panel_setOffset(stickyH, 0.0f, 66.0f);
+            Panel_setRadius(stickyH, 3.0f);
+            Panel_setBackground(stickyH, ColorRGBA_pack(56u, 189u, 248u, 130u));
+            Panel_add(stage, stickyH);
         }
-        Panel_add(stage, box);
-        AnchoringPage_setBadge(page, i, box);
+
+        Panel *stickyV = Panel(6.0f, 120.0f);
+        if (stickyV) {
+            Panel_setStickiness(stickyV, false, false, true, true);
+            Panel_setPaddingEdges(stickyV, 68.0f, 0.0f, 68.0f, 0.0f);
+            Panel_setAnchor(stickyV, PART_LEFT);
+            Panel_setPivot(stickyV, PART_LEFT);
+            Panel_setOffset(stickyV, 148.0f, 0.0f);
+            Panel_setRadius(stickyV, 3.0f);
+            Panel_setBackground(stickyV, ColorRGBA_pack(52u, 211u, 153u, 130u));
+            Panel_add(stage, stickyV);
+        }
+
+        static const PanelAnchor anchors[9] = {
+            PART_TOP_LEFT, PART_TOP, PART_TOP_RIGHT,
+            PART_LEFT, PART_CENTER, PART_RIGHT,
+            PART_BOTTOM_LEFT, PART_BOTTOM, PART_BOTTOM_RIGHT
+        };
+        static string names[9] = {
+            "TOP_LEFT", "TOP", "TOP_RIGHT",
+            "LEFT", "CENTER", "RIGHT",
+            "BOTTOM_LEFT", "BOTTOM", "BOTTOM_RIGHT"
+        };
+        static const u32 tints[9] = {
+            0x60A5FAFFu, 0x38BDF8FFu, 0x818CF8FFu,
+            0x34D399FFu, 0xFBBF24FFu, 0xF472B6FFu,
+            0xFB923CFFu, 0xA78BFAFFu, 0x2DD4BFFFu
+        };
+
+        for (u32 i = 0u; i < 9u; i++) {
+            Panel *box = Panel(136.0f, 44.0f);
+            if (!box) {
+                AnchoringPage_destroy(page);
+                return nullptr;
+            }
+            Panel_setAnchor(box, anchors[i]);
+            Panel_setPivot(box, anchors[i]);
+            if (i == 8u)
+                Panel_setOffset(box, -18.0f, -18.0f);
+            Panel_setRadius(box, 10.0f);
+            Panel_setBackground(box, ColorRGBA_pack(24u, 34u, 56u, 255u));
+            Panel_setBorder(box, tints[i], 1.5f);
+            Panel_setHoverStyle(box, ColorRGBA_pack(255u, 255u, 255u, 220u), 2.0f, -2.0f);
+            Panel_setTag(box, names[i]);
+
+            Label *lbl = Label(names[i], ColorRGBA_pack(236u, 243u, 255u, 255u));
+            if (lbl) {
+                Label_setFont(lbl, "Menlo", 15.0f, true);
+                f32 tw = Label_width(lbl);
+                f32 th = Label_height(lbl);
+                Label_setOffset(lbl, (136.0f - tw) * 0.5f, (44.0f - th) * 0.5f);
+                Panel_addLabel(box, lbl);
+            }
+            Panel_add(stage, box);
+            AnchoringPage_setBadge(page, i, box);
+        }
+        FlexPanel_add(pageFlow, stageHost);
     }
 
-    FlexPanel *strip = FlexPanel(FLEX_ROW, width - 48.0f, 128.0f);
-    if (!strip) {
-        AnchoringPage_destroy(page);
-        return nullptr;
+    Panel *puckCard = Panel(innerW, 250.0f);
+    if (puckCard) {
+        Panel_setRadius(puckCard, 14.0f);
+        Panel_setBackground(puckCard, ColorRGBA_pack(19u, 26u, 42u, 255u));
+        Panel_setBorder(puckCard, ColorRGBA_pack(52u, 211u, 153u, 180u), 1.0f);
+
+        Label *pt = Label("Margin (inner child inset) + Padding (outer self inset) + Min/Max Location Clamped Puck",
+                          ColorRGBA_pack(52u, 211u, 153u, 255u));
+        if (pt) {
+            Label_setFont(pt, "Menlo", 16.0f, true);
+            Label_setOffset(pt, 18.0f, 14.0f);
+            Panel_addLabel(puckCard, pt);
+        }
+
+        Panel *arenaBox = Panel(innerW - 36.0f, 184.0f);
+        if (arenaBox) {
+            Panel_setStickiness(arenaBox, true, true, false, false);
+            Panel_setPaddingEdges(arenaBox, 0.0f, 18.0f, 0.0f, 18.0f);
+            Panel_setOffset(arenaBox, 0.0f, 48.0f);
+            Panel_setRadius(arenaBox, 12.0f);
+            Panel_setBackground(arenaBox, ColorRGBA_pack(11u, 15u, 24u, 255u));
+            Panel_setBorder(arenaBox, ColorRGBA_pack(56u, 78u, 118u, 255u), 1.5f);
+            Panel_setMarginEdges(arenaBox, 16.0f, 16.0f, 16.0f, 16.0f);
+
+            Panel *puck = Panel(176.0f, 76.0f);
+            if (puck) {
+                Panel_setLocation(puck, 40.0f, 36.0f);
+                Panel_setMinLocation(puck, 0.0f, 0.0f);
+                Panel_setMaxLocation(puck, 520.0f, 74.0f);
+                Panel_setRadius(puck, 38.0f);
+                Panel_setBackground(puck, ColorRGBA_pack(16u, 96u, 128u, 255u));
+                Panel_setBorder(puck, 0x38BDF8FFu, 2.0f);
+                Panel_setDraggable(puck, true);
+                Label *pl = Label("Drag Clamped Puck", ColorRGBA_pack(240u, 246u, 255u, 255u));
+                Label *ps = Label("min(0,0) max(520,74)", ColorRGBA_pack(186u, 230u, 253u, 255u));
+                if (pl) {
+                    Label_setFont(pl, "Helvetica Neue", 16.0f, true);
+                    Label_setOffset(pl, 22.0f, 18.0f);
+                    Panel_addLabel(puck, pl);
+                }
+                if (ps) {
+                    Label_setFont(ps, "Menlo", 14.0f, false);
+                    Label_setOffset(ps, 20.0f, 42.0f);
+                    Panel_addLabel(puck, ps);
+                }
+                Panel_add(arenaBox, puck);
+            }
+            Panel_add(puckCard, arenaBox);
+        }
+        FlexPanel_add(pageFlow, puckCard);
     }
-    Panel_setOffset(FlexPanel_panel(strip), 24.0f, 496.0f);
-    Panel_setRadius(FlexPanel_panel(strip), 12.0f);
-    Panel_setBackground(FlexPanel_panel(strip), ColorRGBA_pack(12u, 16u, 26u, 255u));
-    Panel_setBorder(FlexPanel_panel(strip), ColorRGBA_pack(44u, 58u, 86u, 255u), 1.0f);
-    FlexPanel_setPadding(strip, 16.0f, 20.0f);
-    FlexPanel_setGap(strip, 14.0f);
-    FlexPanel_setAlign(strip, FLEX_CENTER);
 
-    static string chipTitles[4] = { "Flex Item 1", "Flex Item 2", "Flex Item 3", "Flex Item 4" };
-    static string chipSubs[4]   = { "gap=14px", "pad=16px", "align=CENTER", "FLEX_ROW" };
-    static const u32 chipColors[4]   = { 0x60A5FAFFu, 0x34D399FFu, 0xF472B6FFu, 0xFBBF24FFu };
-
-    for (u32 i = 0u; i < 4u; i++) {
-        Panel *chip = Panel(200.0f, 84.0f);
-        if (!chip) {
-            FlexPanel_destroy(strip);
-            AnchoringPage_destroy(page);
-            return nullptr;
-        }
-        Panel_setRadius(chip, 10.0f);
-        Panel_setBackground(chip, ColorRGBA_pack(24u, 33u, 52u, 255u));
-        Panel_setBorder(chip, chipColors[i], 1.5f);
-
-        Label *ct = Label(chipTitles[i], ColorRGBA_pack(236u, 243u, 255u, 255u));
-        Label *cs = Label(chipSubs[i], ColorRGBA_pack(148u, 174u, 214u, 255u));
-        if (ct) {
-            Label_setFont(ct, "Comic Sans MS", 18.0f, false);
-            Label_setOffset(ct, 14.0f, 16.0f);
-            Panel_addLabel(chip, ct);
-        }
-        if (cs) {
-            Label_setFont(cs, "Comic Sans MS", 14.0f, false);
-            Label_setOffset(cs, 14.0f, 46.0f);
-            Panel_addLabel(chip, cs);
-        }
-        FlexPanel_add(strip, chip);
-    }
-
-    Panel_add(root, FlexPanel_panel(strip));
-    AnchoringPage_setFlex(page, strip);
     return page;
 }
 
 ;;DECONSTRUCT
-fn AnchoringPage_destroy(AnchoringPage *page) {
+fn AnchoringPage_destroy(AnchoringPage *page)
+{
     if (!page)
         return;
-    FlexPanel_destroy(anchoringGetFlex(page));
+
     Panel *root = anchoringGetRoot(page);
     if (root && !Panel_parent(root) && !Panel_isOwnedByFrame(root))
         Panel_destroy(root);
+
     MemoryArena_free(Darling_arena(), page);
 }
 
-Panel *AnchoringPage_panel(const AnchoringPage *page) {
-    return page ? anchoringGetRoot(page) : nullptr;
+Panel *AnchoringPage_panel(const AnchoringPage *page)
+{
+    return anchoringGetRoot(page);
 }
 
-Panel *AnchoringPage_anchorBox(const AnchoringPage *page, u32 index) {
-    return (page && index < 9u) ? anchoringGetBadge(page, index) : nullptr;
+Panel *AnchoringPage_anchorBox(const AnchoringPage *page, u32 index)
+{
+    return anchoringGetBadge(page, index);
+}
+
+Panel *AnchoringPage_stage(const AnchoringPage *page)
+{
+    return anchoringGetStage(page);
 }

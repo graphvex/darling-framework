@@ -53,21 +53,20 @@ Scene3dPage *Scene3dPage_3(const DemoTheme *theme, f32 width, f32 height) {
     }
     Panel_setRadius(root, 0.0f);
     Panel_setBackground(root, ColorRGBA_pack(17u, 22u, 34u, 255u));
-    Panel_setBorder(root, ColorRGBA_pack(44u, 58u, 86u, 255u), 1.0f);
     Panel_setTag(root, "page_scene3d");
     Scene3dPage_setRoot(page, root);
 
     Label *hdr = Label("3D / Meld World Engine (Planned)", ColorRGBA_pack(236u, 243u, 255u, 255u));
-    Label *sub = Label("Placeholder slot -- waiting on meld world engine -> ScenePanel bridge",
+    Label *sub = Label("Placeholder slot -- waiting on meld world engine to ScenePanel bridge",
                        ColorRGBA_pack(148u, 174u, 214u, 255u));
     if (hdr) {
-        Label_setFont(hdr, "Comic Sans MS", 24.0f, true);
+        Label_setFont(hdr, "Comic Sans MS", 38.0f, true);
         Label_setOffset(hdr, 24.0f, 18.0f);
         Panel_addLabel(root, hdr);
     }
     if (sub) {
-        Label_setFont(sub, "Comic Sans MS", 14.0f, false);
-        Label_setOffset(sub, 24.0f, 52.0f);
+        Label_setFont(sub, "Comic Sans MS", 30.0f, false);
+        Label_setOffset(sub, 24.0f, 18.0f + (hdr ? Label_height(hdr) : 44.0f) + 2.0f);
         Panel_addLabel(root, sub);
     }
 
@@ -79,7 +78,7 @@ Scene3dPage *Scene3dPage_3(const DemoTheme *theme, f32 width, f32 height) {
         Panel_setBorder(viewport, 0x38BDF8FFu, 1.5f);
         Panel_setBadge(viewport, width - 74.0f, 22.0f, 6.0f, 0x38BDF8FFu, ColorRGBA_pack(255u, 255u, 255u, 90u));
 
-        Label *l1 = Label("MeldView -> SceneImage -> collage SceneSource",
+        Label *l1 = Label("MeldView to SceneImage to collage SceneSource",
                           ColorRGBA_pack(125u, 211u, 252u, 255u));
         Label *l2 = Label("1. Port ScenePanel onto darling Panel + Panel_addImage",
                           ColorRGBA_pack(214u, 228u, 248u, 255u));
@@ -87,10 +86,10 @@ Scene3dPage *Scene3dPage_3(const DemoTheme *theme, f32 width, f32 height) {
                           ColorRGBA_pack(214u, 228u, 248u, 255u));
         Label *l4 = Label("3. Present inside this viewport with orbit camera events",
                           ColorRGBA_pack(214u, 228u, 248u, 255u));
-        if (l1) { Label_setFont(l1, "Comic Sans MS", 18.0f, false); Label_setOffset(l1, 22.0f, 26.0f); Panel_addLabel(viewport, l1); }
-        if (l2) { Label_setFont(l2, "Comic Sans MS", 14.0f, false); Label_setOffset(l2, 22.0f, 76.0f); Panel_addLabel(viewport, l2); }
-        if (l3) { Label_setFont(l3, "Comic Sans MS", 14.0f, false); Label_setOffset(l3, 22.0f, 110.0f); Panel_addLabel(viewport, l3); }
-        if (l4) { Label_setFont(l4, "Comic Sans MS", 14.0f, false); Label_setOffset(l4, 22.0f, 144.0f); Panel_addLabel(viewport, l4); }
+        if (l1) { Label_setFont(l1, "Comic Sans MS", 32.0f, false); Label_setOffset(l1, 22.0f, 26.0f); Panel_addLabel(viewport, l1); }
+        if (l2) { Label_setFont(l2, "Comic Sans MS", 30.0f, false); Label_setOffset(l2, 22.0f, 76.0f); Panel_addLabel(viewport, l2); }
+        if (l3) { Label_setFont(l3, "Comic Sans MS", 30.0f, false); Label_setOffset(l3, 22.0f, 110.0f); Panel_addLabel(viewport, l3); }
+        if (l4) { Label_setFont(l4, "Comic Sans MS", 30.0f, false); Label_setOffset(l4, 22.0f, 144.0f); Panel_addLabel(viewport, l4); }
         Panel_add(root, viewport);
     }
 
