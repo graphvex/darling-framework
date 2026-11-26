@@ -1,0 +1,1016 @@
+/** darling/list/collapse_list_panel.c -- collapsible hierarchical tree list. */
+
+#define DARLING_PANEL_IMPL
+#include "vex.h"
+#include "list/collapse_list_panel_internal.h"
+#include "nio/darling_memory.h"
+
+#include <math.h>
+#include <string.h>
+
+#define COLLAPSE_INITIAL_CAP     16u
+#define COLLAPSE_DEFAULT_WIDTH   260.0f
+#define COLLAPSE_DEFAULT_HEIGHT  320.0f
+#define COLLAPSE_DEFAULT_INDENT  16.0f
+#define COLLAPSE_DEFAULT_ROW_H   28.0f
+
+_Static_assert(offsetof(CollapseListPanel, base) == 0,
+               "CollapseListPanel must inherit Panel at offset 0");
+
+;;INHERITS("Panel")
+;;DEFINITION
+/**
+ * ============================================================================
+ * DEFINITION: CollapseListPanel
+ * ============================================================================
+ * Collapsible hierarchical tree and file-list container inheriting Panel at
+ * offset 0. Owns a growable array of CollapseNode records in Darling_arena()
+ * and renders visible rows in DFS pre-order with indentation, folder
+ * chevrons, optional right-aligned badges, selection highlight, and
+ * auto-sized content height for ScrollPanel integration.
+ * ============================================================================
+ */
+
+;;OVERVIEW
+/**
+ * ============================================================================
+ * CLASS: CollapseListPanel (list/collapse_list_panel.c)
+ * ============================================================================
+ * Tree container supporting nested folders/leaves, expand/collapse, badges,
+ * and selection callbacks.
+ *
+ * --CONSTANTS----------------------------
+ * private  const u32 COLLAPSE_INITIAL_CAP      initial node slab capacity
+ * private  const f32 COLLAPSE_DEFAULT_WIDTH    default 0-arity width
+ * private  const f32 COLLAPSE_DEFAULT_HEIGHT   default 0-arity height
+ * private  const f32 COLLAPSE_DEFAULT_INDENT   default per-depth indent px
+ * private  const f32 COLLAPSE_DEFAULT_ROW_H    default row height px
+ *
+ * --FIELDS-------------------------------
+ * public   Panel            base               embedded Panel at offset 0
+ * private  CollapseNode    *nodes              owns CollapseNode slab, 1:N
+ * private  u32              nodeCount          active node count
+ * private  u32              nodeCap            allocated node capacity
+ * private  u32              selectedId         active 1-based nodeId (0 = none)
+ * private  f32              indentPx           horizontal indent per depth level
+ * private  f32              rowHeight          height per row in Frame units
+ * private  f32              spacingHeight      vertical gap between rows
+ * private  f32              spacingWidth       horizontal row inset padding
+ * private  CollapseSelectFn onSelectCb         optional selection callback
+ * private  any              onSelectUd         selection callback userdata
+ *
+ * --CONSTRUCTORS-------------------------
+ * public   CollapseListPanel(...)              0/2-arity constructors
+ * private  CollapseListPanel_init(...)         shared arena-backed initializer
+ *
+ * --FUNCTIONS----------------------------
+ * public   CollapseListPanel_destroy           destroys detached tree panel
+ * public   CollapseListPanel_addNode           adds folder or leaf node
+ * public   CollapseListPanel_toggle            toggles folder expansion state
+ * public   CollapseListPanel_expandAll         expands all folder nodes
+ * public   CollapseListPanel_collapseAll       collapses all folder nodes
+ * public   CollapseListPanel_onResolveLayout   lays out visible DFS tree rows
+ * public   CollapseListPanel_onCleanup         frees owned CollapseNode slab
+ * private  collapseSanitizeNonNeg              clamps negative or NaN to 0.0f
+ * private  collapseCopyText                    bounded UTF-8 buffer copy
+ * private  collapsePanelHandler                builds PanelHandler for Panel_initBase
+ * private  collapseGrowNodes                   grows CollapseNode slab in arena
+ * private  collapseFindNode                    looks up mutable node by 1-based id
+ * private  collapseFindNodeConst               looks up const node by 1-based id
+ * private  collapseIsVisible                   checks ancestor expansion chain
+ * private  collapseSyncVisuals                 updates row colors and chevrons
+ * private  collapseLayoutSubtree               recursive DFS pre-order layout
+ * private  collapseRowOnHover                  hover handler for tree rows
+ * private  collapseRowOnRelease                click handler for tree rows
+ *
+ * --GETTERS------------------------------
+ * public   CollapseListPanel_panel             returns base Panel pointer
+ * public   CollapseListPanel_isExpanded        queries node expansion state
+ * public   CollapseListPanel_nodeCount         returns total node count
+ * public   CollapseListPanel_selectedId        returns selected nodeId
+ *
+ * --SETTERS------------------------------
+ * public   CollapseListPanel_setBadge          sets optional right badge text
+ * public   CollapseListPanel_setExpanded       sets folder expansion state
+ * public   CollapseListPanel_setIndent         sets per-depth indent pixels
+ * public   CollapseListPanel_setRowHeight      sets row height in pixels
+ * public   CollapseListPanel_setListSpacing    sets row and horizontal spacing
+ * public   CollapseListPanel_onSelect          registers selection callback
+ * ============================================================================
+ */
+
+;;GETTER
+static Panel *CollapseListPanel_baseMut(CollapseListPanel *t)
+{
+    if (!t)
+        return nullptr;
+
+    return &(*t).base;
+}
+
+;;GETTER
+static const Panel *CollapseListPanel_baseConst(const CollapseListPanel *t)
+{
+    if (!t)
+        return nullptr;
+
+    return &(*t).base;
+}
+
+;;GETTER
+static CollapseNode *CollapseListPanel_nodesField(const CollapseListPanel *t)
+{
+    if (!t)
+        return nullptr;
+
+    return (*t).nodes;
+}
+
+;;SETTER
+static fn CollapseListPanel_setNodesField(CollapseListPanel *t, CollapseNode *n)
+{
+    if (!t)
+        return;
+
+    (*t).nodes = n;
+}
+
+;;GETTER
+static u32 CollapseListPanel_countField(const CollapseListPanel *t)
+{
+    if (!t)
+        return 0u;
+
+    return (*t).nodeCount;
+}
+
+;;SETTER
+static fn CollapseListPanel_setCountField(CollapseListPanel *t, u32 n)
+{
+    if (!t)
+        return;
+
+    (*t).nodeCount = n;
+}
+
+;;GETTER
+static u32 CollapseListPanel_capField(const CollapseListPanel *t)
+{
+    if (!t)
+        return 0u;
+
+    return (*t).nodeCap;
+}
+
+;;SETTER
+static fn CollapseListPanel_setCapField(CollapseListPanel *t, u32 cap)
+{
+    if (!t)
+        return;
+
+    (*t).nodeCap = cap;
+}
+
+;;GETTER
+static u32 CollapseListPanel_selField(const CollapseListPanel *t)
+{
+    if (!t)
+        return 0u;
+
+    return (*t).selectedId;
+}
+
+;;SETTER
+static fn CollapseListPanel_setSelField(CollapseListPanel *t, u32 id)
+{
+    if (!t)
+        return;
+
+    (*t).selectedId = id;
+}
+
+;;GETTER
+static f32 CollapseListPanel_indentField(const CollapseListPanel *t)
+{
+    if (!t)
+        return COLLAPSE_DEFAULT_INDENT;
+
+    return (*t).indentPx;
+}
+
+;;SETTER
+static fn CollapseListPanel_setIndentField(CollapseListPanel *t, f32 px)
+{
+    if (!t)
+        return;
+
+    (*t).indentPx = px;
+}
+
+;;GETTER
+static f32 CollapseListPanel_rowHField(const CollapseListPanel *t)
+{
+    if (!t)
+        return COLLAPSE_DEFAULT_ROW_H;
+
+    return (*t).rowHeight;
+}
+
+;;SETTER
+static fn CollapseListPanel_setRowHField(CollapseListPanel *t, f32 px)
+{
+    if (!t)
+        return;
+
+    (*t).rowHeight = px;
+}
+
+;;GETTER
+static f32 CollapseListPanel_spacingHField(const CollapseListPanel *t)
+{
+    if (!t)
+        return 0.0f;
+
+    return (*t).spacingHeight;
+}
+
+;;GETTER
+static f32 CollapseListPanel_spacingWField(const CollapseListPanel *t)
+{
+    if (!t)
+        return 0.0f;
+
+    return (*t).spacingWidth;
+}
+
+;;SETTER
+static fn CollapseListPanel_setSpacingFields(CollapseListPanel *t, f32 h, f32 w)
+{
+    if (!t)
+        return;
+
+    (*t).spacingHeight = h;
+    (*t).spacingWidth = w;
+}
+
+;;GETTER
+static CollapseSelectFn CollapseListPanel_onSelectFn(const CollapseListPanel *t)
+{
+    if (!t)
+        return nullptr;
+
+    return (*t).onSelectCb;
+}
+
+;;GETTER
+static any CollapseListPanel_onSelectData(const CollapseListPanel *t)
+{
+    if (!t)
+        return nullptr;
+
+    return (*t).onSelectUd;
+}
+
+;;SETTER
+static fn CollapseListPanel_setOnSelectFields(CollapseListPanel *t, CollapseSelectFn cb, any ud)
+{
+    if (!t)
+        return;
+
+    (*t).onSelectCb = cb;
+    (*t).onSelectUd = ud;
+}
+
+static f32 collapseSanitizeNonNeg(f32 v)
+{
+    if (!isfinite(v) || v < 0.0f)
+        return 0.0f;
+
+    return v;
+}
+
+static fn collapseCopyText(utf8 *dst, bytes cap, string src)
+{
+    if (!dst || cap == 0u)
+        return;
+
+    if (!src) {
+        dst[0] = '\0';
+        return;
+    }
+
+    bytes i = 0u;
+    while (i + 1u < cap && src[i] != '\0') {
+        dst[i] = src[i];
+        i++;
+    }
+    dst[i] = '\0';
+}
+
+;;GETTER
+static CollapseNode CollapseNode_read(const CollapseNode *n)
+{
+    CollapseNode zero;
+    memset(&zero, 0, sizeof(CollapseNode));
+    if (!n)
+        return zero;
+
+    return *n;
+}
+
+;;GETTER
+static string CollapseNode_titlePtr(const CollapseNode *n)
+{
+    if (!n)
+        return "";
+
+    return (*n).title;
+}
+
+;;GETTER
+static string CollapseNode_badgePtr(const CollapseNode *n)
+{
+    if (!n)
+        return "";
+
+    return (*n).badge;
+}
+
+;;GETTER
+static utf8 *CollapseNode_titleMut(CollapseNode *n)
+{
+    if (!n)
+        return nullptr;
+
+    return (*n).title;
+}
+
+;;GETTER
+static utf8 *CollapseNode_badgeMut(CollapseNode *n)
+{
+    if (!n)
+        return nullptr;
+
+    return (*n).badge;
+}
+
+;;SETTER
+static fn CollapseNode_setExpandedField(CollapseNode *n, bool exp)
+{
+    if (!n)
+        return;
+
+    (*n).expanded = exp;
+}
+
+;;SETTER
+static fn CollapseNode_setBadgeText(CollapseNode *n, string badge)
+{
+    if (!n)
+        return;
+
+    collapseCopyText(CollapseNode_badgeMut(n), COLLAPSE_NODE_BADGE_CAP, badge);
+}
+
+;;SETTER
+static fn CollapseNode_initRecord(CollapseNode *n, u32 id, u32 parentId, u32 depth,
+                                  string title, bool isFolder, any userdata,
+                                  Panel *row, Label *chev, Label *titleLbl, Label *badgeLbl)
+{
+    if (!n)
+        return;
+
+    memset(n, 0, sizeof(CollapseNode));
+    (*n).id = id;
+    (*n).parentId = parentId;
+    (*n).depth = depth;
+    collapseCopyText(CollapseNode_titleMut(n), COLLAPSE_NODE_TITLE_CAP, title);
+    (*n).badge[0] = '\0';
+    (*n).isFolder = isFolder;
+    (*n).expanded = true;
+    (*n).userdata = userdata;
+    (*n).rowPanel = row;
+    (*n).chevronLabel = chev;
+    (*n).titleLabel = titleLbl;
+    (*n).badgeLabel = badgeLbl;
+}
+
+static PanelHandler collapsePanelHandler(CollapseListPanel *t)
+{
+    PanelHandler h;
+    memset(&h, 0, sizeof(PanelHandler));
+    h.panel = CollapseListPanel_baseMut(t);
+    h.instance = t;
+    h.kind = t ? PANEL_KIND_COLLAPSE_LIST : PANEL_KIND_NONE;
+    return h;
+}
+
+static bool collapseGrowNodes(CollapseListPanel *t)
+{
+    u32 count = CollapseListPanel_countField(t);
+    u32 cap = CollapseListPanel_capField(t);
+    if (count < cap)
+        return true;
+
+    u32 nextCap = cap == 0u ? COLLAPSE_INITIAL_CAP : cap * 2u;
+    CollapseNode *next = (CollapseNode*) MemoryArena_alloc(
+        Darling_arena(), 0, (bytes) nextCap * sizeof(CollapseNode));
+    if (!next)
+        return false;
+
+    memset(next, 0, (bytes) nextCap * sizeof(CollapseNode));
+    CollapseNode *old = CollapseListPanel_nodesField(t);
+    if (old && count > 0u) {
+        memcpy(next, old, (bytes) count * sizeof(CollapseNode));
+        MemoryArena_free(Darling_arena(), old);
+    }
+
+    CollapseListPanel_setNodesField(t, next);
+    CollapseListPanel_setCapField(t, nextCap);
+    return true;
+}
+
+static CollapseNode *collapseFindNode(CollapseListPanel *t, u32 nodeId)
+{
+    if (!t || nodeId == 0u)
+        return nullptr;
+
+    u32 count = CollapseListPanel_countField(t);
+    if (nodeId > count)
+        return nullptr;
+
+    CollapseNode *nodes = CollapseListPanel_nodesField(t);
+    if (!nodes)
+        return nullptr;
+
+    return &nodes[nodeId - 1u];
+}
+
+static const CollapseNode *collapseFindNodeConst(const CollapseListPanel *t, u32 nodeId)
+{
+    if (!t || nodeId == 0u)
+        return nullptr;
+
+    u32 count = CollapseListPanel_countField(t);
+    if (nodeId > count)
+        return nullptr;
+
+    const CollapseNode *nodes = CollapseListPanel_nodesField(t);
+    if (!nodes)
+        return nullptr;
+
+    return &nodes[nodeId - 1u];
+}
+
+static bool collapseIsVisible(const CollapseListPanel *t, const CollapseNode *node)
+{
+    if (!t || !node)
+        return false;
+
+    u32 pid = CollapseNode_read(node).parentId;
+    u32 guard = CollapseListPanel_countField(t);
+    while (pid != 0u && guard > 0u) {
+        const CollapseNode *p = collapseFindNodeConst(t, pid);
+        if (!p)
+            return false;
+
+        CollapseNode pd = CollapseNode_read(p);
+        if (!pd.expanded)
+            return false;
+
+        pid = pd.parentId;
+        guard--;
+    }
+
+    return true;
+}
+
+static fn collapseSyncVisuals(CollapseListPanel *t)
+{
+    if (!t)
+        return;
+
+    u32 count = CollapseListPanel_countField(t);
+    CollapseNode *nodes = CollapseListPanel_nodesField(t);
+    u32 selId = CollapseListPanel_selField(t);
+
+    u32 bgNormal = ColorRGBA_pack(22u, 27u, 38u, 255u);
+    u32 bgHover = ColorRGBA_pack(34u, 42u, 60u, 255u);
+    u32 bgSelected = ColorRGBA_pack(48u, 78u, 128u, 255u);
+    u32 borderNone = ColorRGBA_pack(0u, 0u, 0u, 0u);
+    u32 borderSel = ColorRGBA_pack(110u, 168u, 255u, 255u);
+
+    for (u32 i = 0u; i < count; i++) {
+        CollapseNode nd = CollapseNode_read(&nodes[i]);
+        if (!nd.rowPanel)
+            continue;
+
+        if (nd.chevronLabel) {
+            if (nd.isFolder)
+                Label_setText(nd.chevronLabel, nd.expanded ? "v" : ">");
+            else
+                Label_setText(nd.chevronLabel, "");
+        }
+
+        if (nd.id == selId) {
+            Panel_setBackground(nd.rowPanel, bgSelected);
+            Panel_setBorder(nd.rowPanel, borderSel, 1.0f);
+        } else if (Panel_isHovered(nd.rowPanel)) {
+            Panel_setBackground(nd.rowPanel, bgHover);
+            Panel_setBorder(nd.rowPanel, borderNone, 0.0f);
+        } else {
+            Panel_setBackground(nd.rowPanel, bgNormal);
+            Panel_setBorder(nd.rowPanel, borderNone, 0.0f);
+        }
+    }
+}
+
+static fn collapseLayoutSubtree(CollapseListPanel *t, u32 parentId,
+                                 f32 availW, f32 *curY, u32 *visibleRows)
+{
+    u32 count = CollapseListPanel_countField(t);
+    CollapseNode *nodes = CollapseListPanel_nodesField(t);
+    f32 indent = CollapseListPanel_indentField(t);
+    f32 rowH = CollapseListPanel_rowHField(t);
+    f32 gapY = CollapseListPanel_spacingHField(t);
+    f32 padX = CollapseListPanel_spacingWField(t);
+
+    for (u32 i = 0u; i < count; i++) {
+        CollapseNode *n = &nodes[i];
+        CollapseNode nd = CollapseNode_read(n);
+        if (nd.parentId != parentId)
+            continue;
+
+        bool vis = collapseIsVisible(t, n);
+        if (nd.rowPanel) {
+            Panel_setVisible(nd.rowPanel, vis);
+            Panel_setVisibility(nd.rowPanel, vis ? PANEL_VISIBLE : PANEL_COLLAPSED);
+
+            if (vis) {
+                f32 rowW = availW - 2.0f * padX;
+                if (rowW < 0.0f)
+                    rowW = 0.0f;
+
+                Panel_setLocation(nd.rowPanel, padX, *curY);
+                Panel_setSize(nd.rowPanel, rowW, rowH);
+
+                f32 textY = (rowH - 14.0f) * 0.5f;
+                if (textY < 2.0f)
+                    textY = 2.0f;
+
+                f32 xIndent = 8.0f + (f32) nd.depth * indent;
+                if (nd.chevronLabel)
+                    Label_setOffset(nd.chevronLabel, xIndent, textY);
+
+                f32 titleX = xIndent + (nd.isFolder ? 16.0f : 8.0f);
+                if (nd.titleLabel)
+                    Label_setOffset(nd.titleLabel, titleX, textY);
+
+                if (nd.badgeLabel) {
+                    f32 bw = Label_width(nd.badgeLabel);
+                    f32 bx = rowW - bw - 10.0f;
+                    if (bx < titleX + 12.0f)
+                        bx = titleX + 12.0f;
+
+                    Label_setOffset(nd.badgeLabel, bx, textY);
+                }
+
+                *curY += rowH + gapY;
+                (*visibleRows)++;
+            }
+        }
+
+        if (nd.isFolder)
+            collapseLayoutSubtree(t, nd.id, availW, curY, visibleRows);
+    }
+}
+
+static fn collapseRowOnHover([[maybe_unused]] Panel *panel, [[maybe_unused]] bool hovered, any ud)
+{
+    collapseSyncVisuals((CollapseListPanel*) ud);
+}
+
+static fn collapseRowOnRelease(Panel *panel, f32 lx, f32 ly, any ud)
+{
+    CollapseListPanel *t = (CollapseListPanel*) ud;
+    if (!t || !panel)
+        return;
+
+    f32 w = Panel_width(panel);
+    f32 h = Panel_height(panel);
+    if (lx < 0.0f || ly < 0.0f || lx > w || ly > h)
+        return;
+
+    u32 nodeId = Panel_id(panel);
+    CollapseNode *n = collapseFindNode(t, nodeId);
+    if (!n)
+        return;
+
+    CollapseNode nd = CollapseNode_read(n);
+    CollapseListPanel_setSelField(t, nodeId);
+    if (nd.isFolder)
+        CollapseListPanel_toggle(t, nodeId);
+    else
+        collapseSyncVisuals(t);
+
+    CollapseSelectFn cb = CollapseListPanel_onSelectFn(t);
+    any cbUd = nd.userdata ? nd.userdata : CollapseListPanel_onSelectData(t);
+    if (cb)
+        cb(t, nd.id, CollapseNode_titlePtr(n), nd.isFolder, cbUd);
+}
+
+static fn collapseRelayoutCurrent(CollapseListPanel *t)
+{
+    const Panel *base = CollapseListPanel_baseConst(t);
+    if (!base)
+        return;
+
+    Rect r;
+    memset(&r, 0, sizeof(Rect));
+    r.width = Panel_width(base);
+    r.height = Panel_height(base);
+    CollapseListPanel_onResolveLayout(t, r);
+}
+
+/**
+ * Reflows visible tree nodes in DFS pre-order and updates base content height
+ * so ScrollPanel scrolls naturally.
+ * @param tree         target CollapseListPanel
+ * @param resolvedRect resolved rectangle of the CollapseListPanel
+ */
+fn CollapseListPanel_onResolveLayout(CollapseListPanel *tree, Rect resolvedRect)
+{
+    Panel *base = CollapseListPanel_baseMut(tree);
+    if (!tree || !base)
+        return;
+
+    f32 availW = resolvedRect.width > 0.0f ? resolvedRect.width : Panel_width(base);
+    f32 gapY = CollapseListPanel_spacingHField(tree);
+    f32 curY = 4.0f;
+    u32 visibleRows = 0u;
+
+    collapseLayoutSubtree(tree, 0u, availW, &curY, &visibleRows);
+    collapseSyncVisuals(tree);
+
+    f32 totalH = visibleRows > 0u ? (curY - gapY + 4.0f) : 8.0f;
+    Panel_setHeight(base, totalH);
+}
+
+/**
+ * Releases the internal CollapseNode slab during Panel_destroy.
+ * @param tree target CollapseListPanel
+ */
+fn CollapseListPanel_onCleanup(CollapseListPanel *tree)
+{
+    if (!tree)
+        return;
+
+    CollapseNode *nodes = CollapseListPanel_nodesField(tree);
+    if (nodes) {
+        MemoryArena_free(Darling_arena(), nodes);
+        CollapseListPanel_setNodesField(tree, nullptr);
+    }
+
+    CollapseListPanel_setCountField(tree, 0u);
+    CollapseListPanel_setCapField(tree, 0u);
+}
+
+static CollapseListPanel *CollapseListPanel_init(f32 width, f32 height)
+{
+    CollapseListPanel *t = (CollapseListPanel*) MemoryArena_alloc(
+        Darling_arena(), 0, sizeof(CollapseListPanel));
+    if (!t)
+        return nullptr;
+
+    memset(t, 0, sizeof(CollapseListPanel));
+    Panel *base = CollapseListPanel_baseMut(t);
+    if (!Panel_initBase(base, width, height, collapsePanelHandler(t))) {
+        MemoryArena_free(Darling_arena(), t);
+        return nullptr;
+    }
+
+    CollapseListPanel_setIndentField(t, COLLAPSE_DEFAULT_INDENT);
+    CollapseListPanel_setRowHField(t, COLLAPSE_DEFAULT_ROW_H);
+    CollapseListPanel_setSpacingFields(t, 2.0f, 4.0f);
+    Panel_setBackground(base, ColorRGBA_pack(18u, 22u, 32u, 255u));
+    return t;
+}
+
+;;CONSTRUCTOR
+/**
+ * Constructs a CollapseListPanel with default dimensions.
+ * @return newly allocated CollapseListPanel, or nullptr on allocation failure
+ */
+CollapseListPanel *CollapseListPanel_0()
+{
+    return CollapseListPanel_init(COLLAPSE_DEFAULT_WIDTH, COLLAPSE_DEFAULT_HEIGHT);
+}
+
+;;CONSTRUCTOR
+/**
+ * Constructs a CollapseListPanel with explicit width and height.
+ * @param width  initial width in Frame units
+ * @param height initial height in Frame units
+ * @return newly allocated CollapseListPanel, or nullptr on allocation failure
+ */
+CollapseListPanel *CollapseListPanel_2(f32 width, f32 height)
+{
+    return CollapseListPanel_init(width, height);
+}
+
+;;DECONSTRUCT
+/**
+ * Destroys a detached CollapseListPanel and its child row Panels.
+ * @param tree target CollapseListPanel
+ */
+fn CollapseListPanel_destroy(CollapseListPanel *tree)
+{
+    if (!tree)
+        return;
+
+    CollapseListPanel_onCleanup(tree);
+    Panel_destroy(CollapseListPanel_baseMut(tree));
+}
+
+;;GETTER
+/**
+ * Returns the embedded base Panel pointer for a CollapseListPanel.
+ * @param tree target CollapseListPanel
+ * @return base Panel pointer, or nullptr
+ */
+Panel *CollapseListPanel_panel(const CollapseListPanel *tree)
+{
+    return (Panel*) CollapseListPanel_baseConst(tree);
+}
+
+/**
+ * Appends a folder or leaf node under parentId (0 = root level).
+ * @param tree     target CollapseListPanel
+ * @param parentId 1-based parent nodeId, or 0 for root level
+ * @param title    UTF-8 node title
+ * @param isFolder true for expandable folder, false for leaf item
+ * @param userdata caller context pointer
+ * @return 1-based nodeId on success, or 0 on failure
+ */
+u32 CollapseListPanel_addNode(CollapseListPanel *tree, u32 parentId,
+                              string title, bool isFolder, any userdata)
+{
+    Panel *base = CollapseListPanel_baseMut(tree);
+    if (!tree || !base)
+        return 0u;
+
+    u32 depth = 0u;
+    if (parentId != 0u) {
+        const CollapseNode *parent = collapseFindNodeConst(tree, parentId);
+        if (!parent)
+            return 0u;
+
+        depth = CollapseNode_read(parent).depth + 1u;
+    }
+
+    if (!collapseGrowNodes(tree))
+        return 0u;
+
+    u32 idx = CollapseListPanel_countField(tree);
+    u32 newId = idx + 1u;
+    Panel *row = Panel(Panel_width(base), CollapseListPanel_rowHField(tree));
+    if (!row)
+        return 0u;
+
+    Label *chev = Label(isFolder ? "v" : "", ColorRGBA_pack(140u, 160u, 195u, 255u));
+    u32 titleColor = isFolder
+        ? ColorRGBA_pack(226u, 236u, 255u, 255u)
+        : ColorRGBA_pack(194u, 206u, 228u, 255u);
+    Label *titleLbl = Label(title ? title : "", titleColor);
+    Label *badgeLbl = Label("", ColorRGBA_pack(135u, 185u, 255u, 255u));
+    if (!chev || !titleLbl || !badgeLbl) {
+        Label_destroy(chev);
+        Label_destroy(titleLbl);
+        Label_destroy(badgeLbl);
+        Panel_destroy(row);
+        return 0u;
+    }
+
+    if (!Panel_addLabel(row, chev) || !Panel_addLabel(row, titleLbl) || !Panel_addLabel(row, badgeLbl)) {
+        Panel_destroy(row);
+        return 0u;
+    }
+
+    Panel_setId(row, newId);
+    Panel_setRadius(row, 4.0f);
+    Panel_onHover(row, collapseRowOnHover, tree);
+    Panel_onRelease(row, collapseRowOnRelease, tree);
+
+    if (!Panel_add(base, row)) {
+        Panel_destroy(row);
+        return 0u;
+    }
+
+    CollapseNode *nodes = CollapseListPanel_nodesField(tree);
+    CollapseNode_initRecord(&nodes[idx], newId, parentId, depth, title,
+                            isFolder, userdata, row, chev, titleLbl, badgeLbl);
+
+    CollapseListPanel_setCountField(tree, newId);
+    collapseRelayoutCurrent(tree);
+    return newId;
+}
+
+;;SETTER
+/**
+ * Sets an optional right-aligned badge string on a node.
+ * @param tree   target CollapseListPanel
+ * @param nodeId 1-based node identifier
+ * @param badge  UTF-8 badge text (nullptr or "" clears)
+ */
+fn CollapseListPanel_setBadge(CollapseListPanel *tree, u32 nodeId, string badge)
+{
+    CollapseNode *n = collapseFindNode(tree, nodeId);
+    if (!n)
+        return;
+
+    CollapseNode_setBadgeText(n, badge);
+    CollapseNode nd = CollapseNode_read(n);
+    if (nd.badgeLabel)
+        Label_setText(nd.badgeLabel, CollapseNode_badgePtr(n));
+
+    collapseRelayoutCurrent(tree);
+}
+
+;;SETTER
+/**
+ * Sets the expanded state of a folder node and reflows visible rows.
+ * @param tree     target CollapseListPanel
+ * @param nodeId   1-based node identifier
+ * @param expanded true to expand children, false to collapse
+ */
+fn CollapseListPanel_setExpanded(CollapseListPanel *tree, u32 nodeId, bool expanded)
+{
+    CollapseNode *n = collapseFindNode(tree, nodeId);
+    if (!n)
+        return;
+
+    CollapseNode nd = CollapseNode_read(n);
+    if (!nd.isFolder || nd.expanded == expanded)
+        return;
+
+    CollapseNode_setExpandedField(n, expanded);
+    collapseRelayoutCurrent(tree);
+}
+
+/**
+ * Toggles the expanded state of a folder node and reflows visible rows.
+ * @param tree   target CollapseListPanel
+ * @param nodeId 1-based node identifier
+ */
+fn CollapseListPanel_toggle(CollapseListPanel *tree, u32 nodeId)
+{
+    CollapseNode *n = collapseFindNode(tree, nodeId);
+    if (!n)
+        return;
+
+    CollapseNode nd = CollapseNode_read(n);
+    if (!nd.isFolder)
+        return;
+
+    CollapseNode_setExpandedField(n, !nd.expanded);
+    collapseRelayoutCurrent(tree);
+}
+
+;;GETTER
+/**
+ * Returns whether a node is currently expanded.
+ * @param tree   target CollapseListPanel
+ * @param nodeId 1-based node identifier
+ * @return true if expanded, false otherwise
+ */
+bool CollapseListPanel_isExpanded(const CollapseListPanel *tree, u32 nodeId)
+{
+    const CollapseNode *n = collapseFindNodeConst(tree, nodeId);
+    if (!n)
+        return false;
+
+    return (*n).expanded;
+}
+
+/**
+ * Expands all folder nodes in the tree and reflows.
+ * @param tree target CollapseListPanel
+ */
+fn CollapseListPanel_expandAll(CollapseListPanel *tree)
+{
+    if (!tree)
+        return;
+
+    u32 count = CollapseListPanel_countField(tree);
+    CollapseNode *nodes = CollapseListPanel_nodesField(tree);
+    for (u32 i = 0u; i < count; i++) {
+        if (nodes[i].isFolder)
+            nodes[i].expanded = true;
+    }
+
+    collapseRelayoutCurrent(tree);
+}
+
+/**
+ * Collapses all folder nodes in the tree and reflows.
+ * @param tree target CollapseListPanel
+ */
+fn CollapseListPanel_collapseAll(CollapseListPanel *tree)
+{
+    if (!tree)
+        return;
+
+    u32 count = CollapseListPanel_countField(tree);
+    CollapseNode *nodes = CollapseListPanel_nodesField(tree);
+    for (u32 i = 0u; i < count; i++) {
+        if (nodes[i].isFolder)
+            nodes[i].expanded = false;
+    }
+
+    collapseRelayoutCurrent(tree);
+}
+
+;;SETTER
+/**
+ * Sets horizontal indentation per nesting depth level.
+ * @param tree target CollapseListPanel
+ * @param px   indent pixels per depth level
+ */
+fn CollapseListPanel_setIndent(CollapseListPanel *tree, f32 px)
+{
+    if (!tree)
+        return;
+
+    CollapseListPanel_setIndentField(tree, collapseSanitizeNonNeg(px));
+    collapseRelayoutCurrent(tree);
+}
+
+;;SETTER
+/**
+ * Sets the height of each tree row.
+ * @param tree target CollapseListPanel
+ * @param px   row height in Frame units
+ */
+fn CollapseListPanel_setRowHeight(CollapseListPanel *tree, f32 px)
+{
+    if (!tree)
+        return;
+
+    f32 clean = collapseSanitizeNonNeg(px);
+    if (clean < 12.0f)
+        clean = 12.0f;
+
+    CollapseListPanel_setRowHField(tree, clean);
+    collapseRelayoutCurrent(tree);
+}
+
+;;SETTER
+/**
+ * Sets vertical row gap (height) and horizontal row inset (width).
+ * @param tree   target CollapseListPanel
+ * @param height vertical row gap
+ * @param width  horizontal row inset
+ */
+fn CollapseListPanel_setListSpacing(CollapseListPanel *tree, f32 height, f32 width)
+{
+    if (!tree)
+        return;
+
+    CollapseListPanel_setSpacingFields(
+        tree, collapseSanitizeNonNeg(height), collapseSanitizeNonNeg(width));
+    collapseRelayoutCurrent(tree);
+}
+
+;;GETTER
+/**
+ * Returns the total number of nodes registered in the tree.
+ * @param tree target CollapseListPanel
+ * @return node count
+ */
+u32 CollapseListPanel_nodeCount(const CollapseListPanel *tree)
+{
+    return CollapseListPanel_countField(tree);
+}
+
+;;GETTER
+/**
+ * Returns the currently selected 1-based nodeId, or 0 if none.
+ * @param tree target CollapseListPanel
+ * @return selected nodeId
+ */
+u32 CollapseListPanel_selectedId(const CollapseListPanel *tree)
+{
+    return CollapseListPanel_selField(tree);
+}
+
+;;SETTER
+/**
+ * Registers a callback invoked when a tree node is clicked/selected.
+ * @param tree     target CollapseListPanel
+ * @param cb       callback function pointer
+ * @param userdata caller context pointer
+ */
+fn CollapseListPanel_onSelect(CollapseListPanel *tree, CollapseSelectFn cb, any userdata)
+{
+    CollapseListPanel_setOnSelectFields(tree, cb, userdata);
+}
