@@ -55,14 +55,62 @@ static fn node_origin(const HitNode *n, i32 count, i32 i, f32 *ox, f32 *oy) {
     *oy = y;
 }
 
-/** Counts valid parent links above a node for hit-priority tie breaking. */
-static i32 node_depth(const HitNode *n, i32 count, i32 i) {
-    i32 d = 0, cur = n[i].parent, guard = 0;
-    while (cur >= 0 && cur < count && guard++ <= count) {
-        d++;
+/**
+ * Builds the root-to-node ancestor chain for node idx (bounded against cycles)
+ * and returns the chain length.
+ * @param n     HitNode array
+ * @param count node count
+ * @param idx   target node index
+ * @param chain output array receiving indices from root down to idx
+ * @param cap   maximum entries in chain
+ * @return number of nodes written to chain
+ */
+static i32 nodeBuildChain(const HitNode *n, i32 count, i32 idx, i32 *chain, i32 cap) {
+    i32 rev[64];
+    i32 len = 0;
+    i32 cur = idx;
+    i32 guard = 0;
+    while (cur >= 0 && cur < count && len < 64 && guard++ <= count) {
+        rev[len] = cur;
+        len = len + 1;
         cur = n[cur].parent;
     }
-    return d;
+    i32 outLen = len < cap ? len : cap;
+    for (i32 i = 0; i < outLen; i++)
+        chain[i] = rev[len - 1 - i];
+    return outLen;
+}
+
+/**
+ * Returns true when candidate node a is painted above node b in strict
+ * painter's order. Compares ancestor chains from the root down: at the lowest
+ * common ancestor, the sibling with higher z (or later draw index on ties)
+ * wins over the entire subtree of the lower sibling; if one node is an
+ * ancestor of the other, the descendant wins.
+ * @param n     HitNode array
+ * @param count node count
+ * @param a     candidate node index
+ * @param b     current best node index
+ * @return true if a is visually above b
+ */
+static bool nodeIsAbove(const HitNode *n, i32 count, i32 a, i32 b) {
+    if (b < 0)
+        return true;
+    i32 chainA[64];
+    i32 chainB[64];
+    i32 lenA = nodeBuildChain(n, count, a, chainA, 64);
+    i32 lenB = nodeBuildChain(n, count, b, chainB, 64);
+    i32 minLen = lenA < lenB ? lenA : lenB;
+    for (i32 k = 0; k < minLen; k++) {
+        if (chainA[k] != chainB[k]) {
+            i32 za = n[chainA[k]].z;
+            i32 zb = n[chainB[k]].z;
+            if (za != zb)
+                return za > zb;
+            return chainA[k] > chainB[k];
+        }
+    }
+    return lenA >= lenB;
 }
 
 /** Checks visibility from the candidate through its valid ancestors. */
@@ -76,15 +124,38 @@ static bool node_visible_chain(const HitNode *n, i32 count, i32 i) {
     return true;
 }
 
-/** every clipping ancestor (and self) must contain the point */
-static bool node_clip_chain(const HitNode *n, i32 count, i32 i, f32 px, f32 py) {
-    i32 cur = i, guard = 0;
+/**
+ * Verifies that every clipping ancestor (including self) admits the point
+ * across its enabled clip edges.
+ * @param n     HitNode array
+ * @param count node count
+ * @param i     target node index
+ * @param px    pointer X in window space
+ * @param py    pointer Y in window space
+ * @return true when point survives every ancestor clip edge
+ */
+static bool node_clip_chain(const HitNode *n, i32 count, i32 i, f32 px, f32 py)
+{
+    i32 cur = i;
+    i32 guard = 0;
     while (cur >= 0 && cur < count && guard++ <= count) {
-        if (n[cur].clip) {
-            f32 ox, oy;
+        bool anyEdge = n[cur].clipLeft || n[cur].clipRight || n[cur].clipUp || n[cur].clipDown;
+        bool cL = anyEdge ? n[cur].clipLeft : n[cur].clip;
+        bool cR = anyEdge ? n[cur].clipRight : n[cur].clip;
+        bool cU = anyEdge ? n[cur].clipUp : n[cur].clip;
+        bool cD = anyEdge ? n[cur].clipDown : n[cur].clip;
+        if (cL || cR || cU || cD) {
+            f32 ox = 0.0f;
+            f32 oy = 0.0f;
             node_origin(n, count, cur, &ox, &oy);
             const Rect r = n[cur].rect;
-            if (!(px >= ox && px < ox + r.width && py >= oy && py < oy + r.height))
+            if (cL && px < ox)
+                return false;
+            if (cR && px >= ox + r.width)
+                return false;
+            if (cU && py < oy)
+                return false;
+            if (cD && py >= oy + r.height)
                 return false;
         }
         cur = n[cur].parent;
@@ -146,7 +217,7 @@ bool Hit_resolve(const HitNode *nodes, i32 count, f32 winX, f32 winY, Hit *out) 
     Hit_setLocalX(out, 0.0f);
     Hit_setLocalY(out, 0.0f);
 
-    i32 best = -1, bestDepth = -1, bestZ = 0;
+    i32 best = -1;
     for (i32 i = 0; i < count; i++) {
         if (!nodes[i].visible)
             continue;
@@ -159,13 +230,8 @@ bool Hit_resolve(const HitNode *nodes, i32 count, f32 winX, f32 winY, Hit *out) 
             continue;
         if (!node_clip_chain(nodes, count, i, winX, winY))
             continue;
-        i32 depth = node_depth(nodes, count, i);
-        i32 z = nodes[i].z;
-        if (depth > bestDepth || (depth == bestDepth && z >= bestZ)) {
+        if (nodeIsAbove(nodes, count, i, best))
             best = i;
-            bestDepth = depth;
-            bestZ = z;
-        }
     }
     if (best < 0)
         return false;

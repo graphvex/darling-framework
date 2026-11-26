@@ -20,19 +20,27 @@
  */
 
 /**
- * i32 id       - caller identity (Panel id, widget id, ...)
- * i32 parent   - index into the array; -1 = root (rect is window space)
- * Rect rect    - layout rect in PARENT space (native px, Y-down)
- * bool clip    - clips descendants (and itself) to rect
- * bool visible - hidden nodes never hit
- * i32 z        - higher = on top among siblings
+ * i32 id         - caller identity (Panel id, widget id, ...)
+ * i32 parent     - index into the array; -1 = root (rect is window space)
+ * Rect rect      - layout rect in PARENT space (native px, Y-down)
+ * bool clip      - clips descendants (and itself) to rect on all 4 edges when per-edge flags are unset
+ * bool clipLeft  - clip left edge of rect
+ * bool clipRight - clip right edge of rect
+ * bool clipUp    - clip top edge of rect
+ * bool clipDown  - clip bottom edge of rect
+ * bool visible   - hidden nodes never hit
+ * i32 z          - higher = on top among siblings
  */
 typedef struct HitNode {
     i32 id;
     i32 parent;
-    Rect    rect;
-    bool    clip;
-    bool    visible;
+    Rect rect;
+    bool clip;
+    bool clipLeft;
+    bool clipRight;
+    bool clipUp;
+    bool clipDown;
+    bool visible;
     i32 z;
 } HitNode;
 
