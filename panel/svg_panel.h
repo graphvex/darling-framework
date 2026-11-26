@@ -1,15 +1,33 @@
 #ifndef DARLING_PANEL_SVG_PANEL_H
 #define DARLING_PANEL_SVG_PANEL_H
 
-#include "vex.h"
-
 /**
- * DRAFT ONLY: SvgPanel. No runtime API or storage is implemented.
- * Retained SVG display Panel with path/layout interpretation and borrowed driver rendering resources.
- * Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+ * darling/panel/svg_panel.h -- retained SVG display Panel inheriting Panel
+ * at offset 0 with GraphicsImage rasterization cache.
  */
 
-/** Opaque future class; no constructors, events or accessors are promised yet. */
+#include "vex.h"
+#include "panel/panel.h"
+#include "shape/shape.h"
+#include "shape/svg.h"
+
+;;CLASSNAME("SvgPanel")
+
 typedef struct SvgPanel SvgPanel;
 
-#endif /** DARLING_PANEL_SVG_PANEL_H */
+SvgPanel *SvgPanel_0();
+SvgPanel *SvgPanel_2(f32 width, f32 height);
+#define SvgPanel(...) CONSTRUCTOR_DISPATCH(SvgPanel, __VA_ARGS__)
+fn SvgPanel_destroy(SvgPanel *p);
+
+Panel *SvgPanel_panel(const SvgPanel *p);
+fn SvgPanel_bindGraphics(SvgPanel *p, Graphics *g, VideoArena *arena);
+
+bool SvgPanel_setSvg(SvgPanel *p, string xml);
+bool SvgPanel_loadFile(SvgPanel *p, string path);
+bool SvgPanel_addShape(SvgPanel *p, Shape *shape);
+fn SvgPanel_clear(SvgPanel *p);
+u32 SvgPanel_shapeCount(const SvgPanel *p);
+fn SvgPanel_setFitMode(SvgPanel *p, ImageFitMode fitMode);
+
+#endif
