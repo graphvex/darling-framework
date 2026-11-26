@@ -2,7 +2,8 @@
 #define DARLING_PANEL_LAYOUT_PANEL_H
 
 /**
- * darling/panel/layout_panel.h -- grammar-driven split-tree layout container over Panel.
+ * darling/panel/layout_panel.h -- grammar-driven multi-way split layout
+ * container over Panel with interactive draggable split dividers.
  *
  * Grammar:
  * '|' slices vertically   (left | right)
@@ -22,6 +23,8 @@
  * the cross axis. Unanchored panes split 50/50 by default, or by LayoutPanel_setRatio
  * in [0.0f, 1.0f] (1.0f gives 100% to the first pane and collapses the second;
  * 0.0f gives 100% to the second pane and collapses the first).
+ * - Draggable divider handles are automatically created between split children
+ * and update either anchored pane sizes or split ratios live as the user drags.
  */
 
 #include "vex.h"
@@ -30,6 +33,8 @@
 #define LAYOUT_PANEL_MAX_SLOTS    64u
 #define LAYOUT_PANEL_MAX_NODES    128u
 #define LAYOUT_PANEL_MAX_CHILDREN 16u
+#define LAYOUT_PANEL_MAX_DIVIDERS 64u
+#define LAYOUT_PANEL_GRAMMAR_CAP  256u
 
 ;;CLASSNAME("LayoutPanel")
 
@@ -82,6 +87,7 @@ typedef struct LayoutSlotState {
     bool anchored;
     u32 nodeIndex;
     Panel *panel;
+    PanelHandler handler;
     f32 fixedWidth;
     f32 fixedHeight;
 } LayoutSlotState;
@@ -111,6 +117,29 @@ typedef struct LayoutParseState {
 
 typedef struct LayoutPanel LayoutPanel;
 
+/**
+ * Interactive draggable divider handle state for one split seam in a LayoutPanel.
+ *
+ * LayoutPanel *owner - owning LayoutPanel container
+ * Panel *handle      - draggable divider Panel positioned on the split seam
+ * u32 nodeIndex      - split group LayoutNode index
+ * u32 childIndex     - left or top child index adjacent to this divider
+ * LayoutAxis axis    - split direction (vertical '|' or horizontal '-')
+ * f32 primarySpan    - available primary-axis span of the group during last layout
+ * f32 flexSpan       - available flex-child span of the group during last layout
+ * bool active        - true when divider is mounted for the current layout
+ */
+typedef struct LayoutDivider {
+    LayoutPanel *owner;
+    Panel *handle;
+    u32 nodeIndex;
+    u32 childIndex;
+    LayoutAxis axis;
+    f32 primarySpan;
+    f32 flexSpan;
+    bool active;
+} LayoutDivider;
+
 LayoutPanel *LayoutPanel_0();
 LayoutPanel *LayoutPanel_2(f32 width, f32 height);
 #define LayoutPanel(...) CONSTRUCTOR_DISPATCH(LayoutPanel, __VA_ARGS__)
@@ -119,18 +148,38 @@ fn LayoutPanel_destroy(LayoutPanel *layout);
 Panel *LayoutPanel_panel(const LayoutPanel *layout);
 
 bool LayoutPanel_setLayout(LayoutPanel *layout, string grammar);
-bool LayoutPanel_add(LayoutPanel *layout, u32 index, Panel *container);
-bool LayoutPanel_setContentPanel(LayoutPanel *layout, u32 index, Panel *src);
+string LayoutPanel_grammar(const LayoutPanel *layout);
+bool LayoutPanel_splitSlot(LayoutPanel *layout, u32 targetSlot, LayoutAxis axis,
+                           u32 newGroupSlot, u32 newLeafSlot);
+bool LayoutPanel_addHandler(LayoutPanel *layout, u32 index, PanelHandler handler);
+bool LayoutPanel_addPanel(LayoutPanel *layout, u32 index, Panel *container);
+bool LayoutPanel_setContentHandler(LayoutPanel *layout, u32 index, PanelHandler handler);
+#define LayoutPanel_add(layout, index, panelLike) \
+    LayoutPanel_addHandler((layout), (index), PanelHandler_of(panelLike))
+#define LayoutPanel_setContentPanel(layout, index, panelLike) \
+    LayoutPanel_setContentHandler((layout), (index), PanelHandler_of(panelLike))
 bool LayoutPanel_setPanelAnchor(LayoutPanel *layout, u32 index, bool anchored);
 bool LayoutPanel_setRatio(LayoutPanel *layout, u32 groupIndex, f32 ratio);
 
 fn LayoutPanel_setGap(LayoutPanel *layout, f32 gap);
 fn LayoutPanel_setPadding(LayoutPanel *layout, f32 padX, f32 padY);
+fn LayoutPanel_setMinPaneSize(LayoutPanel *layout, f32 minSize);
+f32 LayoutPanel_minPaneSize(const LayoutPanel *layout);
+fn LayoutPanel_setDividersEnabled(LayoutPanel *layout, bool enabled);
+bool LayoutPanel_dividersEnabled(const LayoutPanel *layout);
+fn LayoutPanel_setDividerThickness(LayoutPanel *layout, f32 thickness);
+f32 LayoutPanel_dividerThickness(const LayoutPanel *layout);
+fn LayoutPanel_setDividerColor(LayoutPanel *layout, u32 normalRGBA, u32 hoverRGBA);
+u32 LayoutPanel_dividerCount(const LayoutPanel *layout);
+Panel *LayoutPanel_divider(const LayoutPanel *layout, u32 index);
 fn LayoutPanel_layout(LayoutPanel *layout);
 
 bool LayoutPanel_isGroup(const LayoutPanel *layout, u32 index);
 bool LayoutPanel_isAnchored(const LayoutPanel *layout, u32 index);
 f32 LayoutPanel_ratio(const LayoutPanel *layout, u32 groupIndex);
 Panel *LayoutPanel_slot(const LayoutPanel *layout, u32 index);
+PanelHandler LayoutPanel_slotHandler(const LayoutPanel *layout, u32 index);
+PanelKind LayoutPanel_slotKind(const LayoutPanel *layout, u32 index);
+any LayoutPanel_slotInstance(const LayoutPanel *layout, u32 index);
 
 #endif

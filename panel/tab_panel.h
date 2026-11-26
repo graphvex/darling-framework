@@ -36,8 +36,12 @@ fn TabPanel_destroy(TabPanel *tabs);
 Panel *TabPanel_panel(const TabPanel *tabs);
 FlexPanel *TabPanel_bar(const TabPanel *tabs);
 bool TabPanel_addTab(TabPanel *tabs, string title, f32 tabWidth, Panel *page);
+#ifndef DARLING_PANEL_IMPL
+#define TabPanel_addTab(tabs, title, w, page) (TabPanel_addTab)((tabs), (title), (w), Panel_as(page))
+#endif
 
 fn TabPanel_select(TabPanel *tabs, u32 index);
+fn TabPanel_layout(TabPanel *tabs);
 u32 TabPanel_activeIndex(const TabPanel *tabs);
 u32 TabPanel_count(const TabPanel *tabs);
 fn TabPanel_onChange(TabPanel *tabs, TabChangeFn cb, any userdata);

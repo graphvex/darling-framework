@@ -16,9 +16,10 @@ typedef enum FlexDirection {
 ;;CLASSNAME("FlexAlign")
 
 typedef enum FlexAlign {
-    FLEX_START  = 0,
-    FLEX_CENTER = 1,
-    FLEX_END    = 2
+    FLEX_START   = 0,
+    FLEX_CENTER  = 1,
+    FLEX_END     = 2,
+    FLEX_STRETCH = 3
 } FlexAlign;
 
 ;;CLASSNAME("FlexPanel")
@@ -32,6 +33,9 @@ fn FlexPanel_destroy(FlexPanel *flex);
 
 Panel *FlexPanel_panel(const FlexPanel *flex);
 bool FlexPanel_add(FlexPanel *flex, Panel *child);
+#ifndef DARLING_PANEL_IMPL
+#define FlexPanel_add(flex, child) (FlexPanel_add)((flex), Panel_as(child))
+#endif
 
 fn FlexPanel_setDirection(FlexPanel *flex, FlexDirection direction);
 fn FlexPanel_setAlign(FlexPanel *flex, FlexAlign crossAlign);

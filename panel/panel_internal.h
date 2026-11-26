@@ -1,20 +1,473 @@
 #ifndef DARLING_PANEL_INTERNAL_H
 #define DARLING_PANEL_INTERNAL_H
 
-#include "vex.h"
-#include "panel/panel.h"
-
 /**
- * darling R4, panel/panel_internal.h
+ * darling/panel/panel_internal.h -- canonical internal base Panel struct and
+ * single-block Panel inheritance layouts for all darling Panel subclasses.
  *
- * The ownership seam between the widget (panel.c) and the ops layer (ops/add.c,
- * ops/remove.c). The wrapper set stays panel-private; ops reach it only through
- * these three calls, so panel.c remains a widget and ops never touch the struct.
+ * Every specialized container (ScrollPanel, FlexPanel, LayoutPanel, GridPanel,
+ * LayeredPanel, CardPanel, TabPanel, Button) embeds `Panel base;` at offset 0
+ * inside one arena allocation. Runtime behavior dispatches via a flat switch
+ * on Panel_kind(panel) -- zero vtables and zero double-block wrapper drift.
  */
 
-/** Take `child` into `parent`'s owned set and record the parent link. */
+#include "vex.h"
+#include "panel/panel.h"
+#include "panel/scroll_panel.h"
+#include "panel/flex_panel.h"
+#include "panel/layout_panel.h"
+#include "panel/grid_panel.h"
+#include "panel/layered_panel.h"
+#include "panel/card_panel.h"
+#include "panel/tab_panel.h"
+#include "button/button.h"
+
+#define PANEL_MAX_IMAGES   4u
+#define PANEL_MAX_LABELS   8u
+#define TAB_PANEL_MAX_TABS 16u
+
+/**
+ * Canonical base Panel storage embedded at offset 0 of every Panel subclass.
+ *
+ * PanelHandler handler            - typed identity & concrete kind discriminant
+ * u32 id                          - caller-assigned numeric identifier
+ * string tag                      - optional symbolic tag
+ * Panel *parent                   - borrowed parent node in Panel tree
+ * Panel **children                - owned growable child pointer array
+ * i32 childCount                  - number of mounted children
+ * i32 childCap                    - allocated capacity of children array
+ * f32 width / height              - logical dimensions in Frame units
+ * f32 min/maxWidth, min/maxHeight - clamping bounds (0 = unclamped max)
+ * f32 aspectRatio                 - locked width/height ratio
+ * f32 offsetX / offsetY           - location offset relative to anchor
+ * f32 min/maxLocX, min/maxLocY    - location clamp bounds when enabled
+ * bool hasMinLoc / hasMaxLoc      - location clamp activation flags
+ * f32 scaleX / scaleY             - geometry scale factors
+ * f32 min/maxScaleX, min/maxScaleY - scale bounds
+ * f32 uiScale                     - uniform UI scale (size, border, radius, text)
+ * f32 minUiScale / maxUiScale     - UI scale bounds
+ * f32 rotation                    - clockwise rotation in degrees around pivot
+ * f32 minRotation / maxRotation   - rotation clamp bounds
+ * PanelOrigin origin              - coordinate origin anchor on parent
+ * PanelAnchor anchor              - attachment point on parent
+ * PanelAnchor pivot               - reference pivot point on self
+ * u32 stickyEdges                 - bitmask of PanelStickyEdge parent pins
+ * PanelInsets margin              - inner inset applied to child bounds
+ * PanelInsets padding             - outer inset applied to self inside parent
+ * PanelInsets hitSlop             - pointer hit expansion insets
+ * i32 zIndex                      - sibling stacking order (push-down on collision)
+ * Rect resolvedRect               - last layout-resolved rectangle in Frame space
+ * CornerRadius radius             - four independent corner radii (TL/TR/BR/BL)
+ * f32 minRadius / maxRadius       - corner radius clamp bounds
+ * u32 backgroundRGBA              - packed RGBA8 fill color
+ * u32 foregroundRGBA              - default RGBA8 text color for Labels
+ * u32 borderRGBA                  - packed RGBA8 border stroke color
+ * f32 borderWidth                 - scalar/max border width in Frame units
+ * f32 min/maxBorderWidth          - border width clamp bounds
+ * PanelInsets borderWidths        - per-edge CSS border widths (top/right/bottom/left)
+ * f32 shadowOffsetX / Y / Blur    - drop shadow offset and Gaussian blur radius
+ * u32 shadowRGBA                  - packed RGBA8 drop shadow color
+ * f32 opacity                     - surface opacity in [0.0, 1.0]
+ * f32 minOpacity / maxOpacity     - opacity clamp bounds
+ * PanelBlendMode blendMode        - compositing blend mode (17 W3C modes)
+ * ElementFilter *elementFilter    - whole-element GPU filter pointer (borrowed)
+ * ElementFilter *backdropFilter   - backdrop behind-panel GPU filter pointer (borrowed)
+ * ElementFilter *childFilter      - child-subtree GPU filter pointer (borrowed)
+ * PanelVisibility visibility      - VISIBLE / HIDDEN / COLLAPSED mode
+ * PanelPointerEvents pointerEvents - AUTO / NONE hit-test participation
+ * i32 cursorType                  - OS cursor preference hint
+ * bool hasBadge                   - accent badge circle toggle
+ * f32 badgeOffsetX / Y / Radius   - badge geometry
+ * u32 badgeFillRGBA / BorderRGBA  - badge colors
+ * PanelImageSlot images[]         - attached image slots
+ * u32 imageCount                  - active attached image count
+ * Label *labels[]                 - owned Label pointers
+ * u32 labelCount                  - active Label count
+ * bool visible                    - visibility flag
+ * bool clipLeft/Right/Up/Down     - per-edge child clipping flags
+ * bool enabled/focusable/focused  - interaction state flags
+ * bool resizable                  - interactive corner/edge resize flag
+ * bool locked / lock*             - Figma-style mutation lock flags
+ * bool draggable/hovered/pressed  - pointer interaction flags
+ * bool fillParent                 - fill parent inner rect flag
+ * bool ownedByFrame               - true when Frame owns root lifetime
+ * u32 hoverBorderRGBA             - border color override while hovered
+ * f32 hoverBorderWidth            - border width override while hovered
+ * f32 hoverLiftY / pressLiftY     - vertical micro-elevation on hover/press
+ * PanelTickFn onTickCb            - optional user per-frame tick hook
+ * any onTickUd                    - user tick callback context
+ * PanelLayoutFn onLayoutCb        - optional user post-layout hook
+ * any onLayoutUd                  - user layout callback context
+ */
+struct Panel {
+    PanelHandler handler;
+    u32 id;
+    string tag;
+
+    struct Panel *parent;
+    struct Panel **children;
+    i32 childCount;
+    i32 childCap;
+
+    f32 width;
+    f32 height;
+    f32 minWidth;
+    f32 minHeight;
+    f32 maxWidth;
+    f32 maxHeight;
+    f32 aspectRatio;
+
+    f32 offsetX;
+    f32 offsetY;
+    f32 minLocX;
+    f32 minLocY;
+    f32 maxLocX;
+    f32 maxLocY;
+    bool hasMinLoc;
+    bool hasMaxLoc;
+
+    f32 scaleX;
+    f32 scaleY;
+    f32 minScaleX;
+    f32 minScaleY;
+    f32 maxScaleX;
+    f32 maxScaleY;
+    f32 uiScale;
+    f32 minUiScale;
+    f32 maxUiScale;
+    f32 rotation;
+    f32 rotationX;
+    f32 rotationY;
+    f32 perspective;
+    f32 minRotation;
+    f32 maxRotation;
+
+    PanelOrigin origin;
+    PanelAnchor anchor;
+    PanelAnchor pivot;
+    u32 stickyEdges;
+    PanelInsets margin;
+    PanelInsets padding;
+    PanelInsets hitSlop;
+    i32 zIndex;
+    Rect resolvedRect;
+
+    CornerRadius radius;
+    f32 minRadius;
+    f32 maxRadius;
+    u32 backgroundRGBA;
+    u32 foregroundRGBA;
+    u32 borderRGBA;
+    f32 borderWidth;
+    f32 minBorderWidth;
+    f32 maxBorderWidth;
+    PanelInsets borderWidths;
+    f32 shadowOffsetX;
+    f32 shadowOffsetY;
+    f32 shadowBlur;
+    u32 shadowRGBA;
+    f32 opacity;
+    f32 minOpacity;
+    f32 maxOpacity;
+    PanelBlendMode blendMode;
+    ElementFilter *elementFilter;
+    ElementFilter *backdropFilter;
+    ElementFilter *childFilter;
+
+    PanelVisibility visibility;
+    PanelPointerEvents pointerEvents;
+    i32 cursorType;
+
+    bool hasBadge;
+    f32 badgeOffsetX;
+    f32 badgeOffsetY;
+    f32 badgeRadius;
+    u32 badgeFillRGBA;
+    u32 badgeBorderRGBA;
+
+    PanelImageSlot images[PANEL_MAX_IMAGES];
+    u32 imageCount;
+    Label *labels[PANEL_MAX_LABELS];
+    u32 labelCount;
+
+    bool visible;
+    bool clipLeft;
+    bool clipRight;
+    bool clipUp;
+    bool clipDown;
+    bool enabled;
+    bool focusable;
+    bool focused;
+    bool resizable;
+    bool locked;
+    bool lockLocation;
+    bool lockSize;
+    bool lockRotation;
+    bool lockScale;
+    bool lockAspectRatio;
+    bool draggable;
+    bool hovered;
+    bool pressed;
+    bool fillParent;
+    bool ownedByFrame;
+
+    u32 hoverBorderRGBA;
+    f32 hoverBorderWidth;
+    f32 hoverLiftY;
+    f32 pressLiftY;
+
+    PanelTickFn onTickCb;
+    any onTickUd;
+    PanelLayoutFn onLayoutCb;
+    any onLayoutUd;
+};
+
+/**
+ * ScrollPanel storage inheriting Panel at offset 0.
+ *
+ * Panel base             - embedded outer clipped viewport Panel
+ * Panel *contentHost     - inner transparent clip host keeping thumbs on top
+ * Panel *content         - attached scrollable content Panel
+ * Panel *hThumb          - horizontal scrollthumb Panel
+ * Panel *vThumb          - vertical scrollthumb Panel
+ * f32 viewW / viewH      - resolved viewport width and height
+ * f32 contentW / H       - effective content width and height
+ * f32 minContentW / H    - natural minimum content bounds before scrolling engages
+ * f32 offsetX / offsetY  - clamped scroll offsets
+ * f32 velocityX / Y      - momentum velocity in units/sec
+ * f32 overshootX / Y     - elastic overscroll offset (STRETCH keystone)
+ * f32 scrollFriction     - exponential damping rate
+ * f32 scrollAcceleration - wheel impulse multiplier
+ * ScrollKeystone keystone - active scroll feel preset
+ * f32 thumbThickness     - scrollthumb bar thickness
+ * f32 thumbRadius        - scrollthumb corner radius
+ * f32 thumbInset         - margin from viewport edge
+ * u32 thumbColorRGBA     - packed RGBA8 thumb color
+ * bool fitWidth          - expand content to at least viewport bounds
+ * u64 lastScrollActiveMs - clock timestamp of last active movement/latch
+ * i8 lastScrollDirX      - latched horizontal scroll direction (-1, 0, +1)
+ * i8 lastScrollDirY      - latched vertical scroll direction (-1, 0, +1)
+ */
+struct ScrollPanel {
+    Panel base;
+    Panel *contentHost;
+    Panel *content;
+    Panel *hThumb;
+    Panel *vThumb;
+    f32 viewW;
+    f32 viewH;
+    f32 contentW;
+    f32 contentH;
+    f32 minContentW;
+    f32 minContentH;
+    f32 offsetX;
+    f32 offsetY;
+    f32 velocityX;
+    f32 velocityY;
+    f32 overshootX;
+    f32 overshootY;
+    f32 stretchPeakX;
+    f32 stretchPeakY;
+    f32 stretchSettleSec;
+    f32 stretchRetractSec;
+    f32 scrollFriction;
+    f32 scrollAcceleration;
+    ScrollKeystone keystone;
+    f32 thumbThickness;
+    f32 thumbRadius;
+    f32 thumbInset;
+    u32 thumbColorRGBA;
+    bool fitWidth;
+    u64 lastScrollActiveMs;
+    i8 lastScrollDirX;
+    i8 lastScrollDirY;
+};
+
+/**
+ * FlexPanel storage inheriting Panel at offset 0.
+ *
+ * Panel base              - embedded host Panel
+ * FlexDirection direction - primary layout axis (FLEX_ROW or FLEX_COLUMN)
+ * FlexAlign crossAlign    - cross-axis alignment (START, CENTER, END, STRETCH)
+ * f32 gap                 - spacing between consecutive children
+ * f32 padX / padY         - horizontal and vertical container padding
+ */
+struct FlexPanel {
+    Panel base;
+    FlexDirection direction;
+    FlexAlign crossAlign;
+    f32 gap;
+    f32 padX;
+    f32 padY;
+};
+
+/**
+ * LayoutPanel storage inheriting Panel at offset 0.
+ *
+ * Panel base             - embedded host Panel
+ * LayoutNode nodes[]     - parsed grammar split tree nodes
+ * u32 nodeCount          - active node count
+ * i32 rootNode           - index of root split node (-1 if empty)
+ * LayoutSlotState slots[] - declared slot states indexed by slot number
+ * LayoutDivider dividers[] - interactive draggable split divider handles
+ * u32 dividerCount       - allocated divider count
+ * f32 gap                - spacing between split panes
+ * f32 padX / padY        - outer container padding
+ * f32 minPaneSize        - minimum draggable pane dimension in Frame units
+ * bool dividersEnabled   - true when split dividers are visible/draggable
+ * f32 dividerThickness   - divider grab-bar thickness
+ * u32 dividerColorRGBA   - resting divider fill color
+ * u32 dividerHoverRGBA   - hovered divider border color
+ * utf8 grammarText[]     - current NUL-terminated split grammar string
+ */
+struct LayoutPanel {
+    Panel base;
+    LayoutNode nodes[LAYOUT_PANEL_MAX_NODES];
+    u32 nodeCount;
+    i32 rootNode;
+    LayoutSlotState slots[LAYOUT_PANEL_MAX_SLOTS];
+    LayoutDivider dividers[LAYOUT_PANEL_MAX_DIVIDERS];
+    u32 dividerCount;
+    f32 gap;
+    f32 padX;
+    f32 padY;
+    f32 minPaneSize;
+    bool dividersEnabled;
+    f32 dividerThickness;
+    u32 dividerColorRGBA;
+    u32 dividerHoverRGBA;
+    utf8 grammarText[LAYOUT_PANEL_GRAMMAR_CAP];
+};
+
+/**
+ * GridPanel storage inheriting Panel at offset 0.
+ *
+ * Panel base    - embedded host Panel
+ * u32 columns   - number of grid columns (>= 1)
+ * f32 gapX/gapY - horizontal and vertical cell gaps
+ * f32 padX/padY - outer grid padding
+ * f32 rowHeight - fixed row height (> 0) or 0 for equal auto split
+ */
+struct GridPanel {
+    Panel base;
+    u32 columns;
+    f32 gapX;
+    f32 gapY;
+    f32 padX;
+    f32 padY;
+    f32 rowHeight;
+};
+
+/**
+ * LayeredPanel storage inheriting Panel at offset 0.
+ *
+ * Panel base         - embedded host Panel
+ * LayeredSlot *slots - growable z-sorted layer slot array
+ * u32 count          - active layer count
+ * u32 capacity       - allocated slot capacity
+ */
+struct LayeredPanel {
+    Panel base;
+    LayeredSlot *slots;
+    u32 count;
+    u32 capacity;
+};
+
+/**
+ * CardPanel storage inheriting Panel at offset 0.
+ *
+ * Panel base           - embedded card surface Panel
+ * Label *titleLabel    - card headline Label (owned by base)
+ * Label *subtitleLabel - card subhead Label (owned by base)
+ * u32 accentRGBA       - packed RGBA8 accent dot and hover border color
+ */
+struct CardPanel {
+    Panel base;
+    Label *titleLabel;
+    Label *subtitleLabel;
+    u32 accentRGBA;
+};
+
+/**
+ * TabPanel storage inheriting Panel at offset 0.
+ *
+ * Panel base                - embedded outer container Panel
+ * FlexPanel *bar            - top horizontal tab bar FlexPanel (child of base)
+ * const TextAtlas *tabAtlas - optional custom TextAtlas for tab labels
+ * f32 tabBarHeight          - tab bar height in Frame units
+ * TabSlot slots[]           - registered tab button/page bindings
+ * u32 count                 - active tab count
+ * u32 activeIndex           - active tab index
+ * TabChangeFn onChangeCb    - optional tab change callback
+ * any onChangeUd            - tab change callback context
+ */
+struct TabPanel {
+    Panel base;
+    FlexPanel *bar;
+    const TextAtlas *tabAtlas;
+    f32 tabBarHeight;
+    TabSlot slots[TAB_PANEL_MAX_TABS];
+    u32 count;
+    u32 activeIndex;
+    TabChangeFn onChangeCb;
+    any onChangeUd;
+};
+
+/**
+ * Button storage inheriting Panel at offset 0.
+ *
+ * Panel base          - embedded clickable button Panel
+ * Label *label        - centered caption Label (owned by base)
+ * f32 rawWidth        - requested width or SIZE_AUTO
+ * f32 rawHeight       - requested height or SIZE_AUTO
+ * u32 normalBgRGBA    - resting fill color
+ * u32 hoverBgRGBA     - hovered fill color
+ * u32 pressBgRGBA     - pressed fill color
+ * u32 activeBgRGBA    - active/selected fill color
+ * u32 normalBorderRGBA - resting border color
+ * u32 hoverBorderRGBA  - hovered/active border color
+ * f32 borderWidth     - border stroke width
+ * bool active         - selected/toggled state
+ * ButtonClickFn onClickCb - click handler callback
+ * any onClickUd       - click handler context
+ */
+struct Button {
+    Panel base;
+    Label *label;
+    f32 rawWidth;
+    f32 rawHeight;
+    u32 normalBgRGBA;
+    u32 hoverBgRGBA;
+    u32 pressBgRGBA;
+    u32 activeBgRGBA;
+    u32 normalBorderRGBA;
+    u32 hoverBorderRGBA;
+    f32 borderWidth;
+    bool active;
+    ButtonClickFn onClickCb;
+    any onClickUd;
+};
+
+/** Base Panel in-place initialization called by every subclass constructor. */
+bool Panel_initBase(Panel *p, f32 width, f32 height, PanelHandler handler);
+
+/** Flat type-switched internal lifecycle hooks (zero vtables). */
+fn LayoutPanel_onResolveLayout(LayoutPanel *layout, Rect resolvedRect);
+fn ScrollPanel_onResolveLayout(ScrollPanel *scroll, Rect resolvedRect);
+bool ScrollPanel_onTickStep(ScrollPanel *scroll, f32 dtSeconds);
+fn FlexPanel_onResolveLayout(FlexPanel *flex, Rect resolvedRect);
+fn GridPanel_onResolveLayout(GridPanel *grid, Rect resolvedRect);
+fn TabPanel_onResolveLayout(TabPanel *tabs, Rect resolvedRect);
+fn CardPanel_onResolveLayout(CardPanel *card, Rect resolvedRect);
+fn Button_onResolveLayout(Button *button, Rect resolvedRect);
+fn LayeredPanel_onCleanup(LayeredPanel *layered);
+
+/** Clock-aware scroll dispatch & latch helpers used by darling/frame. */
+bool Panel_fireScrollAt(Panel *panel, f32 dx, f32 dy, u64 nowMs);
+fn Panel_resetScrollLatches(Panel *panel);
+
+/** Legacy ownership seam retained for ops layer compatibility. */
 fn Panel_ownChild(Panel *parent, Panel *child);
-/** Drop `child` from `parent`'s owned set (does NOT free it). True if it was held. */
 bool Panel_disownChild(Panel *parent, Panel *child);
 
-#endif /** DARLING_PANEL_INTERNAL_H */
+#endif
