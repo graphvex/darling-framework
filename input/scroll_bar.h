@@ -1,15 +1,52 @@
 #ifndef DARLING_INPUT_SCROLL_BAR_H
 #define DARLING_INPUT_SCROLL_BAR_H
 
-#include "vex.h"
-
 /**
- * DRAFT ONLY: ScrollBar. No runtime API or storage is implemented.
- * Track/thumb Panel composition driven by viewport/content ratios, seek/drag intent and horizontal/vertical orientation.
- * Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+ * darling/input/scroll_bar.h -- standalone and ScrollPanel-bound ScrollBar
+ * widget inheriting Panel at offset 0.
  */
 
-/** Opaque future class; no constructors, events or accessors are promised yet. */
-typedef struct ScrollBar ScrollBar;
+#include "vex.h"
+#include "panel/panel.h"
+#include "panel/scroll_panel.h"
 
-#endif /** DARLING_INPUT_SCROLL_BAR_H */
+;;CLASSNAME("ScrollBarOrientation")
+
+/**
+ * Axis orientation for a ScrollBar track.
+ *
+ * SCROLLBAR_VERTICAL   - vertical scroll track
+ * SCROLLBAR_HORIZONTAL - horizontal scroll track
+ */
+typedef enum ScrollBarOrientation {
+    SCROLLBAR_VERTICAL   = 0,
+    SCROLLBAR_HORIZONTAL = 1
+} ScrollBarOrientation;
+
+;;CLASSNAME("ScrollBar")
+
+typedef struct ScrollBar ScrollBar;
+typedef fn (*ScrollBarChangeFn)(ScrollBar *bar, f32 offset, any userdata);
+
+ScrollBar *ScrollBar_0();
+ScrollBar *ScrollBar_1(ScrollBarOrientation orient);
+ScrollBar *ScrollBar_3(ScrollBarOrientation orient, f32 width, f32 height);
+#define ScrollBar(...) CONSTRUCTOR_DISPATCH(ScrollBar, __VA_ARGS__)
+
+fn ScrollBar_destroy(ScrollBar *sb);
+
+Panel *ScrollBar_panel(const ScrollBar *sb);
+Panel *ScrollBar_thumb(const ScrollBar *sb);
+ScrollBarOrientation ScrollBar_orientation(const ScrollBar *sb);
+
+fn ScrollBar_bindScrollPanel(ScrollBar *sb, ScrollPanel *sp);
+ScrollPanel *ScrollBar_boundScrollPanel(const ScrollBar *sb);
+
+fn ScrollBar_setRange(ScrollBar *sb, f32 viewportSpan, f32 contentSpan);
+fn ScrollBar_setOffset(ScrollBar *sb, f32 offset);
+f32 ScrollBar_offset(const ScrollBar *sb);
+f32 ScrollBar_maxOffset(const ScrollBar *sb);
+
+fn ScrollBar_onChange(ScrollBar *sb, ScrollBarChangeFn callback, any userdata);
+
+#endif
