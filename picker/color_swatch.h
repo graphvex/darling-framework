@@ -1,15 +1,34 @@
 #ifndef DARLING_PICKER_COLOR_SWATCH_H
 #define DARLING_PICKER_COLOR_SWATCH_H
 
-#include "vex.h"
-
 /**
- * DRAFT ONLY: ColorSwatch. No runtime API or storage is implemented.
- * Selectable color-chip Panel with selection/change notifications and shared Color representation.
- * Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+ * darling/picker/color_swatch.h -- clickable ColorSwatch chip inheriting Panel
+ * at offset 0 with checkerboard alpha hint, border, and selection ring.
  */
 
-/** Opaque future class; no constructors, events or accessors are promised yet. */
-typedef struct ColorSwatch ColorSwatch;
+#include "vex.h"
+#include "panel/panel.h"
 
-#endif /** DARLING_PICKER_COLOR_SWATCH_H */
+;;CLASSNAME("ColorSwatch")
+
+typedef struct ColorSwatch ColorSwatch;
+typedef fn (*ColorSwatchClickFn)(ColorSwatch *swatch, u32 rgba, any userdata);
+
+ColorSwatch *ColorSwatch_0();
+ColorSwatch *ColorSwatch_1(u32 rgba);
+ColorSwatch *ColorSwatch_2(u32 rgba, f32 size);
+#define ColorSwatch(...) CONSTRUCTOR_DISPATCH(ColorSwatch, __VA_ARGS__)
+
+fn ColorSwatch_destroy(ColorSwatch *cs);
+
+Panel *ColorSwatch_panel(const ColorSwatch *cs);
+
+fn ColorSwatch_setColor(ColorSwatch *cs, u32 rgba);
+u32 ColorSwatch_color(const ColorSwatch *cs);
+
+fn ColorSwatch_setSelected(ColorSwatch *cs, bool selected);
+bool ColorSwatch_isSelected(const ColorSwatch *cs);
+
+fn ColorSwatch_onClick(ColorSwatch *cs, ColorSwatchClickFn callback, any userdata);
+
+#endif
