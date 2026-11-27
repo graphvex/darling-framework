@@ -1,15 +1,30 @@
 #ifndef DARLING_KIT_PAGINATION_H
 #define DARLING_KIT_PAGINATION_H
 
-#include "vex.h"
-
 /**
- * DRAFT ONLY: Pagination. No runtime API or storage is implemented.
- * Page-navigation Panel with page count/current page, boundaries and previous/next actions.
- * Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+ * darling/kit/pagination.h -- page-navigation Pagination widget inheriting
+ * Panel at offset 0 with previous/next buttons, numbered page buttons, and
+ * automatic '...' ellipsis truncation.
  */
 
-/** Opaque future class; no constructors, events or accessors are promised yet. */
-typedef struct Pagination Pagination;
+#include "vex.h"
+#include "panel/panel.h"
 
-#endif /** DARLING_KIT_PAGINATION_H */
+;;CLASSNAME("Pagination")
+
+typedef struct Pagination Pagination;
+typedef fn (*PaginationChangeFn)(Pagination *pg, u32 page, any userdata);
+
+Pagination *Pagination_0();
+Pagination *Pagination_3(u32 totalPages, f32 width, f32 height);
+#define Pagination(...) CONSTRUCTOR_DISPATCH(Pagination, __VA_ARGS__)
+fn Pagination_destroy(Pagination *pg);
+
+Panel *Pagination_panel(const Pagination *pg);
+fn Pagination_setPage(Pagination *pg, u32 page);
+u32 Pagination_page(const Pagination *pg);
+fn Pagination_setTotalPages(Pagination *pg, u32 totalPages);
+u32 Pagination_totalPages(const Pagination *pg);
+fn Pagination_onChange(Pagination *pg, PaginationChangeFn cb, any userdata);
+
+#endif

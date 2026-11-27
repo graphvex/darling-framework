@@ -1,15 +1,38 @@
 #ifndef DARLING_KIT_STAT_CARD_H
 #define DARLING_KIT_STAT_CARD_H
 
-#include "vex.h"
-
 /**
- * DRAFT ONLY: StatCard. No runtime API or storage is implemented.
- * KPI CardPanel composition with value, trend and borrowed Plot/sparkline content.
- * Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+ * darling/kit/stat_card.h -- dashboard KPI StatCard widget inheriting Panel at
+ * offset 0 with title, primary metric value, semantic trend delta pill, and
+ * optional sparkline content slot.
  */
 
-/** Opaque future class; no constructors, events or accessors are promised yet. */
+#include "vex.h"
+#include "panel/panel.h"
+
+;;CLASSNAME("StatCard")
+
 typedef struct StatCard StatCard;
 
-#endif /** DARLING_KIT_STAT_CARD_H */
+StatCard *StatCard_4(string title, string value, string delta, bool positive);
+StatCard *StatCard_6(string title, string value, string delta, bool positive,
+                     f32 width, f32 height);
+#define StatCard(...) CONSTRUCTOR_DISPATCH(StatCard, __VA_ARGS__)
+fn StatCard_destroy(StatCard *card);
+
+Panel *StatCard_panel(const StatCard *card);
+fn StatCard_setTitle(StatCard *card, string title);
+fn StatCard_setValue(StatCard *card, string value);
+fn StatCard_setDelta(StatCard *card, string delta, bool positive);
+fn StatCard_setSparkline(StatCard *card, Panel *sparkline);
+#ifndef DARLING_PANEL_IMPL
+#define StatCard_setSparkline(card, spark) \
+    (StatCard_setSparkline)((card), Panel_as(spark))
+#endif
+
+string StatCard_title(const StatCard *card);
+string StatCard_value(const StatCard *card);
+string StatCard_delta(const StatCard *card);
+bool StatCard_isPositive(const StatCard *card);
+
+#endif

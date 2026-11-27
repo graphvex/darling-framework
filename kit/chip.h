@@ -1,15 +1,33 @@
 #ifndef DARLING_KIT_CHIP_H
 #define DARLING_KIT_CHIP_H
 
-#include "vex.h"
-
 /**
- * DRAFT ONLY: Chip. No runtime API or storage is implemented.
- * Interactive tag Panel with dismiss action, optional avatar and selection/enabled policy.
- * Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+ * darling/kit/chip.h -- selectable and optionally removable filter Chip widget
+ * inheriting Panel at offset 0.
  */
 
-/** Opaque future class; no constructors, events or accessors are promised yet. */
-typedef struct Chip Chip;
+#include "vex.h"
+#include "panel/panel.h"
 
-#endif /** DARLING_KIT_CHIP_H */
+;;CLASSNAME("Chip")
+
+typedef struct Chip Chip;
+typedef fn (*ChipClickFn)(Chip *chip, any userdata);
+typedef fn (*ChipRemoveFn)(Chip *chip, any userdata);
+
+Chip *Chip_1(string text);
+Chip *Chip_2(string text, bool removable);
+#define Chip(...) CONSTRUCTOR_DISPATCH(Chip, __VA_ARGS__)
+fn Chip_destroy(Chip *chip);
+
+Panel *Chip_panel(const Chip *chip);
+fn Chip_setText(Chip *chip, string text);
+string Chip_text(const Chip *chip);
+fn Chip_setSelected(Chip *chip, bool selected);
+bool Chip_isSelected(const Chip *chip);
+fn Chip_setRemovable(Chip *chip, bool removable);
+bool Chip_isRemovable(const Chip *chip);
+fn Chip_onClick(Chip *chip, ChipClickFn cb, any userdata);
+fn Chip_onRemove(Chip *chip, ChipRemoveFn cb, any userdata);
+
+#endif

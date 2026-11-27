@@ -1,15 +1,29 @@
 #ifndef DARLING_KIT_BREADCRUMB_H
 #define DARLING_KIT_BREADCRUMB_H
 
-#include "vex.h"
-
 /**
- * DRAFT ONLY: Breadcrumb. No runtime API or storage is implemented.
- * Hierarchical navigation-path Panel with separators, current item and action intent.
- * Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+ * darling/kit/breadcrumb.h -- hierarchical navigation-path Breadcrumb widget
+ * inheriting Panel at offset 0 with clickable ancestor items and '/' dividers.
  */
 
-/** Opaque future class; no constructors, events or accessors are promised yet. */
-typedef struct Breadcrumb Breadcrumb;
+#include "vex.h"
+#include "panel/panel.h"
 
-#endif /** DARLING_KIT_BREADCRUMB_H */
+;;CLASSNAME("Breadcrumb")
+
+typedef struct Breadcrumb Breadcrumb;
+typedef fn (*BreadcrumbClickFn)(Breadcrumb *bc, u32 index, any userdata);
+
+Breadcrumb *Breadcrumb_0();
+Breadcrumb *Breadcrumb_2(f32 width, f32 height);
+#define Breadcrumb(...) CONSTRUCTOR_DISPATCH(Breadcrumb, __VA_ARGS__)
+fn Breadcrumb_destroy(Breadcrumb *bc);
+
+Panel *Breadcrumb_panel(const Breadcrumb *bc);
+i32 Breadcrumb_pushItem(Breadcrumb *bc, string label, BreadcrumbClickFn cb, any ud);
+fn Breadcrumb_clear(Breadcrumb *bc);
+fn Breadcrumb_popTo(Breadcrumb *bc, u32 index);
+u32 Breadcrumb_count(const Breadcrumb *bc);
+string Breadcrumb_itemAt(const Breadcrumb *bc, u32 index);
+
+#endif

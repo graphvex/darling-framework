@@ -1,15 +1,50 @@
 #ifndef DARLING_KIT_BADGE_H
 #define DARLING_KIT_BADGE_H
 
-#include "vex.h"
-
 /**
- * DRAFT ONLY: Badge. No runtime API or storage is implemented.
- * Status-badge Panel with semantic tone, size and text/icon slots.
- * Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+ * darling/kit/badge.h -- semantic status Badge widget inheriting Panel at
+ * offset 0 with Dark/Light/High-Contrast theme tokens.
  */
 
-/** Opaque future class; no constructors, events or accessors are promised yet. */
+#include "vex.h"
+#include "panel/panel.h"
+
+;;CLASSNAME("BadgeVariant")
+
+/**
+ * Semantic color variant for a Badge.
+ *
+ * BADGE_DEFAULT   - primary accent fill with contrasting foreground text
+ * BADGE_SECONDARY - muted surface fill with primary text
+ * BADGE_SUCCESS   - success semantic fill
+ * BADGE_WARNING   - warning semantic fill
+ * BADGE_DANGER    - danger semantic fill
+ * BADGE_OUTLINE   - transparent fill with border stroke and primary text
+ */
+typedef enum BadgeVariant {
+    BADGE_DEFAULT   = 0,
+    BADGE_SECONDARY = 1,
+    BADGE_SUCCESS   = 2,
+    BADGE_WARNING   = 3,
+    BADGE_DANGER    = 4,
+    BADGE_OUTLINE   = 5
+} BadgeVariant;
+
+;;CLASSNAME("Badge")
+
 typedef struct Badge Badge;
 
-#endif /** DARLING_KIT_BADGE_H */
+Badge *Badge_0();
+Badge *Badge_1(string text);
+Badge *Badge_2(string text, BadgeVariant variant);
+#define Badge(...) CONSTRUCTOR_DISPATCH(Badge, __VA_ARGS__)
+fn Badge_destroy(Badge *badge);
+
+Panel *Badge_panel(const Badge *badge);
+fn Badge_setText(Badge *badge, string text);
+string Badge_text(const Badge *badge);
+fn Badge_setVariant(Badge *badge, BadgeVariant variant);
+BadgeVariant Badge_variant(const Badge *badge);
+fn Badge_setFontSize(Badge *badge, f32 px);
+
+#endif
