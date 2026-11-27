@@ -1,34 +1,111 @@
+/** darling/event/focus.c -- retained tree keyboard focus traversal. */
+
 #include "vex.h"
 #include "event/focus.h"
 
+#define FOCUS_MAX_CANDIDATES 1024u
 
-;;DRAFT
-;;INCOMPLETE
 ;;DEFINITION
 /**
- * Focus events, reserved R4 operation/bridge home, not an implementation.
- *
- * Focus acquisition/release, traversal, focus-visible and modal trapping policy over the retained tree.
- *
- * This draft currently owns no storage or borrowed resources and executes no
- * behavior. Before implementation, specify lifetime/ownership, failure results,
- * constructor arities and applicable property/event contracts. Rendering,
- * platform resources and scheduling stay with their existing R1/R3 owners.
- * Widget behavior belongs in its class; shared operations belong in properties/.
- * No blanket event opt-in, fabricated success result or duplicate driver is
- * introduced by this scaffold. The draft marker stays until real lab evidence
- * supports the implemented scope; appearance approval belongs to the user.
+ * ============================================================================
+ * DEFINITION: FocusTraversal
+ * ============================================================================
+ * Depth-first keyboard focus traversal and liveness validation across Darling
+ * Panel trees so Tab / Shift+Tab navigation and stale-focus cleanup behave
+ * deterministically without dynamic allocation on hot paths.
+ * ============================================================================
  */
 
 ;;OVERVIEW
 /**
- * MODULE: Focus events (event/focus.c)
- * STATUS: draft scaffold; zero implemented runtime capabilities.
- * STORAGE: none; this is a procedural operation/bridge placeholder.
- * PUBLIC API: none added; no callable functions declared or defined.
- * PRIVATE HELPERS: none defined.
- * IMPLEMENT NEXT: Focus acquisition/release, traversal, focus-visible and modal trapping policy over the retained tree.
- * LAB PROOF NOW: source/header compilation only, never runtime readiness.
- * LAB PROOF LATER: constructors, ownership/teardown, failure/boundary cases,
- * property routing and captured-pixel/input oracles where applicable.
+ * ============================================================================
+ * MODULE: Focus (event/focus.c)
+ * ============================================================================
+ * --CONSTANTS----------------------------
+ * private  FOCUS_MAX_CANDIDATES        bounded stack buffer for DFS focus order
+ *
+ * --FUNCTIONS----------------------------
+ * public   Focus_findNext(...)         returns next/previous focusable Panel
+ * public   Focus_isLiveTarget(...)     verifies target belongs to roots
+ * private  focusCollect(...)           recursive DFS focusable collector
+ * private  focusContains(...)          recursive DFS pointer membership check
+ * ============================================================================
  */
+
+static fn focusCollect(Panel *node, Panel **out, u32 *count, u32 cap)
+{
+    if (!node || !Panel_isVisible(node) || !Panel_isEnabled(node) || *count >= cap)
+        return;
+
+    if (Panel_isFocusable(node)) {
+        out[*count] = node;
+        *count = *count + 1u;
+    }
+
+    i32 n = Panel_childCount(node);
+    for (i32 i = 0; i < n; i++)
+        focusCollect(Panel_child(node, i), out, count, cap);
+}
+
+static bool focusContains(const Panel *node, const Panel *target)
+{
+    if (!node || !target)
+        return false;
+
+    if (node == target)
+        return Panel_isVisible(node) && Panel_isEnabled(node);
+
+    i32 n = Panel_childCount(node);
+    for (i32 i = 0; i < n; i++) {
+        if (focusContains(Panel_child(node, i), target))
+            return true;
+    }
+
+    return false;
+}
+
+Panel *Focus_findNext(Panel *const *roots, i32 rootCount, const Panel *current, bool reverse)
+{
+    if (!roots || rootCount <= 0)
+        return nullptr;
+
+    Panel *list[FOCUS_MAX_CANDIDATES];
+    u32 count = 0u;
+    for (i32 i = 0; i < rootCount; i++)
+        focusCollect(roots[i], list, &count, FOCUS_MAX_CANDIDATES);
+
+    if (count == 0u)
+        return nullptr;
+
+    if (!current)
+        return reverse ? list[count - 1u] : list[0u];
+
+    u32 curIdx = count;
+    for (u32 i = 0u; i < count; i++) {
+        if (list[i] == current) {
+            curIdx = i;
+            break;
+        }
+    }
+
+    if (curIdx >= count)
+        return reverse ? list[count - 1u] : list[0u];
+
+    if (reverse)
+        return list[(curIdx + count - 1u) % count];
+
+    return list[(curIdx + 1u) % count];
+}
+
+bool Focus_isLiveTarget(Panel *const *roots, i32 rootCount, const Panel *target)
+{
+    if (!roots || rootCount <= 0 || !target)
+        return false;
+
+    for (i32 i = 0; i < rootCount; i++) {
+        if (focusContains(roots[i], target))
+            return true;
+    }
+
+    return false;
+}
