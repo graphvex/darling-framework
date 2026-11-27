@@ -18,7 +18,7 @@
  * Unified DarlingDemo showcase shell hosting the root LayoutPanel("0[1|2]"),
  * native macOS OsMenuBar, shared DemoTheme font atlases and disk-loaded
  * _resources photography, responsive scrollable sidebar navigation, and all
- * 28 atomic single-focus showcase exhibits plus comprehensive headless
+ * 33 atomic single-focus showcase exhibits plus comprehensive headless
  * contract verification.
  * ============================================================================
  */
@@ -28,12 +28,14 @@
  * ============================================================================
  * CLASS: DemoShell (test/app/demo_shell.c)
  * ============================================================================
- * Orchestrates 28 atomic single-focus Darling exhibits (Location, Anchors,
+ * Orchestrates 33 atomic single-focus Darling exhibits (Location, Anchors,
  * Rotation, Scale & UI Scale, Panels, Corner Radius, Borders, Transparency,
- * Images, Clipping, Shadows, Gradients & SVG, Compositor, Filters & Blur,
- * ScrollPanel, LayoutPanel, ListPanel, CollapseListPanel, TablePanel,
- * Slider & Progress, ComboBox, Dialogs, Menu Bar & App, Markdown, Text &
- * Clipboard, Events, Controls / Tabs, 3D / Meld *) plus native OsMenuBar.
+ * Images & GIF, Clipping, Shadows, Gradients & SVG, Compositor, Filters &
+ * Blur, ScrollPanel, LayoutPanel, ListPanel, CollapseListPanel, TablePanel,
+ * Slider & Progress, ComboBox, Text Inputs & Code, Toggles & Pickers, Overlays
+ * & Feedback, UI Kit & Charts, Dialogs, Menu Bar & App, Markdown Flavors, Text
+ * & Clipboard, Events, Controls / Tabs, Video / Datamosh, 3D / Meld) plus
+ * native OsMenuBar.
  *
  * --CONSTRUCTORS-------------------------
  * public   DemoShell_1(...)              builds shell and mounts onto Frame
@@ -45,7 +47,7 @@
  *
  * --GETTERS------------------------------
  * public   DemoShell_activePage(...)     active page index
- * public   DemoShell_pageCount(...)      total page count (28)
+ * public   DemoShell_pageCount(...)      total page count (33)
  * public   DemoShell_theme(...)          borrowed DemoTheme pointer
  * public   DemoTheme_foxPortrait(...)    real fox close-up GraphicsImage
  * public   DemoTheme_foxForest(...)      real forest fox GraphicsImage
@@ -530,6 +532,102 @@ static fn DemoShell_setScene3d(DemoShell *s, Scene3dPage *p)
         (*s).scene3dPage = p;
 }
 ;;GETTER
+static TextInputsPage *shellGetTextInputs(const DemoShell *s)
+{
+    if (!s)
+        return nullptr;
+
+    return (*s).textInputsPage;
+}
+;;SETTER
+static fn DemoShell_setTextInputs(DemoShell *s, TextInputsPage *p)
+{
+    if (!s)
+        return;
+
+    (*s).textInputsPage = p;
+}
+;;GETTER
+static TogglesPickersPage *shellGetTogglesPickers(const DemoShell *s)
+{
+    if (!s)
+        return nullptr;
+
+    return (*s).togglesPickersPage;
+}
+;;SETTER
+static fn DemoShell_setTogglesPickers(DemoShell *s, TogglesPickersPage *p)
+{
+    if (!s)
+        return;
+
+    (*s).togglesPickersPage = p;
+}
+;;GETTER
+static OverlaysFeedbackPage *shellGetOverlaysFeedback(const DemoShell *s)
+{
+    if (!s)
+        return nullptr;
+
+    return (*s).overlaysFeedbackPage;
+}
+;;SETTER
+static fn DemoShell_setOverlaysFeedback(DemoShell *s, OverlaysFeedbackPage *p)
+{
+    if (!s)
+        return;
+
+    (*s).overlaysFeedbackPage = p;
+}
+;;GETTER
+static KitChartsPage *shellGetKitCharts(const DemoShell *s)
+{
+    if (!s)
+        return nullptr;
+
+    return (*s).kitChartsPage;
+}
+;;SETTER
+static fn DemoShell_setKitCharts(DemoShell *s, KitChartsPage *p)
+{
+    if (!s)
+        return;
+
+    (*s).kitChartsPage = p;
+}
+;;GETTER
+static VideoPage *shellGetVideo(const DemoShell *s)
+{
+    if (!s)
+        return nullptr;
+
+    return (*s).videoPage;
+}
+;;SETTER
+static fn DemoShell_setVideo(DemoShell *s, VideoPage *p)
+{
+    if (!s)
+        return;
+
+    (*s).videoPage = p;
+}
+;;GETTER
+static AnimationsPage *shellGetAnimations(const DemoShell *s)
+{
+    if (!s)
+        return nullptr;
+
+    return (*s).animationsPage;
+}
+;;SETTER
+static fn DemoShell_setAnimations(DemoShell *s, AnimationsPage *p)
+{
+    if (!s)
+        return;
+
+    (*s).animationsPage = p;
+}
+;;GETTER
 static TextAtlas *themeGetTitle(const DemoTheme *t)
 {
     return t ? (*t).titleAtlas : nullptr;
@@ -623,7 +721,7 @@ static fn onOsMenuAction(u32 itemId, any ud)
     else if (itemId == 1002u)
         DemoShell_selectPage(shell, DEMO_PAGE_DIALOGS);
     else if (itemId == 2001u)
-        (discard) DarlingClipboard_setText("DarlingDemo 28-Tab Showcase");
+        (discard) DarlingClipboard_setText("DarlingDemo 33-Tab Showcase");
     else if (itemId == 2002u)
         DemoShell_selectPage(shell, DEMO_PAGE_TEXT);
     else if (itemId == 3001u)
@@ -638,6 +736,12 @@ static fn onOsMenuAction(u32 itemId, any ud)
         DemoShell_selectPage(shell, (DemoShell_activePage(shell) + 1u) % DEMO_PAGE_COUNT);
     else if (itemId == 3006u)
         DemoShell_selectPage(shell, (DemoShell_activePage(shell) + DEMO_PAGE_COUNT - 1u) % DEMO_PAGE_COUNT);
+    else if (itemId == 3007u)
+        DemoShell_selectPage(shell, DEMO_PAGE_TEXT_INPUTS);
+    else if (itemId == 3008u)
+        DemoShell_selectPage(shell, DEMO_PAGE_VIDEO);
+    else if (itemId == 3009u)
+        DemoShell_selectPage(shell, DEMO_PAGE_SCENE3D);
     else if (itemId == 4001u)
         DemoShell_selectPage(shell, DEMO_PAGE_MENU_BAR);
     else if (itemId == 4002u)
@@ -672,6 +776,9 @@ static OsMenuBar *buildDemoOsMenuBar(DemoShell *shell)
         (discard) OsMenuBar_addItem(mb, mView, 3002u, "TablePanel", "2", OS_MENU_MOD_CMD, onOsMenuAction, shell);
         (discard) OsMenuBar_addItem(mb, mView, 3003u, "Slider & ProgressBar", "3", OS_MENU_MOD_CMD, onOsMenuAction, shell);
         (discard) OsMenuBar_addItem(mb, mView, 3004u, "MarkdownPanel", "4", OS_MENU_MOD_CMD, onOsMenuAction, shell);
+        (discard) OsMenuBar_addItem(mb, mView, 3007u, "Text Inputs & Code", "5", OS_MENU_MOD_CMD, onOsMenuAction, shell);
+        (discard) OsMenuBar_addItem(mb, mView, 3008u, "Video / Datamosh", "6", OS_MENU_MOD_CMD, onOsMenuAction, shell);
+        (discard) OsMenuBar_addItem(mb, mView, 3009u, "3D / Meld", "7", OS_MENU_MOD_CMD, onOsMenuAction, shell);
         (discard) OsMenuBar_addSeparator(mb, mView);
         (discard) OsMenuBar_addItem(mb, mView, 3005u, "Next Exhibit", "]", OS_MENU_MOD_CMD, onOsMenuAction, shell);
         (discard) OsMenuBar_addItem(mb, mView, 3006u, "Previous Exhibit", "[", OS_MENU_MOD_CMD, onOsMenuAction, shell);
@@ -800,7 +907,7 @@ DemoShell *DemoShell_1(Frame *frame)
         "Corner Radius",
         "Borders",
         "Transparency",
-        "Images",
+        "Images & GIF",
         "Clipping",
         "Shadows",
         "Gradients & SVG",
@@ -813,13 +920,19 @@ DemoShell *DemoShell_1(Frame *frame)
         "TablePanel",
         "Slider & Progress",
         "ComboBox",
+        "Text Inputs & Code",
+        "Toggles & Pickers",
+        "Overlays & Feedback",
+        "UI Kit & Charts",
         "Dialogs",
         "Menu Bar & App",
-        "Markdown",
+        "Markdown Flavors",
         "Text & Clipboard",
         "Events",
         "Controls / Tabs",
-        "3D / Meld *"
+        "Video / Datamosh",
+        "3D / Meld",
+        "Animations"
     };
 
     for (u32 i = 0u; i < DEMO_PAGE_COUNT; i++) {
@@ -836,13 +949,6 @@ DemoShell *DemoShell_1(Frame *frame)
         FlexPanel_add(navList, btn);
     }
     Panel_add(sidebar, navList);
-
-    Label *legend = Label("* planned exhibits", ColorRGBA_pack(118u, 140u, 174u, 255u));
-    if (legend) {
-        Label_setFont(legend, "Menlo", 14.0f, false);
-        Label_setOffset(legend, 16.0f, sidebarContentH - 36.0f);
-        Panel_addLabel(sidebar, legend);
-    }
 
     const DemoTheme *theme = shellThemeConst(shell);
     f32 pw = (f32) DEMO_PAGE_MIN_W;
@@ -869,13 +975,19 @@ DemoShell *DemoShell_1(Frame *frame)
     TablePage *p18 = TablePage(theme, pw, ph);
     SliderProgressPage *p19 = SliderProgressPage(theme, pw, ph);
     ComboBoxPage *p20 = ComboBoxPage(theme, pw, ph);
-    DialogsPage *p21 = DialogsPage(theme, pw, ph);
-    MenuBarPage *p22 = MenuBarPage(theme, pw, ph);
-    MarkdownPage *p23 = MarkdownPage(theme, pw, ph);
-    TextPage *p24 = TextPage(theme, pw, ph);
-    EventsPage *p25 = EventsPage(theme, pw, ph);
-    WidgetsPage *p26 = WidgetsPage(theme, pw, ph);
-    Scene3dPage *p27 = Scene3dPage(theme, pw, ph);
+    TextInputsPage *p21 = TextInputsPage(theme, pw, ph);
+    TogglesPickersPage *p22 = TogglesPickersPage(theme, pw, ph);
+    OverlaysFeedbackPage *p23 = OverlaysFeedbackPage(theme, pw, ph);
+    KitChartsPage *p24 = KitChartsPage(theme, pw, ph);
+    DialogsPage *p25 = DialogsPage(theme, pw, ph);
+    MenuBarPage *p26 = MenuBarPage(theme, pw, ph);
+    MarkdownPage *p27 = MarkdownPage(theme, pw, ph);
+    TextPage *p28 = TextPage(theme, pw, ph);
+    EventsPage *p29 = EventsPage(theme, pw, ph);
+    WidgetsPage *p30 = WidgetsPage(theme, pw, ph);
+    VideoPage *p31 = VideoPage(theme, pw, ph);
+    Scene3dPage *p32 = Scene3dPage(theme, pw, ph);
+    AnimationsPage *p33 = AnimationsPage(theme, pw, ph);
 
     DemoShell_setLocation(shell, p0);
     DemoShell_setAnchoring(shell, p1);
@@ -898,26 +1010,34 @@ DemoShell *DemoShell_1(Frame *frame)
     DemoShell_setTable(shell, p18);
     DemoShell_setSliderProgress(shell, p19);
     DemoShell_setComboBox(shell, p20);
-    DemoShell_setDialogs(shell, p21);
-    DemoShell_setMenuBar(shell, p22);
-    DemoShell_setMarkdown(shell, p23);
-    DemoShell_setText(shell, p24);
-    DemoShell_setEvents(shell, p25);
-    DemoShell_setWidgets(shell, p26);
-    DemoShell_setScene3d(shell, p27);
+    DemoShell_setTextInputs(shell, p21);
+    DemoShell_setTogglesPickers(shell, p22);
+    DemoShell_setOverlaysFeedback(shell, p23);
+    DemoShell_setKitCharts(shell, p24);
+    DemoShell_setDialogs(shell, p25);
+    DemoShell_setMenuBar(shell, p26);
+    DemoShell_setMarkdown(shell, p27);
+    DemoShell_setText(shell, p28);
+    DemoShell_setEvents(shell, p29);
+    DemoShell_setWidgets(shell, p30);
+    DemoShell_setVideo(shell, p31);
+    DemoShell_setScene3d(shell, p32);
+    DemoShell_setAnimations(shell, p33);
 
     if (!p0 || !p1 || !p2 || !p3 || !p4 || !p5 || !p6 || !p7 ||
         !p8 || !p9 || !p10 || !p11 || !p12 || !p13 || !p14 || !p15 ||
         !p16 || !p17 || !p18 || !p19 || !p20 || !p21 || !p22 || !p23 ||
-        !p24 || !p25 || !p26 || !p27) {
-        fprint(stderr, "DemoShell_1: page ctor failed (28-tab showcase)");
+        !p24 || !p25 || !p26 || !p27 || !p28 || !p29 || !p30 || !p31 || !p32 || !p33) {
+        fprint(stderr, "DemoShell_1: page ctor failed (34-tab showcase)");
         DemoShell_destroy(shell);
         return nullptr;
     }
 
     ComboBoxPage_bindFrame(p20, frame);
-    DialogsPage_bindFrame(p21, frame);
-    MenuBarPage_bindFrame(p22, frame);
+    TogglesPickersPage_bindFrame(p22, frame);
+    OverlaysFeedbackPage_bindFrame(p23, frame);
+    DialogsPage_bindFrame(p25, frame);
+    MenuBarPage_bindFrame(p26, frame);
 
     DemoShell_setPagePanel(shell, DEMO_PAGE_LOCATION, LocationPage_panel(p0));
     DemoShell_setPagePanel(shell, DEMO_PAGE_ANCHORS, AnchoringPage_panel(p1));
@@ -940,13 +1060,19 @@ DemoShell *DemoShell_1(Frame *frame)
     DemoShell_setPagePanel(shell, DEMO_PAGE_TABLE, TablePage_panel(p18));
     DemoShell_setPagePanel(shell, DEMO_PAGE_SLIDER_PROGRESS, SliderProgressPage_panel(p19));
     DemoShell_setPagePanel(shell, DEMO_PAGE_COMBOBOX, ComboBoxPage_panel(p20));
-    DemoShell_setPagePanel(shell, DEMO_PAGE_DIALOGS, DialogsPage_panel(p21));
-    DemoShell_setPagePanel(shell, DEMO_PAGE_MENU_BAR, MenuBarPage_panel(p22));
-    DemoShell_setPagePanel(shell, DEMO_PAGE_MARKDOWN, MarkdownPage_panel(p23));
-    DemoShell_setPagePanel(shell, DEMO_PAGE_TEXT, TextPage_panel(p24));
-    DemoShell_setPagePanel(shell, DEMO_PAGE_EVENTS, EventsPage_panel(p25));
-    DemoShell_setPagePanel(shell, DEMO_PAGE_WIDGETS, WidgetsPage_panel(p26));
-    DemoShell_setPagePanel(shell, DEMO_PAGE_SCENE3D, Scene3dPage_panel(p27));
+    DemoShell_setPagePanel(shell, DEMO_PAGE_TEXT_INPUTS, TextInputsPage_panel(p21));
+    DemoShell_setPagePanel(shell, DEMO_PAGE_TOGGLES_PICKERS, TogglesPickersPage_panel(p22));
+    DemoShell_setPagePanel(shell, DEMO_PAGE_OVERLAYS_FEEDBACK, OverlaysFeedbackPage_panel(p23));
+    DemoShell_setPagePanel(shell, DEMO_PAGE_KIT_CHARTS, KitChartsPage_panel(p24));
+    DemoShell_setPagePanel(shell, DEMO_PAGE_DIALOGS, DialogsPage_panel(p25));
+    DemoShell_setPagePanel(shell, DEMO_PAGE_MENU_BAR, MenuBarPage_panel(p26));
+    DemoShell_setPagePanel(shell, DEMO_PAGE_MARKDOWN, MarkdownPage_panel(p27));
+    DemoShell_setPagePanel(shell, DEMO_PAGE_TEXT, TextPage_panel(p28));
+    DemoShell_setPagePanel(shell, DEMO_PAGE_EVENTS, EventsPage_panel(p29));
+    DemoShell_setPagePanel(shell, DEMO_PAGE_WIDGETS, WidgetsPage_panel(p30));
+    DemoShell_setPagePanel(shell, DEMO_PAGE_VIDEO, VideoPage_panel(p31));
+    DemoShell_setPagePanel(shell, DEMO_PAGE_SCENE3D, Scene3dPage_panel(p32));
+    DemoShell_setPagePanel(shell, DEMO_PAGE_ANIMATIONS, AnimationsPage_panel(p33));
 
     if (!ScrollPanel_setContent(sidebarScroll, sidebar) ||
         !LayoutPanel_add(layout, 1u, sidebarScroll) ||
@@ -996,16 +1122,24 @@ fn DemoShell_destroy(DemoShell *shell)
     TablePage_destroy(shellGetTable(shell));
     SliderProgressPage_destroy(shellGetSliderProgress(shell));
     ComboBoxPage_destroy(shellGetComboBox(shell));
+    TextInputsPage_destroy(shellGetTextInputs(shell));
+    TogglesPickersPage_destroy(shellGetTogglesPickers(shell));
+    OverlaysFeedbackPage_destroy(shellGetOverlaysFeedback(shell));
+    KitChartsPage_destroy(shellGetKitCharts(shell));
     DialogsPage_destroy(shellGetDialogs(shell));
     MenuBarPage_destroy(shellGetMenuBar(shell));
     MarkdownPage_destroy(shellGetMarkdown(shell));
     TextPage_destroy(shellGetText(shell));
     EventsPage_destroy(shellGetEvents(shell));
     WidgetsPage_destroy(shellGetWidgets(shell));
+    VideoPage_destroy(shellGetVideo(shell));
     Scene3dPage_destroy(shellGetScene3d(shell));
+    AnimationsPage_destroy(shellGetAnimations(shell));
 
     OsMenuBar_destroy(shellGetOsMenuBar(shell));
-    LayoutPanel_destroy(shellGetLayout(shell));
+    LayoutPanel *layout = shellGetLayout(shell);
+    if (layout && !Panel_isOwnedByFrame(LayoutPanel_panel(layout)))
+        LayoutPanel_destroy(layout);
 
     const DemoTheme *t = shellThemeConst(shell);
     TextAtlas_destroy(themeGetTitle(t));
@@ -1206,6 +1340,104 @@ static bool verifyResizableStageAndClipHit(DemoShell *shell, Frame *frame)
     return true;
 }
 
+/**
+ * Verifies responsive page and container expansion across a wider viewport.
+ * @param shell demo shell owning all pages
+ * @param frame headless frame driving layout and render
+ * @return true when all resize layout invariants hold
+ */
+static bool verifyResizeExpansion(DemoShell *shell, Frame *frame)
+{
+    GraphicsImage board;
+    memset(&board, 0, sizeof(GraphicsImage));
+
+    u32 wideW = 1600u;
+    u32 wideH = 960u;
+
+    DemoShell_selectPage(shell, DEMO_PAGE_ANIMATIONS);
+    if (!Frame_renderInto(frame, wideW, wideH, &board)) {
+        fprint(stderr, "verify: FAIL resize animations render");
+        return false;
+    }
+    Panel *animRoot = AnimationsPage_panel(shellGetAnimations(shell));
+    Rect animRootR = Panel_resolvedRect(animRoot);
+    Panel *raceCard = Panel_child(animRoot, 1);
+    Rect raceR = Panel_resolvedRect(raceCard);
+    if (rectGetW(&animRootR) < 1200.0f ||
+        rectGetW(&raceR) < rectGetW(&animRootR) - 64.0f) {
+        fprint(stderr, "verify: FAIL resize animations width");
+        return false;
+    }
+
+    DemoShell_selectPage(shell, DEMO_PAGE_EVENTS);
+    if (!Frame_renderInto(frame, wideW, wideH, &board)) {
+        fprint(stderr, "verify: FAIL resize events render");
+        return false;
+    }
+    Panel *evRoot = EventsPage_panel(shellGetEvents(shell));
+    Rect evRootR = Panel_resolvedRect(evRoot);
+    Panel *evTop = Panel_child(evRoot, 0);
+    Panel *evArena = Panel_child(evRoot, 1);
+    Rect evTopR = Panel_resolvedRect(evTop);
+    Rect evArenaR = Panel_resolvedRect(evArena);
+    if (rectGetW(&evTopR) < rectGetW(&evRootR) - 64.0f ||
+        rectGetW(&evArenaR) < rectGetW(&evRootR) - 64.0f ||
+        rectGetY(&evArenaR) < rectGetY(&evRootR) + 280.0f ||
+        rectGetY(&evArenaR) > rectGetY(&evRootR) + 320.0f ||
+        rectGetH(&evArenaR) < 200.0f) {
+        fprint(stderr, "verify: FAIL resize events layout");
+        return false;
+    }
+
+    DemoShell_selectPage(shell, DEMO_PAGE_WIDGETS);
+    TabPanel *tabs = WidgetsPage_tabs(shellGetWidgets(shell));
+    TabPanel_select(tabs, 1u);
+    if (!Frame_renderInto(frame, wideW, wideH, &board)) {
+        fprint(stderr, "verify: FAIL resize widgets card grid render");
+        return false;
+    }
+    Panel *cardsTab = Panel_child(TabPanel_panel(tabs), 2);
+    if (!cardsTab) {
+        fprint(stderr, "verify: FAIL resize widgets card grid missing");
+        return false;
+    }
+    Panel *visCards[4];
+    u32 visCount = 0u;
+    i32 totalCardsChildren = Panel_childCount(cardsTab);
+    for (i32 ci = 0; ci < totalCardsChildren && visCount < 4u; ci++) {
+        Panel *ch = Panel_child(cardsTab, ci);
+        if (ch && Panel_isVisible(ch)) {
+            visCards[visCount] = ch;
+            visCount = visCount + 1u;
+        }
+    }
+    if (visCount < 4u) {
+        fprint(stderr, "verify: FAIL resize widgets card grid visible count=", visCount);
+        return false;
+    }
+    Rect c0 = Panel_resolvedRect(visCards[0]);
+    Rect c1 = Panel_resolvedRect(visCards[1]);
+    Rect c2 = Panel_resolvedRect(visCards[2]);
+    if (rectGetW(&c0) < 100.0f || rectGetX(&c1) <= rectGetX(&c0) + 50.0f ||
+        rectGetY(&c2) <= rectGetY(&c0) + 50.0f) {
+        fprint(stderr, "verify: FAIL resize widgets 2x2 split overlap");
+        return false;
+    }
+    TabPanel_select(tabs, 0u);
+
+    DemoShell_selectPage(shell, DEMO_PAGE_FILTERS);
+    if (!Frame_renderInto(frame, wideW, wideH, &board)) {
+        fprint(stderr, "verify: FAIL resize filters wide render");
+        return false;
+    }
+    if (!Frame_renderInto(frame, DEMO_WINDOW_W, DEMO_WINDOW_H, &board)) {
+        fprint(stderr, "verify: FAIL resize filters restore render");
+        return false;
+    }
+
+    return true;
+}
+
 bool DemoShell_verifyAllPages(DemoShell *shell, Frame *frame)
 {
     if (!shell || !frame)
@@ -1269,6 +1501,11 @@ bool DemoShell_verifyAllPages(DemoShell *shell, Frame *frame)
 
     if (!verifyResizableStageAndClipHit(shell, frame)) {
         fprint(stderr, "verify: FAIL resizable+clipHit");
+        return false;
+    }
+
+    if (!verifyResizeExpansion(shell, frame)) {
+        fprint(stderr, "verify: FAIL resizeExpansion");
         return false;
     }
 
@@ -1419,6 +1656,59 @@ bool DemoShell_verifyAllPages(DemoShell *shell, Frame *frame)
                 fprint(stderr, "verify: FAIL images halo");
                 return false;
             }
+            AnimatedImage *gif = ImagesPage_gifAnim(shellGetImages(shell));
+            if (!gif || AnimatedImage_frameCount(gif) != 24u) {
+                fprint(stderr, "verify: FAIL images GIF sequence");
+                return false;
+            }
+            (discard) Panel_tickTree(ImagesPage_panel(shellGetImages(shell)), 0.12f);
+        } else if (i == DEMO_PAGE_TEXT_INPUTS) {
+            TextInputsPage *tip = shellGetTextInputs(shell);
+            if (!TextInputsPage_textField(tip) || !TextInputsPage_passwordField(tip) ||
+                !TextInputsPage_inputOTP(tip) || !TextInputsPage_numberInput(tip)) {
+                fprint(stderr, "verify: FAIL text inputs handles");
+                return false;
+            }
+        } else if (i == DEMO_PAGE_OVERLAYS_FEEDBACK) {
+            OverlaysFeedbackPage *ovp = shellGetOverlaysFeedback(shell);
+            if (!OverlaysFeedbackPage_tooltip(ovp) || !OverlaysFeedbackPage_popover(ovp) ||
+                !OverlaysFeedbackPage_contextMenu(ovp) || !OverlaysFeedbackPage_toastStack(ovp) ||
+                !OverlaysFeedbackPage_sheet(ovp) || !OverlaysFeedbackPage_commandPalette(ovp)) {
+                fprint(stderr, "verify: FAIL overlays feedback handles");
+                return false;
+            }
+        } else if (i == DEMO_PAGE_KIT_CHARTS) {
+            KitChartsPage *kcp = shellGetKitCharts(shell);
+            Plot *pl = KitChartsPage_plot(kcp);
+            if (!pl || Plot_seriesCount(pl) == 0u || !KitChartsPage_richLabel(kcp)) {
+                fprint(stderr, "verify: FAIL kit charts plot/richLabel");
+                return false;
+            }
+        } else if (i == DEMO_PAGE_MARKDOWN) {
+            MarkdownPanel *mp = MarkdownPage_markdownPanel(shellGetMarkdown(shell));
+            if (!mp) {
+                fprint(stderr, "verify: FAIL markdown panel missing");
+                return false;
+            }
+            MarkdownFlavor origFlavor = MarkdownPanel_flavor(mp);
+            MarkdownFlavor flavors[3] = {
+                MARKDOWN_FLAVOR_DEFAULT,
+                MARKDOWN_FLAVOR_GITHUB,
+                MARKDOWN_FLAVOR_DISCORD
+            };
+            for (u32 fi = 0u; fi < 3u; fi++) {
+                MarkdownPanel_setFlavor(mp, flavors[fi]);
+                if (!Frame_renderInto(frame, DEMO_WINDOW_W, DEMO_WINDOW_H, &board)) {
+                    fprint(stderr, "verify: FAIL markdown flavor render=", fi);
+                    return false;
+                }
+                if (MarkdownPanel_flavor(mp) != flavors[fi] ||
+                    MarkdownPanel_contentHeight(mp) <= 0.0f) {
+                    fprint(stderr, "verify: FAIL markdown flavor height=", fi);
+                    return false;
+                }
+            }
+            MarkdownPanel_setFlavor(mp, origFlavor);
         } else if (i == DEMO_PAGE_EVENTS) {
             EventsPage *ev = shellGetEvents(shell);
             clickPanelCenter(frame, EventsPage_clickButtonPanel(ev));
@@ -1429,6 +1719,113 @@ bool DemoShell_verifyAllPages(DemoShell *shell, Frame *frame)
             clickPanelCenter(frame, EventsPage_resetButtonPanel(ev));
             if (EventsPage_clickCount(ev) != 0u) {
                 fprint(stderr, "verify: FAIL events reset");
+                return false;
+            }
+        } else if (i == DEMO_PAGE_VIDEO) {
+            VideoPanel *vp = VideoPage_videoPanel(shellGetVideo(shell));
+            if (!vp) {
+                fprint(stderr, "verify: FAIL video panel missing");
+                return false;
+            }
+            VideoStreamInfo vinfo = VideoPanel_streamInfo(vp);
+            u64 vdur = VideoPanel_durationUs(vp);
+            if (vinfo.width == 0u || vinfo.height == 0u || vdur == 0u ||
+                !VideoPanel_seekUs(vp, vdur / 2u) || VideoPanel_progress(vp) <= 0.0f) {
+                fprint(stderr, "verify: FAIL video stream/seek");
+                return false;
+            }
+            if (!Frame_renderInto(frame, DEMO_WINDOW_W, DEMO_WINDOW_H, &board)) {
+                fprint(stderr, "verify: FAIL video post-seek render");
+                return false;
+            }
+        } else if (i == DEMO_PAGE_SCENE3D) {
+            ScenePanel *sp = Scene3dPage_scenePanel(shellGetScene3d(shell));
+            if (!sp || !ScenePanel_meldView(sp)) {
+                fprint(stderr, "verify: FAIL scene3d panel/meldView");
+                return false;
+            }
+            u64 v0 = ScenePanel_publishedVersion(sp);
+            if (v0 == 0u) {
+                fprint(stderr, "verify: FAIL scene3d initial publish");
+                return false;
+            }
+            ScenePanel_setOrbit(sp, 35.0f, 20.0f, 4.5f);
+            ScenePanel_setWireframe(sp, true);
+            ScenePanel_renderFrameNow(sp);
+            if (ScenePanel_publishedVersion(sp) <= v0) {
+                fprint(stderr, "verify: FAIL scene3d wireframe publish");
+                return false;
+            }
+            ScenePanel_setWireframe(sp, false);
+            if (!Frame_renderInto(frame, DEMO_WINDOW_W, DEMO_WINDOW_H, &board)) {
+                fprint(stderr, "verify: FAIL scene3d post-orbit render");
+                return false;
+            }
+        } else if (i == DEMO_PAGE_ANIMATIONS) {
+            AnimationsPage *ap = shellGetAnimations(shell);
+            SimLoop *loop = AnimationsPage_simLoop(ap);
+            Anim *norm = AnimationsPage_laneAnim(ap, (u32) CURVE_NORMAL);
+            Anim *expo = AnimationsPage_laneAnim(ap, (u32) CURVE_EXPONENTIAL);
+            Track *tr = AnimationsPage_heroTrack(ap);
+            World *w = AnimationsPage_world(ap);
+            Body *b0 = AnimationsPage_body(ap, 0u);
+            ElementMove *gm = AnimationsPage_glideMove(ap);
+            if (!ap || !loop || !norm || !expo || !tr || !w || !b0 || !gm ||
+                !AnimationsPage_springScale(ap)) {
+                fprint(stderr, "verify: FAIL ramon animations+physics handles");
+                return false;
+            }
+            for (u32 k = 0u; k < (u32) CURVE_KIND_COUNT; k++) {
+                f32 e0 = Curve_eval((CurveKind) k, CURVE_IN_OUT, 0.0f);
+                f32 e1 = Curve_eval((CurveKind) k, CURVE_IN_OUT, 1.0f);
+                if (e0 < -0.05f || e0 > 0.05f || e1 < 0.95f || e1 > 1.05f) {
+                    fprint(stderr, "verify: FAIL ramon curve endpoints k=", k);
+                    return false;
+                }
+            }
+            SimLoop_setPaused(loop, true);
+            AnimationsPage_replayAll(ap);
+            SimLoop_setPaused(loop, true);
+            ElementMove_move(gm, 360.0f, 240.0f, 0.50f, CURVE_BACK, CURVE_OUT);
+            for (u32 step = 0u; step < 30u; step++)
+                (discard) SimLoop_stepOnce(loop);
+            if (Track_cachedCount(tr) < 20u || World_cachedCount(w) < 20u) {
+                fprint(stderr, "verify: FAIL ramon TimeCache record count");
+                return false;
+            }
+            u64 oldTick = Track_oldestCachedTick(tr);
+            u64 newTick = Track_newestCachedTick(tr);
+            f32 valNow = Track_value(tr);
+            if (!Track_backtrack(tr, oldTick) || Track_value(tr) == valNow) {
+                fprint(stderr, "verify: FAIL ramon Track TimeCache backtrack");
+                return false;
+            }
+            if (!Track_backtrack(tr, newTick)) {
+                fprint(stderr, "verify: FAIL ramon Track TimeCache restore newest");
+                return false;
+            }
+            vec3f b0Now = Body_position(b0);
+            if (!World_backtrack(w, World_oldestCachedTick(w)) ||
+                vec3f_y(Body_position(b0)) == vec3f_y(b0Now)) {
+                fprint(stderr, "verify: FAIL ramon World TimeCache backtrack");
+                return false;
+            }
+            Track_resume(tr);
+            bool active = true;
+            for (u32 step = 0u; step < 600u; step++) {
+                active = SimLoop_stepOnce(loop);
+                if (!active)
+                    break;
+            }
+            if (active || Anim_state(norm) != ANIM_STATE_FINISHED ||
+                Track_state(tr) != ANIM_STATE_FINISHED ||
+                World_awakeCount(w) != 0u) {
+                fprint(stderr, "verify: FAIL ramon SimLoop settle to 0% CPU idle");
+                return false;
+            }
+            (discard) Panel_tickTree(AnimationsPage_panel(ap), 0.016f);
+            if (!Frame_renderInto(frame, DEMO_WINDOW_W, DEMO_WINDOW_H, &board)) {
+                fprint(stderr, "verify: FAIL animations post-ramon render");
                 return false;
             }
         }
@@ -1451,9 +1848,9 @@ bool DemoShell_verifyAllPages(DemoShell *shell, Frame *frame)
 
     DemoShell_selectPage(shell, DEMO_PAGE_LOCATION);
     print("darling_demo: PASS (driver=", Graphics_driverName(g),
-          ", 28/28 showcase pages rendered, real _resources fox+sunflower images, ",
+          ", 34/34 showcase pages rendered, real _resources fox+sunflower images + GIF, ",
           "live GPU filters+blends+gradients, SVG+Shape, OsMenuBar, transparency, ",
-          "3D perspective, clipboard, responsive TabPanel, resizable stage, clipped hits, ",
-          "recursive ScrollPanel edge-latch, and dynamic LayoutPanel split verified)");
+          "TextInputs, Toggles+Pickers, Overlays, UI Kit+Plot, Markdown 3 flavors, ",
+          "VideoPanel datamosh, ScenePanel meld 3D, Anim easing+spring, clipboard, and LayoutPanel split verified)");
     return true;
 }
