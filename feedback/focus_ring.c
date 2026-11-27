@@ -1,34 +1,57 @@
+/** darling/feedback/focus_ring.c -- focus-visible outline renderer. */
+
 #include "vex.h"
 #include "feedback/focus_ring.h"
+#include "theme/theme.h"
 
-
-;;DRAFT
-;;INCOMPLETE
 ;;DEFINITION
 /**
- * FocusRing, reserved R4 class home, not an implementation.
- *
- * Keyboard-focus indicator Panel tied to focus-visible policy, theme color and explicit offset.
- *
- * This draft currently owns no storage or borrowed resources and executes no
- * behavior. Before implementation, specify lifetime/ownership, failure results,
- * constructor arities and applicable property/event contracts. Rendering,
- * platform resources and scheduling stay with their existing R1/R3 owners.
- * Widget behavior belongs in its class; shared operations belong in properties/.
- * No blanket event opt-in, fabricated success result or duplicate driver is
- * introduced by this scaffold. The draft marker stays until real lab evidence
- * supports the implemented scope; appearance approval belongs to the user.
+ * ============================================================================
+ * DEFINITION: FocusRing
+ * ============================================================================
+ * Draws an accessible outer focus ring around the currently focused Panel inside
+ * a Frame render pass, respecting panel transforms, corner radii, and Theme
+ * focus accent tokens without allocating per-frame heap memory.
+ * ============================================================================
  */
 
 ;;OVERVIEW
 /**
- * CLASS: FocusRing (feedback/focus_ring.c)
- * STATUS: draft scaffold; zero implemented runtime capabilities.
- * TYPE: opaque declaration in the paired header; no struct fields defined.
- * PUBLIC API: the forward type declaration only; no callable functions declared or defined.
- * PRIVATE HELPERS: none defined.
- * IMPLEMENT NEXT: Keyboard-focus indicator Panel tied to focus-visible policy, theme color and explicit offset.
- * LAB PROOF NOW: source/header compilation only, never runtime readiness.
- * LAB PROOF LATER: constructors, ownership/teardown, failure/boundary cases,
- * property routing and captured-pixel/input oracles where applicable.
+ * ============================================================================
+ * MODULE: FocusRing (feedback/focus_ring.c)
+ * ============================================================================
+ * --FUNCTIONS----------------------------
+ * public   FocusRing_draw(...)   pushes focus outline rect into RectBatch
+ * ============================================================================
  */
+
+bool FocusRing_draw(const Panel *panel, RectBatch *batch, f32 scale, u32 colorRGBA)
+{
+    if (!panel || !batch || !Panel_isVisible(panel) || !Panel_isFocused(panel))
+        return true;
+
+    Rect r = Panel_resolvedRect(panel);
+    if (r.width <= 0.0f || r.height <= 0.0f)
+        return true;
+
+    f32 s = scale > 0.0f ? scale : 1.0f;
+    f32 uiS = Panel_effectiveUiScale(panel);
+    if (uiS <= 0.0f)
+        uiS = 1.0f;
+
+    f32 strokePx = 2.5f * s;
+    f32 outset = 2.0f;
+    Rect sr = Rect_4((r.x - outset) * s, (r.y - outset) * s,
+                     (r.width + outset * 2.0f) * s, (r.height + outset * 2.0f) * s);
+    CornerRadius baseCr = Panel_cornerRadius(panel);
+    f32 radAdd = outset;
+    CornerRadius cr = CornerRadius_4(
+        (baseCr.topLeft * uiS + radAdd) * s,
+        (baseCr.topRight * uiS + radAdd) * s,
+        (baseCr.bottomRight * uiS + radAdd) * s,
+        (baseCr.bottomLeft * uiS + radAdd) * s
+    );
+
+    u32 stroke = colorRGBA != 0u ? colorRGBA : Theme_color(THEME_COLOR_FOCUS_RING);
+    return RectBatch_pushRect(batch, sr, cr, 0u, stroke, strokePx, Rect_0());
+}
