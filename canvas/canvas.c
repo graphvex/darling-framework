@@ -1,34 +1,396 @@
+/** darling/canvas/canvas.c -- retained 2D vector Canvas inheriting Panel. */
+
 #include "vex.h"
-#include "canvas/canvas.h"
+#include "canvas/canvas_internal.h"
+#include "nio/darling_memory.h"
 
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
 
-;;DRAFT
-;;INCOMPLETE
+#define CANVAS_DEFAULT_WIDTH  400.0f
+#define CANVAS_DEFAULT_HEIGHT 300.0f
+
+_Static_assert(offsetof(Canvas, base) == 0, "Canvas must inherit Panel at offset 0");
+
+;;INHERITS("Panel")
 ;;DEFINITION
 /**
- * Canvas, reserved R4 class home, not an implementation.
- *
- * Coordinate a root content tree and borrowed Surface/Boards; fan dirty branches and keep multiwindow presentation independent.
- *
- * This draft currently owns no storage or borrowed resources and executes no
- * behavior. Before implementation, specify lifetime/ownership, failure results,
- * constructor arities and applicable property/event contracts. Rendering,
- * platform resources and scheduling stay with their existing R1/R3 owners.
- * Widget behavior belongs in its class; shared operations belong in properties/.
- * No blanket event opt-in, fabricated success result or duplicate driver is
- * introduced by this scaffold. The draft marker stays until real lab evidence
- * supports the implemented scope; appearance approval belongs to the user.
+ * ============================================================================
+ * DEFINITION: Canvas (graphvex/darling/canvas/canvas.c)
+ * ============================================================================
+ * Retained 2D vector drawing surface inheriting Panel at offset 0. Owns a
+ * child SvgPanel pinned with an explicit viewBox so Shape primitives (rects,
+ * rounded rects, circles, lines, polylines, polygons) map 1:1 in Canvas
+ * logical coordinates and rasterize into cached VideoArena GraphicsImages.
+ * ============================================================================
  */
 
 ;;OVERVIEW
 /**
+ * ============================================================================
  * CLASS: Canvas (canvas/canvas.c)
- * STATUS: draft scaffold; zero implemented runtime capabilities.
- * TYPE: opaque declaration in the paired header; no struct fields defined.
- * PUBLIC API: the forward type declaration only; no callable functions declared or defined.
- * PRIVATE HELPERS: none defined.
- * IMPLEMENT NEXT: Coordinate a root content tree and borrowed Surface/Boards; fan dirty branches and keep multiwindow presentation independent.
- * LAB PROOF NOW: source/header compilation only, never runtime readiness.
- * LAB PROOF LATER: constructors, ownership/teardown, failure/boundary cases,
- * property routing and captured-pixel/input oracles where applicable.
+ * ============================================================================
+ * 2D vector drawing Canvas composing SvgPanel and Shape primitives.
+ *
+ * --CONSTANTS----------------------------
+ * private  CANVAS_DEFAULT_WIDTH  default canvas width (400.0)
+ * private  CANVAS_DEFAULT_HEIGHT default canvas height (300.0)
+ *
+ * --FIELDS-------------------------------
+ * public   Panel base            embedded Panel at offset 0
+ * private  SvgPanel *svg         owned child SvgPanel for rasterization
+ * private  f32 viewW             viewBox coordinate width
+ * private  f32 viewH             viewBox coordinate height
+ *
+ * --CONSTRUCTORS-------------------------
+ * public   Canvas(...)           0/2-arity constructors
+ *
+ * --FUNCTIONS----------------------------
+ * public   Canvas_destroy        destroys detached Canvas
+ * public   Canvas_bindGraphics   binds Graphics and VideoArena to child SvgPanel
+ * public   Canvas_clear          clears all drawn Shapes and preserves viewBox
+ * public   Canvas_drawRect       adds filled/stroked rectangle or rounded rect
+ * public   Canvas_drawCircle     adds filled/stroked circle
+ * public   Canvas_drawLine       adds stroked line segment
+ * public   Canvas_drawPolyline   adds stroked open polyline
+ * public   Canvas_drawPolygon    adds filled/stroked closed polygon
+ * private  canvasSyncViewBox     updates SvgPanel empty SVG viewBox document
+ * private  canvasVerifyPoints    validates finite 2D point array
+ * private  canvasStyleAndSubmit  applies fill/stroke styling and pushes Shape
+ * private  canvasLayoutHook      Panel_setOnLayout resizes child SvgPanel
+ *
+ * --GETTERS------------------------------
+ * public   Canvas_panel          returns base Panel pointer
+ * public   Canvas_svgPanel       returns owned child SvgPanel pointer
+ * public   Canvas_shapeCount     returns retained shape count
+ * ============================================================================
  */
+
+;;GETTER
+static Panel *Canvas_baseMut(Canvas *c)
+{
+    if (!c)
+        return nullptr;
+
+    return &(*c).base;
+}
+
+;;GETTER
+static const Panel *Canvas_baseConst(const Canvas *c)
+{
+    if (!c)
+        return nullptr;
+
+    return &(*c).base;
+}
+
+;;GETTER
+static SvgPanel *Canvas_svgField(const Canvas *c)
+{
+    if (!c)
+        return nullptr;
+
+    return (*c).svg;
+}
+
+;;SETTER
+static fn Canvas_setSvgField(Canvas *c, SvgPanel *svg)
+{
+    if (!c)
+        return;
+
+    (*c).svg = svg;
+}
+
+;;GETTER
+static f32 Canvas_viewWField(const Canvas *c)
+{
+    if (!c)
+        return CANVAS_DEFAULT_WIDTH;
+
+    return (*c).viewW;
+}
+
+;;GETTER
+static f32 Canvas_viewHField(const Canvas *c)
+{
+    if (!c)
+        return CANVAS_DEFAULT_HEIGHT;
+
+    return (*c).viewH;
+}
+
+;;SETTER
+static fn Canvas_setViewFields(Canvas *c, f32 w, f32 h)
+{
+    if (!c)
+        return;
+
+    (*c).viewW = w;
+    (*c).viewH = h;
+}
+
+static fn canvasSyncViewBox(Canvas *c, f32 w, f32 h)
+{
+    SvgPanel *svg = Canvas_svgField(c);
+    if (!svg || w < 1.0f || h < 1.0f)
+        return;
+
+    utf8 xml[128];
+    snprintf(xml, sizeof(xml),
+             "<svg viewBox='0 0 %.2f %.2f'></svg>",
+             (d64) w, (d64) h);
+    (discard) SvgPanel_setSvg(svg, xml);
+    Canvas_setViewFields(c, w, h);
+}
+
+static bool canvasVerifyPoints(const f32 *xy, u32 ptCount)
+{
+    if (!xy || ptCount == 0u)
+        return false;
+
+    for (u32 i = 0u; i < ptCount * 2u; i++) {
+        if (!isfinite(xy[i]))
+            return false;
+    }
+    return true;
+}
+
+static bool canvasStyleAndSubmit(Canvas *c, Shape *sh,
+                                 u32 fillRGBA, u32 strokeRGBA, f32 strokeW)
+{
+    SvgPanel *svg = Canvas_svgField(c);
+    if (!svg || !sh) {
+        Shape_destroy(sh);
+        return false;
+    }
+
+    if (fillRGBA != 0u)
+        Shape_setFillColor(sh, fillRGBA);
+
+    if (strokeRGBA != 0u && isfinite(strokeW) && strokeW > 0.0f) {
+        Shape_setStrokeColor(sh, strokeRGBA);
+        Shape_setStrokeWidth(sh, strokeW);
+    }
+
+    if (!SvgPanel_addShape(svg, sh)) {
+        Shape_destroy(sh);
+        return false;
+    }
+
+    return true;
+}
+
+static fn canvasLayoutHook([[maybe_unused]] Panel *panel, Rect resolvedRect, any ud)
+{
+    Canvas *c = (Canvas*) ud;
+    if (!c || resolvedRect.width < 1.0f || resolvedRect.height < 1.0f)
+        return;
+
+    SvgPanel *svg = Canvas_svgField(c);
+    if (!svg)
+        return;
+
+    Panel *sp = SvgPanel_panel(svg);
+    (Panel_setOffset)(sp, 0.0f, 0.0f);
+    (Panel_setSize)(sp, resolvedRect.width, resolvedRect.height);
+
+    if (fabsf(resolvedRect.width - Canvas_viewWField(c)) > 0.5f ||
+        fabsf(resolvedRect.height - Canvas_viewHField(c)) > 0.5f) {
+        canvasSyncViewBox(c, resolvedRect.width, resolvedRect.height);
+    }
+}
+
+;;CONSTRUCTOR
+Canvas *Canvas_2(f32 width, f32 height)
+{
+    Canvas *c = (Canvas*) MemoryArena_alloc(Darling_arena(), 0, sizeof(Canvas));
+    if (!c)
+        return nullptr;
+
+    memset(c, 0, sizeof(Canvas));
+    f32 w = (isfinite(width) && width > 0.0f) ? width : CANVAS_DEFAULT_WIDTH;
+    f32 h = (isfinite(height) && height > 0.0f) ? height : CANVAS_DEFAULT_HEIGHT;
+    Panel *base = Canvas_baseMut(c);
+    if (!Panel_initBase(base, w, h, PanelHandler_fromPanel(base))) {
+        MemoryArena_free(Darling_arena(), c);
+        return nullptr;
+    }
+
+    SvgPanel *svg = SvgPanel(w, h);
+    if (!svg) {
+        Panel_destroy(base);
+        return nullptr;
+    }
+
+    Panel *sp = SvgPanel_panel(svg);
+    (Panel_setBackground)(base, 0u);
+    (Panel_setClipsChildren)(base, true);
+    (Panel_setBackground)(sp, 0u);
+    (Panel_setPointerEvents)(sp, PANEL_POINTER_NONE);
+    SvgPanel_setFitMode(svg, IMAGE_FIT_STRETCH);
+
+    if (!(Panel_add)(base, sp)) {
+        SvgPanel_destroy(svg);
+        Panel_destroy(base);
+        return nullptr;
+    }
+
+    Canvas_setSvgField(c, svg);
+    canvasSyncViewBox(c, w, h);
+    (Panel_setOnLayout)(base, canvasLayoutHook, c);
+    return c;
+}
+
+;;CONSTRUCTOR
+Canvas *Canvas_0()
+{
+    return Canvas_2(CANVAS_DEFAULT_WIDTH, CANVAS_DEFAULT_HEIGHT);
+}
+
+;;DECONSTRUCT
+fn Canvas_destroy(Canvas *canvas)
+{
+    if (!canvas)
+        return;
+
+    Panel *p = Canvas_panel(canvas);
+    if (p && !(Panel_parent)(p) && !(Panel_isOwnedByFrame)(p))
+        Panel_destroy(p);
+}
+
+;;GETTER
+Panel *Canvas_panel(const Canvas *canvas)
+{
+    return (Panel*) Canvas_baseConst(canvas);
+}
+
+;;GETTER
+SvgPanel *Canvas_svgPanel(const Canvas *canvas)
+{
+    return Canvas_svgField(canvas);
+}
+
+fn Canvas_bindGraphics(Canvas *canvas, Graphics *g, VideoArena *arena)
+{
+    SvgPanel *svg = Canvas_svgField(canvas);
+    if (!svg)
+        return;
+
+    SvgPanel_bindGraphics(svg, g, arena);
+}
+
+fn Canvas_clear(Canvas *canvas)
+{
+    SvgPanel *svg = Canvas_svgField(canvas);
+    if (!svg)
+        return;
+
+    SvgPanel_clear(svg);
+    canvasSyncViewBox(canvas, Canvas_viewWField(canvas), Canvas_viewHField(canvas));
+}
+
+u32 Canvas_shapeCount(const Canvas *canvas)
+{
+    SvgPanel *svg = Canvas_svgField(canvas);
+    return svg ? SvgPanel_shapeCount(svg) : 0u;
+}
+
+bool Canvas_drawRect(Canvas *canvas, f32 x, f32 y, f32 w, f32 h, f32 rx,
+                     u32 fillRGBA, u32 strokeRGBA, f32 strokeW)
+{
+    if (!canvas || !isfinite(x) || !isfinite(y) ||
+        !isfinite(w) || !isfinite(h) || !isfinite(rx) ||
+        w <= 0.0f || h <= 0.0f) {
+        return false;
+    }
+
+    Shape *sh = Shape();
+    if (!sh)
+        return false;
+
+    f32 rad = rx > 0.0f ? rx : 0.0f;
+    if (!Shape_addRect(sh, x, y, w, h, rad, rad)) {
+        Shape_destroy(sh);
+        return false;
+    }
+
+    return canvasStyleAndSubmit(canvas, sh, fillRGBA, strokeRGBA, strokeW);
+}
+
+bool Canvas_drawCircle(Canvas *canvas, f32 cx, f32 cy, f32 r,
+                       u32 fillRGBA, u32 strokeRGBA, f32 strokeW)
+{
+    if (!canvas || !isfinite(cx) || !isfinite(cy) || !isfinite(r) || r <= 0.0f)
+        return false;
+
+    Shape *sh = Shape();
+    if (!sh)
+        return false;
+
+    if (!Shape_addCircle(sh, cx, cy, r)) {
+        Shape_destroy(sh);
+        return false;
+    }
+
+    return canvasStyleAndSubmit(canvas, sh, fillRGBA, strokeRGBA, strokeW);
+}
+
+bool Canvas_drawLine(Canvas *canvas, f32 x0, f32 y0, f32 x1, f32 y1,
+                     u32 colorRGBA, f32 strokeW)
+{
+    if (!canvas || !isfinite(x0) || !isfinite(y0) ||
+        !isfinite(x1) || !isfinite(y1) || !isfinite(strokeW)) {
+        return false;
+    }
+
+    Shape *sh = Shape();
+    if (!sh)
+        return false;
+
+    if (!Shape_moveTo(sh, x0, y0) || !Shape_lineTo(sh, x1, y1)) {
+        Shape_destroy(sh);
+        return false;
+    }
+
+    f32 w = strokeW > 0.0f ? strokeW : 1.0f;
+    return canvasStyleAndSubmit(canvas, sh, 0u, colorRGBA, w);
+}
+
+bool Canvas_drawPolyline(Canvas *canvas, const f32 *xy, u32 ptCount,
+                         u32 colorRGBA, f32 strokeW)
+{
+    if (!canvas || ptCount < 2u || !canvasVerifyPoints(xy, ptCount) || !isfinite(strokeW))
+        return false;
+
+    Shape *sh = Shape();
+    if (!sh)
+        return false;
+
+    if (!Shape_addPolygon(sh, xy, ptCount, false)) {
+        Shape_destroy(sh);
+        return false;
+    }
+
+    f32 w = strokeW > 0.0f ? strokeW : 1.0f;
+    return canvasStyleAndSubmit(canvas, sh, 0u, colorRGBA, w);
+}
+
+bool Canvas_drawPolygon(Canvas *canvas, const f32 *xy, u32 ptCount,
+                        u32 fillRGBA, u32 strokeRGBA, f32 strokeW)
+{
+    if (!canvas || ptCount < 3u || !canvasVerifyPoints(xy, ptCount))
+        return false;
+
+    Shape *sh = Shape();
+    if (!sh)
+        return false;
+
+    if (!Shape_addPolygon(sh, xy, ptCount, true)) {
+        Shape_destroy(sh);
+        return false;
+    }
+
+    return canvasStyleAndSubmit(canvas, sh, fillRGBA, strokeRGBA, strokeW);
+}
