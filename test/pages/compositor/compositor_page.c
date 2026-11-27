@@ -381,7 +381,7 @@ CompositorPage *CompositorPage_3(const DemoTheme *theme, f32 width, f32 height)
 
         GraphicsImage forest = DemoTheme_foxForest(theme);
         if (GraphicsImage_isValid(&forest)) {
-            Panel_addImageFitted(glassStage, forest, 0.0f, 0.0f, innerW, 380.0f,
+            Panel_addImageFitted(glassStage, forest, 0.0f, 0.0f, 0.0f, 0.0f,
                                  IMAGE_FIT_COVER, 1.0f, true);
         }
 
@@ -474,7 +474,9 @@ CompositorPage *CompositorPage_3(const DemoTheme *theme, f32 width, f32 height)
 
         FlexPanel *brow = FlexPanel(FLEX_ROW, innerW - 32.0f, 40.0f);
         if (brow) {
-            Panel_setOffset(brow, 16.0f, 14.0f);
+            Panel_setStickiness(brow, true, true, false, false);
+            Panel_setPaddingEdges(brow, 0.0f, 16.0f, 0.0f, 16.0f);
+            Panel_setOffset(brow, 0.0f, 14.0f);
             Panel_setBackground(brow, ColorRGBA_pack(0u, 0u, 0u, 0u));
             FlexPanel_setGap(brow, 8.0f);
             FlexPanel_setAlign(brow, FLEX_CENTER);
@@ -581,7 +583,9 @@ CompositorPage *CompositorPage_3(const DemoTheme *theme, f32 width, f32 height)
 
         FlexPanel *zrow = FlexPanel(FLEX_ROW, innerW - 32.0f, 40.0f);
         if (zrow) {
-            Panel_setOffset(zrow, 16.0f, 14.0f);
+            Panel_setStickiness(zrow, true, true, false, false);
+            Panel_setPaddingEdges(zrow, 0.0f, 16.0f, 0.0f, 16.0f);
+            Panel_setOffset(zrow, 0.0f, 14.0f);
             Panel_setBackground(zrow, ColorRGBA_pack(0u, 0u, 0u, 0u));
             FlexPanel_setGap(zrow, 8.0f);
             FlexPanel_setAlign(zrow, FLEX_CENTER);

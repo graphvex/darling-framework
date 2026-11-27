@@ -245,14 +245,20 @@ static Panel *transBuildBackdrop(f32 w, f32 h)
         ColorRGBA_pack(139u, 92u, 246u, 95u),
         ColorRGBA_pack(6u, 182u, 212u, 95u)
     };
-    f32 sw = w / 6.0f;
-    for (u32 i = 0u; i < 6u; i++) {
-        Panel *stripe = Panel(sw + 2.0f, h);
-        if (stripe) {
-            Panel_setLocation(stripe, (f32) i * sw, 0.0f);
-            Panel_setBackground(stripe, stripeColors[i]);
-            Panel_add(bg, stripe);
+    GridPanel *stripeGrid = GridPanel(6u, w, h);
+    if (stripeGrid) {
+        Panel_setFillParent(stripeGrid, true);
+        Panel_setBackground(stripeGrid, ColorRGBA_pack(0u, 0u, 0u, 0u));
+        GridPanel_setGap(stripeGrid, 0.0f, 0.0f);
+        GridPanel_setRowHeight(stripeGrid, h);
+        for (u32 i = 0u; i < 6u; i++) {
+            Panel *stripe = Panel(w / 6.0f, h);
+            if (stripe) {
+                Panel_setBackground(stripe, stripeColors[i]);
+                GridPanel_add(stripeGrid, stripe);
+            }
         }
+        Panel_add(bg, stripeGrid);
     }
     return bg;
 }
@@ -315,12 +321,14 @@ TransparencyPage *TransparencyPage_3(const DemoTheme *theme, f32 width, f32 heig
     }
 
     f32 secW = w - 48.0f;
-    Panel *sec1 = transMakeSection(theme, "1. Opacity Ladder (Panel_setOpacity 1.0 -> 0.10 over color stripes)",
+    Panel *sec1 = transMakeSection(theme, "1. Opacity Ladder (Panel_setOpacity 1.0 to 0.10 over color stripes)",
                                    secW, 185.0f);
     if (sec1) {
         Panel *stripBg = transBuildBackdrop(secW - 36.0f, 120.0f);
         if (stripBg) {
-            Panel_setLocation(stripBg, 18.0f, 46.0f);
+            Panel_setStickiness(stripBg, true, true, false, false);
+            Panel_setPaddingEdges(stripBg, 0.0f, 18.0f, 0.0f, 18.0f);
+            Panel_setOffset(stripBg, 0.0f, 46.0f);
             Panel_add(sec1, stripBg);
 
             GridPanel *grid = GridPanel(6u, secW - 36.0f, 120.0f);
@@ -384,12 +392,16 @@ TransparencyPage *TransparencyPage_3(const DemoTheme *theme, f32 width, f32 heig
 
         Panel *backdrop = transBuildBackdrop(secW - 36.0f, 165.0f);
         if (backdrop) {
-            Panel_setLocation(backdrop, 18.0f, 92.0f);
+            Panel_setStickiness(backdrop, true, true, false, false);
+            Panel_setPaddingEdges(backdrop, 0.0f, 18.0f, 0.0f, 18.0f);
+            Panel_setOffset(backdrop, 0.0f, 92.0f);
             Panel_add(sec2, backdrop);
 
             Panel *subBox = Panel(secW - 76.0f, 134.0f);
             if (subBox) {
-                Panel_setLocation(subBox, 20.0f, 16.0f);
+                Panel_setStickiness(subBox, true, true, false, false);
+                Panel_setPaddingEdges(subBox, 0.0f, 20.0f, 0.0f, 20.0f);
+                Panel_setOffset(subBox, 0.0f, 16.0f);
                 Panel_setBackgroundColor(subBox, 17u, 24u, 39u, 255u);
                 Panel_setBorderColor(subBox, 56u, 189u, 248u, 255u);
                 Panel_setBorderWidth(subBox, 2.0f);
@@ -434,7 +446,9 @@ TransparencyPage *TransparencyPage_3(const DemoTheme *theme, f32 width, f32 heig
     if (sec3) {
         Panel *stackStage = transBuildBackdrop(secW - 36.0f, 148.0f);
         if (stackStage) {
-            Panel_setLocation(stackStage, 18.0f, 48.0f);
+            Panel_setStickiness(stackStage, true, true, false, false);
+            Panel_setPaddingEdges(stackStage, 0.0f, 18.0f, 0.0f, 18.0f);
+            Panel_setOffset(stackStage, 0.0f, 48.0f);
             Panel_add(sec3, stackStage);
 
             f32 alphas[4] = { 0.90f, 0.72f, 0.50f, 0.30f };

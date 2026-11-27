@@ -424,7 +424,9 @@ SliderProgressPage *SliderProgressPage_3(const DemoTheme *theme, f32 width, f32 
 
             Slider *hs = Slider(innerW - 280.0f, 16.0f);
             if (hs) {
-                Panel_setOffset(hs, 250.0f, rowY + 6.0f);
+                Panel_setStickiness(hs, true, true, false, false);
+                Panel_setPaddingEdges(hs, 0.0f, 24.0f, 0.0f, 250.0f);
+                Panel_setOffset(hs, 0.0f, rowY + 6.0f);
                 Panel_setRadius(hs, 8.0f);
                 Slider_setValue(hs, 0.25f + (f32) i * 0.20f);
                 if (i == 0u) {
@@ -469,7 +471,9 @@ SliderProgressPage *SliderProgressPage_3(const DemoTheme *theme, f32 width, f32 
 
         ProgressBar *det = ProgressBar(innerW - 36.0f, 18.0f);
         if (det) {
-            Panel_setOffset(det, 18.0f, 48.0f);
+            Panel_setStickiness(det, true, true, false, false);
+            Panel_setPaddingEdges(det, 0.0f, 18.0f, 0.0f, 18.0f);
+            Panel_setOffset(det, 0.0f, 48.0f);
             Panel_setRadius(det, 9.0f);
             ProgressBar_setValue(det, 0.65f);
             ProgressBar_setFillColor(det, 0x34D399FFu);
@@ -479,7 +483,9 @@ SliderProgressPage *SliderProgressPage_3(const DemoTheme *theme, f32 width, f32 
 
         ProgressBar *indet = ProgressBar(innerW - 36.0f, 18.0f);
         if (indet) {
-            Panel_setOffset(indet, 18.0f, 84.0f);
+            Panel_setStickiness(indet, true, true, false, false);
+            Panel_setPaddingEdges(indet, 0.0f, 18.0f, 0.0f, 18.0f);
+            Panel_setOffset(indet, 0.0f, 84.0f);
             Panel_setRadius(indet, 9.0f);
             ProgressBar_setIndeterminate(indet, true);
             ProgressBar_setFillColor(indet, 0x60A5FAFFu);

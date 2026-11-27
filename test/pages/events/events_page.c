@@ -460,8 +460,9 @@ EventsPage *EventsPage_3(const DemoTheme *theme, f32 width, f32 height)
     f32 innerW = w - 48.0f;
     GridPanel *topRow = GridPanel(3u, innerW, 184.0f);
     if (topRow) {
-        Panel_setLocation(topRow, 24.0f, 92.0f);
         Panel_setStickiness(topRow, true, true, false, false);
+        Panel_setPaddingEdges(topRow, 0.0f, 24.0f, 0.0f, 24.0f);
+        Panel_setOffset(topRow, 0.0f, 92.0f);
         GridPanel_setGap(topRow, 14.0f, 0.0f);
         GridPanel_setRowHeight(topRow, 180.0f);
         Panel_add(root, topRow);
@@ -585,8 +586,9 @@ EventsPage *EventsPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *arena = Panel(innerW, 330.0f);
     if (arena) {
-        Panel_setLocation(arena, 24.0f, 298.0f);
-        Panel_setStickiness(arena, true, true, false, true);
+        Panel_setStickiness(arena, true, true, true, true);
+        Panel_setPaddingEdges(arena, 298.0f, 24.0f, 24.0f, 24.0f);
+        Panel_setOffset(arena, 0.0f, 0.0f);
         Panel_setBackgroundColor(arena, 11u, 16u, 26u, 255u);
         Panel_setBorderColor(arena, 45u, 64u, 96u, 255u);
         Panel_setBorderWidth(arena, 1.5f);

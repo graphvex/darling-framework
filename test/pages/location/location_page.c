@@ -356,7 +356,9 @@ LocationPage *LocationPage_3(const DemoTheme *theme, f32 width, f32 height)
 
         FlexPanel *row = FlexPanel(FLEX_ROW, innerW - 32.0f, 40.0f);
         if (row) {
-            Panel_setOffset(row, 16.0f, 14.0f);
+            Panel_setStickiness(row, true, true, false, false);
+            Panel_setPaddingEdges(row, 0.0f, 16.0f, 0.0f, 16.0f);
+            Panel_setOffset(row, 0.0f, 14.0f);
             Panel_setBackground(row, ColorRGBA_pack(0u, 0u, 0u, 0u));
             FlexPanel_setGap(row, 8.0f);
             FlexPanel_setAlign(row, FLEX_CENTER);
@@ -385,7 +387,9 @@ LocationPage *LocationPage_3(const DemoTheme *theme, f32 width, f32 height)
 
         Panel *stage = Panel(innerW - 32.0f, 224.0f);
         if (stage) {
-            Panel_setOffset(stage, 16.0f, 90.0f);
+            Panel_setStickiness(stage, true, true, false, false);
+            Panel_setPaddingEdges(stage, 0.0f, 16.0f, 0.0f, 16.0f);
+            Panel_setOffset(stage, 0.0f, 90.0f);
             Panel_setRadius(stage, 10.0f);
             Panel_setBackground(stage, ColorRGBA_pack(12u, 18u, 30u, 255u));
             Panel_setBorder(stage, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);

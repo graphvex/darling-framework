@@ -4,6 +4,7 @@
 #include "label/label.h"
 #include "nio/darling_memory.h"
 
+#include <stdio.h>
 #include <string.h>
 
 enum {
@@ -22,7 +23,8 @@ enum {
  * DarlingDemo exhibit showcasing real disk-loaded PNG/JPEG photography from
  * _resources/ (fox_portrait.png, fox_forest.png, sunflower.png) via ImageIO +
  * GPU textured-quad collage_image.metal with fit modes, analytic SDF rounded
- * clipping, opacity, and rotation, alongside live CompositorScope_render cards.
+ * clipping, opacity, and rotation, alongside live CompositorScope_render cards
+ * and a multi-frame procedural AnimatedImage GIF sequence.
  * ============================================================================
  */
 
@@ -32,66 +34,128 @@ enum {
  * CLASS: ImagesPage (test/pages/images/images_page.c)
  * ============================================================================
  * Scrollable column hosting Fit-Mode Gallery, SDF-Clipped Draggable Photo
- * Cards, and the three CompositorScope_render cards.
+ * Cards, three CompositorScope_render cards, and an Animated GIF Playback card.
  *
  * --CONSTRUCTORS-------------------------
  * public   ImagesPage_3(...)         builds the Images exhibit
  *
  * --FUNCTIONS----------------------------
- * public   ImagesPage_destroy(...)   frees page wrapper and unmounted root
+ * public   ImagesPage_destroy(...)   frees animated image, page, unmounted root
  * public   ImagesPage_panel(...)     returns root Panel
  * public   ImagesPage_scopeImage     returns rendered scope image 0..2
+ * public   ImagesPage_gifAnim        returns procedural AnimatedImage pointer
+ *
+ * --GETTERS------------------------------
+ * private  imagesGetRoot             borrows root Panel
+ * private  imagesGetScope            returns rendered scope GraphicsImage
+ * private  imagesGetGifAnim          borrows AnimatedImage sequence
+ * private  imagesGetGifBuf           borrows formatted GIF metadata buffer
+ * private  imagesThemeGraphics       borrows DemoTheme Graphics device
+ * private  imagesThemeArena          borrows DemoTheme VideoArena
+ * private  imagesThemeTitle          borrows DemoTheme title TextAtlas
+ *
+ * --SETTERS------------------------------
+ * private  ImagesPage_setRoot        stores root Panel
+ * private  ImagesPage_setFlow        stores vertical FlexPanel
+ * private  ImagesPage_setCard        stores scope CardPanel slot
+ * private  ImagesPage_setScope       stores scope GraphicsImage slot
+ * private  ImagesPage_setGifAnim     stores AnimatedImage pointer
  * ============================================================================
  */
 
 ;;GETTER
 static Panel *imagesGetRoot(const ImagesPage *p)
 {
-    return p ? (*p).root : nullptr;
+    if (!p)
+        return nullptr;
+
+    return (*p).root;
 }
+
 ;;SETTER
 static fn ImagesPage_setRoot(ImagesPage *p, Panel *root)
 {
     if (p)
         (*p).root = root;
 }
+
 ;;SETTER
 static fn ImagesPage_setFlow(ImagesPage *p, FlexPanel *flow)
 {
     if (p)
         (*p).flow = flow;
 }
+
 ;;SETTER
 static fn ImagesPage_setCard(ImagesPage *p, u32 idx, CardPanel *card)
 {
     if (p && idx < 3u)
         (*p).cards[idx] = card;
 }
+
 ;;GETTER
 static GraphicsImage imagesGetScope(const ImagesPage *p, u32 idx)
 {
     return (*p).scopes[idx];
 }
+
 ;;SETTER
 static fn ImagesPage_setScope(ImagesPage *p, u32 idx, GraphicsImage img)
 {
     if (p && idx < 3u)
         (*p).scopes[idx] = img;
 }
+
+;;GETTER
+static AnimatedImage *imagesGetGifAnim(const ImagesPage *p)
+{
+    if (!p)
+        return nullptr;
+
+    return (*p).gifAnim;
+}
+
+;;SETTER
+static fn ImagesPage_setGifAnim(ImagesPage *p, AnimatedImage *anim)
+{
+    if (p)
+        (*p).gifAnim = anim;
+}
+
+;;GETTER
+static utf8 *imagesGetGifBuf(ImagesPage *p)
+{
+    if (!p)
+        return nullptr;
+
+    return (*p).gifInfoBuf;
+}
+
 ;;GETTER
 static Graphics *imagesThemeGraphics(const DemoTheme *t)
 {
-    return t ? (*t).graphics : nullptr;
+    if (!t)
+        return nullptr;
+
+    return (*t).graphics;
 }
+
 ;;GETTER
 static VideoArena *imagesThemeArena(const DemoTheme *t)
 {
-    return t ? (*t).assetArena : nullptr;
+    if (!t)
+        return nullptr;
+
+    return (*t).assetArena;
 }
+
 ;;GETTER
 static TextAtlas *imagesThemeTitle(const DemoTheme *t)
 {
-    return t ? (*t).titleAtlas : nullptr;
+    if (!t)
+        return nullptr;
+
+    return (*t).titleAtlas;
 }
 
 static fn putImagePixel(const VideoPool *pool, const GraphicsImage *img, u32 x, u32 y, u32 rgba)
@@ -173,20 +237,25 @@ static bool renderScopeCard(Graphics *g, VideoArena *arena, TextAtlas *titleAtla
         f32 th = 0.0f;
         if (titleAtlas)
             TextAtlas_measure(titleAtlas, "Glass", &tw, &th);
+
         u32 cw = tw > 0.0f ? (u32) (tw + 28.0f) : 140u;
         u32 ch = th > 0.0f ? (u32) (th + 16.0f) : 56u;
         if (cw > 200u)
             cw = 200u;
+
         if (ch > 120u)
             ch = 120u;
+
         content = GraphicsImage(g, arena, cw, ch, PIXEL_FORMAT_RGBA8_UNORM);
         if (!GraphicsImage_isValid(&content))
             return false;
+
         fillImageSolid(pool, &content, COLOR_CLEAR_RGBA);
         if (titleAtlas) {
             TextBatch *tb = TextBatch(16u);
             if (!tb)
                 return false;
+
             f32 gx = (f32) cw > tw ? ((f32) cw - tw) * 0.5f : 2.0f;
             f32 gy = (f32) ch > th ? ((f32) ch - th) * 0.5f : 2.0f;
             bool ok = TextBatch_pushText(tb, titleAtlas, gx, gy, "Glass",
@@ -201,6 +270,7 @@ static bool renderScopeCard(Graphics *g, VideoArena *arena, TextAtlas *titleAtla
         content = GraphicsImage(g, arena, 212u, 96u, PIXEL_FORMAT_RGBA8_UNORM);
         if (!GraphicsImage_isValid(&content))
             return false;
+
         fillImagePattern(pool, &content);
     }
 
@@ -230,7 +300,7 @@ ImagesPage *ImagesPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     memset(page, 0, sizeof(ImagesPage));
 
-    f32 pageH = height > 1580.0f ? height : 1580.0f;
+    f32 pageH = height > 1840.0f ? height : 1840.0f;
     Panel *root = Panel(width, pageH);
     FlexPanel *flow = FlexPanel(FLEX_COLUMN, width, pageH);
     if (!root || !flow) {
@@ -246,13 +316,14 @@ ImagesPage *ImagesPage_3(const DemoTheme *theme, f32 width, f32 height)
     ImagesPage_setRoot(page, root);
     ImagesPage_setFlow(page, flow);
 
-    Panel_setRadius(flow, 0.0f);
-    Panel_setBackground(flow, ColorRGBA_pack(0u, 0u, 0u, 0u));
-    Panel_setFillParent(flow, true);
+    Panel *flowPanel = FlexPanel_panel(flow);
+    Panel_setRadius(flowPanel, 0.0f);
+    Panel_setBackground(flowPanel, ColorRGBA_pack(0u, 0u, 0u, 0u));
+    Panel_setFillParent(flowPanel, true);
     FlexPanel_setPadding(flow, 24.0f, 20.0f);
     FlexPanel_setGap(flow, 18.0f);
     FlexPanel_setAlign(flow, FLEX_STRETCH);
-    Panel_add(root, flow);
+    Panel_add(root, flowPanel);
 
     f32 innerW = width - 48.0f;
     GraphicsImage foxP = DemoTheme_foxPortrait(theme);
@@ -262,9 +333,9 @@ ImagesPage *ImagesPage_3(const DemoTheme *theme, f32 width, f32 height)
     Panel *hdr = Panel(innerW, 70.0f);
     if (hdr) {
         Panel_setBackground(hdr, ColorRGBA_pack(0u, 0u, 0u, 0u));
-        Label *t = Label("Images -- Disk Photography, Fit Modes & SDF Corner Clipping",
+        Label *t = Label("Images -- Disk Photography, Fit Modes, SDF Clip & Animated GIF",
                          ColorRGBA_pack(240u, 246u, 255u, 255u));
-        Label *s = Label("Loaded from _resources/ (fox_portrait.png, fox_forest.png, sunflower.png) via ImageIO + Metal bilinear quad pass",
+        Label *s = Label("Loaded from _resources/ via ImageIO + Metal quad pass, CompositorScope cards, and AnimatedImage",
                          ColorRGBA_pack(146u, 174u, 214u, 255u));
         if (t) {
             Label_setFont(t, "Helvetica Neue", 28.0f, true);
@@ -295,10 +366,11 @@ ImagesPage *ImagesPage_3(const DemoTheme *theme, f32 width, f32 height)
 
         GridPanel *fg = GridPanel(4u, innerW - 36.0f, 650.0f);
         if (fg) {
-            Panel_setStickiness(fg, true, true, false, false);
-            Panel_setPaddingEdges(fg, 0.0f, 18.0f, 0.0f, 18.0f);
-            Panel_setOffset(fg, 0.0f, 48.0f);
-            Panel_setBackground(fg, ColorRGBA_pack(0u, 0u, 0u, 0u));
+            Panel *fgPanel = GridPanel_panel(fg);
+            Panel_setStickiness(fgPanel, true, true, false, false);
+            Panel_setPaddingEdges(fgPanel, 0.0f, 18.0f, 0.0f, 18.0f);
+            Panel_setOffset(fgPanel, 0.0f, 48.0f);
+            Panel_setBackground(fgPanel, ColorRGBA_pack(0u, 0u, 0u, 0u));
             GridPanel_setGap(fg, 14.0f, 14.0f);
 
             static string fitNames[12] = {
@@ -321,17 +393,20 @@ ImagesPage *ImagesPage_3(const DemoTheme *theme, f32 width, f32 height)
                 Panel *card = Panel(210.0f, 198.0f);
                 if (!card)
                     continue;
+
                 Panel_setRadius(card, 12.0f);
                 Panel_setBackground(card, ColorRGBA_pack(12u, 16u, 28u, 255u));
                 Panel_setBorder(card, fitCols[i], 1.5f);
 
                 Panel *box = Panel(186.0f, 142.0f);
                 if (box) {
-                    Panel_setOffset(box, 12.0f, 12.0f);
+                    Panel_setStickiness(box, true, true, false, false);
+                    Panel_setPaddingEdges(box, 0.0f, 12.0f, 0.0f, 12.0f);
+                    Panel_setOffset(box, 0.0f, 12.0f);
                     Panel_setRadius(box, 10.0f);
                     Panel_setBackground(box, ColorRGBA_pack(8u, 12u, 20u, 255u));
                     if (GraphicsImage_isValid(&foxF)) {
-                        Panel_addImageFitted(box, foxF, 0.0f, 0.0f, 186.0f, 142.0f,
+                        Panel_addImageFitted(box, foxF, 0.0f, 0.0f, 0.0f, 0.0f,
                                              fitModes[i], 1.0f, true);
                     }
                     Panel_add(card, box);
@@ -345,7 +420,7 @@ ImagesPage *ImagesPage_3(const DemoTheme *theme, f32 width, f32 height)
                 }
                 GridPanel_add(fg, card);
             }
-            Panel_add(fitSec, fg);
+            Panel_add(fitSec, fgPanel);
         }
         FlexPanel_add(flow, fitSec);
     }
@@ -462,15 +537,104 @@ ImagesPage *ImagesPage_3(const DemoTheme *theme, f32 width, f32 height)
                 ImagesPage_destroy(page);
                 return nullptr;
             }
+            Panel *cardPanel = CardPanel_panel(card);
             CardPanel_setAccent(card, accents[i]);
             CardPanel_setBodyImage(card, scopeImg, 8, 86);
-            Panel_setOffset(card, 20.0f + (f32) i * 302.0f, 52.0f);
-            Panel_setDraggable(card, true);
-            Panel_add(scopeSec, card);
+            Panel_setOffset(cardPanel, 20.0f + (f32) i * 302.0f, 52.0f);
+            Panel_setDraggable(cardPanel, true);
+            Panel_add(scopeSec, cardPanel);
             ImagesPage_setCard(page, i, card);
             ImagesPage_setScope(page, i, scopeImg);
         }
         FlexPanel_add(flow, scopeSec);
+    }
+
+    Panel *gifSec = Panel(innerW, 248.0f);
+    if (gifSec) {
+        Panel_setRadius(gifSec, 14.0f);
+        Panel_setBackground(gifSec, ColorRGBA_pack(19u, 26u, 42u, 255u));
+        Panel_setBorder(gifSec, ColorRGBA_pack(56u, 78u, 118u, 255u), 1.0f);
+
+        Label *gt = Label("Animated GIF Sequence -- Multi-Frame Playback (Panel_addAnimatedImage)",
+                          ColorRGBA_pack(52u, 211u, 153u, 255u));
+        if (gt) {
+            Label_setFont(gt, "Menlo", 16.0f, true);
+            Label_setOffset(gt, 18.0f, 14.0f);
+            Panel_addLabel(gifSec, gt);
+        }
+
+        AnimatedImage *anim = Compositor_proceduralAnimatedImage(
+            imagesThemeGraphics(theme), imagesThemeArena(theme), 160u, 110u, 24u);
+        ImagesPage_setGifAnim(page, anim);
+
+        Panel *gifBox = Panel(220.0f, 148.0f);
+        if (gifBox) {
+            Panel_setOffset(gifBox, 20.0f, 56.0f);
+            Panel_setRadius(gifBox, 12.0f);
+            Panel_setBackground(gifBox, ColorRGBA_pack(10u, 14u, 24u, 255u));
+            Panel_setBorder(gifBox, 0x34D399FFu, 2.0f);
+            Panel_setShadow(gifBox, 0.0f, 10.0f, 22.0f, ColorRGBA_pack(0u, 0u, 0u, 155u));
+            Panel_setDraggable(gifBox, true);
+            if (anim) {
+                Panel_addAnimatedImage(gifBox, anim, 0.0f, 0.0f, 220.0f, 148.0f,
+                                       IMAGE_FIT_COVER, 1.0f, true);
+            }
+            Panel_add(gifSec, gifBox);
+        }
+
+        Panel *gifLeaf = Panel(200.0f, 148.0f);
+        if (gifLeaf) {
+            Panel_setOffset(gifLeaf, 264.0f, 56.0f);
+            Panel_setCornerRadii(gifLeaf, 44.0f, 8.0f, 44.0f, 8.0f);
+            Panel_setBackground(gifLeaf, ColorRGBA_pack(10u, 14u, 24u, 255u));
+            Panel_setBorder(gifLeaf, 0x38BDF8FFu, 2.0f);
+            Panel_setShadow(gifLeaf, 0.0f, 10.0f, 22.0f, ColorRGBA_pack(0u, 0u, 0u, 155u));
+            Panel_setDraggable(gifLeaf, true);
+            if (anim) {
+                Panel_addAnimatedImage(gifLeaf, anim, 0.0f, 0.0f, 200.0f, 148.0f,
+                                       IMAGE_FIT_COVER, 1.0f, true);
+            }
+            Panel_add(gifSec, gifLeaf);
+        }
+
+        Label *gTitle = Label("Procedural 24-Frame GIF Loop",
+                              ColorRGBA_pack(236u, 243u, 255u, 255u));
+        if (gTitle) {
+            Label_setFont(gTitle, "Helvetica Neue", 18.0f, true);
+            Label_setOffset(gTitle, 492.0f, 66.0f);
+            Panel_addLabel(gifSec, gTitle);
+        }
+
+        utf8 *gbuf = imagesGetGifBuf(page);
+        if (gbuf) {
+            if (anim) {
+                snprintf(gbuf, 128u, "%ux%u px | %u frames | %u ms/frame",
+                         AnimatedImage_width(anim),
+                         AnimatedImage_height(anim),
+                         AnimatedImage_frameCount(anim),
+                         AnimatedImage_frameDelayMs(anim, 0u));
+            } else {
+                snprintf(gbuf, 128u, "%s", "AnimatedImage unavailable");
+            }
+            Label *gInfo = Label(gbuf, ColorRGBA_pack(94u, 234u, 212u, 255u));
+            if (gInfo) {
+                Label_setFont(gInfo, "Menlo", 14.0f, false);
+                Label_setOffset(gInfo, 492.0f, 100.0f);
+                Panel_addLabel(gifSec, gInfo);
+            }
+        }
+
+        Label *gNote = Label("Driven by Panel_tickTree with analytic SDF rounded & leaf corner clipping",
+                             ColorRGBA_pack(146u, 174u, 214u, 255u));
+        if (gNote) {
+            Label_setFont(gNote, "Helvetica Neue", 14.0f, false);
+            Label_setWrap(gNote, LABEL_WRAP_WORD);
+            Label_setMaxWidth(gNote, innerW - 510.0f);
+            Label_setOffset(gNote, 492.0f, 132.0f);
+            Panel_addLabel(gifSec, gNote);
+        }
+
+        FlexPanel_add(flow, gifSec);
     }
 
     return page;
@@ -486,6 +650,7 @@ fn ImagesPage_destroy(ImagesPage *page)
     if (root && !Panel_parent(root) && !Panel_isOwnedByFrame(root))
         Panel_destroy(root);
 
+    AnimatedImage_destroy(imagesGetGifAnim(page));
     MemoryArena_free(Darling_arena(), page);
 }
 
@@ -499,4 +664,9 @@ GraphicsImage ImagesPage_scopeImage(const ImagesPage *page, u32 index)
     GraphicsImage empty;
     memset(&empty, 0, sizeof(GraphicsImage));
     return (page && index < 3u) ? imagesGetScope(page, index) : empty;
+}
+
+AnimatedImage *ImagesPage_gifAnim(const ImagesPage *page)
+{
+    return imagesGetGifAnim(page);
 }

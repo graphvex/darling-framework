@@ -562,7 +562,7 @@ FiltersPage *FiltersPage_3(const DemoTheme *theme, f32 width, f32 height)
             Panel_setRadius(backdropBox, 12.0f);
             Panel_setBackground(backdropBox, ColorRGBA_pack(12u, 16u, 28u, 255u));
             if (GraphicsImage_isValid(&forest)) {
-                Panel_addImageFitted(backdropBox, forest, 0.0f, 0.0f, innerW - 36.0f, 248.0f,
+                Panel_addImageFitted(backdropBox, forest, 0.0f, 0.0f, 0.0f, 0.0f,
                                      IMAGE_FIT_COVER, 1.0f, true);
             }
 
@@ -633,11 +633,13 @@ FiltersPage *FiltersPage_3(const DemoTheme *theme, f32 width, f32 height)
 
             Panel *photoCard = Panel(194.0f, 186.0f);
             if (photoCard) {
-                Panel_setOffset(photoCard, 16.0f, 14.0f);
+                Panel_setStickiness(photoCard, true, true, false, false);
+                Panel_setPaddingEdges(photoCard, 0.0f, 16.0f, 0.0f, 16.0f);
+                Panel_setOffset(photoCard, 0.0f, 14.0f);
                 Panel_setRadius(photoCard, 12.0f);
                 Panel_setBackground(photoCard, ColorRGBA_pack(14u, 20u, 32u, 255u));
                 if (GraphicsImage_isValid(&fox)) {
-                    Panel_addImageFitted(photoCard, fox, 0.0f, 0.0f, 194.0f, 186.0f,
+                    Panel_addImageFitted(photoCard, fox, 0.0f, 0.0f, 0.0f, 0.0f,
                                          IMAGE_FIT_COVER, 1.0f, true);
                 }
                 Panel_setElementFilter(photoCard, fltGetGallery(page, i));

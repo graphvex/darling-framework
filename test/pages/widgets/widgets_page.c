@@ -295,7 +295,6 @@ WidgetsPage *WidgetsPage_3(const DemoTheme *theme, f32 width, f32 height)
         return nullptr;
     }
     (discard) LayoutPanel_setLayout(cardsTab, "0[1[2|3]-4[5|6]]");
-    Panel_setStickiness(cardsTab, true, true, true, true);
     Panel_setBackground(cardsTab, ColorRGBA_pack(14u, 19u, 30u, 255u));
     LayoutPanel_setGap(cardsTab, 14.0f);
     LayoutPanel_setPadding(cardsTab, 16.0f, 16.0f);
@@ -316,7 +315,6 @@ WidgetsPage *WidgetsPage_3(const DemoTheme *theme, f32 width, f32 height)
             return nullptr;
         }
         CardPanel_setAccent(c, cardDots[i]);
-        Panel_setStickiness(c, true, true, true, true);
         LayoutPanel_add(cardsTab, cardSlots[i], c);
         if (i < 3u)
             WidgetsPage_setCard(page, i, c);

@@ -253,6 +253,7 @@ ComboBoxPage *ComboBoxPage_3(const DemoTheme *theme, f32 width, f32 height)
         Panel_setRadius(scroll, 12.0f);
         Panel_setBackground(scroll, ColorRGBA_pack(16u, 22u, 36u, 255u));
         Panel_setBorder(scroll, ColorRGBA_pack(56u, 189u, 248u, 180u), 1.5f);
+        ScrollPanel_setFitWidth(scroll, true);
         ScrollPanel_setContentSize(scroll, innerW - 20.0f, 520.0f);
 
         Panel *content = ScrollPanel_content(scroll);

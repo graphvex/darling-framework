@@ -1,111 +1,436 @@
-/**
- * darling/test/pages/scene3d/scene3d_page.c -- placeholder viewport for the
- * meld 3D world engine once MeldView emits completed SceneImage frames.
- */
-
 #include "vex.h"
 #include "pages/scene3d/scene3d_page.h"
-#include "label/label.h"
 #include "nio/darling_memory.h"
 
+#include <inttypes.h>
+#include <stdio.h>
 #include <string.h>
 
-struct Scene3dPage {
-    Panel *root;
-};
-
 ;;DEFINITION
-/** Placeholder demo viewport for the upcoming meld 3D world engine bridge. */
+/**
+ * ============================================================================
+ * DEFINITION: Scene3dPage
+ * ============================================================================
+ * Live DarlingDemo exhibit hosting ScenePanel backed by meld's MeldView and
+ * 3-slot SceneImageRing. Renders an animated rotating cube, counter-rotating
+ * octahedron crystal, and ground coordinate grid with drag-orbit, scroll-zoom,
+ * and toolbar controls for Auto-Spin, Wireframe, Reset Orbit, and Render Step.
+ * ============================================================================
+ */
 
 ;;OVERVIEW
 /**
+ * ============================================================================
  * CLASS: Scene3dPage (test/pages/scene3d/scene3d_page.c)
- * Renders a planned-subsystem viewport card describing the ScenePanel roadmap.
+ * ============================================================================
+ * Scrollable column hosting toolbar controls, a live 3D ScenePanel viewport,
+ * and a live SceneImage ring version + MeldView resolution readout.
+ *
+ * --CONSTRUCTORS-------------------------
+ * public   Scene3dPage_3(...)       builds the live 3D / Meld exhibit
+ *
+ * --FUNCTIONS----------------------------
+ * public   Scene3dPage_destroy(...) frees page wrapper and unmounted root
+ * public   Scene3dPage_panel(...)   returns root Panel
+ * public   Scene3dPage_scenePanel   returns live ScenePanel widget
+ * private  sceneSyncReadout(...)    updates readout and toolbar button states
+ * private  onSceneReadoutTick(...)  refreshes readout as auto-spin renders
+ * private  onToggleSpin(...)        toggles ScenePanel auto-spin animation
+ * private  onToggleWire(...)        toggles wireframe vs shaded rendering
+ * private  onResetOrbit(...)        resets orbit yaw/pitch/distance
+ * private  onRenderStep(...)        triggers one synchronous Render Step
+ *
+ * --GETTERS------------------------------
+ * private  sceneGetRoot(...)        borrows root Panel
+ * private  sceneGetPanel(...)       borrows live ScenePanel
+ * private  sceneGetSpinBtn(...)     borrows Auto-Spin Button
+ * private  sceneGetWireBtn(...)     borrows Wireframe Button
+ * private  sceneGetReadout(...)     borrows readout Label
+ * private  sceneGetBuf(...)         borrows readout string buffer
+ * private  sceneThemeGraphics(...)  borrows DemoTheme Graphics context
+ * private  sceneThemeArena(...)     borrows DemoTheme VideoArena
+ * private  meldViewWidth(...)       returns MeldView width in pixels
+ * private  meldViewHeight(...)      returns MeldView height in pixels
+ *
+ * --SETTERS------------------------------
+ * private  sceneSetRoot(...)        stores root Panel
+ * private  sceneSetFlow(...)        stores flow FlexPanel
+ * private  sceneSetPanel(...)       stores ScenePanel
+ * private  sceneSetSpinBtn(...)     stores Auto-Spin Button
+ * private  sceneSetWireBtn(...)     stores Wireframe Button
+ * private  sceneSetReadout(...)     stores readout Label
+ * ============================================================================
  */
 
 ;;GETTER
-static Panel *scene3dGetRoot(const Scene3dPage *p)
+static Panel *sceneGetRoot(const Scene3dPage *p)
 {
-    return p ? (*p).root : nullptr;
+    if (!p)
+        return nullptr;
+
+    return (*p).root;
 }
+
 ;;SETTER
-static fn Scene3dPage_setRoot(Scene3dPage *p, Panel *root)
+static fn sceneSetRoot(Scene3dPage *p, Panel *root)
 {
     if (p)
         (*p).root = root;
 }
 
-/** Builds the 3D / Meld placeholder page. */
+;;SETTER
+static fn sceneSetFlow(Scene3dPage *p, FlexPanel *flow)
+{
+    if (p)
+        (*p).flow = flow;
+}
+
+;;GETTER
+static ScenePanel *sceneGetPanel(const Scene3dPage *p)
+{
+    if (!p)
+        return nullptr;
+
+    return (*p).scene;
+}
+
+;;SETTER
+static fn sceneSetPanel(Scene3dPage *p, ScenePanel *sp)
+{
+    if (p)
+        (*p).scene = sp;
+}
+
+;;GETTER
+static Button *sceneGetSpinBtn(const Scene3dPage *p)
+{
+    if (!p)
+        return nullptr;
+
+    return (*p).spinBtn;
+}
+
+;;SETTER
+static fn sceneSetSpinBtn(Scene3dPage *p, Button *b)
+{
+    if (p)
+        (*p).spinBtn = b;
+}
+
+;;GETTER
+static Button *sceneGetWireBtn(const Scene3dPage *p)
+{
+    if (!p)
+        return nullptr;
+
+    return (*p).wireBtn;
+}
+
+;;SETTER
+static fn sceneSetWireBtn(Scene3dPage *p, Button *b)
+{
+    if (p)
+        (*p).wireBtn = b;
+}
+
+;;GETTER
+static Label *sceneGetReadout(const Scene3dPage *p)
+{
+    if (!p)
+        return nullptr;
+
+    return (*p).readout;
+}
+
+;;SETTER
+static fn sceneSetReadout(Scene3dPage *p, Label *lbl)
+{
+    if (p)
+        (*p).readout = lbl;
+}
+
+;;GETTER
+static utf8 *sceneGetBuf(Scene3dPage *p)
+{
+    if (!p)
+        return nullptr;
+
+    return (*p).readoutBuf;
+}
+
+;;GETTER
+static Graphics *sceneThemeGraphics(const DemoTheme *t)
+{
+    if (!t)
+        return nullptr;
+
+    return (*t).graphics;
+}
+
+;;GETTER
+static VideoArena *sceneThemeArena(const DemoTheme *t)
+{
+    if (!t)
+        return nullptr;
+
+    return (*t).assetArena;
+}
+
+;;GETTER
+static u32 meldViewWidth(const MeldView *view)
+{
+    if (!view)
+        return 0u;
+
+    return (*view).width;
+}
+
+;;GETTER
+static u32 meldViewHeight(const MeldView *view)
+{
+    if (!view)
+        return 0u;
+
+    return (*view).height;
+}
+
+static fn sceneSyncReadout(Scene3dPage *page)
+{
+    if (!page)
+        return;
+
+    ScenePanel *sp = sceneGetPanel(page);
+    if (!sp)
+        return;
+
+    bool spinning = ScenePanel_autoSpin(sp);
+    bool wire = ScenePanel_wireframe(sp);
+    Button *spinBtn = sceneGetSpinBtn(page);
+    Button *wireBtn = sceneGetWireBtn(page);
+    if (spinBtn)
+        Button_setActive(spinBtn, spinning);
+
+    if (wireBtn)
+        Button_setActive(wireBtn, wire);
+
+    Label *ro = sceneGetReadout(page);
+    utf8 *buf = sceneGetBuf(page);
+    if (ro && buf) {
+        u64 ver = ScenePanel_publishedVersion(sp);
+        MeldView *mv = ScenePanel_meldView(sp);
+        u32 vw = meldViewWidth(mv);
+        u32 vh = meldViewHeight(mv);
+        snprintf(buf, 192u,
+                 "SceneImage Ring v%" PRIu64 " | MeldView %ux%u | Auto-Spin: %s | Shading: %s",
+                 ver, vw, vh, spinning ? "ON" : "OFF", wire ? "WIREFRAME" : "SHADED");
+        Label_setText(ro, (string) buf);
+    }
+}
+
+static bool onSceneReadoutTick([[maybe_unused]] Panel *panel, [[maybe_unused]] f32 dtSeconds, any ud)
+{
+    sceneSyncReadout((Scene3dPage*) ud);
+    return false;
+}
+
+static fn onToggleSpin([[maybe_unused]] Button *btn, any ud)
+{
+    Scene3dPage *page = (Scene3dPage*) ud;
+    ScenePanel *sp = sceneGetPanel(page);
+    if (!sp)
+        return;
+
+    ScenePanel_setAutoSpin(sp, !ScenePanel_autoSpin(sp));
+    sceneSyncReadout(page);
+}
+
+static fn onToggleWire([[maybe_unused]] Button *btn, any ud)
+{
+    Scene3dPage *page = (Scene3dPage*) ud;
+    ScenePanel *sp = sceneGetPanel(page);
+    if (!sp)
+        return;
+
+    ScenePanel_setWireframe(sp, !ScenePanel_wireframe(sp));
+    sceneSyncReadout(page);
+}
+
+static fn onResetOrbit([[maybe_unused]] Button *btn, any ud)
+{
+    Scene3dPage *page = (Scene3dPage*) ud;
+    ScenePanel *sp = sceneGetPanel(page);
+    if (!sp)
+        return;
+
+    ScenePanel_setOrbit(sp, 32.0f, 22.0f, 4.6f);
+    ScenePanel_renderFrameNow(sp);
+    sceneSyncReadout(page);
+}
+
+static fn onRenderStep([[maybe_unused]] Button *btn, any ud)
+{
+    Scene3dPage *page = (Scene3dPage*) ud;
+    ScenePanel *sp = sceneGetPanel(page);
+    if (!sp)
+        return;
+
+    ScenePanel_renderFrameNow(sp);
+    sceneSyncReadout(page);
+}
+
+static Button *makeSceneBtn(string label, ButtonClickFn cb, any ud)
+{
+    Button *b = Button(label, SIZE_AUTO, 36.0f);
+    if (!b)
+        return nullptr;
+
+    Button_setFont(b, "Menlo", 14.0f, true);
+    Button_onClick(b, cb, ud);
+    return b;
+}
+
 ;;CONSTRUCTOR
-Scene3dPage *Scene3dPage_3(const DemoTheme *theme, f32 width, f32 height) {
+Scene3dPage *Scene3dPage_3(const DemoTheme *theme, f32 width, f32 height)
+{
     if (!theme)
         return nullptr;
 
     Scene3dPage *page = (Scene3dPage*) MemoryArena_alloc(Darling_arena(), 0, sizeof(Scene3dPage));
     if (!page)
         return nullptr;
+
     memset(page, 0, sizeof(Scene3dPage));
 
-    Panel *root = Panel(width, height);
-    if (!root) {
+    f32 pageH = height > 760.0f ? height : 760.0f;
+    Panel *root = Panel(width, pageH);
+    FlexPanel *flow = FlexPanel(FLEX_COLUMN, width, pageH);
+    if (!root || !flow) {
+        Panel_destroy(root);
+        FlexPanel_destroy(flow);
         MemoryArena_free(Darling_arena(), page);
         return nullptr;
     }
+
     Panel_setRadius(root, 0.0f);
-    Panel_setBackground(root, ColorRGBA_pack(17u, 22u, 34u, 255u));
+    Panel_setBackground(root, ColorRGBA_pack(11u, 15u, 24u, 255u));
     Panel_setTag(root, "page_scene3d");
-    Scene3dPage_setRoot(page, root);
+    sceneSetRoot(page, root);
+    sceneSetFlow(page, flow);
 
-    Label *hdr = Label("3D / Meld World Engine (Planned)", ColorRGBA_pack(236u, 243u, 255u, 255u));
-    Label *sub = Label("Placeholder slot -- waiting on meld world engine to ScenePanel bridge",
-                       ColorRGBA_pack(148u, 174u, 214u, 255u));
+    Panel *flowPanel = FlexPanel_panel(flow);
+    Panel_setRadius(flowPanel, 0.0f);
+    Panel_setBackground(flowPanel, ColorRGBA_pack(0u, 0u, 0u, 0u));
+    Panel_setFillParent(flowPanel, true);
+    FlexPanel_setPadding(flow, 24.0f, 20.0f);
+    FlexPanel_setGap(flow, 16.0f);
+    FlexPanel_setAlign(flow, FLEX_STRETCH);
+    Panel_add(root, flowPanel);
+
+    f32 innerW = width - 48.0f;
+
+    Panel *hdr = Panel(innerW, 68.0f);
     if (hdr) {
-        Label_setFont(hdr, "Comic Sans MS", 38.0f, true);
-        Label_setOffset(hdr, 24.0f, 18.0f);
-        Panel_addLabel(root, hdr);
-    }
-    if (sub) {
-        Label_setFont(sub, "Comic Sans MS", 30.0f, false);
-        Label_setOffset(sub, 24.0f, 18.0f + (hdr ? Label_height(hdr) : 44.0f) + 2.0f);
-        Panel_addLabel(root, sub);
-    }
-
-    Panel *viewport = Panel(width - 48.0f, 340.0f);
-    if (viewport) {
-        Panel_setOffset(viewport, 24.0f, 108.0f);
-        Panel_setRadius(viewport, 12.0f);
-        Panel_setBackground(viewport, ColorRGBA_pack(12u, 16u, 26u, 255u));
-        Panel_setBorder(viewport, 0x38BDF8FFu, 1.5f);
-        Panel_setBadge(viewport, width - 74.0f, 22.0f, 6.0f, 0x38BDF8FFu, ColorRGBA_pack(255u, 255u, 255u, 90u));
-
-        Label *l1 = Label("MeldView to SceneImage to collage SceneSource",
-                          ColorRGBA_pack(125u, 211u, 252u, 255u));
-        Label *l2 = Label("1. Port ScenePanel onto darling Panel + Panel_addImage",
-                          ColorRGBA_pack(214u, 228u, 248u, 255u));
-        Label *l3 = Label("2. Render an offscreen 3D frame in meld over graphvex",
-                          ColorRGBA_pack(214u, 228u, 248u, 255u));
-        Label *l4 = Label("3. Present inside this viewport with orbit camera events",
-                          ColorRGBA_pack(214u, 228u, 248u, 255u));
-        if (l1) { Label_setFont(l1, "Comic Sans MS", 32.0f, false); Label_setOffset(l1, 22.0f, 26.0f); Panel_addLabel(viewport, l1); }
-        if (l2) { Label_setFont(l2, "Comic Sans MS", 30.0f, false); Label_setOffset(l2, 22.0f, 76.0f); Panel_addLabel(viewport, l2); }
-        if (l3) { Label_setFont(l3, "Comic Sans MS", 30.0f, false); Label_setOffset(l3, 22.0f, 110.0f); Panel_addLabel(viewport, l3); }
-        if (l4) { Label_setFont(l4, "Comic Sans MS", 30.0f, false); Label_setOffset(l4, 22.0f, 144.0f); Panel_addLabel(viewport, l4); }
-        Panel_add(root, viewport);
+        Panel_setBackground(hdr, ColorRGBA_pack(0u, 0u, 0u, 0u));
+        Label *t = Label("3D / Meld World Engine -- Live ScenePanel",
+                         ColorRGBA_pack(240u, 246u, 255u, 255u));
+        Label *s = Label("Live MeldView + 3-slot SceneImageRing rotating cube & octahedron with ground grid (drag to orbit, scroll to zoom)",
+                         ColorRGBA_pack(146u, 174u, 214u, 255u));
+        if (t) {
+            Label_setFont(t, "Helvetica Neue", 28.0f, true);
+            Label_setOffset(t, 0.0f, 0.0f);
+            Panel_addLabel(hdr, t);
+        }
+        if (s) {
+            Label_setFont(s, "Helvetica Neue", 16.0f, false);
+            Label_setOffset(s, 0.0f, 38.0f);
+            Panel_addLabel(hdr, s);
+        }
+        FlexPanel_add(flow, hdr);
     }
 
+    Panel *toolbar = Panel(innerW, 56.0f);
+    if (toolbar) {
+        Panel_setRadius(toolbar, 12.0f);
+        Panel_setBackground(toolbar, ColorRGBA_pack(18u, 25u, 40u, 255u));
+        Panel_setBorder(toolbar, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.5f);
+
+        FlexPanel *row = FlexPanel(FLEX_ROW, innerW - 32.0f, 36.0f);
+        if (row) {
+            Panel *rowPanel = FlexPanel_panel(row);
+            Panel_setOffset(rowPanel, 16.0f, 10.0f);
+            Panel_setBackground(rowPanel, ColorRGBA_pack(0u, 0u, 0u, 0u));
+            FlexPanel_setGap(row, 10.0f);
+            FlexPanel_setAlign(row, FLEX_CENTER);
+
+            Button *bSpin = makeSceneBtn("Auto-Spin", onToggleSpin, page);
+            Button *bWire = makeSceneBtn("Wireframe", onToggleWire, page);
+            Button *bReset = makeSceneBtn("Reset Orbit", onResetOrbit, page);
+            Button *bStep = makeSceneBtn("Render Step", onRenderStep, page);
+
+            sceneSetSpinBtn(page, bSpin);
+            sceneSetWireBtn(page, bWire);
+            if (bSpin)
+                FlexPanel_add(row, Button_panel(bSpin));
+            if (bWire)
+                FlexPanel_add(row, Button_panel(bWire));
+            if (bReset)
+                FlexPanel_add(row, Button_panel(bReset));
+            if (bStep)
+                FlexPanel_add(row, Button_panel(bStep));
+
+            Panel_add(toolbar, rowPanel);
+        }
+        FlexPanel_add(flow, toolbar);
+    }
+
+    ScenePanel *sp = ScenePanel(innerW, 440.0f);
+    if (sp) {
+        ScenePanel_bindGraphics(sp, sceneThemeGraphics(theme), sceneThemeArena(theme));
+        ScenePanel_setOrbit(sp, 32.0f, 22.0f, 4.6f);
+        ScenePanel_renderFrameNow(sp);
+        FlexPanel_add(flow, ScenePanel_panel(sp));
+        sceneSetPanel(page, sp);
+    }
+
+    Panel *roBar = Panel(innerW, 48.0f);
+    if (roBar) {
+        Panel_setRadius(roBar, 10.0f);
+        Panel_setBackground(roBar, ColorRGBA_pack(19u, 26u, 42u, 255u));
+        Panel_setBorder(roBar, ColorRGBA_pack(52u, 72u, 110u, 255u), 1.5f);
+        Label *ro = Label("", ColorRGBA_pack(94u, 234u, 212u, 255u));
+        if (ro) {
+            Label_setFont(ro, "Menlo", 15.0f, false);
+            Label_setOffset(ro, 16.0f, 14.0f);
+            Panel_addLabel(roBar, ro);
+            sceneSetReadout(page, ro);
+        }
+        Panel_onTick(roBar, onSceneReadoutTick, page);
+        FlexPanel_add(flow, roBar);
+    }
+
+    sceneSyncReadout(page);
     return page;
 }
 
 ;;DECONSTRUCT
-fn Scene3dPage_destroy(Scene3dPage *page) {
+fn Scene3dPage_destroy(Scene3dPage *page)
+{
     if (!page)
         return;
-    Panel *root = scene3dGetRoot(page);
+
+    Panel *root = sceneGetRoot(page);
     if (root && !Panel_parent(root) && !Panel_isOwnedByFrame(root))
         Panel_destroy(root);
+
     MemoryArena_free(Darling_arena(), page);
 }
 
-Panel *Scene3dPage_panel(const Scene3dPage *page) {
-    return page ? scene3dGetRoot(page) : nullptr;
+Panel *Scene3dPage_panel(const Scene3dPage *page)
+{
+    return sceneGetRoot(page);
+}
+
+ScenePanel *Scene3dPage_scenePanel(const Scene3dPage *page)
+{
+    return sceneGetPanel(page);
 }
