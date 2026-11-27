@@ -940,6 +940,9 @@ static fn layoutNodeRect(LayoutPanel *lp, u32 nodeIdx, f32 x, f32 y, f32 w, f32 
         Panel *p = LayoutSlot_panel(s);
         if (!p)
             return;
+
+        Panel_setFillParent(p, false);
+        Panel_setSticky(p, 0u);
         Panel_setAnchor(p, PART_TOP_LEFT);
         Panel_setPivot(p, PART_TOP_LEFT);
         Panel_setOffset(p, x, y);
@@ -1298,6 +1301,8 @@ bool LayoutPanel_addHandler(LayoutPanel *layout, u32 index, PanelHandler handler
         if (!Panel_add(host, container))
             return false;
     }
+    Panel_setFillParent(container, false);
+    Panel_setSticky(container, 0u);
     Panel_setRadius(container, Panel_radius(host));
     Panel_setVisible(container, true);
     LayoutSlot_setHandler(slot, handler, Panel_width(container), Panel_height(container));

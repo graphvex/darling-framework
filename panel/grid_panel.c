@@ -329,6 +329,8 @@ fn GridPanel_layout(GridPanel *grid)
         u32 col = (u32) i % cols;
         u32 row = (u32) i / cols;
         Panel *child = Panel_child(host, i);
+        Panel_setFillParent(child, false);
+        Panel_setSticky(child, 0u);
         Panel_setAnchor(child, PART_TOP_LEFT);
         Panel_setPivot(child, PART_TOP_LEFT);
         Panel_setOffset(child, px + (f32) col * (cellW + gx), py + (f32) row * (cellH + gy));

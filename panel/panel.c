@@ -936,6 +936,101 @@ static fn Panel_setOnLayoutFields(Panel *p, PanelLayoutFn cb, any ud) {
         (*p).onLayoutUd = ud;
     }
 }
+;;GETTER
+static PanelKeyFn Panel_onKeyFn(const Panel *p)
+{
+    return p ? (*p).onKeyCb : nullptr;
+}
+;;GETTER
+static any Panel_onKeyData(const Panel *p)
+{
+    return p ? (*p).onKeyUd : nullptr;
+}
+;;SETTER
+static fn Panel_setOnKeyFields(Panel *p, PanelKeyFn cb, any ud)
+{
+    if (!p)
+        return;
+
+    (*p).onKeyCb = cb;
+    (*p).onKeyUd = ud;
+}
+;;GETTER
+static PanelCharFn Panel_onCharFn(const Panel *p)
+{
+    return p ? (*p).onCharCb : nullptr;
+}
+;;GETTER
+static any Panel_onCharData(const Panel *p)
+{
+    return p ? (*p).onCharUd : nullptr;
+}
+;;SETTER
+static fn Panel_setOnCharFields(Panel *p, PanelCharFn cb, any ud)
+{
+    if (!p)
+        return;
+
+    (*p).onCharCb = cb;
+    (*p).onCharUd = ud;
+}
+;;GETTER
+static PanelFocusFn Panel_onFocusFn(const Panel *p)
+{
+    return p ? (*p).onFocusCb : nullptr;
+}
+;;GETTER
+static any Panel_onFocusData(const Panel *p)
+{
+    return p ? (*p).onFocusUd : nullptr;
+}
+;;SETTER
+static fn Panel_setOnFocusFields(Panel *p, PanelFocusFn cb, any ud)
+{
+    if (!p)
+        return;
+
+    (*p).onFocusCb = cb;
+    (*p).onFocusUd = ud;
+}
+;;GETTER
+static PanelCleanupFn Panel_onCleanupFn(const Panel *p)
+{
+    return p ? (*p).onCleanupCb : nullptr;
+}
+;;GETTER
+static any Panel_onCleanupData(const Panel *p)
+{
+    return p ? (*p).onCleanupUd : nullptr;
+}
+;;SETTER
+static fn Panel_setOnCleanupFields(Panel *p, PanelCleanupFn cb, any ud)
+{
+    if (!p)
+        return;
+
+    (*p).onCleanupCb = cb;
+    (*p).onCleanupUd = ud;
+}
+;;GETTER
+static PanelContextMenuFn Panel_onContextMenuFn(const Panel *p)
+{
+    return p ? (*p).onContextMenuCb : nullptr;
+}
+;;GETTER
+static any Panel_onContextMenuData(const Panel *p)
+{
+    return p ? (*p).onContextMenuUd : nullptr;
+}
+;;SETTER
+static fn Panel_setOnContextMenuFields(Panel *p, PanelContextMenuFn cb, any ud)
+{
+    if (!p)
+        return;
+
+    (*p).onContextMenuCb = cb;
+    (*p).onContextMenuUd = ud;
+}
 
 static f32 panelClampVal(f32 v, f32 lo, f32 hi) {
     if (!isfinite(v))
@@ -1585,6 +1680,10 @@ fn Panel_destroy(Panel *panel)
 {
     if (!panel)
         return;
+
+    PanelCleanupFn cleanupCb = Panel_onCleanupFn(panel);
+    if (cleanupCb)
+        cleanupCb(panel, Panel_onCleanupData(panel));
 
     MouseEvent_clearPanel(panel);
     i32 n = Panel_childCountField(panel);
@@ -2362,6 +2461,32 @@ bool Panel_addImageFitted(Panel *panel, GraphicsImage image, f32 x, f32 y,
     return true;
 }
 
+bool Panel_addAnimatedImage(Panel *panel, AnimatedImage *anim, f32 x, f32 y,
+                            f32 width, f32 height, ImageFitMode fit,
+                            f32 opacity, bool clipRadius)
+{
+    u32 idx = Panel_imageCountField(panel);
+    if (!panel || !anim || AnimatedImage_frameCount(anim) == 0u || idx >= PANEL_MAX_IMAGES)
+        return false;
+
+    PanelImageSlot slot;
+    memset(&slot, 0, sizeof(PanelImageSlot));
+    slot.image = AnimatedImage_frame(anim, 0u);
+    slot.anim = anim;
+    slot.animFrame = 0u;
+    slot.animElapsedMs = 0.0f;
+    slot.offsetX = (i32) x;
+    slot.offsetY = (i32) y;
+    slot.width = width > 0.0f ? width : 0.0f;
+    slot.height = height > 0.0f ? height : 0.0f;
+    slot.opacity = opacity < 0.0f ? 0.0f : (opacity > 1.0f ? 1.0f : opacity);
+    slot.fit = fit;
+    slot.clipRadius = clipRadius;
+    Panel_setImageAtField(panel, idx, slot);
+    Panel_setImageCountField(panel, idx + 1u);
+    return true;
+}
+
 bool Panel_subtreeNeedsOffscreen(const Panel *panel)
 {
     if (!panel || !Panel_isVisible(panel))
@@ -2480,6 +2605,69 @@ fn Panel_onTextDrag(Panel *panel, PanelTextDragFn cb, any userdata) {
         return;
     s_evTextDragFns[slot] = cb;
     s_evTextDragUds[slot] = userdata;
+}
+fn Panel_setOnKey(Panel *panel, PanelKeyFn cb, any userdata)
+{
+    Panel_setOnKeyFields(panel, cb, userdata);
+}
+fn Panel_setOnChar(Panel *panel, PanelCharFn cb, any userdata)
+{
+    Panel_setOnCharFields(panel, cb, userdata);
+}
+fn Panel_setOnFocus(Panel *panel, PanelFocusFn cb, any userdata)
+{
+    Panel_setOnFocusFields(panel, cb, userdata);
+}
+fn Panel_setOnCleanup(Panel *panel, PanelCleanupFn cb, any userdata)
+{
+    Panel_setOnCleanupFields(panel, cb, userdata);
+}
+fn Panel_setOnContextMenu(Panel *panel, PanelContextMenuFn cb, any userdata)
+{
+    Panel_setOnContextMenuFields(panel, cb, userdata);
+}
+bool Panel_dispatchKey(Panel *panel, i32 keyCode, u32 modifiers, bool isRepeat)
+{
+    if (!panel || !Panel_enabledField(panel))
+        return false;
+
+    PanelKeyFn cb = Panel_onKeyFn(panel);
+    if (!cb)
+        return false;
+
+    return cb(panel, keyCode, modifiers, isRepeat, Panel_onKeyData(panel));
+}
+bool Panel_dispatchChar(Panel *panel, u32 codepoint)
+{
+    if (!panel || !Panel_enabledField(panel))
+        return false;
+
+    PanelCharFn cb = Panel_onCharFn(panel);
+    if (!cb)
+        return false;
+
+    return cb(panel, codepoint, Panel_onCharData(panel));
+}
+fn Panel_dispatchFocus(Panel *panel, bool focused)
+{
+    if (!panel)
+        return;
+
+    PanelFocusFn cb = Panel_onFocusFn(panel);
+    if (cb)
+        cb(panel, focused, Panel_onFocusData(panel));
+}
+bool Panel_dispatchContextMenu(Panel *panel, f32 x, f32 y)
+{
+    if (!panel || !Panel_enabledField(panel))
+        return false;
+
+    PanelContextMenuFn cb = Panel_onContextMenuFn(panel);
+    if (!cb)
+        return false;
+
+    cb(panel, x, y, Panel_onContextMenuData(panel));
+    return true;
 }
 
 f32 Panel_width(const Panel *panel)
@@ -3008,6 +3196,22 @@ static bool panelInvertH3(const f32 h[9], f32 inv[9])
             return false;
     }
 
+    d64 normH = 0.0;
+    d64 normInv = 0.0;
+    for (u32 i = 0u; i < 9u; i++) {
+        normH += (d64) h[i] * (d64) h[i];
+        normInv += (d64) inv[i] * (d64) inv[i];
+    }
+    normH = sqrt(normH);
+    normInv = sqrt(normInv);
+    if (!isfinite(normH) || !isfinite(normInv) || normH * normInv > 1e5)
+        return false;
+
+    d64 r00 = (d64) inv[0] * h0 + (d64) inv[1] * h3 + (d64) inv[2] * h6;
+    d64 r11 = (d64) inv[3] * h1 + (d64) inv[4] * h4 + (d64) inv[5] * h7;
+    if (fabs(r00 - 1.0) > 1e-2 || fabs(r11 - 1.0) > 1e-2)
+        return false;
+
     return true;
 }
 
@@ -3086,7 +3290,8 @@ static fn panelExtractHomography(const mat4f *w, bool has3D, f32 ox, f32 oy, f32
 
 static fn panelResolveLayoutTree(Panel *panel, Rect parentRect, f32 parentUiScale,
                                  const mat4f *parentWorldMat, bool parentHasTransform,
-                                 bool parentHas3D, f32 perspOx, f32 perspOy, f32 activePersp)
+                                 bool parentHas3D, f32 perspOx, f32 perspOy, f32 activePersp,
+                                 bool allowPostSync)
 {
     if (!panel)
         return;
@@ -3264,7 +3469,24 @@ static fn panelResolveLayoutTree(Panel *panel, Rect parentRect, f32 parentUiScal
     i32 n = Panel_childCountField(panel);
     for (i32 i = 0; i < n; i++) {
         panelResolveLayoutTree(Panel_child(panel, i), childRect, effUis,
-                               &worldMat, hasWt, use3D, useOx, useOy, usePersp);
+                               &worldMat, hasWt, use3D, useOx, useOy, usePersp, allowPostSync);
+    }
+
+    if (allowPostSync) {
+        bool needsResync = false;
+        PanelKind k = Panel_kind(panel);
+        if (k == PANEL_KIND_FLEX)
+            needsResync = FlexPanel_onPostResolveLayout((FlexPanel*) panel);
+        else if (k == PANEL_KIND_SCROLL)
+            needsResync = ScrollPanel_onPostResolveLayout((ScrollPanel*) panel);
+
+        if (needsResync) {
+            i32 n2 = Panel_childCountField(panel);
+            for (i32 i = 0; i < n2; i++) {
+                panelResolveLayoutTree(Panel_child(panel, i), childRect, effUis,
+                                       &worldMat, hasWt, use3D, useOx, useOy, usePersp, false);
+            }
+        }
     }
 }
 
@@ -3274,7 +3496,7 @@ fn Panel_resolveLayout(Panel *panel, Rect parentRect)
         return;
 
     mat4f id = mat4f_identity();
-    panelResolveLayoutTree(panel, parentRect, 1.0f, &id, false, false, 0.0f, 0.0f, 900.0f);
+    panelResolveLayoutTree(panel, parentRect, 1.0f, &id, false, false, 0.0f, 0.0f, 900.0f, true);
 }
 
 ;;GETTER
@@ -3400,9 +3622,45 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
     Rect sb = hasWt ? Panel_screenBounds(panel) : r;
     Rect sbPx = Rect_4(sb.x * baseScale + shiftX, sb.y * baseScale + shiftY,
                        sb.width * baseScale, sb.height * baseScale);
+    bool hasClip = clip.width > 0.0f && clip.height > 0.0f;
+    bool cL = Panel_clipLeftField(panel);
+    bool cR = Panel_clipRightField(panel);
+    bool cU = Panel_clipUpField(panel);
+    bool cD = Panel_clipDownField(panel);
+    bool anyClip = cL || cR || cU || cD;
+    f32 geomScale = hasWt ? baseScale : s;
+    bool selfCulled = false;
+    if (hasClip) {
+        f32 padOut = Panel_shadowBlurField(panel) > 0.0f
+            ? (Panel_shadowBlurField(panel) + 4.0f) * geomScale * 1.5f
+            : 0.0f;
+        f32 shOffX = fabsf(Panel_shadowOffX(panel) * geomScale);
+        f32 shOffY = fabsf(Panel_shadowOffY(panel) * geomScale);
+        f32 padX = padOut + shOffX;
+        f32 padY = padOut + shOffY;
+        if (Panel_hasBadgeField(panel)) {
+            f32 br = Panel_badgeRadiusField(panel) * s + 2.0f * s;
+            if (br > padX)
+                padX = br;
+            if (br > padY)
+                padY = br;
+        }
+        f32 ox0 = sbPx.x - padX;
+        f32 oy0 = sbPx.y - padY;
+        f32 ox1 = sbPx.x + sbPx.width + padX;
+        f32 oy1 = sbPx.y + sbPx.height + padY;
+        if (ox1 <= clip.x || ox0 >= clip.x + clip.width ||
+            oy1 <= clip.y || oy0 >= clip.y + clip.height) {
+            selfCulled = true;
+            if (anyClip &&
+                (sbPx.x + sbPx.width <= clip.x || sbPx.x >= clip.x + clip.width ||
+                 sbPx.y + sbPx.height <= clip.y || sbPx.y >= clip.y + clip.height)) {
+                return true;
+            }
+        }
+    }
     f32 lblBaseX = hasWt ? r.x : (r.x * baseScale + shiftX) / s;
     f32 lblBaseY = hasWt ? r.y : (r.y * baseScale + shiftY) / s;
-    f32 geomScale = hasWt ? baseScale : s;
     CornerRadius cr = Panel_radiusField(panel);
     cr.topLeft *= geomScale;
     cr.topRight *= geomScale;
@@ -3513,7 +3771,7 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
     bool hasBorder = (borderRGBA & 0xFFu) != 0u &&
                      (bTop > 0.0f || bRight > 0.0f || bBottom > 0.0f || bLeft > 0.0f);
 
-    if (Panel_shadowBlurField(panel) > 0.0f && (shadowRGBA & 0xFFu) != 0u) {
+    if (!selfCulled && Panel_shadowBlurField(panel) > 0.0f && (shadowRGBA & 0xFFu) != 0u) {
         RectBatch_reset(batch);
         Rect sh = Rect_4(sr.x + Panel_shadowOffX(panel) * geomScale,
                          sr.y + Panel_shadowOffY(panel) * geomScale,
@@ -3528,13 +3786,13 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
             return false;
     }
 
-    if (!skipSelfLayer && backdropF) {
+    if (!selfCulled && !skipSelfLayer && backdropF) {
         CompositorFilterParams bp = panelFilterToParams(backdropF, s);
         if (!Compositor_applyBackdropFilter(g, frameArena, target, sbPx, cr, clip, bp))
             return false;
     }
 
-    if (hasFill) {
+    if (!selfCulled && hasFill) {
         RectBatch_reset(batch);
         const Gradient *gp = hasBgGrad ? &bgGrad : nullptr;
         bool pushed = (hasWt || hasBgGrad)
@@ -3547,13 +3805,6 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
         if (!RectBatch_render(batch, g, frameArena, target))
             return false;
     }
-
-    bool hasClip = clip.width > 0.0f && clip.height > 0.0f;
-    bool cL = Panel_clipLeftField(panel);
-    bool cR = Panel_clipRightField(panel);
-    bool cU = Panel_clipUpField(panel);
-    bool cD = Panel_clipDownField(panel);
-    bool anyClip = cL || cR || cU || cD;
     Rect innerClip = clip;
     if (anyClip) {
         f32 x0 = hasClip ? clip.x : 0.0f;
@@ -3732,7 +3983,7 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
     }
 
     bool showGrip = Panel_resizableField(panel) && !Panel_lockSizeField(panel);
-    bool needTopPass = hasBorder || Panel_hasBadgeField(panel) || showGrip;
+    bool needTopPass = !selfCulled && (hasBorder || Panel_hasBadgeField(panel) || showGrip);
     if (needTopPass) {
         RectBatch_reset(batch);
         if (Panel_hasBadgeField(panel)) {
@@ -3866,7 +4117,7 @@ fn Panel_fireTextDrag(Panel *panel, const TextDragEvent *event) {
 }
 
 bool Panel_tickTree(Panel *panel, f32 dtSeconds) {
-    if (!panel || dtSeconds <= 0.0f)
+    if (!panel || !isfinite(dtSeconds) || dtSeconds <= 0.0f)
         return false;
 
     bool active = false;
@@ -3882,6 +4133,31 @@ bool Panel_tickTree(Panel *panel, f32 dtSeconds) {
     PanelTickFn cb = Panel_onTickFn(panel);
     if (cb && cb(panel, dtSeconds, Panel_onTickData(panel)))
         active = true;
+
+    u32 animImgCount = Panel_imageCountField(panel);
+    for (u32 i = 0u; i < animImgCount; i++) {
+        PanelImageSlot slot = Panel_imageAt(panel, i);
+        if (!slot.anim || AnimatedImage_frameCount(slot.anim) <= 1u)
+            continue;
+
+        slot.animElapsedMs += dtSeconds * 1000.0f;
+        u32 count = AnimatedImage_frameCount(slot.anim);
+        u32 delay = AnimatedImage_frameDelayMs(slot.anim, slot.animFrame);
+        if (delay == 0u)
+            delay = 100u;
+
+        while (slot.animElapsedMs >= (f32) delay) {
+            slot.animElapsedMs -= (f32) delay;
+            slot.animFrame = (slot.animFrame + 1u) % count;
+            delay = AnimatedImage_frameDelayMs(slot.anim, slot.animFrame);
+            if (delay == 0u)
+                delay = 100u;
+
+            slot.image = AnimatedImage_frame(slot.anim, slot.animFrame);
+            active = true;
+        }
+        Panel_setImageAtField(panel, i, slot);
+    }
 
     i32 n = Panel_childCountField(panel);
     for (i32 i = 0; i < n; i++) {

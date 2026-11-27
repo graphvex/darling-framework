@@ -117,6 +117,16 @@
  * any onTickUd                    - user tick callback context
  * PanelLayoutFn onLayoutCb        - optional user post-layout hook
  * any onLayoutUd                  - user layout callback context
+ * PanelKeyFn onKeyCb              - optional keyboard key callback
+ * any onKeyUd                     - user key callback context
+ * PanelCharFn onCharCb            - optional UTF-32 character input callback
+ * any onCharUd                    - user char callback context
+ * PanelFocusFn onFocusCb          - optional focus-changed callback
+ * any onFocusUd                   - user focus callback context
+ * PanelCleanupFn onCleanupCb      - optional subclass teardown hook
+ * any onCleanupUd                 - user cleanup callback context
+ * PanelContextMenuFn onContextMenuCb - optional right-click context menu hook
+ * any onContextMenuUd             - user context menu callback context
  */
 struct Panel {
     PanelHandler handler;
@@ -247,6 +257,16 @@ struct Panel {
     any onTickUd;
     PanelLayoutFn onLayoutCb;
     any onLayoutUd;
+    PanelKeyFn onKeyCb;
+    any onKeyUd;
+    PanelCharFn onCharCb;
+    any onCharUd;
+    PanelFocusFn onFocusCb;
+    any onFocusUd;
+    PanelCleanupFn onCleanupCb;
+    any onCleanupUd;
+    PanelContextMenuFn onContextMenuCb;
+    any onContextMenuUd;
 };
 
 /**
@@ -481,8 +501,11 @@ bool Panel_initBase(Panel *p, f32 width, f32 height, PanelHandler handler);
 /** Flat type-switched internal lifecycle hooks (zero vtables). */
 fn LayoutPanel_onResolveLayout(LayoutPanel *layout, Rect resolvedRect);
 fn ScrollPanel_onResolveLayout(ScrollPanel *scroll, Rect resolvedRect);
+bool ScrollPanel_onPostResolveLayout(ScrollPanel *scroll);
 bool ScrollPanel_onTickStep(ScrollPanel *scroll, f32 dtSeconds);
 fn FlexPanel_onResolveLayout(FlexPanel *flex, Rect resolvedRect);
+bool FlexPanel_onPostResolveLayout(FlexPanel *flex);
+fn FlexPanel_contentExtent(const FlexPanel *flex, f32 *outW, f32 *outH);
 fn GridPanel_onResolveLayout(GridPanel *grid, Rect resolvedRect);
 fn TabPanel_onResolveLayout(TabPanel *tabs, Rect resolvedRect);
 fn CardPanel_onResolveLayout(CardPanel *card, Rect resolvedRect);

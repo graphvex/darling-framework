@@ -210,6 +210,9 @@ typedef enum ImageFitMode {
  * Attached collage GraphicsImage surface, placement box, fit mode, and styling.
  *
  * GraphicsImage image - image handle to draw
+ * AnimatedImage *anim - optional multi-frame AnimatedImage sequence (borrowed)
+ * u32 animFrame       - active animated frame index
+ * f32 animElapsedMs   - accumulated time on active animated frame
  * i32 offsetX         - horizontal offset in logical pixels
  * i32 offsetY         - vertical offset in logical pixels
  * f32 width           - target width in logical pixels (0 = native width)
@@ -220,6 +223,9 @@ typedef enum ImageFitMode {
  */
 typedef struct PanelImageSlot {
     GraphicsImage image;
+    AnimatedImage *anim;
+    u32 animFrame;
+    f32 animElapsedMs;
     i32 offsetX;
     i32 offsetY;
     f32 width;
@@ -581,6 +587,11 @@ typedef struct TextDragEvent {
     bool dragging;
 } TextDragEvent;
 
+#define PANEL_KEY_MOD_SHIFT (1u << 0)
+#define PANEL_KEY_MOD_CTRL  (1u << 1)
+#define PANEL_KEY_MOD_ALT   (1u << 2)
+#define PANEL_KEY_MOD_CMD   (1u << 3)
+
 typedef fn (*PanelHoverFn)(Panel *panel, bool hovered, any userdata);
 typedef fn (*PanelPointerFn)(Panel *panel, f32 localX, f32 localY, any userdata);
 typedef fn (*PanelDragFn)(Panel *panel, f32 dx, f32 dy, any userdata);
@@ -588,6 +599,11 @@ typedef bool (*PanelScrollFn)(Panel *panel, f32 dx, f32 dy, any userdata);
 typedef bool (*PanelTickFn)(Panel *panel, f32 dtSeconds, any userdata);
 typedef fn (*PanelLayoutFn)(Panel *panel, Rect resolvedRect, any userdata);
 typedef fn (*PanelTextDragFn)(Panel *panel, const TextDragEvent *event, any userdata);
+typedef bool (*PanelKeyFn)(Panel *panel, i32 keyCode, u32 modifiers, bool isRepeat, any userdata);
+typedef bool (*PanelCharFn)(Panel *panel, u32 codepoint, any userdata);
+typedef fn (*PanelFocusFn)(Panel *panel, bool focused, any userdata);
+typedef fn (*PanelCleanupFn)(Panel *panel, any userdata);
+typedef fn (*PanelContextMenuFn)(Panel *panel, f32 x, f32 y, any userdata);
 
 ;;CLASSNAME("MouseAdapter")
 
@@ -761,6 +777,9 @@ bool Panel_addImage(Panel *panel, GraphicsImage image, i32 offsetX, i32 offsetY)
 bool Panel_addImageFitted(Panel *panel, GraphicsImage image, f32 x, f32 y,
                           f32 width, f32 height, ImageFitMode fit,
                           f32 opacity, bool clipRadius);
+bool Panel_addAnimatedImage(Panel *panel, AnimatedImage *anim, f32 x, f32 y,
+                            f32 width, f32 height, ImageFitMode fit,
+                            f32 opacity, bool clipRadius);
 fn Panel_clearImages(Panel *panel);
 bool Panel_addLabel(Panel *panel, Label *label);
 u32 Panel_labelCount(const Panel *panel);
@@ -781,6 +800,15 @@ fn Panel_onDrag(Panel *panel, PanelDragFn cb, any userdata);
 fn Panel_onScroll(Panel *panel, PanelScrollFn cb, any userdata);
 fn Panel_onTick(Panel *panel, PanelTickFn cb, any userdata);
 fn Panel_onTextDrag(Panel *panel, PanelTextDragFn cb, any userdata);
+fn Panel_setOnKey(Panel *panel, PanelKeyFn cb, any userdata);
+fn Panel_setOnChar(Panel *panel, PanelCharFn cb, any userdata);
+fn Panel_setOnFocus(Panel *panel, PanelFocusFn cb, any userdata);
+fn Panel_setOnCleanup(Panel *panel, PanelCleanupFn cb, any userdata);
+fn Panel_setOnContextMenu(Panel *panel, PanelContextMenuFn cb, any userdata);
+bool Panel_dispatchKey(Panel *panel, i32 keyCode, u32 modifiers, bool isRepeat);
+bool Panel_dispatchChar(Panel *panel, u32 codepoint);
+fn Panel_dispatchFocus(Panel *panel, bool focused);
+bool Panel_dispatchContextMenu(Panel *panel, f32 x, f32 y);
 
 /** Queries (null-safe) */
 f32 Panel_width(const Panel *panel);
@@ -974,8 +1002,14 @@ bool Panel_tickTree(Panel *panel, f32 dtSeconds);
 #define Panel_addImage(p, img, ox, oy) (Panel_addImage)(Panel_as(p), (img), (ox), (oy))
 #define Panel_addImageFitted(p, img, x, y, w, h, fit, op, cr) \
     (Panel_addImageFitted)(Panel_as(p), (img), (x), (y), (w), (h), (fit), (op), (cr))
+#define Panel_addAnimatedImage(p, anim, x, y, w, h, fit, op, cr) \
+    (Panel_addAnimatedImage)(Panel_as(p), (anim), (x), (y), (w), (h), (fit), (op), (cr))
 #define Panel_clearImages(p) (Panel_clearImages)(Panel_as(p))
 #define Panel_addLabel(p, lbl) (Panel_addLabel)(Panel_as(p), (lbl))
+#define Panel_setFocusable(p, f) (Panel_setFocusable)(Panel_as(p), (f))
+#define Panel_setFocused(p, f) (Panel_setFocused)(Panel_as(p), (f))
+#define Panel_setEnabled(p, e) (Panel_setEnabled)(Panel_as(p), (e))
+#define Panel_setCursor(p, c) (Panel_setCursor)(Panel_as(p), (c))
 #define Panel_setLocked(p, l) (Panel_setLocked)(Panel_as(p), (l))
 #define Panel_setLockLocation(p, l) (Panel_setLockLocation)(Panel_as(p), (l))
 #define Panel_setLockSize(p, l) (Panel_setLockSize)(Panel_as(p), (l))
@@ -992,6 +1026,12 @@ bool Panel_tickTree(Panel *panel, f32 dtSeconds);
 #define Panel_onScroll(p, cb, ud) (Panel_onScroll)(Panel_as(p), (cb), (ud))
 #define Panel_onTick(p, cb, ud) (Panel_onTick)(Panel_as(p), (cb), (ud))
 #define Panel_onTextDrag(p, cb, ud) (Panel_onTextDrag)(Panel_as(p), (cb), (ud))
+#define Panel_setOnLayout(p, cb, ud) (Panel_setOnLayout)(Panel_as(p), (cb), (ud))
+#define Panel_setOnKey(p, cb, ud) (Panel_setOnKey)(Panel_as(p), (cb), (ud))
+#define Panel_setOnChar(p, cb, ud) (Panel_setOnChar)(Panel_as(p), (cb), (ud))
+#define Panel_setOnFocus(p, cb, ud) (Panel_setOnFocus)(Panel_as(p), (cb), (ud))
+#define Panel_setOnCleanup(p, cb, ud) (Panel_setOnCleanup)(Panel_as(p), (cb), (ud))
+#define Panel_setOnContextMenu(p, cb, ud) (Panel_setOnContextMenu)(Panel_as(p), (cb), (ud))
 #define Panel_width(p) (Panel_width)(Panel_as(p))
 #define Panel_height(p) (Panel_height)(Panel_as(p))
 #define Panel_offsetX(p) (Panel_offsetX)(Panel_as(p))

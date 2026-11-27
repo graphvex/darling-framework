@@ -275,6 +275,8 @@ fn TabPanel_layout(TabPanel *tabs)
     FlexPanel *bar = TabPanel_barField(tabs);
     if (bar && w > 0.0f) {
         Panel *barP = FlexPanel_panel(bar);
+        Panel_setFillParent(barP, false);
+        Panel_setSticky(barP, 0u);
         Panel_setAnchor(barP, PART_TOP_LEFT);
         Panel_setPivot(barP, PART_TOP_LEFT);
         Panel_setOffset(barP, 0.0f, 0.0f);
@@ -289,6 +291,8 @@ fn TabPanel_layout(TabPanel *tabs)
         if (!page)
             continue;
 
+        Panel_setFillParent(page, false);
+        Panel_setSticky(page, 0u);
         Panel_setAnchor(page, PART_TOP_LEFT);
         Panel_setPivot(page, PART_TOP_LEFT);
         Panel_setOffset(page, 0.0f, pageY);

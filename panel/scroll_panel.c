@@ -637,6 +637,100 @@ fn ScrollPanel_onResolveLayout(ScrollPanel *s, Rect resolvedRect)
     scrollApplyToPanels(s);
 }
 
+static f32 scrollMeasureContentHeight(const Panel *content)
+{
+    if (!content)
+        return 0.0f;
+
+    PanelKind k = Panel_kind(content);
+    if (k == PANEL_KIND_FLEX) {
+        f32 fh = 0.0f;
+        FlexPanel_contentExtent((const FlexPanel*) content, nullptr, &fh);
+        return fh;
+    }
+
+    if (k == PANEL_KIND_MARKDOWN || k == PANEL_KIND_LIST || k == PANEL_KIND_COLLAPSE_LIST)
+        return Panel_height(content);
+
+    f32 reqH = 0.0f;
+    i32 n = Panel_childCount(content);
+    for (i32 i = 0; i < n; i++) {
+        Panel *child = Panel_child(content, i);
+        if (!child || !Panel_isVisible(child))
+            continue;
+
+        if (Panel_kind(child) == PANEL_KIND_FLEX && Panel_fillsParent(child)) {
+            f32 fh = 0.0f;
+            FlexPanel_contentExtent((const FlexPanel*) child, nullptr, &fh);
+            if (fh > reqH)
+                reqH = fh;
+        }
+    }
+    return reqH;
+}
+
+/**
+ * Reconciles ScrollPanel content bounds and scrollthumbs after child layout so
+ * dynamic reflowing content (MarkdownPanel, wrapped ListPanel, expanding trees)
+ * updates scroll range on the same frame without clipping or bottom gaps.
+ * @param s target ScrollPanel
+ * @return true if content bounds changed and children need one re-resolve pass
+ */
+bool ScrollPanel_onPostResolveLayout(ScrollPanel *s)
+{
+    Panel *content = ScrollPanel_contentField(s);
+    if (!s || !content)
+        return false;
+
+    f32 curW = ScrollPanel_contentWField(s);
+    f32 curH = ScrollPanel_contentHField(s);
+    f32 targetW = curW;
+    f32 targetH = curH;
+
+    if (ScrollPanel_fitWidthField(s)) {
+        f32 vw = ScrollPanel_viewWField(s);
+        f32 vh = ScrollPanel_viewHField(s);
+        f32 minW = ScrollPanel_minContentWField(s);
+        f32 minH = ScrollPanel_minContentHField(s);
+        f32 reqH = scrollMeasureContentHeight(content);
+        targetW = vw > minW ? vw : minW;
+        f32 baseH = vh > minH ? vh : minH;
+        targetH = reqH > baseH ? reqH : baseH;
+        if (targetW <= 0.0f || targetH <= 0.0f)
+            return false;
+
+        if (fabsf(targetW - curW) <= 0.5f && fabsf(targetH - curH) <= 0.5f)
+            return false;
+
+        Panel_setSize(content, targetW, targetH);
+        ScrollPanel_setContentSizeFields(s, targetW, targetH);
+    } else {
+        targetW = Panel_width(content);
+        targetH = Panel_height(content);
+        if (targetW <= 0.0f || targetH <= 0.0f)
+            return false;
+
+        if (fabsf(targetW - curW) <= 0.5f && fabsf(targetH - curH) <= 0.5f)
+            return false;
+
+        ScrollPanel_setContentSizeFields(s, targetW, targetH);
+    }
+
+    f32 x = ScrollPanel_offsetXField(s);
+    f32 y = ScrollPanel_offsetYField(s);
+    f32 mx = ScrollPanel_maxX(s);
+    f32 my = ScrollPanel_maxY(s);
+    if (x > mx)
+        x = mx;
+
+    if (y > my)
+        y = my;
+
+    ScrollPanel_setOffsetFields(s, x, y);
+    scrollApplyToPanels(s);
+    return true;
+}
+
 /**
  * Initializes a ScrollPanel inheriting Panel at offset 0 with clipped viewport,
  * inner contentHost, interactive rounded scrollthumbs, and dead-stop default.

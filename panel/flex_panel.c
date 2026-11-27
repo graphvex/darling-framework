@@ -277,6 +277,8 @@ fn FlexPanel_layout(FlexPanel *flex)
 
         f32 cw = Panel_width(child);
         f32 ch = Panel_height(child);
+        Panel_setFillParent(child, false);
+        Panel_setSticky(child, 0u);
         Panel_setAnchor(child, PART_TOP_LEFT);
         Panel_setPivot(child, PART_TOP_LEFT);
         if (dir == FLEX_ROW) {
@@ -305,4 +307,101 @@ fn FlexPanel_layout(FlexPanel *flex)
             cursor += ch + gap;
         }
     }
+}
+
+/**
+ * Computes the intrinsic content width and height spanned by all visible
+ * children inside flex, including padding and inter-item gaps.
+ * @param flex target FlexPanel
+ * @param outW optional output for measured content width
+ * @param outH optional output for measured content height
+ */
+fn FlexPanel_contentExtent(const FlexPanel *flex, f32 *outW, f32 *outH)
+{
+    if (outW)
+        *outW = 0.0f;
+
+    if (outH)
+        *outH = 0.0f;
+
+    const Panel *p = FlexPanel_baseConst(flex);
+    if (!flex || !p)
+        return;
+
+    f32 padX = FlexPanel_padXField(flex);
+    f32 padY = FlexPanel_padYField(flex);
+    f32 gap = FlexPanel_gapField(flex);
+    FlexDirection dir = FlexPanel_dirField(flex);
+    f32 mainSpan = 0.0f;
+    f32 crossMax = 0.0f;
+    u32 visCount = 0u;
+    i32 n = Panel_childCount(p);
+    for (i32 i = 0; i < n; i++) {
+        Panel *child = Panel_child(p, i);
+        if (!child || !Panel_isVisible(child))
+            continue;
+
+        f32 cw = Panel_width(child);
+        f32 ch = Panel_height(child);
+        if (visCount > 0u)
+            mainSpan += gap;
+
+        if (dir == FLEX_ROW) {
+            mainSpan += cw;
+            if (ch > crossMax)
+                crossMax = ch;
+        } else {
+            mainSpan += ch;
+            if (cw > crossMax)
+                crossMax = cw;
+        }
+        visCount = visCount + 1u;
+    }
+
+    f32 totalW = dir == FLEX_ROW ? (mainSpan + padX * 2.0f) : (crossMax + padX * 2.0f);
+    f32 totalH = dir == FLEX_ROW ? (crossMax + padY * 2.0f) : (mainSpan + padY * 2.0f);
+    if (outW)
+        *outW = totalW;
+
+    if (outH)
+        *outH = totalH;
+}
+
+/**
+ * Re-checks child main-axis positions after subtree layout so dynamic-height
+ * children (MarkdownPanel, ListPanel, SectionPanel) push siblings immediately.
+ * @param flex target FlexPanel
+ * @return true if any child offset changed and needs one child re-resolve pass
+ */
+bool FlexPanel_onPostResolveLayout(FlexPanel *flex)
+{
+    Panel *p = FlexPanel_baseMut(flex);
+    if (!flex || !p)
+        return false;
+
+    f32 padX = FlexPanel_padXField(flex);
+    f32 padY = FlexPanel_padYField(flex);
+    f32 gap = FlexPanel_gapField(flex);
+    FlexDirection dir = FlexPanel_dirField(flex);
+    f32 cursor = dir == FLEX_ROW ? padX : padY;
+    bool drifted = false;
+    i32 n = Panel_childCount(p);
+    for (i32 i = 0; i < n; i++) {
+        Panel *child = Panel_child(p, i);
+        if (!child || !Panel_isVisible(child))
+            continue;
+
+        f32 expected = cursor;
+        f32 actual = dir == FLEX_ROW ? Panel_offsetX(child) : Panel_offsetY(child);
+        if (actual < expected - 0.5f || actual > expected + 0.5f)
+            drifted = true;
+
+        cursor += (dir == FLEX_ROW ? Panel_width(child) : Panel_height(child)) + gap;
+    }
+
+    if (!drifted)
+        return false;
+
+    FlexPanel_layout(flex);
+    return true;
 }
