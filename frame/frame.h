@@ -5,9 +5,10 @@
  * darling/frame/frame.h -- OS window + Panel tree + event/hit-test/drag loop.
  *
  * Boundary:
- * darling Frame owns the Window, Panel tree, layout resolution, pointer
- * hit-testing (Hit_resolve), dragging/moving objects, and the run loop.
- * collage owns pure GPU rendering (RectBatch, Presenter, CompositeScheduler).
+ * darling Frame extends collage CompositeSurface (which extends graphvex
+ * Surface, which extends GraphicsImage). Frame owns the Window, Panel tree,
+ * layout resolution, pointer hit-testing (Hit_resolve), dragging, the run loop,
+ * and calling Surface_present to present frames to the screen.
  */
 
 #include "vex.h"
@@ -17,6 +18,7 @@
 #include "time/clock.h"
 
 ;;CLASSNAME("Frame")
+;;INHERITS("CompositeSurface")
 
 typedef struct Frame Frame;
 typedef struct OverlayRoot OverlayRoot;
@@ -26,11 +28,12 @@ Frame *Frame_1(string title);
 Frame *Frame_3(string title, i32 widthPx, i32 heightPx);
 #define Frame(...) CONSTRUCTOR_DISPATCH(Frame, __VA_ARGS__)
 
-/** Headless frame (no OS Window) for non-interactive verification and dumps. */
-Frame *Frame_headless(i32 widthPx, i32 heightPx);
 fn Frame_destroy(Frame *frame);
 
-/** Subsystem handles (borrowed) */
+/** Inherited surface chain and subsystem handles (borrowed) */
+CompositeSurface *Frame_compositeSurface(Frame *frame);
+Surface *Frame_surface(Frame *frame);
+GraphicsImage *Frame_image(Frame *frame);
 Window *Frame_window(const Frame *frame);
 Graphics *Frame_graphics(const Frame *frame);
 VideoPool *Frame_pool(const Frame *frame);
@@ -59,6 +62,12 @@ fn Frame_unregisterChildFrame(Frame *parent, Frame *child);
 typedef fn (*FramePasteFn)(Frame *frame, string text, any userdata);
 
 bool Frame_handlePointer(Frame *frame, f32 x, f32 y, bool down);
+bool Frame_handleRightClick(Frame *frame, f32 x, f32 y);
+bool Frame_handleKey(Frame *frame, i32 keyCode, u32 modifiers, bool isRepeat);
+bool Frame_handleChar(Frame *frame, u32 codepoint);
+fn Frame_setFocus(Frame *frame, Panel *panel);
+Panel *Frame_focused(const Frame *frame);
+bool Frame_focusNext(Frame *frame, bool reverse);
 bool Frame_handleScroll(Frame *frame, f32 x, f32 y, f32 dx, f32 dy);
 bool Frame_handleScrollAt(Frame *frame, f32 x, f32 y, f32 dx, f32 dy, u64 nowMs);
 fn Frame_setPasteHandler(Frame *frame, FramePasteFn cb, any userdata);
@@ -79,10 +88,11 @@ bool Frame_isScalingAgnostic(const Frame *frame);
 fn Frame_setScale(Frame *frame, f32 scale);
 f32 Frame_scale(const Frame *frame);
 
-/** Rendering & run loop (runs until the window closes) */
+/** Rendering, presentation, and run loop (runs until the window closes) */
 fn Frame_invalidate(Frame *frame);
 bool Frame_step(Frame *frame, f32 dtSeconds);
 bool Frame_renderInto(Frame *frame, u32 width, u32 height, GraphicsImage *outImage);
+bool Frame_present(Frame *frame, bool sync);
 bool Frame_render(Frame *frame);
 bool Frame_run(Frame *frame);
 

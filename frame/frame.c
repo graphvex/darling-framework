@@ -4,10 +4,12 @@
  */
 
 #include "vex.h"
-#include "frame/frame.h"
+#include "frame/frame_internal.h"
 #include "overlay/overlay_root.h"
 #include "bridge/clipboard.h"
+#include "event/focus.h"
 #include "event/hit.h"
+#include "feedback/focus_ring.h"
 #include "nio/darling_memory.h"
 #include "input/key.h"
 #include "input/mouse.h"
@@ -17,83 +19,27 @@
 #include <string.h>
 
 #define FRAME_DEFAULT_POOL_BYTES (1024u * 1024u)
-#define FRAME_BUFFER_COUNT       2u
 #define FRAME_MAX_HIT_NODES      2048
 #define FRAME_MAX_PRESENT_MISSES 60u
-#define FRAME_DEMAND_INTERVAL_MS 8u
+#define FRAME_DEMAND_INTERVAL_MS 16u
 #define FRAME_MAX_SELECT_LABELS  128u
-#define FRAME_MAX_CHILD_FRAMES   16u
 
-struct Frame {
-    string title;
-    i32 initWidth;
-    i32 initHeight;
-    u32 backgroundRGBA;
+_Static_assert(offsetof(Frame, base) == 0, "Frame must inherit CompositeSurface at offset 0");
 
-    VideoPool *pool;
-    VideoArena *assetArena;
-    VideoArena *frameArenas[FRAME_BUFFER_COUNT];
-    u32 frameArenaIndex;
-    Graphics *graphics;
-    Window *window;
-    Presenter presenter;
-    CompositeScheduler scheduler;
-    RectBatch *batch;
-    TextBatch *textBatch;
-
-    Panel **panels;
-    i32 panelCount;
-    i32 panelCap;
-    OverlayRoot *overlayRoot;
-    struct Frame *childFrames[FRAME_MAX_CHILD_FRAMES];
-    u32 childFrameCount;
-
-    Panel *hoveredPanel;
-    Panel *pressedPanel;
-    Panel *resizingPanel;
-    u32 resizeEdges;
-    Panel *lastScrollPanel;
-    Panel *selectScope;
-    f32 selectStartX;
-    f32 selectStartY;
-    bool selectDragging;
-    u64 lastClickMs;
-    f32 lastClickX;
-    f32 lastClickY;
-    u32 clickStreak;
-    f32 lastMouseX;
-    f32 lastMouseY;
-    bool lastMouseDown;
-    bool hasPointer;
-
-    u32 lastW;
-    u32 lastH;
-    u32 surfaceW;
-    u32 surfaceH;
-    bool wasLiveResizing;
-    bool headless;
-    bool scalingAgnostic;
-    f32 customScale;
-    Clock clock;
-    u64 lastTickMs;
-    u64 lastPresentMs;
-    FramePasteFn onPasteCb;
-    any onPasteUd;
-};
-
+;;INHERITS("CompositeSurface")
 ;;DEFINITION
 /**
- * Top-level darling window frame owning the native Window, GPU VideoPool and
- * arenas, Graphics context, Panel tree, Hit_resolve pointer dispatch, and
- * collage presentation loop.
+ * Top-level darling window frame inheriting CompositeSurface at offset 0.
+ * Owns the native Window, GPU VideoPool and arenas, Graphics context, Panel
+ * tree, Hit_resolve pointer dispatch, and screen presentation via Surface_present.
  */
 
 ;;OVERVIEW
 /**
  * CLASS: Frame (frame/frame.c)
- * Constructors: Frame_0/1/3 + Frame(...) dispatch, Frame_headless.
+ * Constructors: Frame_0/1/3 + Frame(...) dispatch.
  * Manages root layout resolution, pointer hover/press/drag routing, physical
- * vs logical scaling, headless Frame_renderInto, and interactive Frame_run.
+ * vs logical scaling, CompositeSurface painting, and Frame_present / Frame_run.
  */
 
 /** ---------------------------------------------------------------- Internal accessors */
@@ -226,48 +172,32 @@ static fn Frame_setWindowField(Frame *f, Window *v)
         (*f).window = v;
 }
 ;;GETTER
-static Presenter *Frame_presenterPtr(Frame *f)
+CompositeSurface *Frame_compositeSurface(Frame *f)
 {
-    return f ? &(*f).presenter : nullptr;
-}
-;;SETTER
-static fn Frame_setPresenterField(Frame *f, Presenter p)
-{
-    if (f)
-        (*f).presenter = p;
+    if (!f)
+        return nullptr;
+
+    return &(*f).base;
 }
 ;;GETTER
-static CompositeScheduler *Frame_schedulerPtr(Frame *f)
+Surface *Frame_surface(Frame *f)
 {
-    return f ? &(*f).scheduler : nullptr;
+    return CompositeSurface_surface(Frame_compositeSurface(f));
 }
-;;SETTER
-static fn Frame_setSchedulerField(Frame *f, CompositeScheduler s)
+;;GETTER
+GraphicsImage *Frame_image(Frame *f)
 {
-    if (f)
-        (*f).scheduler = s;
+    return CompositeSurface_image(Frame_compositeSurface(f));
 }
 ;;GETTER
 static RectBatch *Frame_batchField(const Frame *f)
 {
-    return f ? (*f).batch : nullptr;
-}
-;;SETTER
-static fn Frame_setBatchField(Frame *f, RectBatch *b)
-{
-    if (f)
-        (*f).batch = b;
+    return CompositeSurface_rectBatch(Frame_compositeSurface((Frame*) f));
 }
 ;;GETTER
 static TextBatch *Frame_textBatchField(const Frame *f)
 {
-    return f ? (*f).textBatch : nullptr;
-}
-;;SETTER
-static fn Frame_setTextBatchField(Frame *f, TextBatch *b)
-{
-    if (f)
-        (*f).textBatch = b;
+    return CompositeSurface_textBatch(Frame_compositeSurface((Frame*) f));
 }
 ;;GETTER
 static Panel **Frame_panelsField(const Frame *f)
@@ -323,6 +253,28 @@ static fn Frame_setPressedField(Frame *f, Panel *p)
 {
     if (f)
         (*f).pressedPanel = p;
+}
+;;GETTER
+static Panel *Frame_focusedField(const Frame *f)
+{
+    return f ? (*f).focusedPanel : nullptr;
+}
+;;SETTER
+static fn Frame_setFocusedField(Frame *f, Panel *p)
+{
+    if (f)
+        (*f).focusedPanel = p;
+}
+;;GETTER
+static bool Frame_lastRightMouseDown(const Frame *f)
+{
+    return f ? (*f).lastRightMouseDown : false;
+}
+;;SETTER
+static fn Frame_setLastRightMouseDown(Frame *f, bool down)
+{
+    if (f)
+        (*f).lastRightMouseDown = down;
 }
 ;;GETTER
 static Panel *Frame_resizingField(const Frame *f)
@@ -467,30 +419,24 @@ static fn Frame_setSurfaceSize(Frame *f, u32 w, u32 h) {
     (*f).surfaceW = w;
     (*f).surfaceH = h;
 }
-;;GETTER
-static bool Frame_wasLiveResizing(const Frame *f)
-{
-    return f ? (*f).wasLiveResizing : false;
-}
 ;;SETTER
 static fn Frame_setLastSizeState(Frame *f, u32 w, u32 h, bool live) {
     if (!f)
         return;
+
     (*f).lastW = w;
     (*f).lastH = h;
     (*f).wasLiveResizing = live;
 }
 ;;GETTER
-static bool Frame_isHeadless(const Frame *f)
+static bool Frame_wasLiveResizing(const Frame *f)
 {
-    return f ? (*f).headless : false;
+    if (!f)
+        return false;
+
+    return (*f).wasLiveResizing;
 }
-;;SETTER
-static fn Frame_setHeadless(Frame *f, bool v)
-{
-    if (f)
-        (*f).headless = v;
-}
+
 ;;GETTER
 static bool Frame_scalingAgnosticField(const Frame *f)
 {
@@ -549,7 +495,7 @@ static fn Frame_setLastPresentMs(Frame *f, u64 ms)
 
 /** ---------------------------------------------------------------- Lifecycle */
 
-static Frame *Frame_init(string title, i32 widthPx, i32 heightPx, bool headless) {
+static Frame *frameAlloc(string title, i32 widthPx, i32 heightPx) {
     Frame *f = (Frame*) MemoryArena_alloc(Darling_arena(), 0, sizeof(Frame));
     if (!f)
         return nullptr;
@@ -562,11 +508,18 @@ static Frame *Frame_init(string title, i32 widthPx, i32 heightPx, bool headless)
     VideoArena *frameArena0 = pool ? VideoArena(pool, VIDEO_MEMORY_SHARED, 0u) : nullptr;
     VideoArena *frameArena1 = pool ? VideoArena(pool, VIDEO_MEMORY_SHARED, 0u) : nullptr;
     Graphics *g = pool ? Graphics(pool) : nullptr;
-    RectBatch *batch = RectBatch(32u);
-    TextBatch *textBatch = TextBatch(128u);
-    if (!pool || !assetArena || !frameArena0 || !frameArena1 || !g || !batch || !textBatch) {
-        TextBatch_destroy(textBatch);
-        RectBatch_destroy(batch);
+    if (!pool || !assetArena || !frameArena0 || !frameArena1 || !g) {
+        Graphics_destroy(g);
+        VideoArena_destroy(frameArena1);
+        VideoArena_destroy(frameArena0);
+        VideoArena_destroy(assetArena);
+        VideoPool_destroy(pool);
+        MemoryArena_free(Darling_arena(), f);
+        return nullptr;
+    }
+
+    if (!CompositeSurface_initInPlace(Frame_compositeSurface(f), g, assetArena, nullptr,
+                                      (u32) w, (u32) h, PIXEL_FORMAT_RGBA8_UNORM, 1.0f)) {
         Graphics_destroy(g);
         VideoArena_destroy(frameArena1);
         VideoArena_destroy(frameArena0);
@@ -584,11 +537,6 @@ static Frame *Frame_init(string title, i32 widthPx, i32 heightPx, bool headless)
     Frame_setFrameArenaAt(f, 0u, frameArena0);
     Frame_setFrameArenaAt(f, 1u, frameArena1);
     Frame_setGraphicsField(f, g);
-    Frame_setBatchField(f, batch);
-    Frame_setTextBatchField(f, textBatch);
-    Frame_setSchedulerField(f, CompositeScheduler());
-    Frame_setPresenterField(f, Presenter(g, nullptr));
-    Frame_setHeadless(f, headless);
     Frame_setScalingAgnosticField(f, true);
     Frame_setCustomScaleField(f, 0.0f);
     Clock clk = Clock();
@@ -601,25 +549,19 @@ static Frame *Frame_init(string title, i32 widthPx, i32 heightPx, bool headless)
 ;;CONSTRUCTOR
 Frame *Frame_0()
 {
-    return Frame_init("darling", 800, 600, false);
+    return frameAlloc("darling", 800, 600);
 }
 
 ;;CONSTRUCTOR
 Frame *Frame_1(string title)
 {
-    return Frame_init(title, 800, 600, false);
+    return frameAlloc(title, 800, 600);
 }
 
 ;;CONSTRUCTOR
 Frame *Frame_3(string title, i32 widthPx, i32 heightPx)
 {
-    return Frame_init(title, widthPx, heightPx, false);
-}
-
-;;CONSTRUCTOR
-Frame *Frame_headless(i32 widthPx, i32 heightPx)
-{
-    return Frame_init("headless", widthPx, heightPx, true);
+    return frameAlloc(title, widthPx, heightPx);
 }
 
 ;;GETTER
@@ -642,6 +584,7 @@ fn Frame_destroy(Frame *frame) {
     Window *win = Frame_windowField(frame);
     if (win) {
         Window_setResizeRenderHook(win, nullptr, nullptr);
+        Surface_detach(Frame_surface(frame));
         Window_destroy(win);
         Frame_setWindowField(frame, nullptr);
     }
@@ -657,8 +600,7 @@ fn Frame_destroy(Frame *frame) {
         Frame_setOverlayField(frame, nullptr);
     }
     Label_unbindFontContext(Frame_graphicsField(frame), Frame_assetArenaField(frame));
-    TextBatch_destroy(Frame_textBatchField(frame));
-    RectBatch_destroy(Frame_batchField(frame));
+    CompositeSurface_deinit(Frame_compositeSurface(frame));
     Graphics_destroy(Frame_graphicsField(frame));
     for (u32 i = 0u; i < FRAME_BUFFER_COUNT; i++)
         VideoArena_destroy(Frame_frameArenaAt(frame, i));
@@ -767,6 +709,7 @@ fn Frame_removePanels(Frame *frame)
     Frame_setPanelCountField(frame, 0);
     Frame_setHoveredField(frame, nullptr);
     Frame_setPressedField(frame, nullptr);
+    Frame_setFocusedField(frame, nullptr);
     Frame_setResizingState(frame, nullptr, 0u);
     Frame_setLastScrollField(frame, nullptr);
     Frame_setSelectScope(frame, nullptr, 0.0f, 0.0f, false);
@@ -1015,7 +958,7 @@ fn Frame_unregisterChildFrame(Frame *parent, Frame *child)
 
 fn Frame_invalidate(Frame *frame) {
     if (frame)
-        CompositeScheduler_markWidgetDirty(Frame_schedulerPtr(frame));
+        CompositeSurface_markDirty(Frame_compositeSurface(frame));
 }
 
 /** ---------------------------------------------------------------- Layout & Hit-Testing (darling) */
@@ -1601,6 +1544,18 @@ bool Frame_handlePointer(Frame *frame, f32 x, f32 y, bool down) {
             Frame_setPressedField(frame, resizeTarget);
             changed = true;
         } else {
+            Panel *focCand = hitPanel;
+            Panel *focTarget = nullptr;
+            while (focCand) {
+                if (Panel_isFocusable(focCand) && Panel_isEnabled(focCand)) {
+                    focTarget = focCand;
+                    break;
+                }
+                focCand = Panel_parent(focCand);
+            }
+            if (focTarget != Frame_focused(frame))
+                Frame_setFocus(frame, focTarget);
+
             Panel_setPressed(hitPanel, true);
             Frame_setPressedField(frame, hitPanel);
             u64 nowMs = Clock_virtualTimeMillis(Frame_clockPtr(frame));
@@ -1751,7 +1706,7 @@ bool Frame_handleScroll(Frame *frame, f32 x, f32 y, f32 dx, f32 dy)
  * @return true if any panel animated and invalidated the frame
  */
 bool Frame_step(Frame *frame, f32 dtSeconds) {
-    if (!frame || dtSeconds <= 0.0f)
+    if (!frame || !isfinite(dtSeconds) || dtSeconds <= 0.0f)
         return false;
     bool active = false;
     i32 n = Frame_panelCountField(frame);
@@ -1775,17 +1730,15 @@ bool Frame_renderInto(Frame *frame, u32 width, u32 height, GraphicsImage *outIma
     f32 s = Frame_scale(frame);
     frameResolveAllLayouts(frame, (f32) width / s, (f32) height / s);
 
+    CompositeSurface *cs = Frame_compositeSurface(frame);
     Graphics *g = Frame_graphicsField(frame);
     VideoArena *assetArena = Frame_assetArenaField(frame);
     Frame_rotateFrameArena(frame);
     VideoArena *arena = Frame_frameArenaField(frame);
     VideoArena_reset(arena);
 
-    GraphicsImage board = GraphicsImage(g, arena, width, height, PIXEL_FORMAT_RGBA8_UNORM);
-    if (!GraphicsImage_isValid(&board))
-        return false;
-    Graphics_setTarget(g, &board);
-    if (!Graphics_clear(g, Frame_bgField(frame)))
+    GraphicsImage board = GraphicsImage();
+    if (!CompositeSurface_beginOffscreen(cs, arena, width, height, Frame_bgField(frame), &board))
         return false;
 
     Rect noClip = Rect_0();
@@ -1803,10 +1756,27 @@ bool Frame_renderInto(Frame *frame, u32 width, u32 height, GraphicsImage *outIma
             return false;
     }
 
+    Panel *focused = Frame_focused(frame);
+    if (focused && Panel_isFocused(focused)) {
+        RectBatch_reset(batch);
+        if (FocusRing_draw(focused, batch, s, 0u) && RectBatch_count(batch) > 0u) {
+            if (!RectBatch_render(batch, g, arena, &board))
+                return false;
+        }
+    }
+
     if (!Graphics_submit(g))
         return false;
     *outImage = board;
     return true;
+}
+
+bool Frame_present(Frame *frame, bool sync)
+{
+    if (!frame)
+        return false;
+
+    return Surface_present(Frame_surface(frame), sync);
 }
 
 static fn frameEnsureSurfaceBounds(Frame *frame, Window *win, u32 w, u32 h,
@@ -1817,15 +1787,19 @@ static fn frameEnsureSurfaceBounds(Frame *frame, Window *win, u32 w, u32 h,
         i32 nw = 0;
         i32 nh = 0;
         Window_getNativePixels(win, &nw, &nh);
+        f32 ps = Window_getPhysicalScale(win);
+        f32 mult = ps > 1.0f ? ps : 1.0f;
         if (nw > 0 && nh > 0) {
-            sw = (u32) nw;
-            sh = (u32) nh;
+            sw = (u32) ((f32) nw * mult + 0.5f);
+            sh = (u32) ((f32) nh * mult + 0.5f);
         }
     }
     if (w > sw)
         sw = w;
+
     if (h > sh)
         sh = h;
+
     Frame_setSurfaceSize(frame, sw, sh);
     *outSurfW = sw;
     *outSurfH = sh;
@@ -1835,38 +1809,45 @@ static bool frameRenderDirect(Frame *frame, Window *win, u32 w, u32 h, bool sync
     f32 s = Frame_scale(frame);
     frameResolveAllLayouts(frame, (f32) w / s, (f32) h / s);
 
+    CompositeSurface *cs = Frame_compositeSurface(frame);
     Graphics *g = Frame_graphicsField(frame);
     VideoArena *assetArena = Frame_assetArenaField(frame);
     Frame_rotateFrameArena(frame);
     VideoArena *arena = Frame_frameArenaField(frame);
-    VideoArena_trim(arena);
+    VideoArena_reset(arena);
 
-    GraphicsImage board = GraphicsImage_surface(w, h, PIXEL_FORMAT_RGBA8_UNORM);
-    if (!GraphicsImage_isValid(&board))
-        return false;
-    Graphics_setTarget(g, &board);
-    if (!Graphics_clear(g, Frame_bgField(frame)))
+    u32 surfW = w;
+    u32 surfH = h;
+    frameEnsureSurfaceBounds(frame, win, w, h, &surfW, &surfH);
+    if (!CompositeSurface_beginFrame(cs, arena, w, h, surfW, surfH, Frame_bgField(frame)))
         return false;
 
+    GraphicsImage *board = Frame_image(frame);
     Rect noClip = Rect_0();
     RectBatch *batch = Frame_batchField(frame);
     TextBatch *textBatch = Frame_textBatchField(frame);
     i32 n = Frame_panelCountField(frame);
     Panel **panels = Frame_panelsField(frame);
     for (i32 i = 0; i < n; i++) {
-        if (!Panel_renderScaled(panels[i], batch, textBatch, g, assetArena, arena, &board, noClip, s))
+        if (!Panel_renderScaled(panels[i], batch, textBatch, g, assetArena, arena, board, noClip, s))
             return false;
     }
     OverlayRoot *ov = Frame_overlayField(frame);
     if (ov && OverlayRoot_count(ov) > 0u) {
-        if (!Panel_renderScaled(OverlayRoot_panel(ov), batch, textBatch, g, assetArena, arena, &board, noClip, s))
+        if (!Panel_renderScaled(OverlayRoot_panel(ov), batch, textBatch, g, assetArena, arena, board, noClip, s))
             return false;
     }
 
-    u32 surfW = w;
-    u32 surfH = h;
-    frameEnsureSurfaceBounds(frame, win, w, h, &surfW, &surfH);
-    return Presenter_submitDirect(Frame_presenterPtr(frame), w, h, surfW, surfH, sync);
+    Panel *focused = Frame_focused(frame);
+    if (focused && Panel_isFocused(focused)) {
+        RectBatch_reset(batch);
+        if (FocusRing_draw(focused, batch, s, 0u) && RectBatch_count(batch) > 0u) {
+            if (!RectBatch_render(batch, g, arena, board))
+                return false;
+        }
+    }
+
+    return Frame_present(frame, sync);
 }
 
 static bool frameNeedsOffscreen(const Frame *frame)
@@ -1893,15 +1874,17 @@ static bool frameRenderWindowIfNeeded(Frame *frame, bool force, bool syncPresent
     frameActiveSurfaceSize(frame, &w, &h);
     if (w == 0u || h == 0u)
         return true;
-    bool live = Window_isLiveResizing(win);
 
+    bool live = Window_isLiveResizing(win);
     bool resized = (w != Frame_lastW(frame)) || (h != Frame_lastH(frame));
     bool resizeEnded = !live && Frame_wasLiveResizing(frame);
-    bool dirty = CompositeScheduler_needsComposite(Frame_schedulerPtr(frame));
-    if (!force && !resized && !resizeEnded && !dirty)
+    bool dirty = CompositeSurface_needsComposite(Frame_compositeSurface(frame));
+    if (!force && !resized && !resizeEnded && !dirty) {
+        Frame_setLastSizeState(frame, w, h, live);
         return true;
+    }
 
-    bool useSync = syncPresent || live;
+    bool useSync = syncPresent || live || resized;
     Graphics *g = Frame_graphicsField(frame);
     bool presented = false;
     if (Graphics_supportsDirectSurface(g) && !frameNeedsOffscreen(frame)) {
@@ -1910,14 +1893,13 @@ static bool frameRenderWindowIfNeeded(Frame *frame, bool force, bool syncPresent
         GraphicsImage board = GraphicsImage();
         if (!Frame_renderInto(frame, w, h, &board))
             return false;
-        presented = useSync
-            ? Presenter_presentSync(Frame_presenterPtr(frame), &board)
-            : Presenter_present(Frame_presenterPtr(frame), &board);
+
+        presented = Surface_presentImage(Frame_surface(frame), &board, useSync);
     }
     if (!presented)
         return false;
 
-    CompositeScheduler_markComposed(Frame_schedulerPtr(frame));
+    CompositeSurface_markComposed(Frame_compositeSurface(frame));
     Frame_setLastSizeState(frame, w, h, live);
     return true;
 }
@@ -1930,9 +1912,23 @@ static fn frameOnWindowResize(any userdata) {
     Frame *frame = (Frame*) userdata;
     if (!frame)
         return;
+
     Window *win = Frame_windowField(frame);
     bool live = win != nullptr && Window_isLiveResizing(win);
-    (discard) frameRenderWindowIfNeeded(frame, false, live);
+
+    Clock *clk = Frame_clockPtr(frame);
+    Clock_tick(clk);
+    u64 nowMs = Clock_virtualTimeMillis(clk);
+    u64 prevMs = Frame_lastTickMs(frame);
+    Frame_setLastTickMs(frame, nowMs);
+    f32 dt = nowMs > prevMs ? (f32) (nowMs - prevMs) * 0.001f : 0.0f;
+    if (dt > 0.1f)
+        dt = 0.1f;
+
+    (discard) Frame_step(frame, dt > 0.0f ? dt : 0.0001f);
+
+    if (frameRenderWindowIfNeeded(frame, false, live))
+        Frame_setLastPresentMs(frame, nowMs);
 }
 
 static fn frameOnOcclusionChanged(any self, [[maybe_unused]] Window *win, bool visible)
@@ -1942,11 +1938,11 @@ static fn frameOnOcclusionChanged(any self, [[maybe_unused]] Window *win, bool v
         return;
 
     if (!visible) {
-        Graphics_setSurfacePurgeable(Frame_graphicsField(frame), true);
+        Surface_setPurgeable(Frame_surface(frame), true);
         for (u32 i = 0u; i < FRAME_BUFFER_COUNT; i++)
             VideoArena_trim(Frame_frameArenaAt(frame, i));
     } else {
-        Graphics_setSurfacePurgeable(Frame_graphicsField(frame), false);
+        Surface_setPurgeable(Frame_surface(frame), false);
         Frame_invalidate(frame);
     }
 }
@@ -2012,37 +2008,249 @@ bool Frame_selectAllInScope(Frame *frame) {
     return any;
 }
 
+static Panel *frameValidatedFocus(Frame *frame)
+{
+    if (!frame)
+        return nullptr;
+
+    Panel *foc = Frame_focusedField(frame);
+    if (!foc)
+        return nullptr;
+
+    Panel *roots[FRAME_MAX_HIT_NODES];
+    i32 count = 0;
+    i32 n = Frame_panelCountField(frame);
+    Panel **panels = Frame_panelsField(frame);
+    for (i32 i = 0; i < n && count < FRAME_MAX_HIT_NODES - 1; i++) {
+        roots[count] = panels[i];
+        count = count + 1;
+    }
+    OverlayRoot *ov = Frame_overlayField(frame);
+    if (ov && OverlayRoot_count(ov) > 0u && count < FRAME_MAX_HIT_NODES) {
+        roots[count] = OverlayRoot_panel(ov);
+        count = count + 1;
+    }
+
+    if (!Focus_isLiveTarget(roots, count, foc)) {
+        Frame_setFocusedField(frame, nullptr);
+        return nullptr;
+    }
+    return foc;
+}
+
+Panel *Frame_focused(const Frame *frame)
+{
+    return frameValidatedFocus((Frame*) frame);
+}
+
+fn Frame_setFocus(Frame *frame, Panel *panel)
+{
+    if (!frame)
+        return;
+
+    Panel *prev = frameValidatedFocus(frame);
+    if (prev == panel)
+        return;
+
+    if (prev) {
+        Panel_setFocused(prev, false);
+        Panel_dispatchFocus(prev, false);
+    }
+
+    Frame_setFocusedField(frame, panel);
+    if (panel) {
+        Panel_setFocused(panel, true);
+        Panel_dispatchFocus(panel, true);
+    }
+    Frame_invalidate(frame);
+}
+
+bool Frame_focusNext(Frame *frame, bool reverse)
+{
+    if (!frame)
+        return false;
+
+    OverlayRoot *ov = Frame_overlayField(frame);
+    Panel *roots[FRAME_MAX_HIT_NODES];
+    i32 count = 0;
+    if (ov && OverlayRoot_count(ov) > 0u && OverlayRoot_hasModal(ov)) {
+        roots[0] = OverlayRoot_panel(ov);
+        count = 1;
+    } else {
+        i32 n = Frame_panelCountField(frame);
+        Panel **panels = Frame_panelsField(frame);
+        for (i32 i = 0; i < n && count < FRAME_MAX_HIT_NODES - 1; i++) {
+            roots[count] = panels[i];
+            count = count + 1;
+        }
+        if (ov && OverlayRoot_count(ov) > 0u && count < FRAME_MAX_HIT_NODES) {
+            roots[count] = OverlayRoot_panel(ov);
+            count = count + 1;
+        }
+    }
+
+    Panel *next = Focus_findNext(roots, count, frameValidatedFocus(frame), reverse);
+    if (!next)
+        return false;
+
+    Frame_setFocus(frame, next);
+    return true;
+}
+
+bool Frame_handleRightClick(Frame *frame, f32 x, f32 y)
+{
+    if (!frame)
+        return false;
+
+    Rect root = Frame_root(frame);
+    frameResolveAllLayouts(frame, root.width, root.height);
+    if (x < 0.0f || y < 0.0f || x >= root.width || y >= root.height)
+        return false;
+
+    HitNode nodes[FRAME_MAX_HIT_NODES];
+    Panel *panelMap[FRAME_MAX_HIT_NODES];
+    i32 nodeCount = 0;
+    Hit hit;
+    memset(&hit, 0, sizeof(Hit));
+
+    OverlayRoot *ov = Frame_overlayField(frame);
+    if (ov && OverlayRoot_count(ov) > 0u) {
+        frameCollectHitNodes(OverlayRoot_panel(ov), -1, 0, nodes, panelMap, &nodeCount);
+        if (Hit_resolve(nodes, nodeCount, x, y, &hit) && hit.index >= 0 && hit.index < nodeCount) {
+            Panel *cur = panelMap[hit.index];
+            while (cur) {
+                if (Panel_dispatchContextMenu(cur, x, y)) {
+                    Frame_invalidate(frame);
+                    return true;
+                }
+                cur = Panel_parent(cur);
+            }
+        }
+        if (OverlayRoot_hasModal(ov))
+            return false;
+    }
+
+    nodeCount = 0;
+    i32 n = Frame_panelCountField(frame);
+    Panel **panels = Frame_panelsField(frame);
+    for (i32 i = 0; i < n; i++)
+        frameCollectHitNodes(panels[i], -1, i, nodes, panelMap, &nodeCount);
+
+    if (Hit_resolve(nodes, nodeCount, x, y, &hit) && hit.index >= 0 && hit.index < nodeCount) {
+        Panel *cur = panelMap[hit.index];
+        while (cur) {
+            if (Panel_dispatchContextMenu(cur, x, y)) {
+                Frame_invalidate(frame);
+                return true;
+            }
+            cur = Panel_parent(cur);
+        }
+    }
+
+    return false;
+}
+
+bool Frame_handleKey(Frame *frame, i32 keyCode, u32 modifiers, bool isRepeat)
+{
+    if (!frame)
+        return false;
+
+    OverlayRoot *ov = Frame_overlayField(frame);
+    if (keyCode == KEY_ESCAPE && ov && OverlayRoot_count(ov) > 0u) {
+        OverlayRoot_dismissTop(ov);
+        Frame_invalidate(frame);
+        return true;
+    }
+
+    Panel *foc = frameValidatedFocus(frame);
+    if (foc && Panel_dispatchKey(foc, keyCode, modifiers, isRepeat)) {
+        Frame_invalidate(frame);
+        return true;
+    }
+
+    if (keyCode == KEY_TAB)
+        return Frame_focusNext(frame, (modifiers & PANEL_KEY_MOD_SHIFT) != 0u);
+
+    if ((modifiers & (PANEL_KEY_MOD_CMD | PANEL_KEY_MOD_CTRL)) != 0u) {
+        if (keyCode == KEY_C)
+            return Frame_copySelection(frame);
+        if (keyCode == KEY_A)
+            return Frame_selectAllInScope(frame);
+        if (keyCode == KEY_V) {
+            FramePasteFn cb = Frame_onPasteCbField(frame);
+            if (cb) {
+                utf8 buf[4096];
+                bytes len = DarlingClipboard_getText(buf, sizeof(buf));
+                if (len > 0u) {
+                    cb(frame, (string) buf, Frame_onPasteUdField(frame));
+                    Frame_invalidate(frame);
+                    return true;
+                }
+            }
+        }
+    }
+
+    return false;
+}
+
+bool Frame_handleChar(Frame *frame, u32 codepoint)
+{
+    if (!frame)
+        return false;
+
+    Panel *foc = frameValidatedFocus(frame);
+    if (!foc)
+        return false;
+
+    if (Panel_dispatchChar(foc, codepoint)) {
+        Frame_invalidate(frame);
+        return true;
+    }
+    return false;
+}
+
+static u32 frameCurrentKeyModifiers()
+{
+    u32 mods = 0u;
+    if (Key_isDown(KEY_LEFT_SHIFT) || Key_isDown(KEY_RIGHT_SHIFT))
+        mods |= PANEL_KEY_MOD_SHIFT;
+    if (Key_isDown(KEY_LEFT_CONTROL) || Key_isDown(KEY_RIGHT_CONTROL))
+        mods |= PANEL_KEY_MOD_CTRL;
+    if (Key_isDown(KEY_LEFT_ALT) || Key_isDown(KEY_RIGHT_ALT))
+        mods |= PANEL_KEY_MOD_ALT;
+    if (Key_isDown(KEY_LEFT_SUPER) || Key_isDown(KEY_RIGHT_SUPER))
+        mods |= PANEL_KEY_MOD_CMD;
+    return mods;
+}
+
 static fn frameOnKeyDown(any self, i32 keyEvent, u64 exactNanos) {
     (discard) exactNanos;
     Frame *frame = (Frame*) self;
     if (!frame)
         return;
 
-    bool mod = Key_isDown(KEY_LEFT_SUPER) || Key_isDown(KEY_RIGHT_SUPER) ||
-               Key_isDown(KEY_LEFT_CONTROL) || Key_isDown(KEY_RIGHT_CONTROL);
-    if (!mod)
+    (discard) Frame_handleKey(frame, Key_code(keyEvent), frameCurrentKeyModifiers(), false);
+}
+
+static fn frameOnKeyRepeat(any self, i32 keyEvent, u64 exactNanos) {
+    (discard) exactNanos;
+    Frame *frame = (Frame*) self;
+    if (!frame)
         return;
 
-    i32 code = Key_code(keyEvent);
-    if (code == KEY_C) {
-        (discard) Frame_copySelection(frame);
-    } else if (code == KEY_A) {
-        (discard) Frame_selectAllInScope(frame);
-    } else if (code == KEY_V) {
-        FramePasteFn cb = Frame_onPasteCbField(frame);
-        if (cb) {
-            utf8 buf[4096];
-            bytes len = DarlingClipboard_getText(buf, sizeof(buf));
-            if (len > 0u) {
-                cb(frame, (string) buf, Frame_onPasteUdField(frame));
-                Frame_invalidate(frame);
-            }
-        }
-    }
+    (discard) Frame_handleKey(frame, Key_code(keyEvent), frameCurrentKeyModifiers(), true);
+}
+
+static fn frameOnCharTyped(any self, u32 codepoint) {
+    Frame *frame = (Frame*) self;
+    if (!frame)
+        return;
+
+    (discard) Frame_handleChar(frame, codepoint);
 }
 
 bool Frame_run(Frame *frame) {
-    if (!frame || Frame_isHeadless(frame))
+    if (!frame)
         return false;
 
     Window *win = Window(Frame_titleField(frame), Frame_initW(frame), Frame_initH(frame));
@@ -2052,7 +2260,7 @@ bool Frame_run(Frame *frame) {
     Frame_setWindowField(frame, win);
     frameApplyWindowScaleSize(frame);
     Window_center(win);
-    Frame_setPresenterField(frame, Presenter(Frame_graphicsField(frame), Window_contentView(win)));
+    Surface_attach(Frame_surface(frame), Window_contentView(win));
     Frame_setLastSizeState(frame, 0u, 0u, false);
     Window_setResizeRenderHook(win, frameOnWindowResize, frame);
     WindowEvent *lc = Window_getLifecycle(win);
@@ -2070,6 +2278,8 @@ bool Frame_run(Frame *frame) {
     memset(&keyHandler, 0, sizeof(KeyHandler));
     keyHandler.self = frame;
     keyHandler.onKeyDown = frameOnKeyDown;
+    keyHandler.onKeyRepeat = frameOnKeyRepeat;
+    keyHandler.onCharTyped = frameOnCharTyped;
     Window_addKeyAdapter(win, &keyHandler);
     Window_show(win);
 
@@ -2082,9 +2292,10 @@ bool Frame_run(Frame *frame) {
     bool ok = frameRenderWindowIfNeeded(frame, true, false);
     u32 consecutiveMisses = ok ? 0u : 1u;
     while (!Window_shouldClose(win)) {
+        Clock_tick(clk);
         u64 loopMs = Clock_virtualTimeMillis(clk);
         bool hasDemand = animating || consecutiveMisses > 0u ||
-                         CompositeScheduler_needsComposite(Frame_schedulerPtr(frame));
+                         CompositeSurface_needsComposite(Frame_compositeSurface(frame));
         i32 waitMs = 0;
         if (hasDemand) {
             u64 sincePresent = loopMs >= Frame_lastPresentMs(frame)
@@ -2107,8 +2318,13 @@ bool Frame_run(Frame *frame) {
             f32 mx = (f32) Mouse_x() / scale;
             f32 my = (f32) Mouse_y() / scale;
             (discard) Frame_handlePointer(frame, mx, my, Mouse_isDown(MOUSE_LEFT));
+            bool rDown = Mouse_isDown(MOUSE_RIGHT);
+            if (rDown && !Frame_lastRightMouseDown(frame))
+                (discard) Frame_handleRightClick(frame, mx, my);
+            Frame_setLastRightMouseDown(frame, rDown);
         } else {
             (discard) Frame_handlePointer(frame, -1.0f, -1.0f, false);
+            Frame_setLastRightMouseDown(frame, false);
         }
         Clock_tick(clk);
         u64 nowMs = Clock_virtualTimeMillis(clk);
@@ -2117,7 +2333,9 @@ bool Frame_run(Frame *frame) {
         f32 dt = nowMs > prevMs ? (f32) (nowMs - prevMs) * 0.001f : 0.0f;
         if (dt > 0.1f)
             dt = 0.1f;
-        animating = dt > 0.0f ? Frame_step(frame, dt) : false;
+        bool shouldStep = dt > 0.0f || animating ||
+                          CompositeSurface_needsComposite(Frame_compositeSurface(frame));
+        animating = shouldStep ? Frame_step(frame, dt > 0.0f ? dt : 0.0001f) : false;
 
         u32 curW = 0u;
         u32 curH = 0u;
@@ -2126,9 +2344,9 @@ bool Frame_run(Frame *frame) {
         u64 elapsed = nowMs >= Frame_lastPresentMs(frame)
             ? (nowMs - Frame_lastPresentMs(frame))
             : FRAME_DEMAND_INTERVAL_MS;
-        bool dueForPresent = sizeChanged || elapsed >= FRAME_DEMAND_INTERVAL_MS;
+        bool dueForPresent = sizeChanged || (elapsed + 1u) >= FRAME_DEMAND_INTERVAL_MS;
         if (dueForPresent && (sizeChanged || animating || consecutiveMisses > 0u ||
-                              CompositeScheduler_needsComposite(Frame_schedulerPtr(frame)))) {
+                              CompositeSurface_needsComposite(Frame_compositeSurface(frame)))) {
             if (frameRenderWindowIfNeeded(frame, false, false)) {
                 ok = true;
                 consecutiveMisses = 0u;
@@ -2172,6 +2390,7 @@ bool Frame_run(Frame *frame) {
     (discard) Window_removeKeyAdapter(win, &keyHandler);
     (discard) Window_removeMouseAdapter(win, &scrollHandler);
     Window_setResizeRenderHook(win, nullptr, nullptr);
+    Surface_detach(Frame_surface(frame));
     Window_destroy(win);
     Frame_setWindowField(frame, nullptr);
     return ok;

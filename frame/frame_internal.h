@@ -4,34 +4,110 @@
 #include "vex.h"
 #include "frame/frame.h"
 
+#define FRAME_BUFFER_COUNT     2u
+#define FRAME_MAX_CHILD_FRAMES 16u
+
 /**
- * darling R4, frame/frame_internal.h
+ * darling/frame/frame_internal.h -- private Frame struct definition and
+ * internal seams. Never included by external callers.
  *
- * The seam between the Frame widget (frame.c) and the properties layer
- * (properties/add.c, remove.c, revalidate.c, set_size.c). Frame keeps its panels
- * array and native render targets private; properties use the seams below.
+ * CompositeSurface base         - inherited CompositeSurface at offset 0
+ * string title                  - window title text
+ * i32 initWidth / initHeight    - requested logical dimensions
+ * u32 backgroundRGBA            - packed RGBA8 frame clear color
+ * VideoPool *pool               - owned GPU VideoPool
+ * VideoArena *assetArena        - owned persistent GPU asset arena
+ * VideoArena *frameArenas[]     - rotating per-frame GPU arenas
+ * u32 frameArenaIndex           - active per-frame arena index
+ * Graphics *graphics            - owned Graphics context
+ * Window *window                - owned OS Window while Frame_run is active
+ * Panel **panels                - owned root panel list
+ * i32 panelCount / panelCap     - root panel count and capacity
+ * OverlayRoot *overlayRoot      - owned floating/modal overlay host
+ * Frame *childFrames[]          - borrowed child dialog Frames
+ * u32 childFrameCount           - active child Frame count
+ * Panel *hoveredPanel           - current hovered Panel (borrowed)
+ * Panel *pressedPanel           - current pressed Panel (borrowed)
+ * Panel *focusedPanel           - current keyboard-focused Panel (borrowed)
+ * Panel *resizingPanel          - active edge-resize Panel (borrowed)
+ * u32 resizeEdges               - active resize edge bitmask
+ * Panel *lastScrollPanel        - last scroll target Panel (borrowed)
+ * Panel *selectScope            - active text-drag selection scope (borrowed)
+ * f32 selectStartX/Y            - text-drag anchor position
+ * bool selectDragging           - true while dragging text selection
+ * u64 lastClickMs               - timestamp of last pointer click
+ * f32 lastClickX/Y              - position of last pointer click
+ * u32 clickStreak               - multi-click counter (1..4)
+ * f32 lastMouseX/Y              - last pointer coordinates in Frame units
+ * bool lastMouseDown            - previous left-button state
+ * bool lastRightMouseDown       - previous right-button state
+ * bool hasPointer               - true once pointer state is seeded
+ * u32 lastW / lastH             - last presented viewport pixel size
+ * u32 surfaceW / surfaceH       - monotonic backing surface pixel size
+ * bool wasLiveResizing          - previous live-resize state
+ * bool scalingAgnostic          - true for 1:1 physical monitor pixels
+ * f32 customScale               - explicit scale override (<= 0 = auto)
+ * Clock clock                   - monotonic virtual frame clock
+ * u64 lastTickMs                - timestamp of last Frame_step tick
+ * u64 lastPresentMs             - timestamp of last Frame present
+ * FramePasteFn onPasteCb        - optional clipboard paste callback
+ * any onPasteUd                 - clipboard paste callback userdata
  */
+struct Frame {
+    CompositeSurface base;
+    string title;
+    i32 initWidth;
+    i32 initHeight;
+    u32 backgroundRGBA;
 
-/**
- * Link `panel` into the frame's content Element and take the wrapper into the
- * frame's owned set. index < 0 appends; index >= 0 inserts there. False on OOM.
- */
-bool Frame_ownPanel(Frame *frame, Panel *panel, i32 index);
+    VideoPool *pool;
+    VideoArena *assetArena;
+    VideoArena *frameArenas[FRAME_BUFFER_COUNT];
+    u32 frameArenaIndex;
+    Graphics *graphics;
+    Window *window;
 
-/** Unlink and destroy every panel the frame owns (the wrappers + their Elements). */
-fn Frame_clearPanels(Frame *frame);
+    Panel **panels;
+    i32 panelCount;
+    i32 panelCap;
+    OverlayRoot *overlayRoot;
+    struct Frame *childFrames[FRAME_MAX_CHILD_FRAMES];
+    u32 childFrameCount;
 
-/**
- * The revalidate preamble: true when the frame is ready to revalidate. When the
- * frame has no size yet, this sizes it from the window (which repaints) and
- * returns false, so the caller stops, no recursive revalidate.
- */
-bool Frame_prepareRevalidate(Frame *frame);
+    Panel *hoveredPanel;
+    Panel *pressedPanel;
+    Panel *focusedPanel;
+    Panel *resizingPanel;
+    u32 resizeEdges;
+    Panel *lastScrollPanel;
+    Panel *selectScope;
+    f32 selectStartX;
+    f32 selectStartY;
+    bool selectDragging;
+    u64 lastClickMs;
+    f32 lastClickX;
+    f32 lastClickY;
+    u32 clickStreak;
+    f32 lastMouseX;
+    f32 lastMouseY;
+    bool lastMouseDown;
+    bool lastRightMouseDown;
+    bool hasPointer;
 
-/**
- * Resize the private layout/render targets without presenting. Returns true
- * only for a changed positive extent; invalid and same-size calls are no-ops.
- */
-bool Frame_resizeTargets(Frame *frame, i32 widthPx, i32 heightPx);
+    u32 lastW;
+    u32 lastH;
+    u32 surfaceW;
+    u32 surfaceH;
+    bool wasLiveResizing;
+    bool scalingAgnostic;
+    f32 customScale;
+    Clock clock;
+    u64 lastTickMs;
+    u64 lastPresentMs;
+    FramePasteFn onPasteCb;
+    any onPasteUd;
+};
+
+_Static_assert(offsetof(Frame, base) == 0, "Frame must inherit CompositeSurface at offset 0");
 
 #endif /** DARLING_FRAME_INTERNAL_H */
