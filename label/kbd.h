@@ -1,15 +1,26 @@
 #ifndef DARLING_LABEL_KBD_H
 #define DARLING_LABEL_KBD_H
 
-#include "vex.h"
-
 /**
- * DRAFT ONLY: Kbd. No runtime API or storage is implemented.
- * Keycap text badge with monospaced typography, key-symbol presentation and theme spacing.
- * Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+ * darling/label/kbd.h -- styled keyboard shortcut keycap pill Kbd widget
+ * inheriting Panel at offset 0 with Menlo monospace typography and 3D bottom
+ * keycap border depth.
  */
 
-/** Opaque future class; no constructors, events or accessors are promised yet. */
+#include "vex.h"
+#include "panel/panel.h"
+
+;;CLASSNAME("Kbd")
+
 typedef struct Kbd Kbd;
 
-#endif /** DARLING_LABEL_KBD_H */
+Kbd *Kbd_0();
+Kbd *Kbd_1(string keys);
+#define Kbd(...) CONSTRUCTOR_DISPATCH(Kbd, __VA_ARGS__)
+fn Kbd_destroy(Kbd *kbd);
+
+Panel *Kbd_panel(const Kbd *kbd);
+fn Kbd_setKeys(Kbd *kbd, string keys);
+string Kbd_keys(const Kbd *kbd);
+
+#endif
