@@ -1,15 +1,36 @@
 #ifndef DARLING_CODE_CODE_FIELD_H
 #define DARLING_CODE_CODE_FIELD_H
 
-#include "vex.h"
-
 /**
- * DRAFT ONLY: CodeField. No runtime API or storage is implemented.
- * Editable code-text widget with language tokens, line-number gutter, caret/selection and future folding/multicaret policies.
- * Source of intent: _notes/darling/darling.md; see SCAFFOLDS.md for the live map.
+ * darling/code/code_field.h -- monospace CodeField editor widget inheriting
+ * Panel at offset 0 with line-number gutter, multiline TextInput, and token
+ * status footer.
  */
 
-/** Opaque future class; no constructors, events or accessors are promised yet. */
+#include "vex.h"
+#include "panel/panel.h"
+#include "input/text_input.h"
+
+;;CLASSNAME("CodeField")
+
 typedef struct CodeField CodeField;
 
-#endif /** DARLING_CODE_CODE_FIELD_H */
+typedef fn (*CodeFieldChangeFn)(CodeField *cf, string code, any userdata);
+
+CodeField *CodeField_0();
+CodeField *CodeField_2(f32 width, f32 height);
+#define CodeField(...) CONSTRUCTOR_DISPATCH(CodeField, __VA_ARGS__)
+
+fn CodeField_destroy(CodeField *cf);
+Panel *CodeField_panel(const CodeField *cf);
+
+fn CodeField_setText(CodeField *cf, string text);
+string CodeField_text(const CodeField *cf);
+fn CodeField_setLanguage(CodeField *cf, string lang);
+string CodeField_language(const CodeField *cf);
+u32 CodeField_lineCount(const CodeField *cf);
+TextInput *CodeField_editor(const CodeField *cf);
+
+fn CodeField_onChange(CodeField *cf, CodeFieldChangeFn cb, any userdata);
+
+#endif
