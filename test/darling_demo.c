@@ -62,9 +62,7 @@ i32 main(i32 argc, utf8 **argv) {
         }
     }
 
-    Frame *frame = headless
-        ? Frame_headless(DEMO_WINDOW_W, DEMO_WINDOW_H)
-        : Frame("Darling Demo (darling / collage / graphvex)", DEMO_WINDOW_W, DEMO_WINDOW_H);
+    Frame *frame = Frame("Darling Demo (darling / collage / graphvex)", DEMO_WINDOW_W, DEMO_WINDOW_H);
     if (!frame)
         return 1;
 
@@ -79,7 +77,12 @@ i32 main(i32 argc, utf8 **argv) {
 
     bool ok = true;
     if (headless) {
-        ok = DemoShell_verifyAllPages(shell, frame) && EdgeExhaust_runAll(frame, edgeSeed);
+        ok = DemoShell_verifyAllPages(shell, frame);
+        DemoShell_destroy(shell);
+        shell = nullptr;
+        Frame_removePanels(frame);
+        if (ok)
+            ok = EdgeExhaust_runAll(frame, edgeSeed);
     } else {
         ok = Frame_run(frame);
     }
