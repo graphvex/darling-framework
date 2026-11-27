@@ -546,12 +546,7 @@ static bool dialogShowWindow(Dialog *d, Frame *parent)
         h = DIALOG_DEFAULT_HEIGHT;
 
     Window *pWin = Frame_window(parent);
-    Frame *child = nullptr;
-    if (!pWin)
-        child = Frame_headless((i32) w, (i32) h);
-    else
-        child = Frame(Dialog_title(d), (i32) w, (i32) h);
-
+    Frame *child = Frame(Dialog_title(d), (i32) w, (i32) h);
     if (!child)
         return false;
 
