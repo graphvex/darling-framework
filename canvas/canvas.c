@@ -22,7 +22,7 @@ _Static_assert(offsetof(Canvas, base) == 0, "Canvas must inherit Panel at offset
  * Retained 2D vector drawing surface inheriting Panel at offset 0. Owns a
  * child SvgPanel pinned with an explicit viewBox so Shape primitives (rects,
  * rounded rects, circles, lines, polylines, polygons) map 1:1 in Canvas
- * logical coordinates and rasterize into cached VideoArena GraphicsImages.
+ * logical coordinates and rasterize into cached ImageArena GraphicsImages.
  * ============================================================================
  */
 
@@ -48,7 +48,7 @@ _Static_assert(offsetof(Canvas, base) == 0, "Canvas must inherit Panel at offset
  *
  * --FUNCTIONS----------------------------
  * public   Canvas_destroy        destroys detached Canvas
- * public   Canvas_bindGraphics   binds Graphics and VideoArena to child SvgPanel
+ * public   Canvas_bindGraphics   binds Graphics and ImageArena to child SvgPanel
  * public   Canvas_clear          clears all drawn Shapes and preserves viewBox
  * public   Canvas_drawRect       adds filled/stroked rectangle or rounded rect
  * public   Canvas_drawCircle     adds filled/stroked circle
@@ -272,7 +272,7 @@ SvgPanel *Canvas_svgPanel(const Canvas *canvas)
     return Canvas_svgField(canvas);
 }
 
-fn Canvas_bindGraphics(Canvas *canvas, Graphics *g, VideoArena *arena)
+fn Canvas_bindGraphics(Canvas *canvas, Graphics *g, ImageArena *arena)
 {
     SvgPanel *svg = Canvas_svgField(canvas);
     if (!svg)

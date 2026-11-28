@@ -21,7 +21,7 @@ fn Canvas_destroy(Canvas *canvas);
 
 Panel *Canvas_panel(const Canvas *canvas);
 SvgPanel *Canvas_svgPanel(const Canvas *canvas);
-fn Canvas_bindGraphics(Canvas *canvas, Graphics *g, VideoArena *arena);
+fn Canvas_bindGraphics(Canvas *canvas, Graphics *g, ImageArena *arena);
 fn Canvas_clear(Canvas *canvas);
 u32 Canvas_shapeCount(const Canvas *canvas);
 
