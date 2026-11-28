@@ -71,7 +71,7 @@ _Static_assert(offsetof(Plot, base) == 0, "Plot must inherit Panel at offset 0")
  *
  * --FUNCTIONS----------------------------
  * public   Plot_destroy        destroys detached Plot
- * public   Plot_bindGraphics   forwards Graphics/VideoArena to Canvas
+ * public   Plot_bindGraphics   forwards Graphics/ImageArena to Canvas
  * public   Plot_addSeries      copies finite/non-finite series and redraws
  * public   Plot_clear          frees all series and clears Canvas
  * private  plotCleanupHook     Panel_setOnCleanup releases series buffers
@@ -926,7 +926,7 @@ Canvas *Plot_canvas(const Plot *plot)
     return Plot_canvasField(plot);
 }
 
-fn Plot_bindGraphics(Plot *plot, Graphics *g, VideoArena *arena)
+fn Plot_bindGraphics(Plot *plot, Graphics *g, ImageArena *arena)
 {
     Canvas *cv = Plot_canvasField(plot);
     if (!cv)

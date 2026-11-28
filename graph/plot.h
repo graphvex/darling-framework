@@ -39,7 +39,7 @@ fn Plot_destroy(Plot *plot);
 
 Panel *Plot_panel(const Plot *plot);
 Canvas *Plot_canvas(const Plot *plot);
-fn Plot_bindGraphics(Plot *plot, Graphics *g, VideoArena *arena);
+fn Plot_bindGraphics(Plot *plot, Graphics *g, ImageArena *arena);
 
 i32 Plot_addSeries(Plot *plot, string name, const f32 *values, u32 count, u32 colorRGBA);
 fn Plot_clear(Plot *plot);
