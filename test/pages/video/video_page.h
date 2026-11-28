@@ -16,9 +16,7 @@
 #include "input/slider.h"
 #include "button/button.h"
 #include "label/label.h"
-#include "dialog/file_dialog.h"
-
-#include <pthread.h>
+#include "dialog/native_file_dialog.h"
 
 ;;CLASSNAME("VideoPage")
 
@@ -34,14 +32,9 @@
  * Button *rateBtns[3]        - speed multiplier preset buttons (0.5x, 1.0x, 2.0x)
  * Label *readout             - live stream codec, resolution, and position readout
  * Label *fileStatus          - active stream source / FileDialog status label
- * pthread_t pickerThread     - background thread running FileDialog_open
- * pthread_mutex_t pickerLock - guards async picker state and pendingPath
- * bool pickerRunning         - true while pickerThread is active and joinable
- * bool pickerDone            - true once pickerThread finished and awaits UI handoff
- * bool pickerAccepted        - true if user selected a file in the picker
+ * NativeFileDialog *picker   - async cross-platform file picker on re IoThread
  * bool loopEnabled           - tracked loop toggle state
  * f32 activeRate             - active playback rate multiplier
- * utf8 pendingPath[]         - path returned by background FileDialog_open
  * utf8 readoutBuf[]          - formatted stream telemetry buffer
  * utf8 statusBuf[]           - formatted source path / status buffer
  */
@@ -55,14 +48,9 @@ typedef struct VideoPage {
     Button *rateBtns[3];
     Label *readout;
     Label *fileStatus;
-    pthread_t pickerThread;
-    pthread_mutex_t pickerLock;
-    bool pickerRunning;
-    bool pickerDone;
-    bool pickerAccepted;
+    NativeFileDialog *picker;
     bool loopEnabled;
     f32 activeRate;
-    utf8 pendingPath[512];
     utf8 readoutBuf[192];
     utf8 statusBuf[256];
 } VideoPage;

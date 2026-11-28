@@ -267,60 +267,19 @@ static utf8 *videoGetStatusBuf(VideoPage *p)
 }
 
 ;;GETTER
-static pthread_t *videoPickerThreadPtr(VideoPage *p)
+static NativeFileDialog *videoGetPicker(const VideoPage *p)
 {
-    return &(*p).pickerThread;
-}
+    if (!p)
+        return nullptr;
 
-;;GETTER
-static pthread_mutex_t *videoPickerLockPtr(VideoPage *p)
-{
-    return &(*p).pickerLock;
-}
-
-;;GETTER
-static bool videoPickerRunning(const VideoPage *p)
-{
-    return p ? (*p).pickerRunning : false;
+    return (*p).picker;
 }
 
 ;;SETTER
-static fn videoSetPickerRunning(VideoPage *p, bool running)
+static fn videoSetPicker(VideoPage *p, NativeFileDialog *picker)
 {
     if (p)
-        (*p).pickerRunning = running;
-}
-
-;;GETTER
-static bool videoPickerDone(const VideoPage *p)
-{
-    return p ? (*p).pickerDone : false;
-}
-
-;;SETTER
-static fn videoSetPickerDone(VideoPage *p, bool done)
-{
-    if (p)
-        (*p).pickerDone = done;
-}
-
-;;GETTER
-static bool videoPickerAccepted(const VideoPage *p)
-{
-    return p ? (*p).pickerAccepted : false;
-}
-
-;;SETTER
-static fn videoSetPickerAccepted(VideoPage *p, bool accepted)
-{
-    if (p)
-        (*p).pickerAccepted = accepted;
-}
-
-;;GETTER
-static utf8 *videoPendingPathBuf(VideoPage *p)
-{
-    return p ? (*p).pendingPath : nullptr;
+        (*p).picker = picker;
 }
 
 ;;GETTER
@@ -468,28 +427,12 @@ static bool onVideoPageTick([[maybe_unused]] Panel *panel, [[maybe_unused]] f32 
     if (!page)
         return false;
 
-    bool done = false;
+    NativeFileDialog *picker = videoGetPicker(page);
     bool accepted = false;
-    bool stillRunning = false;
-    utf8 chosenPath[512];
+    utf8 chosenPath[RE_FILE_DIALOG_PATH_CAP];
     memset(chosenPath, 0, sizeof(chosenPath));
 
-    pthread_mutex_lock(videoPickerLockPtr(page));
-    if (videoPickerDone(page)) {
-        done = true;
-        accepted = videoPickerAccepted(page);
-        if (accepted)
-            snprintf(chosenPath, sizeof(chosenPath), "%s", (string) videoPendingPathBuf(page));
-        videoSetPickerDone(page, false);
-        videoSetPickerAccepted(page, false);
-        videoSetPickerRunning(page, false);
-    } else {
-        stillRunning = videoPickerRunning(page);
-    }
-    pthread_mutex_unlock(videoPickerLockPtr(page));
-
-    if (done) {
-        pthread_join(*videoPickerThreadPtr(page), nullptr);
+    if (picker && NativeFileDialog_pollResult(picker, &accepted, chosenPath, sizeof(chosenPath))) {
         VideoPanel *vp = videoGetPanel(page);
         if (!accepted) {
             videoSetStatusMessage(page, "File dialog dismissed -- keeping active video stream");
@@ -506,7 +449,7 @@ static bool onVideoPageTick([[maybe_unused]] Panel *panel, [[maybe_unused]] f32 
     }
 
     videoSyncReadout(page);
-    return stillRunning;
+    return picker ? NativeFileDialog_isPending(picker) : false;
 }
 
 static fn onVideoSeekChanged([[maybe_unused]] Slider *s, f32 value, any ud)
@@ -603,51 +546,23 @@ static fn onSeekHalf([[maybe_unused]] Button *btn, any ud)
     videoSyncReadout(page);
 }
 
-static any videoPickerThreadMain(any arg)
-{
-    VideoPage *page = (VideoPage*) arg;
-    if (!page)
-        return nullptr;
-
-    utf8 pathBuf[512];
-    memset(pathBuf, 0, sizeof(pathBuf));
-    bool ok = FileDialog_open("Open Video", "mov,mp4,m4v,3gp", pathBuf, sizeof(pathBuf));
-
-    pthread_mutex_lock(videoPickerLockPtr(page));
-    if (ok)
-        snprintf(videoPendingPathBuf(page), 512u, "%s", (string) pathBuf);
-    else
-        videoPendingPathBuf(page)[0] = '\0';
-    videoSetPickerAccepted(page, ok);
-    videoSetPickerDone(page, true);
-    pthread_mutex_unlock(videoPickerLockPtr(page));
-    return nullptr;
-}
-
 static fn onOpenFile([[maybe_unused]] Button *btn, any ud)
 {
     VideoPage *page = (VideoPage*) ud;
     if (!page || !videoGetPanel(page))
         return;
 
-    pthread_mutex_lock(videoPickerLockPtr(page));
-    if (videoPickerRunning(page)) {
-        pthread_mutex_unlock(videoPickerLockPtr(page));
+    NativeFileDialog *picker = videoGetPicker(page);
+    if (!picker)
         return;
-    }
-    videoSetPickerRunning(page, true);
-    videoSetPickerDone(page, false);
-    videoSetPickerAccepted(page, false);
-    videoPendingPathBuf(page)[0] = '\0';
-    bool spawned = pthread_create(videoPickerThreadPtr(page), nullptr, videoPickerThreadMain, page) == 0;
-    if (!spawned)
-        videoSetPickerRunning(page, false);
-    pthread_mutex_unlock(videoPickerLockPtr(page));
 
-    if (spawned)
+    if (NativeFileDialog_isPending(picker))
+        return;
+
+    if (NativeFileDialog_showAsync(picker))
         videoSetStatusMessage(page, "Choosing video file (playback continues)...");
     else
-        videoSetStatusMessage(page, "Failed to launch file picker thread");
+        videoSetStatusMessage(page, "Failed to queue file picker on re IoThread");
 }
 
 static Button *makeVideoBtn(string label, ButtonClickFn cb, any ud)
@@ -672,7 +587,10 @@ VideoPage *VideoPage_3(const DemoTheme *theme, f32 width, f32 height)
         return nullptr;
 
     memset(page, 0, sizeof(VideoPage));
-    pthread_mutex_init(videoPickerLockPtr(page), nullptr);
+    NativeFileDialog *picker = NativeFileDialog(RE_FILE_DIALOG_OPEN, "Open Video");
+    if (picker)
+        NativeFileDialog_setFilterExt(picker, "mov,mp4,m4v,3gp");
+    videoSetPicker(page, picker);
     videoSetLoop(page, true);
     videoSetRate(page, 1.0f);
 
@@ -871,13 +789,11 @@ fn VideoPage_destroy(VideoPage *page)
     if (!page)
         return;
 
-    pthread_mutex_lock(videoPickerLockPtr(page));
-    bool running = videoPickerRunning(page);
-    videoSetPickerRunning(page, false);
-    pthread_mutex_unlock(videoPickerLockPtr(page));
-    if (running)
-        pthread_join(*videoPickerThreadPtr(page), nullptr);
-    pthread_mutex_destroy(videoPickerLockPtr(page));
+    NativeFileDialog *picker = videoGetPicker(page);
+    if (picker) {
+        NativeFileDialog_destroy(picker);
+        videoSetPicker(page, nullptr);
+    }
 
     Panel *root = videoGetRoot(page);
     if (root && !Panel_parent(root) && !Panel_isOwnedByFrame(root))
