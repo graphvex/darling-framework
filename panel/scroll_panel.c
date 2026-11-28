@@ -584,6 +584,8 @@ bool ScrollPanel_onTickStep(ScrollPanel *scroll, f32 dtSeconds)
  * keeping at least minContentW x minContentH so narrowing activates scrolling.
  * @param s target ScrollPanel
  */
+static f32 scrollMeasureContentHeight(const Panel *content);
+
 static fn scrollSyncFitBounds(ScrollPanel *s)
 {
     Panel *content = ScrollPanel_contentField(s);
@@ -594,8 +596,10 @@ static fn scrollSyncFitBounds(ScrollPanel *s)
     f32 vh = ScrollPanel_viewHField(s);
     f32 minW = ScrollPanel_minContentWField(s);
     f32 minH = ScrollPanel_minContentHField(s);
+    f32 reqH = scrollMeasureContentHeight(content);
     f32 targetW = vw > minW ? vw : minW;
-    f32 targetH = vh > minH ? vh : minH;
+    f32 baseH = vh > minH ? vh : minH;
+    f32 targetH = reqH > baseH ? reqH : baseH;
     if (targetW > 0.0f && targetH > 0.0f) {
         Panel_setSize(content, targetW, targetH);
         ScrollPanel_setContentSizeFields(s, targetW, targetH);

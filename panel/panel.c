@@ -3318,20 +3318,10 @@ static bool panelInvertH3(const f32 h[9], f32 inv[9])
             return false;
     }
 
-    d64 normH = 0.0;
-    d64 normInv = 0.0;
-    for (u32 i = 0u; i < 9u; i++) {
-        normH += (d64) h[i] * (d64) h[i];
-        normInv += (d64) inv[i] * (d64) inv[i];
-    }
-    normH = sqrt(normH);
-    normInv = sqrt(normInv);
-    if (!isfinite(normH) || !isfinite(normInv) || normH * normInv > 1e5)
-        return false;
-
     d64 r00 = (d64) inv[0] * h0 + (d64) inv[1] * h3 + (d64) inv[2] * h6;
     d64 r11 = (d64) inv[3] * h1 + (d64) inv[4] * h4 + (d64) inv[5] * h7;
-    if (fabs(r00 - 1.0) > 1e-2 || fabs(r11 - 1.0) > 1e-2)
+    d64 r22 = (d64) inv[6] * h2 + (d64) inv[7] * h5 + (d64) inv[8] * h8;
+    if (fabs(r00 - 1.0) > 1e-2 || fabs(r11 - 1.0) > 1e-2 || fabs(r22 - 1.0) > 1e-2)
         return false;
 
     return true;
@@ -3413,7 +3403,7 @@ static fn panelExtractHomography(const mat4f *w, bool has3D, f32 ox, f32 oy, f32
 static fn panelResolveLayoutTree(Panel *panel, Rect parentRect, f32 parentUiScale,
                                  const mat4f *parentWorldMat, bool parentHasTransform,
                                  bool parentHas3D, f32 perspOx, f32 perspOy, f32 activePersp,
-                                 bool allowPostSync)
+                                 u32 postSyncDepth)
 {
     if (!panel)
         return;
@@ -3622,10 +3612,10 @@ static fn panelResolveLayoutTree(Panel *panel, Rect parentRect, f32 parentUiScal
     i32 n = Panel_childCountField(panel);
     for (i32 i = 0; i < n; i++) {
         panelResolveLayoutTree(Panel_child(panel, i), childRect, effUis,
-                               &worldMat, hasWt, use3D, useOx, useOy, usePersp, allowPostSync);
+                               &worldMat, hasWt, use3D, useOx, useOy, usePersp, postSyncDepth);
     }
 
-    if (allowPostSync) {
+    if (postSyncDepth > 0u) {
         bool needsResync = false;
         PanelKind k = Panel_kind(panel);
         if (k == PANEL_KIND_FLEX)
@@ -3637,7 +3627,8 @@ static fn panelResolveLayoutTree(Panel *panel, Rect parentRect, f32 parentUiScal
             i32 n2 = Panel_childCountField(panel);
             for (i32 i = 0; i < n2; i++) {
                 panelResolveLayoutTree(Panel_child(panel, i), childRect, effUis,
-                                       &worldMat, hasWt, use3D, useOx, useOy, usePersp, false);
+                                       &worldMat, hasWt, use3D, useOx, useOy, usePersp,
+                                       postSyncDepth - 1u);
             }
         }
     }
@@ -3649,7 +3640,7 @@ fn Panel_resolveLayout(Panel *panel, Rect parentRect)
         return;
 
     mat4f id = mat4f_identity();
-    panelResolveLayoutTree(panel, parentRect, 1.0f, &id, false, false, 0.0f, 0.0f, 900.0f, true);
+    panelResolveLayoutTree(panel, parentRect, 1.0f, &id, false, false, 0.0f, 0.0f, 900.0f, 2u);
 }
 
 ;;GETTER
@@ -4335,29 +4326,31 @@ bool Panel_tickTree(Panel *panel, f32 dtSeconds) {
     if (cb && cb(panel, dtSeconds, Panel_onTickData(panel)))
         active = true;
 
-    u32 animImgCount = Panel_imageCountField(panel);
-    for (u32 i = 0u; i < animImgCount; i++) {
-        PanelImageSlot slot = Panel_imageAt(panel, i);
-        if (!slot.anim || AnimatedImage_frameCount(slot.anim) <= 1u)
-            continue;
+    if (Panel_isVisible(panel)) {
+        u32 animImgCount = Panel_imageCountField(panel);
+        for (u32 i = 0u; i < animImgCount; i++) {
+            PanelImageSlot slot = Panel_imageAt(panel, i);
+            if (!slot.anim || AnimatedImage_frameCount(slot.anim) <= 1u)
+                continue;
 
-        slot.animElapsedMs += dtSeconds * 1000.0f;
-        u32 count = AnimatedImage_frameCount(slot.anim);
-        u32 delay = AnimatedImage_frameDelayMs(slot.anim, slot.animFrame);
-        if (delay == 0u)
-            delay = 100u;
-
-        while (slot.animElapsedMs >= (f32) delay) {
-            slot.animElapsedMs -= (f32) delay;
-            slot.animFrame = (slot.animFrame + 1u) % count;
-            delay = AnimatedImage_frameDelayMs(slot.anim, slot.animFrame);
+            active = true;
+            slot.animElapsedMs += dtSeconds * 1000.0f;
+            u32 count = AnimatedImage_frameCount(slot.anim);
+            u32 delay = AnimatedImage_frameDelayMs(slot.anim, slot.animFrame);
             if (delay == 0u)
                 delay = 100u;
 
-            slot.image = AnimatedImage_frame(slot.anim, slot.animFrame);
-            active = true;
+            while (slot.animElapsedMs >= (f32) delay) {
+                slot.animElapsedMs -= (f32) delay;
+                slot.animFrame = (slot.animFrame + 1u) % count;
+                delay = AnimatedImage_frameDelayMs(slot.anim, slot.animFrame);
+                if (delay == 0u)
+                    delay = 100u;
+
+                slot.image = AnimatedImage_frame(slot.anim, slot.animFrame);
+            }
+            Panel_setImageAtField(panel, i, slot);
         }
-        Panel_setImageAtField(panel, i, slot);
     }
 
     i32 n = Panel_childCountField(panel);
