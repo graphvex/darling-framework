@@ -1,6 +1,7 @@
 #include "vex.h"
 #include "event/hit.h"
 #include <math.h>
+#include <string.h>
 
 
 ;;DEFINITION
@@ -320,3 +321,121 @@ bool Hit_resolve(const HitNode *nodes, i32 count, f32 winX, f32 winY, Hit *out) 
     Hit_setLocalY(out, bestLy - soy);
     return true;
 }
+;;CONSTRUCTOR
+HitNode HitNode_0()
+{
+    HitNode node;
+    memset(&node, 0, sizeof(HitNode));
+    node.id = -1;
+    node.parent = -1;
+    return node;
+}
+
+;;CONSTRUCTOR
+HitNode HitNode_3(i32 id, i32 parent, Rect rect)
+{
+    HitNode node = HitNode_0();
+    node.id = id;
+    node.parent = parent;
+    node.rect = rect;
+    return node;
+}
+
+;;SETTER
+fn HitNode_setClip(HitNode *node, bool clip)
+{
+    if (node)
+        (*node).clip = clip;
+}
+
+;;SETTER
+fn HitNode_setClipEdges(HitNode *node, bool left, bool right, bool up, bool down)
+{
+    if (!node)
+        return;
+
+    (*node).clipLeft = left;
+    (*node).clipRight = right;
+    (*node).clipUp = up;
+    (*node).clipDown = down;
+}
+
+;;SETTER
+fn HitNode_setVisible(HitNode *node, bool visible)
+{
+    if (node)
+        (*node).visible = visible;
+}
+
+;;SETTER
+fn HitNode_setZ(HitNode *node, i32 z)
+{
+    if (node)
+        (*node).z = z;
+}
+
+;;SETTER
+fn HitNode_setClipRadius(HitNode *node, CornerRadius radius)
+{
+    if (node)
+        (*node).clipRadius = radius;
+}
+
+;;SETTER
+fn HitNode_setHitSlop(HitNode *node, f32 left, f32 top, f32 right, f32 bottom)
+{
+    if (!node)
+        return;
+
+    (*node).hitSlopLeft = left;
+    (*node).hitSlopTop = top;
+    (*node).hitSlopRight = right;
+    (*node).hitSlopBottom = bottom;
+}
+
+;;SETTER
+fn HitNode_setInvHomography(HitNode *node, const f32 invH[9])
+{
+    if (!node || !invH)
+        return;
+
+    for (u32 i = 0u; i < 9u; i++)
+        (*node).invH[i] = invH[i];
+
+    (*node).hasInvH = true;
+}
+
+;;CONSTRUCTOR
+Hit Hit_0()
+{
+    Hit h;
+    memset(&h, 0, sizeof(Hit));
+    h.id = -1;
+    h.index = -1;
+    return h;
+}
+
+;;GETTER
+i32 Hit_id(const Hit *hit)
+{
+    return hit ? (*hit).id : -1;
+}
+
+;;GETTER
+i32 Hit_index(const Hit *hit)
+{
+    return hit ? (*hit).index : -1;
+}
+
+;;GETTER
+f32 Hit_localX(const Hit *hit)
+{
+    return hit ? (*hit).localX : 0.0f;
+}
+
+;;GETTER
+f32 Hit_localY(const Hit *hit)
+{
+    return hit ? (*hit).localY : 0.0f;
+}
+

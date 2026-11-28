@@ -70,6 +70,26 @@ typedef struct Hit {
     f32 localX, localY;
 } Hit;
 
+HitNode HitNode_0();
+HitNode HitNode_3(i32 id, i32 parent, Rect rect);
+#define HitNode(...) CONSTRUCTOR_DISPATCH(HitNode, __VA_ARGS__)
+
+fn HitNode_setClip(HitNode *node, bool clip);
+fn HitNode_setClipEdges(HitNode *node, bool left, bool right, bool up, bool down);
+fn HitNode_setVisible(HitNode *node, bool visible);
+fn HitNode_setZ(HitNode *node, i32 z);
+fn HitNode_setClipRadius(HitNode *node, CornerRadius radius);
+fn HitNode_setHitSlop(HitNode *node, f32 left, f32 top, f32 right, f32 bottom);
+fn HitNode_setInvHomography(HitNode *node, const f32 invH[9]);
+
+Hit Hit_0();
+#define Hit(...) CONSTRUCTOR_DISPATCH(Hit, __VA_ARGS__)
+
+i32 Hit_id(const Hit *hit);
+i32 Hit_index(const Hit *hit);
+f32 Hit_localX(const Hit *hit);
+f32 Hit_localY(const Hit *hit);
+
 /** Resolve a window-space point. Returns true and fills out on a hit. */
 bool Hit_resolve(const HitNode *nodes, i32 count, f32 winX, f32 winY, Hit *out);
 
