@@ -3,6 +3,7 @@
  * panel dragging, Frame scaling system, and drives collage for GPU rendering.
  */
 
+#define DARLING_FRAME_IMPL
 #include "vex.h"
 #include "frame/frame_internal.h"
 #include "overlay/overlay_root.h"
@@ -760,6 +761,45 @@ bool Frame_add(Frame *frame, Panel *panel) {
     Panel_setOwnedByFrame(panel, true);
     Frame_invalidate(frame);
     return true;
+}
+
+/**
+ * Detaches a root panel from the frame without destroying it.
+ * @param frame target Frame
+ * @param panel root Panel to detach
+ * @return true when found and detached
+ */
+bool Frame_remove(Frame *frame, Panel *panel)
+{
+    if (!frame || !panel)
+        return false;
+
+    i32 n = Frame_panelCountField(frame);
+    Panel **panels = Frame_panelsField(frame);
+    for (i32 i = 0; i < n; i++) {
+        if (panels[i] == panel) {
+            for (i32 j = i; j < n - 1; j++)
+                panels[j] = panels[j + 1];
+
+            Frame_setPanelCountField(frame, n - 1);
+            Panel_setOwnedByFrame(panel, false);
+            if (Frame_hoveredField(frame) == panel)
+                Frame_setHoveredField(frame, nullptr);
+            if (Frame_pressedField(frame) == panel)
+                Frame_setPressedField(frame, nullptr);
+            if (Frame_focusedField(frame) == panel)
+                Frame_setFocusedField(frame, nullptr);
+            if (Frame_resizingField(frame) == panel)
+                Frame_setResizingState(frame, nullptr, 0u);
+            if (Frame_lastScrollField(frame) == panel)
+                Frame_setLastScrollField(frame, nullptr);
+            if (Frame_selectScopeField(frame) == panel)
+                Frame_setSelectScope(frame, nullptr, 0.0f, 0.0f, false);
+            Frame_invalidate(frame);
+            return true;
+        }
+    }
+    return false;
 }
 
 /**

@@ -49,7 +49,12 @@ fn Frame_setSize(Frame *frame, i32 widthPx, i32 heightPx);
 fn Frame_setBackground(Frame *frame, u32 rgba);
 u32 Frame_background(const Frame *frame);
 bool Frame_add(Frame *frame, Panel *panel);
+bool Frame_remove(Frame *frame, Panel *panel);
 bool Frame_setContentPanelRaw(Frame *frame, Panel *panel);
+#ifndef DARLING_FRAME_IMPL
+#define Frame_add(frame, panelLike) (Frame_add)((frame), Panel_as(panelLike))
+#define Frame_remove(frame, panelLike) (Frame_remove)((frame), Panel_as(panelLike))
+#endif
 #define Frame_setContentPanel(frame, panelLike) \
     Frame_setContentPanelRaw((frame), Panel_as(panelLike))
 fn Frame_removePanels(Frame *frame);
