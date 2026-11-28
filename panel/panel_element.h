@@ -1,21 +1,25 @@
-#ifndef DARLING_PANEL_INTERNAL_H
-#define DARLING_PANEL_INTERNAL_H
+#ifndef DARLING_PANEL_ELEMENT_H
+#define DARLING_PANEL_ELEMENT_H
 
 /**
- * darling/panel/panel_internal.h -- canonical internal base Panel struct and
- * single-block Panel inheritance layouts for all darling Panel subclasses.
+ * darling/panel/panel_element.h -- internal Panel element hierarchy and
+ * single-block offset-0 inheritance layouts for darling.
  *
- * Every specialized container (ScrollPanel, FlexPanel, LayoutPanel, GridPanel,
- * LayeredPanel, CardPanel, TabPanel, Button) embeds `Panel base;` at offset 0
- * inside one arena allocation. Runtime behavior dispatches via a flat switch
- * on Panel_kind(panel) -- zero vtables and zero double-block wrapper drift.
+ * Hierarchy:
+ *   Panel         (pure rect-first base: geometry, mat4 transform, renderBounds,
+ *                  hitRect, styling, labels, images -- zero child array)
+ *    +-- LeafPanel    (Panel + leafId; cannot hold child panels)
+ *    |     +-- Button, SvgPanel, ScenePanel, ...
+ *    +-- ContentPanel (Panel + children[]; owns child tree & mount semantics)
+ *          +-- SplitPanel, ScrollPanel, FlexPanel, GridPanel, LayeredPanel,
+ *              CardPanel, TabPanel, ListPanel, TablePanel, ...
  */
 
 #include "vex.h"
 #include "panel/panel.h"
 #include "panel/scroll_panel.h"
 #include "panel/flex_panel.h"
-#include "panel/layout_panel.h"
+#include "panel/split_panel.h"
 #include "panel/grid_panel.h"
 #include "panel/layered_panel.h"
 #include "panel/card_panel.h"
@@ -38,16 +42,16 @@
 #define TAB_PANEL_MAX_TABS 16u
 
 /**
- * Canonical base Panel storage embedded at offset 0 of every Panel subclass.
+ * Canonical rect-first base Panel storage embedded at offset 0 of LeafPanel
+ * and ContentPanel. Carries zero child-array storage; child ownership lives
+ * strictly in ContentPanel.
  *
  * PanelHandler handler            - typed identity & concrete kind discriminant
+ * PanelClass panelClass           - PANEL_CLASS_CONTENT or PANEL_CLASS_LEAF
  * u32 id                          - caller-assigned numeric identifier
  * string tag                      - optional symbolic tag
  * Panel *parent                   - borrowed parent node in Panel tree
- * Panel **children                - owned growable child pointer array
- * i32 childCount                  - number of mounted children
- * i32 childCap                    - allocated capacity of children array
- * f32 width / height              - logical dimensions in Frame units
+ * f32 width / height              - authored dimensions in Frame units
  * f32 min/maxWidth, min/maxHeight - clamping bounds (0 = unclamped max)
  * f32 aspectRatio                 - locked width/height ratio
  * f32 offsetX / offsetY           - location offset relative to anchor
@@ -57,7 +61,9 @@
  * f32 min/maxScaleX, min/maxScaleY - scale bounds
  * f32 uiScale                     - uniform UI scale (size, border, radius, text)
  * f32 minUiScale / maxUiScale     - UI scale bounds
- * f32 rotation                    - clockwise rotation in degrees around pivot
+ * f32 rotation                    - clockwise Z rotation in degrees around pivot
+ * f32 rotationX / rotationY       - 3D X/Y tilt angles in degrees
+ * f32 perspective                 - 3D perspective distance
  * f32 minRotation / maxRotation   - rotation clamp bounds
  * PanelOrigin origin              - coordinate origin anchor on parent
  * PanelAnchor anchor              - attachment point on parent
@@ -80,7 +86,7 @@
  * f32 worldHomography[9]          - composed 3x3 planar homography to screen space
  * f32 invHomography[9]            - inverse 3x3 planar homography for hit-testing
  * bool hasWorldTransform          - true when any ancestor or self has transform
- * bool homographyInvertible       - true when worldHomography determinant is non-zero
+ * bool homographyInvertible       - true when worldHomography is invertible
  * u32 foregroundRGBA              - default RGBA8 text color for Labels
  * u32 borderRGBA                  - packed RGBA8 border stroke color
  * f32 borderWidth                 - scalar/max border width in Frame units
@@ -132,13 +138,11 @@
  */
 struct Panel {
     PanelHandler handler;
+    PanelClass panelClass;
     u32 id;
     string tag;
 
     struct Panel *parent;
-    struct Panel **children;
-    i32 childCount;
-    i32 childCap;
 
     f32 width;
     f32 height;
@@ -274,9 +278,35 @@ struct Panel {
 };
 
 /**
- * ScrollPanel storage inheriting Panel at offset 0.
+ * LeafPanel storage inheriting Panel at offset 0 with zero child-array storage.
  *
- * Panel base             - embedded outer clipped viewport Panel
+ * Panel base - embedded rect-first Panel at offset 0
+ * u32 leafId - caller or widget leaf identity
+ */
+struct LeafPanel {
+    Panel base;
+    u32 leafId;
+};
+
+/**
+ * ContentPanel storage inheriting Panel at offset 0 and owning child Panels.
+ *
+ * Panel base       - embedded rect-first Panel at offset 0
+ * Panel **children - owned growable child Panel pointer array
+ * i32 childCount   - number of mounted children
+ * i32 childCap     - allocated capacity of children array
+ */
+struct ContentPanel {
+    Panel base;
+    Panel **children;
+    i32 childCount;
+    i32 childCap;
+};
+
+/**
+ * ScrollPanel storage inheriting ContentPanel at offset 0.
+ *
+ * ContentPanel base      - embedded outer clipped viewport ContentPanel
  * Panel *contentHost     - inner transparent clip host keeping thumbs on top
  * Panel *content         - attached scrollable content Panel
  * Panel *hThumb          - horizontal scrollthumb Panel
@@ -300,7 +330,7 @@ struct Panel {
  * i8 lastScrollDirY      - latched vertical scroll direction (-1, 0, +1)
  */
 struct ScrollPanel {
-    Panel base;
+    ContentPanel base;
     Panel *contentHost;
     Panel *content;
     Panel *hThumb;
@@ -335,16 +365,16 @@ struct ScrollPanel {
 };
 
 /**
- * FlexPanel storage inheriting Panel at offset 0.
+ * FlexPanel storage inheriting ContentPanel at offset 0.
  *
- * Panel base              - embedded host Panel
+ * ContentPanel base       - embedded host ContentPanel
  * FlexDirection direction - primary layout axis (FLEX_ROW or FLEX_COLUMN)
  * FlexAlign crossAlign    - cross-axis alignment (START, CENTER, END, STRETCH)
  * f32 gap                 - spacing between consecutive children
  * f32 padX / padY         - horizontal and vertical container padding
  */
 struct FlexPanel {
-    Panel base;
+    ContentPanel base;
     FlexDirection direction;
     FlexAlign crossAlign;
     f32 gap;
@@ -353,31 +383,36 @@ struct FlexPanel {
 };
 
 /**
- * LayoutPanel storage inheriting Panel at offset 0.
+ * SplitPanel storage inheriting ContentPanel at offset 0.
  *
- * Panel base             - embedded host Panel
- * LayoutNode nodes[]     - parsed grammar split tree nodes
- * u32 nodeCount          - active node count
- * i32 rootNode           - index of root split node (-1 if empty)
- * LayoutSlotState slots[] - declared slot states indexed by slot number
- * LayoutDivider dividers[] - interactive draggable split divider handles
- * u32 dividerCount       - allocated divider count
- * f32 gap                - spacing between split panes
- * f32 padX / padY        - outer container padding
- * f32 minPaneSize        - minimum draggable pane dimension in Frame units
- * bool dividersEnabled   - true when split dividers are visible/draggable
- * f32 dividerThickness   - divider grab-bar thickness
- * u32 dividerColorRGBA   - resting divider fill color
- * u32 dividerHoverRGBA   - hovered divider border color
- * utf8 grammarText[]     - current NUL-terminated split grammar string
+ * ContentPanel base                - embedded host ContentPanel
+ * SplitOrientation orientation     - SPLIT_ROW or SPLIT_COLUMN
+ * Panel *panes[]                   - mounted pane Panels in order
+ * f32 fixedSizes[]                 - fixed pixel size for anchored/non-resizable panes
+ * f32 weights[]                    - normalized flex share weights
+ * bool anchored[]                  - per-pane anchor lock flags (default false)
+ * bool resizable[]                 - per-pane divider resizable flags (default true)
+ * u32 paneCount                    - number of mounted panes
+ * SplitDivider dividers[]          - draggable divider handles between adjacent panes
+ * u32 dividerCount                 - allocated divider handle count
+ * f32 gap                          - spacing between split panes
+ * f32 padX / padY                  - outer container padding
+ * f32 minPaneSize                  - minimum draggable pane dimension in Frame units
+ * bool dividersEnabled             - true when split dividers are visible/draggable
+ * f32 dividerThickness             - divider grab-bar thickness
+ * u32 dividerColorRGBA             - resting divider fill color
+ * u32 dividerHoverRGBA             - hovered divider border color
  */
-struct LayoutPanel {
-    Panel base;
-    LayoutNode nodes[LAYOUT_PANEL_MAX_NODES];
-    u32 nodeCount;
-    i32 rootNode;
-    LayoutSlotState slots[LAYOUT_PANEL_MAX_SLOTS];
-    LayoutDivider dividers[LAYOUT_PANEL_MAX_DIVIDERS];
+struct SplitPanel {
+    ContentPanel base;
+    SplitOrientation orientation;
+    Panel *panes[SPLIT_PANEL_MAX_PANES];
+    f32 fixedSizes[SPLIT_PANEL_MAX_PANES];
+    f32 weights[SPLIT_PANEL_MAX_PANES];
+    bool anchored[SPLIT_PANEL_MAX_PANES];
+    bool resizable[SPLIT_PANEL_MAX_PANES];
+    u32 paneCount;
+    SplitDivider dividers[SPLIT_PANEL_MAX_PANES];
     u32 dividerCount;
     f32 gap;
     f32 padX;
@@ -387,20 +422,19 @@ struct LayoutPanel {
     f32 dividerThickness;
     u32 dividerColorRGBA;
     u32 dividerHoverRGBA;
-    utf8 grammarText[LAYOUT_PANEL_GRAMMAR_CAP];
 };
 
 /**
- * GridPanel storage inheriting Panel at offset 0.
+ * GridPanel storage inheriting ContentPanel at offset 0.
  *
- * Panel base    - embedded host Panel
- * u32 columns   - number of grid columns (>= 1)
- * f32 gapX/gapY - horizontal and vertical cell gaps
- * f32 padX/padY - outer grid padding
- * f32 rowHeight - fixed row height (> 0) or 0 for equal auto split
+ * ContentPanel base - embedded host ContentPanel
+ * u32 columns       - number of grid columns (>= 1)
+ * f32 gapX/gapY     - horizontal and vertical cell gaps
+ * f32 padX/padY     - outer grid padding
+ * f32 rowHeight     - fixed row height (> 0) or 0 for equal auto split
  */
 struct GridPanel {
-    Panel base;
+    ContentPanel base;
     u32 columns;
     f32 gapX;
     f32 gapY;
@@ -410,39 +444,39 @@ struct GridPanel {
 };
 
 /**
- * LayeredPanel storage inheriting Panel at offset 0.
+ * LayeredPanel storage inheriting ContentPanel at offset 0.
  *
- * Panel base         - embedded host Panel
+ * ContentPanel base  - embedded host ContentPanel
  * LayeredSlot *slots - growable z-sorted layer slot array
  * u32 count          - active layer count
  * u32 capacity       - allocated slot capacity
  */
 struct LayeredPanel {
-    Panel base;
+    ContentPanel base;
     LayeredSlot *slots;
     u32 count;
     u32 capacity;
 };
 
 /**
- * CardPanel storage inheriting Panel at offset 0.
+ * CardPanel storage inheriting ContentPanel at offset 0.
  *
- * Panel base           - embedded card surface Panel
+ * ContentPanel base    - embedded card surface ContentPanel
  * Label *titleLabel    - card headline Label (owned by base)
  * Label *subtitleLabel - card subhead Label (owned by base)
  * u32 accentRGBA       - packed RGBA8 accent dot and hover border color
  */
 struct CardPanel {
-    Panel base;
+    ContentPanel base;
     Label *titleLabel;
     Label *subtitleLabel;
     u32 accentRGBA;
 };
 
 /**
- * TabPanel storage inheriting Panel at offset 0.
+ * TabPanel storage inheriting ContentPanel at offset 0.
  *
- * Panel base                - embedded outer container Panel
+ * ContentPanel base         - embedded outer container ContentPanel
  * FlexPanel *bar            - top horizontal tab bar FlexPanel (child of base)
  * const TextAtlas *tabAtlas - optional custom TextAtlas for tab labels
  * f32 tabBarHeight          - tab bar height in Frame units
@@ -453,7 +487,7 @@ struct CardPanel {
  * any onChangeUd            - tab change callback context
  */
 struct TabPanel {
-    Panel base;
+    ContentPanel base;
     FlexPanel *bar;
     const TextAtlas *tabAtlas;
     f32 tabBarHeight;
@@ -465,25 +499,25 @@ struct TabPanel {
 };
 
 /**
- * Button storage inheriting Panel at offset 0.
+ * Button storage inheriting LeafPanel at offset 0 (zero child array).
  *
- * Panel base          - embedded clickable button Panel
- * Label *label        - centered caption Label (owned by base)
- * f32 rawWidth        - requested width or SIZE_AUTO
- * f32 rawHeight       - requested height or SIZE_AUTO
- * u32 normalBgRGBA    - resting fill color
- * u32 hoverBgRGBA     - hovered fill color
- * u32 pressBgRGBA     - pressed fill color
- * u32 activeBgRGBA    - active/selected fill color
+ * LeafPanel base       - embedded clickable button LeafPanel
+ * Label *label         - centered caption Label (owned by base)
+ * f32 rawWidth         - requested width or SIZE_AUTO
+ * f32 rawHeight        - requested height or SIZE_AUTO
+ * u32 normalBgRGBA     - resting fill color
+ * u32 hoverBgRGBA      - hovered fill color
+ * u32 pressBgRGBA      - pressed fill color
+ * u32 activeBgRGBA     - active/selected fill color
  * u32 normalBorderRGBA - resting border color
  * u32 hoverBorderRGBA  - hovered/active border color
- * f32 borderWidth     - border stroke width
- * bool active         - selected/toggled state
+ * f32 borderWidth      - border stroke width
+ * bool active          - selected/toggled state
  * ButtonClickFn onClickCb - click handler callback
- * any onClickUd       - click handler context
+ * any onClickUd        - click handler context
  */
 struct Button {
-    Panel base;
+    LeafPanel base;
     Label *label;
     f32 rawWidth;
     f32 rawHeight;
@@ -499,11 +533,15 @@ struct Button {
     any onClickUd;
 };
 
-/** Base Panel in-place initialization called by every subclass constructor. */
+/** Base Panel, LeafPanel, and ContentPanel in-place initializers. */
 bool Panel_initBase(Panel *p, f32 width, f32 height, PanelHandler handler);
+bool LeafPanel_initBase(LeafPanel *lp, f32 width, f32 height, PanelHandler handler);
+bool ContentPanel_initBase(ContentPanel *cp, f32 width, f32 height, PanelHandler handler);
+fn ContentPanel_setParentLink(Panel *child, Panel *parent);
+fn ContentPanel_destroyChildren(ContentPanel *cp);
 
 /** Flat type-switched internal lifecycle hooks (zero vtables). */
-fn LayoutPanel_onResolveLayout(LayoutPanel *layout, Rect resolvedRect);
+fn SplitPanel_onResolveLayout(SplitPanel *split, Rect resolvedRect);
 fn ScrollPanel_onResolveLayout(ScrollPanel *scroll, Rect resolvedRect);
 bool ScrollPanel_onPostResolveLayout(ScrollPanel *scroll);
 bool ScrollPanel_onTickStep(ScrollPanel *scroll, f32 dtSeconds);

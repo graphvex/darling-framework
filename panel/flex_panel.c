@@ -2,7 +2,7 @@
 
 #define DARLING_PANEL_IMPL
 #include "vex.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 #include "nio/darling_memory.h"
 
 #include <string.h>
@@ -54,7 +54,7 @@ static Panel *FlexPanel_baseMut(FlexPanel *f)
     if (!f)
         return nullptr;
 
-    return &(*f).base;
+    return (Panel*) &(*f).base;
 }
 
 ;;GETTER
@@ -63,7 +63,7 @@ static const Panel *FlexPanel_baseConst(const FlexPanel *f)
     if (!f)
         return nullptr;
 
-    return &(*f).base;
+    return (Panel*) &(*f).base;
 }
 
 ;;GETTER
@@ -173,7 +173,7 @@ static FlexPanel *FlexPanel_init(FlexDirection direction, f32 width, f32 height)
 
     memset(f, 0, sizeof(FlexPanel));
     Panel *base = FlexPanel_baseMut(f);
-    if (!Panel_initBase(base, width, height, PanelHandler_fromFlex(f))) {
+    if (!ContentPanel_initBase((ContentPanel*) base, width, height, PanelHandler_fromFlex(f))) {
         MemoryArena_free(Darling_arena(), f);
         return nullptr;
     }

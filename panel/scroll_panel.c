@@ -2,7 +2,7 @@
 
 #define DARLING_PANEL_IMPL
 #include "vex.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 #include "nio/darling_memory.h"
 #include "time/nanotime.h"
 
@@ -750,7 +750,7 @@ static ScrollPanel *ScrollPanel_init(f32 viewW, f32 viewH)
 
     memset(s, 0, sizeof(ScrollPanel));
     Panel *vp = ScrollPanel_viewportField(s);
-    if (!Panel_initBase(vp, viewW, viewH, PanelHandler_fromScroll(s))) {
+    if (!ContentPanel_initBase((ContentPanel*) vp, viewW, viewH, PanelHandler_fromScroll(s))) {
         MemoryArena_free(Darling_arena(), s);
         return nullptr;
     }

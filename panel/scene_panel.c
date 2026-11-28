@@ -95,7 +95,7 @@ static Panel *ScenePanel_baseMut(ScenePanel *sp)
     if (!sp)
         return nullptr;
 
-    return &(*sp).base;
+    return (Panel*) &(*sp).base;
 }
 
 ;;GETTER
@@ -104,7 +104,7 @@ static const Panel *ScenePanel_baseConst(const ScenePanel *sp)
     if (!sp)
         return nullptr;
 
-    return &(*sp).base;
+    return (Panel*) &(*sp).base;
 }
 
 ;;GETTER
@@ -1228,7 +1228,7 @@ ScenePanel *ScenePanel_2(f32 width, f32 height)
 
     memset(sp, 0, sizeof(ScenePanel));
     Panel *base = ScenePanel_baseMut(sp);
-    if (!Panel_initBase(base, safeW, safeH, PanelHandler_fromPanel(base))) {
+    if (!LeafPanel_initBase((LeafPanel*) base, safeW, safeH, PanelHandler_fromPanel(base))) {
         MemoryArena_free(Darling_arena(), sp);
         return nullptr;
     }

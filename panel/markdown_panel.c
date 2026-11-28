@@ -104,7 +104,7 @@ static Panel *MarkdownPanel_baseMut(MarkdownPanel *mp)
     if (!mp)
         return nullptr;
 
-    return &(*mp).base;
+    return (Panel*) &(*mp).base;
 }
 
 ;;GETTER
@@ -113,7 +113,7 @@ static const Panel *MarkdownPanel_baseConst(const MarkdownPanel *mp)
     if (!mp)
         return nullptr;
 
-    return &(*mp).base;
+    return (Panel*) &(*mp).base;
 }
 
 ;;GETTER
@@ -1653,7 +1653,7 @@ MarkdownPanel *MarkdownPanel_2(f32 width, f32 height)
     h.panel = base;
     h.instance = mp;
     h.kind = PANEL_KIND_MARKDOWN;
-    if (!Panel_initBase(base, width, height, h)) {
+    if (!ContentPanel_initBase((ContentPanel*) base, width, height, h)) {
         MemoryArena_free(Darling_arena(), mp);
         return nullptr;
     }

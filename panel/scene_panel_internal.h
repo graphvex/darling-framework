@@ -7,7 +7,7 @@
  */
 
 #include "vex.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 #include "panel/scene_panel.h"
 
 #define SCENE_PANEL_HUD_CAP 128u
@@ -39,7 +39,7 @@
  * utf8 hudText[]              - formatted HUD status string buffer
  */
 struct ScenePanel {
-    Panel base;
+    LeafPanel base;
     MeldView view;
     const SceneImage *heldImage;
     Transform cubeTransform;

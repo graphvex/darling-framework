@@ -9,7 +9,7 @@
  * modes, lock metadata, and typed PanelHandler identity.
  * MouseEvent (darling/event) owns all pointer/mouse/text-drag event bindings,
  * keeping rendering and event dispatch cleanly separated.
- * Every specialized panel (ScrollPanel, FlexPanel, LayoutPanel, GridPanel,
+ * Every specialized panel (ScrollPanel, FlexPanel, SplitPanel, GridPanel,
  * LayeredPanel, CardPanel, TabPanel) extends Panel via PanelHandler_of(...)
  * C23 _Generic polymorphic dispatch so every Panel_* function works directly
  * on any panel pointer without unwrapping.
@@ -239,11 +239,27 @@ typedef struct PanelImageSlot {
     bool clipRadius;
 } PanelImageSlot;
 
+;;CLASSNAME("PanelClass")
+
+/**
+ * Structural class discriminant separating child-owning ContentPanels from
+ * child-free LeafPanels.
+ *
+ * PANEL_CLASS_CONTENT - ContentPanel owning a growable child Panel array
+ * PANEL_CLASS_LEAF    - LeafPanel with leafId and zero child storage
+ */
+typedef enum PanelClass {
+    PANEL_CLASS_CONTENT = 0,
+    PANEL_CLASS_LEAF    = 1
+} PanelClass;
+
 typedef struct Panel Panel;
+typedef struct LeafPanel LeafPanel;
+typedef struct ContentPanel ContentPanel;
 
 typedef struct ScrollPanel ScrollPanel;
 typedef struct FlexPanel FlexPanel;
-typedef struct LayoutPanel LayoutPanel;
+typedef struct SplitPanel SplitPanel;
 typedef struct GridPanel GridPanel;
 typedef struct LayeredPanel LayeredPanel;
 typedef struct CardPanel CardPanel;
@@ -261,9 +277,11 @@ typedef struct SvgPanel SvgPanel;
 typedef struct Menu Menu;
 typedef struct MenuBar MenuBar;
 
+Panel *LeafPanel_panel(const LeafPanel *leaf);
+Panel *ContentPanel_panel(const ContentPanel *content);
 Panel *ScrollPanel_panel(const ScrollPanel *scroll);
 Panel *FlexPanel_panel(const FlexPanel *flex);
-Panel *LayoutPanel_panel(const LayoutPanel *layout);
+Panel *SplitPanel_panel(const SplitPanel *split);
 Panel *GridPanel_panel(const GridPanel *grid);
 Panel *LayeredPanel_panel(const LayeredPanel *layered);
 Panel *CardPanel_panel(const CardPanel *card);
@@ -292,7 +310,7 @@ typedef enum PanelKind {
     PANEL_KIND_PANEL   = 1,
     PANEL_KIND_SCROLL  = 2,
     PANEL_KIND_FLEX    = 3,
-    PANEL_KIND_LAYOUT  = 4,
+    PANEL_KIND_SPLIT   = 4,
     PANEL_KIND_GRID    = 5,
     PANEL_KIND_LAYERED = 6,
     PANEL_KIND_CARD          = 7,
@@ -358,13 +376,31 @@ static inline PanelHandler PanelHandler_fromConstFlex(const FlexPanel *p) {
     PanelHandler h = { mp, (any) p, p ? PANEL_KIND_FLEX : PANEL_KIND_NONE };
     return h;
 }
-static inline PanelHandler PanelHandler_fromLayout(LayoutPanel *p) {
-    PanelHandler h = { LayoutPanel_panel(p), p, p ? PANEL_KIND_LAYOUT : PANEL_KIND_NONE };
+static inline PanelHandler PanelHandler_fromLeaf(LeafPanel *p) {
+    PanelHandler h = { LeafPanel_panel(p), p, p ? PANEL_KIND_PANEL : PANEL_KIND_NONE };
     return h;
 }
-static inline PanelHandler PanelHandler_fromConstLayout(const LayoutPanel *p) {
-    Panel *mp = LayoutPanel_panel(p);
-    PanelHandler h = { mp, (any) p, p ? PANEL_KIND_LAYOUT : PANEL_KIND_NONE };
+static inline PanelHandler PanelHandler_fromConstLeaf(const LeafPanel *p) {
+    Panel *mp = LeafPanel_panel(p);
+    PanelHandler h = { mp, (any) p, p ? PANEL_KIND_PANEL : PANEL_KIND_NONE };
+    return h;
+}
+static inline PanelHandler PanelHandler_fromContent(ContentPanel *p) {
+    PanelHandler h = { ContentPanel_panel(p), p, p ? PANEL_KIND_PANEL : PANEL_KIND_NONE };
+    return h;
+}
+static inline PanelHandler PanelHandler_fromConstContent(const ContentPanel *p) {
+    Panel *mp = ContentPanel_panel(p);
+    PanelHandler h = { mp, (any) p, p ? PANEL_KIND_PANEL : PANEL_KIND_NONE };
+    return h;
+}
+static inline PanelHandler PanelHandler_fromSplit(SplitPanel *p) {
+    PanelHandler h = { SplitPanel_panel(p), p, p ? PANEL_KIND_SPLIT : PANEL_KIND_NONE };
+    return h;
+}
+static inline PanelHandler PanelHandler_fromConstSplit(const SplitPanel *p) {
+    Panel *mp = SplitPanel_panel(p);
+    PanelHandler h = { mp, (any) p, p ? PANEL_KIND_SPLIT : PANEL_KIND_NONE };
     return h;
 }
 static inline PanelHandler PanelHandler_fromGrid(GridPanel *p) {
@@ -520,8 +556,12 @@ static inline PanelHandler PanelHandler_fromConstMenuBar(const MenuBar *p) {
     const ScrollPanel *: PanelHandler_fromConstScroll, \
     FlexPanel *: PanelHandler_fromFlex, \
     const FlexPanel *: PanelHandler_fromConstFlex, \
-    LayoutPanel *: PanelHandler_fromLayout, \
-    const LayoutPanel *: PanelHandler_fromConstLayout, \
+    LeafPanel *: PanelHandler_fromLeaf, \
+    const LeafPanel *: PanelHandler_fromConstLeaf, \
+    ContentPanel *: PanelHandler_fromContent, \
+    const ContentPanel *: PanelHandler_fromConstContent, \
+    SplitPanel *: PanelHandler_fromSplit, \
+    const SplitPanel *: PanelHandler_fromConstSplit, \
     GridPanel *: PanelHandler_fromGrid, \
     const GridPanel *: PanelHandler_fromConstGrid, \
     LayeredPanel *: PanelHandler_fromLayered, \
@@ -655,6 +695,30 @@ Panel *Panel_0();
 Panel *Panel_2(f32 width, f32 height);
 #define Panel(...) CONSTRUCTOR_DISPATCH(Panel, __VA_ARGS__)
 fn Panel_destroy(Panel *panel);
+
+LeafPanel *LeafPanel_0();
+LeafPanel *LeafPanel_2(f32 width, f32 height);
+#define LeafPanel(...) CONSTRUCTOR_DISPATCH(LeafPanel, __VA_ARGS__)
+fn LeafPanel_destroy(LeafPanel *leaf);
+u32 LeafPanel_leafId(const LeafPanel *leaf);
+fn LeafPanel_setLeafId(LeafPanel *leaf, u32 leafId);
+
+ContentPanel *ContentPanel_0();
+ContentPanel *ContentPanel_2(f32 width, f32 height);
+#define ContentPanel(...) CONSTRUCTOR_DISPATCH(ContentPanel, __VA_ARGS__)
+fn ContentPanel_destroy(ContentPanel *content);
+bool ContentPanel_addPanel(ContentPanel *parent, Panel *child);
+bool ContentPanel_removePanel(ContentPanel *parent, Panel *child);
+#define ContentPanel_add(parent, child) ContentPanel_addPanel((parent), Panel_as(child))
+#define ContentPanel_remove(parent, child) ContentPanel_removePanel((parent), Panel_as(child))
+fn ContentPanel_clearChildren(ContentPanel *parent);
+bool ContentPanel_reorderChild(ContentPanel *parent, Panel *child, i32 newIndex);
+i32 ContentPanel_childCount(const ContentPanel *parent);
+Panel *ContentPanel_child(const ContentPanel *parent, i32 index);
+
+PanelClass Panel_class(const Panel *panel);
+bool Panel_isContent(const Panel *panel);
+bool Panel_isLeaf(const Panel *panel);
 
 /** Identity, Handler & Tree hierarchy */
 fn Panel_setHandler(Panel *panel, PanelHandler handler);
@@ -938,7 +1002,7 @@ bool Panel_tickTree(Panel *panel, f32 dtSeconds);
 /**
  * Polymorphic extends-Panel C23 _Generic dispatch: every Panel_* setter and
  * core operation works directly on Panel *, ScrollPanel *, FlexPanel *,
- * LayoutPanel *, GridPanel *, LayeredPanel *, CardPanel *, TabPanel *, or
+ * SplitPanel *, GridPanel *, LayeredPanel *, CardPanel *, TabPanel *, or
  * PanelHandler without manual *_panel(...) unwrapping.
  */
 #ifndef DARLING_PANEL_IMPL

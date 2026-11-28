@@ -2,7 +2,7 @@
 
 #define DARLING_PANEL_IMPL
 #include "vex.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 #include "nio/darling_memory.h"
 
 #include <string.h>
@@ -58,7 +58,7 @@ static Panel *GridPanel_baseMut(GridPanel *g)
     if (!g)
         return nullptr;
 
-    return &(*g).base;
+    return (Panel*) &(*g).base;
 }
 
 ;;GETTER
@@ -67,7 +67,7 @@ static const Panel *GridPanel_baseConst(const GridPanel *g)
     if (!g)
         return nullptr;
 
-    return &(*g).base;
+    return (Panel*) &(*g).base;
 }
 
 ;;GETTER
@@ -187,7 +187,7 @@ static GridPanel *GridPanel_init(u32 columns, f32 width, f32 height)
 
     memset(g, 0, sizeof(GridPanel));
     Panel *base = GridPanel_baseMut(g);
-    if (!Panel_initBase(base, width, height, PanelHandler_fromGrid(g))) {
+    if (!ContentPanel_initBase((ContentPanel*) base, width, height, PanelHandler_fromGrid(g))) {
         MemoryArena_free(Darling_arena(), g);
         return nullptr;
     }

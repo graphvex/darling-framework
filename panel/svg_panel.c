@@ -73,7 +73,7 @@ static Panel *SvgPanel_baseMut(SvgPanel *p)
     if (!p)
         return nullptr;
 
-    return &(*p).base;
+    return (Panel*) &(*p).base;
 }
 
 ;;GETTER
@@ -82,7 +82,7 @@ static const Panel *SvgPanel_baseConst(const SvgPanel *p)
     if (!p)
         return nullptr;
 
-    return &(*p).base;
+    return (Panel*) &(*p).base;
 }
 
 ;;GETTER
@@ -305,7 +305,7 @@ SvgPanel *SvgPanel_2(f32 width, f32 height)
     h.panel = base;
     h.instance = p;
     h.kind = PANEL_KIND_SVG;
-    if (!Panel_initBase(base, width, height, h)) {
+    if (!LeafPanel_initBase((LeafPanel*) base, width, height, h)) {
         MemoryArena_free(Darling_arena(), p);
         return nullptr;
     }

@@ -7,7 +7,7 @@
  */
 
 #include "vex.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 #include "panel/table_panel.h"
 
 #define TABLE_TITLE_CAP 96u
@@ -91,7 +91,7 @@ typedef struct TableRow {
  * any onSortUd               - sort callback userdata
  */
 struct TablePanel {
-    Panel base;
+    ContentPanel base;
     Panel *headerClip;
     Panel *headerBar;
     ScrollPanel *bodyScroll;

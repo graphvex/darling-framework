@@ -84,7 +84,7 @@ static Panel *Section_baseMut(SectionPanel *s)
     if (!s)
         return nullptr;
 
-    return &(*s).base;
+    return (Panel*) &(*s).base;
 }
 
 ;;GETTER
@@ -93,7 +93,7 @@ static const Panel *Section_baseConst(const SectionPanel *s)
     if (!s)
         return nullptr;
 
-    return &(*s).base;
+    return (Panel*) &(*s).base;
 }
 
 ;;GETTER
@@ -402,7 +402,7 @@ SectionPanel *SectionPanel_3(string title, f32 width, f32 height)
     f32 w = width > 0.0f ? width : SECTION_DEFAULT_WIDTH;
     f32 h = height > SECTION_HEADER_HEIGHT ? height : SECTION_DEFAULT_HEIGHT;
     Panel *base = Section_baseMut(s);
-    if (!Panel_initBase(base, w, h, PanelHandler_fromPanel(base))) {
+    if (!ContentPanel_initBase((ContentPanel*) base, w, h, PanelHandler_fromPanel(base))) {
         MemoryArena_free(Darling_arena(), s);
         return nullptr;
     }

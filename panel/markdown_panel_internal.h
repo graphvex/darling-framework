@@ -7,7 +7,7 @@
  */
 
 #include "vex.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 #include "panel/markdown_panel.h"
 #include "panel/table_panel.h"
 
@@ -50,7 +50,7 @@ typedef struct MdTaskSlot {
  * bool dirty             - true when blocks need rebuild
  */
 struct MarkdownPanel {
-    Panel base;
+    ContentPanel base;
     utf8 *source;
     utf8 **ownedTexts;
     u32 ownedTextCount;

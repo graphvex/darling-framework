@@ -7,7 +7,7 @@
  */
 
 #include "vex.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 #include "panel/video_panel.h"
 
 #define VIDEO_PANEL_TIME_BUF_CAP 64u
@@ -30,7 +30,7 @@
  * utf8 infoText[]         - formatted stream metadata text buffer
  */
 struct VideoPanel {
-    Panel base;
+    ContentPanel base;
     VideoStream *stream;
     const Image *heldImage;
     u64 heldSeq;

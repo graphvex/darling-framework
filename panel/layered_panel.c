@@ -2,7 +2,7 @@
 
 #define DARLING_PANEL_IMPL
 #include "vex.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 #include "nio/darling_memory.h"
 
 #include <string.h>
@@ -58,7 +58,7 @@ static Panel *LayeredPanel_baseMut(LayeredPanel *lp)
     if (!lp)
         return nullptr;
 
-    return &(*lp).base;
+    return (Panel*) &(*lp).base;
 }
 
 ;;GETTER
@@ -67,7 +67,7 @@ static const Panel *LayeredPanel_baseConst(const LayeredPanel *lp)
     if (!lp)
         return nullptr;
 
-    return &(*lp).base;
+    return (Panel*) &(*lp).base;
 }
 
 ;;GETTER
@@ -191,7 +191,7 @@ static LayeredPanel *LayeredPanel_init(f32 width, f32 height)
 
     memset(lp, 0, sizeof(LayeredPanel));
     Panel *root = LayeredPanel_baseMut(lp);
-    if (!Panel_initBase(root, width, height, PanelHandler_fromLayered(lp))) {
+    if (!ContentPanel_initBase((ContentPanel*) root, width, height, PanelHandler_fromLayered(lp))) {
         MemoryArena_free(Darling_arena(), lp);
         return nullptr;
     }

@@ -7,7 +7,7 @@
  */
 
 #include "vex.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 #include "panel/section_panel.h"
 
 #define SECTION_TITLE_CAP 128u
@@ -29,7 +29,7 @@
  * any onToggleUd           - toggle callback userdata
  */
 struct SectionPanel {
-    Panel base;
+    ContentPanel base;
     Panel *header;
     Label *chevronLabel;
     Label *titleLabel;

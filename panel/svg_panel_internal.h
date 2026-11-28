@@ -7,7 +7,7 @@
  */
 
 #include "vex.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 #include "panel/svg_panel.h"
 
 /**
@@ -27,7 +27,7 @@
  * bool dirty              - true when raster cache needs rebuild
  */
 struct SvgPanel {
-    Panel base;
+    LeafPanel base;
     SvgDocument *doc;
     Shape **extraShapes;
     u32 extraCount;

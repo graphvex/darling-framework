@@ -83,7 +83,7 @@ static Panel *VideoPanel_baseMut(VideoPanel *vp)
     if (!vp)
         return nullptr;
 
-    return &(*vp).base;
+    return (Panel*) &(*vp).base;
 }
 
 ;;GETTER
@@ -92,7 +92,7 @@ static const Panel *VideoPanel_baseConst(const VideoPanel *vp)
     if (!vp)
         return nullptr;
 
-    return &(*vp).base;
+    return (Panel*) &(*vp).base;
 }
 
 ;;GETTER
@@ -349,7 +349,10 @@ static bool videoPanelSwapFrame(VideoPanel *vp)
     Panel *base = VideoPanel_baseMut(vp);
     VideoPanel_setHeldImageField(vp, nextImg);
     VideoPanel_setHeldSeqField(vp, nextSeq);
-    videoPanelAttachFrameImage(vp, Panel_width(base), Panel_height(base));
+    Rect rr = Panel_resolvedRect(base);
+    f32 w = rr.width >= 1.0f ? rr.width : Panel_width(base);
+    f32 h = rr.height >= 1.0f ? rr.height : Panel_height(base);
+    videoPanelAttachFrameImage(vp, w, h);
     return true;
 }
 
@@ -639,7 +642,7 @@ VideoPanel *VideoPanel_2(f32 width, f32 height)
 
     memset(vp, 0, sizeof(VideoPanel));
     Panel *base = VideoPanel_baseMut(vp);
-    if (!Panel_initBase(base, safeW, safeH, PanelHandler_fromPanel(base))) {
+    if (!ContentPanel_initBase((ContentPanel*) base, safeW, safeH, PanelHandler_fromPanel(base))) {
         MemoryArena_free(Darling_arena(), vp);
         return nullptr;
     }

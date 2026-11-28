@@ -7,7 +7,7 @@
 
 #define DARLING_PANEL_IMPL
 #include "vex.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 #include "nio/darling_memory.h"
 #include "time/nanotime.h"
 
@@ -27,7 +27,7 @@
  * DEFINITION: Panel (darling/panel/panel.c)
  * ============================================================================
  * Canonical base UI element for darling. Every specialized container
- * (ScrollPanel, FlexPanel, LayoutPanel, GridPanel, LayeredPanel, CardPanel,
+ * (ScrollPanel, FlexPanel, SplitPanel, GridPanel, LayeredPanel, CardPanel,
  * TabPanel) extends Panel via PanelHandler_of(...) C23 _Generic polymorphic
  * dispatch so all Panel_* setters and queries work directly on any panel.
  *
@@ -294,38 +294,9 @@ static fn Panel_setParentField(Panel *p, Panel *v)
     if (p)
         (*p).parent = v;
 }
-;;GETTER
-static Panel **Panel_childrenField(const Panel *p)
+fn ContentPanel_setParentLink(Panel *child, Panel *parent)
 {
-    return p ? (*p).children : nullptr;
-}
-;;SETTER
-static fn Panel_setChildrenField(Panel *p, Panel **v)
-{
-    if (p)
-        (*p).children = v;
-}
-;;GETTER
-static i32 Panel_childCountField(const Panel *p)
-{
-    return p ? (*p).childCount : 0;
-}
-;;SETTER
-static fn Panel_setChildCountField(Panel *p, i32 v)
-{
-    if (p)
-        (*p).childCount = v;
-}
-;;GETTER
-static i32 Panel_childCapField(const Panel *p)
-{
-    return p ? (*p).childCap : 0;
-}
-;;SETTER
-static fn Panel_setChildCapField(Panel *p, i32 v)
-{
-    if (p)
-        (*p).childCap = v;
+    Panel_setParentField(child, parent);
 }
 ;;GETTER
 static string Panel_tagField(const Panel *p)
@@ -1696,16 +1667,11 @@ bool Panel_initBase(Panel *p, f32 width, f32 height, PanelHandler handler)
 
 static Panel *Panel_init(f32 width, f32 height)
 {
-    Panel *p = (Panel*) MemoryArena_alloc(Darling_arena(), 0, sizeof(Panel));
-    if (!p)
+    ContentPanel *cp = ContentPanel_2(width, height);
+    if (!cp)
         return nullptr;
 
-    if (!Panel_initBase(p, width, height, PanelHandler_fromPanel(p))) {
-        MemoryArena_free(Darling_arena(), p);
-        return nullptr;
-    }
-
-    return p;
+    return ContentPanel_panel(cp);
 }
 
 ;;CONSTRUCTOR
@@ -1730,14 +1696,8 @@ fn Panel_destroy(Panel *panel)
         cleanupCb(panel, Panel_onCleanupData(panel));
 
     MouseEvent_clearPanel(panel);
-    i32 n = Panel_childCountField(panel);
-    Panel **kids = Panel_childrenField(panel);
-    for (i32 i = 0; i < n; i++) {
-        Panel_setParentField(kids[i], nullptr);
-        Panel_destroy(kids[i]);
-    }
-    if (kids)
-        MemoryArena_free(Darling_arena(), kids);
+    if (Panel_isContent(panel))
+        ContentPanel_destroyChildren((ContentPanel*) panel);
 
     u32 labelCount = Panel_labelCountField(panel);
     for (u32 i = 0u; i < labelCount; i++)
@@ -1798,97 +1758,52 @@ u32 Panel_id(const Panel *panel)
     return Panel_idField(panel);
 }
 
-bool Panel_add(Panel *parent, Panel *child) {
-    if (!parent || !child || parent == child)
+bool Panel_add(Panel *parent, Panel *child)
+{
+    if (!parent || !child || !Panel_isContent(parent))
         return false;
-    i32 n = Panel_childCountField(parent);
-    i32 cap = Panel_childCapField(parent);
-    if (n == cap) {
-        i32 nextCap = cap > 0 ? cap * 2 : 4;
-        Panel **grown = (Panel**) MemoryArena_realloc(
-            Darling_arena(), Panel_childrenField(parent), (bytes) nextCap * sizeof(Panel*));
-        if (!grown)
-            return false;
-        Panel_setChildrenField(parent, grown);
-        Panel_setChildCapField(parent, nextCap);
-    }
-    Panel_childrenField(parent)[n] = child;
-    Panel_setChildCountField(parent, n + 1);
-    Panel_setParentField(child, parent);
-    return true;
+
+    return ContentPanel_addPanel((ContentPanel*) parent, child);
 }
 
-bool Panel_remove(Panel *parent, Panel *child) {
-    if (!parent || !child)
+bool Panel_remove(Panel *parent, Panel *child)
+{
+    if (!parent || !child || !Panel_isContent(parent))
         return false;
-    i32 n = Panel_childCountField(parent);
-    Panel **kids = Panel_childrenField(parent);
-    for (i32 i = 0; i < n; i++) {
-        if (kids[i] == child) {
-            for (i32 j = i; j < n - 1; j++)
-                kids[j] = kids[j + 1];
-            Panel_setChildCountField(parent, n - 1);
-            Panel_setParentField(child, nullptr);
-            return true;
-        }
-    }
-    return false;
+
+    return ContentPanel_removePanel((ContentPanel*) parent, child);
 }
 
-fn Panel_clearChildren(Panel *parent) {
-    if (!parent)
+fn Panel_clearChildren(Panel *parent)
+{
+    if (!parent || !Panel_isContent(parent))
         return;
-    i32 n = Panel_childCountField(parent);
-    Panel **kids = Panel_childrenField(parent);
-    for (i32 i = 0; i < n; i++) {
-        Panel_setParentField(kids[i], nullptr);
-        Panel_destroy(kids[i]);
-    }
-    Panel_setChildCountField(parent, 0);
+
+    ContentPanel_clearChildren((ContentPanel*) parent);
 }
 
-bool Panel_reorderChild(Panel *parent, Panel *child, i32 newIndex) {
-    if (!parent || !child)
+bool Panel_reorderChild(Panel *parent, Panel *child, i32 newIndex)
+{
+    if (!parent || !child || !Panel_isContent(parent))
         return false;
-    i32 n = Panel_childCountField(parent);
-    if (n <= 0)
-        return false;
-    Panel **kids = Panel_childrenField(parent);
-    i32 cur = -1;
-    for (i32 i = 0; i < n; i++) {
-        if (kids[i] == child) {
-            cur = i;
-            break;
-        }
-    }
-    if (cur < 0)
-        return false;
-    if (newIndex < 0)
-        newIndex = 0;
-    if (newIndex >= n)
-        newIndex = n - 1;
-    if (cur == newIndex)
-        return true;
-    if (cur < newIndex) {
-        for (i32 i = cur; i < newIndex; i++)
-            kids[i] = kids[i + 1];
-    } else {
-        for (i32 i = cur; i > newIndex; i--)
-            kids[i] = kids[i - 1];
-    }
-    kids[newIndex] = child;
-    return true;
+
+    return ContentPanel_reorderChild((ContentPanel*) parent, child, newIndex);
 }
 
 i32 Panel_childCount(const Panel *panel)
 {
-    return Panel_childCountField(panel);
+    if (!panel || !Panel_isContent(panel))
+        return 0;
+
+    return ContentPanel_childCount((const ContentPanel*) panel);
 }
 
-Panel *Panel_child(const Panel *panel, i32 index) {
-    if (!panel || index < 0 || index >= Panel_childCountField(panel))
+Panel *Panel_child(const Panel *panel, i32 index)
+{
+    if (!panel || !Panel_isContent(panel))
         return nullptr;
-    return Panel_childrenField(panel)[index];
+
+    return ContentPanel_child((const ContentPanel*) panel, index);
 }
 
 Panel *Panel_parent(const Panel *panel)
@@ -2188,7 +2103,7 @@ fn Panel_setZ(Panel *panel, i32 zIndex) {
         return;
     Panel *parent = Panel_parentField(panel);
     if (parent) {
-        i32 n = Panel_childCountField(parent);
+        i32 n = Panel_childCount(parent);
         bool collision = false;
         for (i32 i = 0; i < n; i++) {
             Panel *sib = Panel_child(parent, i);
@@ -2588,7 +2503,7 @@ bool Panel_subtreeNeedsOffscreen(const Panel *panel)
         return true;
     }
 
-    i32 n = Panel_childCountField(panel);
+    i32 n = Panel_childCount(panel);
     for (i32 i = 0; i < n; i++) {
         if (Panel_subtreeNeedsOffscreen(Panel_child(panel, i)))
             return true;
@@ -3542,8 +3457,8 @@ static fn panelResolveLayoutTree(Panel *panel, Rect parentRect, f32 parentUiScal
                                              visualRect.height + vPadY * 2.0f));
 
     switch (Panel_kind(panel)) {
-        case PANEL_KIND_LAYOUT:
-            LayoutPanel_onResolveLayout((LayoutPanel*) panel, r);
+        case PANEL_KIND_SPLIT:
+            SplitPanel_onResolveLayout((SplitPanel*) panel, r);
             break;
         case PANEL_KIND_SCROLL:
             ScrollPanel_onResolveLayout((ScrollPanel*) panel, r);
@@ -3609,7 +3524,7 @@ static fn panelResolveLayoutTree(Panel *panel, Rect parentRect, f32 parentUiScal
     f32 ch = r.height - mar.top - mar.bottom;
     Rect childRect = Rect_4(r.x + mar.left, r.y + mar.top,
                             cw > 0.0f ? cw : 0.0f, ch > 0.0f ? ch : 0.0f);
-    i32 n = Panel_childCountField(panel);
+    i32 n = Panel_childCount(panel);
     for (i32 i = 0; i < n; i++) {
         panelResolveLayoutTree(Panel_child(panel, i), childRect, effUis,
                                &worldMat, hasWt, use3D, useOx, useOy, usePersp, postSyncDepth);
@@ -3624,7 +3539,7 @@ static fn panelResolveLayoutTree(Panel *panel, Rect parentRect, f32 parentUiScal
             needsResync = ScrollPanel_onPostResolveLayout((ScrollPanel*) panel);
 
         if (needsResync) {
-            i32 n2 = Panel_childCountField(panel);
+            i32 n2 = Panel_childCount(panel);
             for (i32 i = 0; i < n2; i++) {
                 panelResolveLayoutTree(Panel_child(panel, i), childRect, effUis,
                                        &worldMat, hasWt, use3D, useOx, useOy, usePersp,
@@ -3677,7 +3592,7 @@ static bool panelRenderChildrenSorted(const Panel *panel, RectBatch *batch, Text
                                       Image *target, Rect innerClip, CollageClip innerRoundedClip,
                                       f32 baseScale, f32 shiftX, f32 shiftY, f32 inheritedOpacity)
 {
-    i32 n = Panel_childCountField(panel);
+    i32 n = Panel_childCount(panel);
     if (n > 1 && n <= 64) {
         i32 order[64];
         for (i32 i = 0; i < n; i++)
@@ -4112,7 +4027,7 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
                 return false;
         }
 
-        i32 n = Panel_childCountField(panel);
+        i32 n = Panel_childCount(panel);
         if (childF && n > 0) {
             if (!dstGi)
                 return false;
@@ -4295,7 +4210,7 @@ fn Panel_resetScrollLatches(Panel *panel)
     if (Panel_kind(panel) == PANEL_KIND_SCROLL)
         ScrollPanel_resetLatch((ScrollPanel*) panel);
 
-    i32 n = Panel_childCountField(panel);
+    i32 n = Panel_childCount(panel);
     for (i32 i = 0; i < n; i++)
         Panel_resetScrollLatches(Panel_child(panel, i));
 }
@@ -4353,7 +4268,7 @@ bool Panel_tickTree(Panel *panel, f32 dtSeconds) {
         }
     }
 
-    i32 n = Panel_childCountField(panel);
+    i32 n = Panel_childCount(panel);
     for (i32 i = 0; i < n; i++) {
         if (Panel_tickTree(Panel_child(panel, i), dtSeconds))
             active = true;

@@ -2,7 +2,7 @@
 
 #define DARLING_PANEL_IMPL
 #include "vex.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 #include "nio/darling_memory.h"
 
 #include <string.h>
@@ -59,7 +59,7 @@ static Panel *TabPanel_baseMut(TabPanel *t)
     if (!t)
         return nullptr;
 
-    return &(*t).base;
+    return (Panel*) &(*t).base;
 }
 
 ;;GETTER
@@ -68,7 +68,7 @@ static const Panel *TabPanel_baseConst(const TabPanel *t)
     if (!t)
         return nullptr;
 
-    return &(*t).base;
+    return (Panel*) &(*t).base;
 }
 
 ;;GETTER
@@ -327,7 +327,7 @@ TabPanel *TabPanel_4(const TextAtlas *tabAtlas, f32 width, f32 height, f32 tabBa
 
     memset(t, 0, sizeof(TabPanel));
     Panel *root = TabPanel_baseMut(t);
-    if (!Panel_initBase(root, width, height, PanelHandler_fromTab(t))) {
+    if (!ContentPanel_initBase((ContentPanel*) root, width, height, PanelHandler_fromTab(t))) {
         MemoryArena_free(Darling_arena(), t);
         return nullptr;
     }

@@ -125,7 +125,7 @@ static Panel *TablePanel_baseMut(TablePanel *t)
     if (!t)
         return nullptr;
 
-    return &(*t).base;
+    return (Panel*) &(*t).base;
 }
 
 ;;GETTER
@@ -134,7 +134,7 @@ static const Panel *TablePanel_baseConst(const TablePanel *t)
     if (!t)
         return nullptr;
 
-    return &(*t).base;
+    return (Panel*) &(*t).base;
 }
 
 ;;GETTER
@@ -1072,7 +1072,7 @@ static TablePanel *TablePanel_init(f32 width, f32 height)
 
     memset(t, 0, sizeof(TablePanel));
     Panel *base = TablePanel_baseMut(t);
-    if (!Panel_initBase(base, width, height, tablePanelHandler(t))) {
+    if (!ContentPanel_initBase((ContentPanel*) base, width, height, tablePanelHandler(t))) {
         MemoryArena_free(Darling_arena(), t);
         return nullptr;
     }

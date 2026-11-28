@@ -2,7 +2,7 @@
 
 #define DARLING_PANEL_IMPL
 #include "vex.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 #include "nio/darling_memory.h"
 
 #include <string.h>
@@ -60,7 +60,7 @@ static Panel *CardPanel_baseMut(CardPanel *c)
     if (!c)
         return nullptr;
 
-    return &(*c).base;
+    return (Panel*) &(*c).base;
 }
 
 ;;GETTER
@@ -69,7 +69,7 @@ static const Panel *CardPanel_baseConst(const CardPanel *c)
     if (!c)
         return nullptr;
 
-    return &(*c).base;
+    return (Panel*) &(*c).base;
 }
 
 ;;GETTER
@@ -168,7 +168,7 @@ CardPanel *CardPanel_6(const TextAtlas *titleAtlas, const TextAtlas *subAtlas,
 
     memset(c, 0, sizeof(CardPanel));
     Panel *p = CardPanel_baseMut(c);
-    if (!Panel_initBase(p, width, height, PanelHandler_fromCard(c))) {
+    if (!ContentPanel_initBase((ContentPanel*) p, width, height, PanelHandler_fromCard(c))) {
         MemoryArena_free(Darling_arena(), c);
         return nullptr;
     }

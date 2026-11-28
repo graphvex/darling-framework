@@ -7,7 +7,7 @@
  */
 
 #include "vex.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 #include "panel/accordion.h"
 
 #define ACCORDION_TITLE_CAP 128u
@@ -52,7 +52,7 @@ typedef struct AccordionSection {
  * any onChangeUd              - callback userdata
  */
 struct Accordion {
-    Panel base;
+    ContentPanel base;
     AccordionSection *sections;
     u32 count;
     u32 capacity;

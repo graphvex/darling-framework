@@ -85,7 +85,7 @@ static Panel *Accordion_baseMut(Accordion *a)
     if (!a)
         return nullptr;
 
-    return &(*a).base;
+    return (Panel*) &(*a).base;
 }
 
 ;;GETTER
@@ -94,7 +94,7 @@ static const Panel *Accordion_baseConst(const Accordion *a)
     if (!a)
         return nullptr;
 
-    return &(*a).base;
+    return (Panel*) &(*a).base;
 }
 
 ;;GETTER
@@ -487,7 +487,7 @@ Accordion *Accordion_2(f32 width, f32 height)
     f32 w = width > 0.0f ? width : ACC_DEFAULT_WIDTH;
     f32 h = height > 0.0f ? height : ACC_DEFAULT_HEIGHT;
     Panel *base = Accordion_baseMut(acc);
-    if (!Panel_initBase(base, w, h, PanelHandler_fromPanel(base))) {
+    if (!ContentPanel_initBase((ContentPanel*) base, w, h, PanelHandler_fromPanel(base))) {
         MemoryArena_free(Darling_arena(), acc);
         return nullptr;
     }
