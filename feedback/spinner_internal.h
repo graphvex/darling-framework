@@ -2,7 +2,7 @@
 #define DARLING_FEEDBACK_SPINNER_INTERNAL_H
 
 #include "feedback/spinner.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 
 /**
  * Internal storage for Spinner embedding Panel at offset 0.
@@ -16,7 +16,7 @@
  * bool spinning    - true while animation is active
  */
 struct Spinner {
-    Panel base;
+    ContentPanel base;
     Panel *dots[SPINNER_DOT_COUNT];
     f32 size;
     u32 colorRGBA;

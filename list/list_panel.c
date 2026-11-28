@@ -90,7 +90,7 @@ static Panel *ListPanel_baseMut(ListPanel *l)
     if (!l)
         return nullptr;
 
-    return &(*l).base;
+    return (Panel*) &(*l).base;
 }
 
 ;;GETTER
@@ -99,7 +99,7 @@ static const Panel *ListPanel_baseConst(const ListPanel *l)
     if (!l)
         return nullptr;
 
-    return &(*l).base;
+    return (Panel*) &(*l).base;
 }
 
 ;;GETTER
@@ -488,7 +488,7 @@ static ListPanel *ListPanel_init(f32 width, f32 height)
 
     memset(l, 0, sizeof(ListPanel));
     Panel *base = ListPanel_baseMut(l);
-    if (!Panel_initBase(base, width, height, listPanelHandler(l))) {
+    if (!ContentPanel_initBase((ContentPanel*) base, width, height, listPanelHandler(l))) {
         MemoryArena_free(Darling_arena(), l);
         return nullptr;
     }

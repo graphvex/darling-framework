@@ -68,7 +68,7 @@ static Panel *Kbd_baseMut(Kbd *k)
     if (!k)
         return nullptr;
 
-    return &(*k).base;
+    return (Panel*) &(*k).base;
 }
 
 ;;GETTER
@@ -77,7 +77,7 @@ static const Panel *Kbd_baseConst(const Kbd *k)
     if (!k)
         return nullptr;
 
-    return &(*k).base;
+    return (Panel*) &(*k).base;
 }
 
 ;;GETTER
@@ -196,7 +196,7 @@ Kbd *Kbd_1(string keys)
 
     memset(k, 0, sizeof(Kbd));
     Panel *p = Kbd_baseMut(k);
-    if (!Panel_initBase(p, 36.0f, KBD_MIN_HEIGHT, PanelHandler_fromPanel(p))) {
+    if (!ContentPanel_initBase((ContentPanel*) p, 36.0f, KBD_MIN_HEIGHT, PanelHandler_fromPanel(p))) {
         MemoryArena_free(Darling_arena(), k);
         return nullptr;
     }

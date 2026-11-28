@@ -8,7 +8,7 @@
 
 #include "vex.h"
 #include "button/toggle_group.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 
 #define TOGGLE_OPTION_LABEL_CAP 64u
 
@@ -40,7 +40,7 @@ typedef struct ToggleOptionSlot {
  * any onChangeUd               - caller context forwarded to onChangeCb
  */
 struct ToggleGroup {
-    Panel base;
+    ContentPanel base;
     ToggleOptionSlot options[TOGGLE_GROUP_MAX_OPTIONS];
     u32 optionCount;
     bool multiSelect;

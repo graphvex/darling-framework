@@ -7,7 +7,7 @@
  */
 
 #include "vex.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 #include "list/collapse_list_panel.h"
 
 #define COLLAPSE_NODE_TITLE_CAP 128u
@@ -60,7 +60,7 @@ typedef struct CollapseNode {
  * any onSelectUd              - caller context forwarded to onSelectCb
  */
 struct CollapseListPanel {
-    Panel base;
+    ContentPanel base;
     CollapseNode *nodes;
     u32 nodeCount;
     u32 nodeCap;

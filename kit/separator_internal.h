@@ -7,7 +7,7 @@
  */
 
 #include "vex.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 #include "kit/separator.h"
 
 /**
@@ -20,7 +20,7 @@
  * u32 colorRGBA    - explicit RGBA8 override (0 uses Theme BORDER color)
  */
 struct Separator {
-    Panel base;
+    ContentPanel base;
     bool vertical;
     f32 length;
     f32 thickness;

@@ -7,7 +7,7 @@
  */
 
 #include "vex.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 #include "label/kbd.h"
 
 #define KBD_TEXT_CAP 64u
@@ -20,7 +20,7 @@
  * utf8 keys[]  - NUL-terminated owned copy of shortcut key text
  */
 struct Kbd {
-    Panel base;
+    ContentPanel base;
     Label *label;
     utf8 keys[KBD_TEXT_CAP];
 };

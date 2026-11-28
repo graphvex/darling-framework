@@ -2,7 +2,7 @@
 #define DARLING_OVERLAY_OVERLAY_ROOT_INTERNAL_H
 
 #include "overlay/overlay_root.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 
 /**
  * OverlayRoot storage embedding Panel at offset 0.
@@ -12,7 +12,7 @@
  * u32 count              - active overlay entry count
  */
 struct OverlayRoot {
-    Panel base;
+    ContentPanel base;
     OverlayEntry entries[OVERLAY_MAX_ENTRIES];
     u32 count;
 };

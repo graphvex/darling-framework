@@ -8,7 +8,7 @@
 
 #include "vex.h"
 #include "button/checkbox.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 
 /**
  * Checkbox storage inheriting Panel at offset 0.
@@ -24,7 +24,7 @@
  * any onChangeUd              - caller context forwarded to onChangeCb
  */
 struct Checkbox {
-    Panel base;
+    ContentPanel base;
     Panel *box;
     Panel *mark;
     Label *label;

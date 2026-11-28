@@ -7,7 +7,7 @@
  */
 
 #include "vex.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 #include "kit/stat_card.h"
 
 #define STAT_CARD_TEXT_CAP 128u
@@ -27,7 +27,7 @@
  * bool positive         - true for positive trend color, false for negative
  */
 struct StatCard {
-    Panel base;
+    ContentPanel base;
     Label *titleLabel;
     Label *valueLabel;
     Panel *deltaPill;

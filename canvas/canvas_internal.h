@@ -7,7 +7,7 @@
  */
 
 #include "vex.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 #include "canvas/canvas.h"
 
 /**
@@ -19,7 +19,7 @@
  * f32 viewH     - logical coordinate height mapped to [0, viewH]
  */
 struct Canvas {
-    Panel base;
+    ContentPanel base;
     SvgPanel *svg;
     f32 viewW;
     f32 viewH;

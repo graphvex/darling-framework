@@ -71,7 +71,7 @@ static Panel *Pill_baseMut(Pill *p)
     if (!p)
         return nullptr;
 
-    return &(*p).base;
+    return (Panel*) &(*p).base;
 }
 
 ;;GETTER
@@ -80,7 +80,7 @@ static const Panel *Pill_baseConst(const Pill *p)
     if (!p)
         return nullptr;
 
-    return &(*p).base;
+    return (Panel*) &(*p).base;
 }
 
 ;;GETTER
@@ -206,7 +206,7 @@ Pill *Pill_3(string text, u32 fillRGBA, u32 textRGBA)
 
     memset(pill, 0, sizeof(Pill));
     Panel *base = Pill_baseMut(pill);
-    if (!Panel_initBase(base, 48.0f, PILL_MIN_HEIGHT, PanelHandler_fromPanel(base))) {
+    if (!ContentPanel_initBase((ContentPanel*) base, 48.0f, PILL_MIN_HEIGHT, PanelHandler_fromPanel(base))) {
         MemoryArena_free(Darling_arena(), pill);
         return nullptr;
     }

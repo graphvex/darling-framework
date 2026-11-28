@@ -99,7 +99,7 @@ static Panel *Plot_baseMut(Plot *p)
     if (!p)
         return nullptr;
 
-    return &(*p).base;
+    return (Panel*) &(*p).base;
 }
 
 ;;GETTER
@@ -108,7 +108,7 @@ static const Panel *Plot_baseConst(const Plot *p)
     if (!p)
         return nullptr;
 
-    return &(*p).base;
+    return (Panel*) &(*p).base;
 }
 
 ;;GETTER
@@ -849,7 +849,7 @@ Plot *Plot_2(f32 width, f32 height)
     f32 w = (isfinite(width) && width > 0.0f) ? width : PLOT_DEFAULT_WIDTH;
     f32 h = (isfinite(height) && height > 0.0f) ? height : PLOT_DEFAULT_HEIGHT;
     Panel *base = Plot_baseMut(p);
-    if (!Panel_initBase(base, w, h, PanelHandler_fromPanel(base))) {
+    if (!ContentPanel_initBase((ContentPanel*) base, w, h, PanelHandler_fromPanel(base))) {
         MemoryArena_free(Darling_arena(), p);
         return nullptr;
     }

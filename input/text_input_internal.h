@@ -8,7 +8,7 @@
 
 #include "vex.h"
 #include "input/text_input.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 #include "history/history.h"
 
 #define TEXT_INPUT_FONT_FAMILY_CAP 64u
@@ -60,7 +60,7 @@ typedef fn (*TextInputStateFn)(TextInput *ti, any userdata);
  * any observerUd                  - subclass observer userdata
  */
 struct TextInput {
-    Panel base;
+    ContentPanel base;
     Panel *viewport;
     Label *textLabel;
     Label *placeholderLabel;

@@ -8,7 +8,7 @@
 
 #include "vex.h"
 #include "feedback/progress_bar.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 
 /**
  * ProgressBar storage inheriting Panel at offset 0.
@@ -21,7 +21,7 @@
  * f32 indetPhase                  - normalized animation phase in [0.0, 1.0)
  */
 struct ProgressBar {
-    Panel base;
+    ContentPanel base;
     Panel *fill;
     f32 value;
     ProgressOrientation orientation;

@@ -85,7 +85,7 @@ static Panel *niBaseMut(NumberInput *ni)
     if (!ni)
         return nullptr;
 
-    return &(*ni).base;
+    return (Panel*) &(*ni).base;
 }
 
 ;;GETTER
@@ -94,7 +94,7 @@ static const Panel *niBaseConst(const NumberInput *ni)
     if (!ni)
         return nullptr;
 
-    return &(*ni).base;
+    return (Panel*) &(*ni).base;
 }
 
 ;;GETTER
@@ -435,7 +435,7 @@ static NumberInput *NumberInput_init(f32 width, f32 height)
     handler.instance = ni;
     handler.kind = PANEL_KIND_PANEL;
 
-    if (!Panel_initBase(p, w, h, handler)) {
+    if (!ContentPanel_initBase((ContentPanel*) p, w, h, handler)) {
         MemoryArena_free(Darling_arena(), ni);
         return nullptr;
     }

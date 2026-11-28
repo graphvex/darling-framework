@@ -2,7 +2,7 @@
 #define DARLING_FEEDBACK_ALERT_BANNER_INTERNAL_H
 
 #include "feedback/alert_banner.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 
 /**
  * Internal storage for AlertBanner embedding Panel at offset 0.
@@ -28,7 +28,7 @@
  * any onDismissUd              - caller context for onDismissCb
  */
 struct AlertBanner {
-    Panel base;
+    ContentPanel base;
     Panel *accentBar;
     Label *badgeLabel;
     Label *titleLabel;

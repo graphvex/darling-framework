@@ -80,7 +80,7 @@ static Panel *Breadcrumb_baseMut(Breadcrumb *bc)
     if (!bc)
         return nullptr;
 
-    return &(*bc).base;
+    return (Panel*) &(*bc).base;
 }
 
 ;;GETTER
@@ -89,7 +89,7 @@ static const Panel *Breadcrumb_baseConst(const Breadcrumb *bc)
     if (!bc)
         return nullptr;
 
-    return &(*bc).base;
+    return (Panel*) &(*bc).base;
 }
 
 ;;GETTER
@@ -411,7 +411,7 @@ Breadcrumb *Breadcrumb_2(f32 width, f32 height)
     f32 w = width > 0.0f ? width : BC_DEFAULT_WIDTH;
     f32 h = height > 0.0f ? height : BC_DEFAULT_HEIGHT;
     Panel *p = Breadcrumb_baseMut(bc);
-    if (!Panel_initBase(p, w, h, PanelHandler_fromPanel(p))) {
+    if (!ContentPanel_initBase((ContentPanel*) p, w, h, PanelHandler_fromPanel(p))) {
         MemoryArena_free(Darling_arena(), bc);
         return nullptr;
     }

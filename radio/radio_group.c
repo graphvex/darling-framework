@@ -86,7 +86,7 @@ static Panel *RadioGroup_baseMut(RadioGroup *rg)
     if (!rg)
         return nullptr;
 
-    return &(*rg).base;
+    return (Panel*) &(*rg).base;
 }
 
 ;;GETTER
@@ -522,7 +522,7 @@ static RadioGroup *RadioGroup_init(f32 width, f32 height)
     f32 w = width > 0.0f ? width : RADIO_DEFAULT_WIDTH;
     f32 h = height > 0.0f ? height : RADIO_DEFAULT_HEIGHT;
     Panel *p = RadioGroup_baseMut(rg);
-    if (!Panel_initBase(p, w, h, PanelHandler_fromPanel(p))) {
+    if (!ContentPanel_initBase((ContentPanel*) p, w, h, PanelHandler_fromPanel(p))) {
         MemoryArena_free(Darling_arena(), rg);
         return nullptr;
     }

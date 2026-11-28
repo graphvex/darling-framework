@@ -7,7 +7,7 @@
  */
 
 #include "vex.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 #include "kit/badge.h"
 
 #define BADGE_TEXT_CAP 128u
@@ -21,7 +21,7 @@
  * BadgeVariant variant - active semantic variant
  */
 struct Badge {
-    Panel base;
+    ContentPanel base;
     Label *label;
     utf8 text[BADGE_TEXT_CAP];
     BadgeVariant variant;

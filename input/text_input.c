@@ -111,7 +111,7 @@ static Panel *tiBaseMut(TextInput *ti)
     if (!ti)
         return nullptr;
 
-    return &(*ti).base;
+    return (Panel*) &(*ti).base;
 }
 
 ;;GETTER
@@ -120,7 +120,7 @@ static const Panel *tiBaseConst(const TextInput *ti)
     if (!ti)
         return nullptr;
 
-    return &(*ti).base;
+    return (Panel*) &(*ti).base;
 }
 
 ;;GETTER
@@ -1692,7 +1692,7 @@ bool TextInput_initInPlace(TextInput *ti, TextInputMode mode, f32 width, f32 hei
 
     memset(ti, 0, sizeof(TextInput));
     Panel *p = tiBaseMut(ti);
-    if (!Panel_initBase(p, w, h, handler))
+    if (!ContentPanel_initBase((ContentPanel*) p, w, h, handler))
         return false;
 
     (Panel_setOnCleanup)(p, tiCleanupHook, ti);

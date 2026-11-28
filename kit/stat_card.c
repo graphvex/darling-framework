@@ -82,7 +82,7 @@ static Panel *StatCard_baseMut(StatCard *sc)
     if (!sc)
         return nullptr;
 
-    return &(*sc).base;
+    return (Panel*) &(*sc).base;
 }
 
 ;;GETTER
@@ -91,7 +91,7 @@ static const Panel *StatCard_baseConst(const StatCard *sc)
     if (!sc)
         return nullptr;
 
-    return &(*sc).base;
+    return (Panel*) &(*sc).base;
 }
 
 ;;GETTER
@@ -382,7 +382,7 @@ StatCard *StatCard_6(string title, string value, string delta, bool positive,
     f32 w = width > 0.0f ? width : STAT_DEFAULT_WIDTH;
     f32 h = height > 0.0f ? height : STAT_DEFAULT_HEIGHT;
     Panel *p = StatCard_baseMut(sc);
-    if (!Panel_initBase(p, w, h, PanelHandler_fromPanel(p))) {
+    if (!ContentPanel_initBase((ContentPanel*) p, w, h, PanelHandler_fromPanel(p))) {
         MemoryArena_free(Darling_arena(), sc);
         return nullptr;
     }

@@ -7,7 +7,7 @@
  */
 
 #include "vex.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 #include "kit/chip.h"
 
 #define CHIP_TEXT_CAP 128u
@@ -28,7 +28,7 @@
  * any onRemoveUd          - dismiss callback userdata
  */
 struct Chip {
-    Panel base;
+    ContentPanel base;
     Label *label;
     Panel *closeBtn;
     Label *closeLabel;

@@ -93,7 +93,7 @@ static Panel *ComboBox_baseMut(ComboBox *box)
     if (!box)
         return nullptr;
 
-    return &(*box).base;
+    return (Panel*) &(*box).base;
 }
 
 ;;GETTER
@@ -545,7 +545,7 @@ static ComboBox *ComboBox_init(f32 width, f32 height)
     handler.instance = box;
     handler.kind = PANEL_KIND_COMBO_BOX;
 
-    if (!Panel_initBase(p, width, height, handler)) {
+    if (!ContentPanel_initBase((ContentPanel*) p, width, height, handler)) {
         MemoryArena_free(Darling_arena(), box);
         return nullptr;
     }

@@ -71,7 +71,7 @@ static Panel *ToggleGroup_baseMut(ToggleGroup *tg)
     if (!tg)
         return nullptr;
 
-    return &(*tg).base;
+    return (Panel*) &(*tg).base;
 }
 
 ;;GETTER
@@ -345,7 +345,7 @@ static ToggleGroup *ToggleGroup_init(f32 width, f32 height)
     f32 w = width > 0.0f ? width : TOGGLE_DEFAULT_WIDTH;
     f32 h = height > 0.0f ? height : TOGGLE_DEFAULT_HEIGHT;
     Panel *p = ToggleGroup_baseMut(tg);
-    if (!Panel_initBase(p, w, h, PanelHandler_fromPanel(p))) {
+    if (!ContentPanel_initBase((ContentPanel*) p, w, h, PanelHandler_fromPanel(p))) {
         MemoryArena_free(Darling_arena(), tg);
         return nullptr;
     }

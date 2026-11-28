@@ -8,7 +8,7 @@
 
 #include "vex.h"
 #include "button/switch.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 
 /**
  * Switch storage inheriting Panel at offset 0.
@@ -25,7 +25,7 @@
  * any onChangeUd            - caller context forwarded to onChangeCb
  */
 struct Switch {
-    Panel base;
+    ContentPanel base;
     Panel *track;
     Panel *thumb;
     Label *label;

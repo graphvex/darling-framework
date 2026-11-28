@@ -2,7 +2,7 @@
 #define DARLING_OVERLAY_SHEET_INTERNAL_H
 
 #include "overlay/sheet.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 
 /**
  * Internal storage for Sheet embedding Panel at offset 0.
@@ -25,7 +25,7 @@
  * any onCloseUd         - caller userdata passed to onCloseCb
  */
 struct Sheet {
-    Panel base;
+    ContentPanel base;
     Panel *headerBar;
     Label *titleLabel;
     Button *closeButton;

@@ -80,7 +80,7 @@ static Panel *ScrollBar_baseMut(ScrollBar *sb)
     if (!sb)
         return nullptr;
 
-    return &(*sb).base;
+    return (Panel*) &(*sb).base;
 }
 
 ;;GETTER
@@ -609,7 +609,7 @@ static ScrollBar *ScrollBar_init(ScrollBarOrientation orient, f32 width, f32 hei
     f32 h = height > 0.0f ? height : defH;
 
     Panel *p = ScrollBar_baseMut(sb);
-    if (!Panel_initBase(p, w, h, PanelHandler_fromPanel(p))) {
+    if (!ContentPanel_initBase((ContentPanel*) p, w, h, PanelHandler_fromPanel(p))) {
         MemoryArena_free(Darling_arena(), sb);
         return nullptr;
     }

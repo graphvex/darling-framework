@@ -8,7 +8,7 @@
 
 #include "vex.h"
 #include "code/code_field.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 #include "input/text_input_internal.h"
 
 #define CODE_FIELD_LANG_CAP   32u
@@ -31,7 +31,7 @@
  * any onChangeUd              - change callback userdata
  */
 struct CodeField {
-    Panel base;
+    ContentPanel base;
     Panel *gutterPanel;
     Label *gutterLabel;
     TextInput *editor;

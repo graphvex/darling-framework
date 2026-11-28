@@ -8,7 +8,7 @@
 
 #include "vex.h"
 #include "picker/color_swatch.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 
 /**
  * ColorSwatch storage inheriting Panel at offset 0.
@@ -25,7 +25,7 @@
  * any onClickUd               - caller context forwarded to onClickCb
  */
 struct ColorSwatch {
-    Panel base;
+    ContentPanel base;
     Panel *checkerTL;
     Panel *checkerTR;
     Panel *checkerBL;

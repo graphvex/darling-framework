@@ -78,7 +78,7 @@ static Panel *DatePicker_baseMut(DatePicker *dp)
     if (!dp)
         return nullptr;
 
-    return &(*dp).base;
+    return (Panel*) &(*dp).base;
 }
 
 ;;GETTER
@@ -564,7 +564,7 @@ static DatePicker *DatePicker_init(f32 width, f32 height)
     f32 w = width > 0.0f ? width : DATE_PICKER_DEFAULT_WIDTH;
     f32 h = height > 0.0f ? height : DATE_PICKER_DEFAULT_HEIGHT;
     Panel *p = DatePicker_baseMut(dp);
-    if (!Panel_initBase(p, w, h, PanelHandler_fromPanel(p))) {
+    if (!ContentPanel_initBase((ContentPanel*) p, w, h, PanelHandler_fromPanel(p))) {
         MemoryArena_free(Darling_arena(), dp);
         return nullptr;
     }

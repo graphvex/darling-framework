@@ -8,7 +8,7 @@
 
 #include "vex.h"
 #include "picker/color_picker.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 
 /**
  * Clickable preset swatch binding inside a ColorPicker.
@@ -53,7 +53,7 @@ typedef struct ColorPickerPresetSlot {
  * any onChangeUd                 - caller context forwarded to onChangeCb
  */
 struct ColorPicker {
-    Panel base;
+    ContentPanel base;
     Panel *svArea;
     Panel *svHueLayer;
     Panel *svValLayer;

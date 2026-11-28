@@ -8,7 +8,7 @@
 
 #include "vex.h"
 #include "combo/combo_box.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 
 /**
  * Row binding stored inside each popup row Panel's userdata via ComboBox.
@@ -40,7 +40,7 @@ typedef struct ComboBoxRowContext {
  * any onSelectUd              - caller context forwarded to onSelectCb
  */
 struct ComboBox {
-    Panel base;
+    ContentPanel base;
     Frame *frame;
     Label *displayLabel;
     Label *chevronLabel;

@@ -73,7 +73,7 @@ static Panel *Canvas_baseMut(Canvas *c)
     if (!c)
         return nullptr;
 
-    return &(*c).base;
+    return (Panel*) &(*c).base;
 }
 
 ;;GETTER
@@ -82,7 +82,7 @@ static const Panel *Canvas_baseConst(const Canvas *c)
     if (!c)
         return nullptr;
 
-    return &(*c).base;
+    return (Panel*) &(*c).base;
 }
 
 ;;GETTER
@@ -213,7 +213,7 @@ Canvas *Canvas_2(f32 width, f32 height)
     f32 w = (isfinite(width) && width > 0.0f) ? width : CANVAS_DEFAULT_WIDTH;
     f32 h = (isfinite(height) && height > 0.0f) ? height : CANVAS_DEFAULT_HEIGHT;
     Panel *base = Canvas_baseMut(c);
-    if (!Panel_initBase(base, w, h, PanelHandler_fromPanel(base))) {
+    if (!ContentPanel_initBase((ContentPanel*) base, w, h, PanelHandler_fromPanel(base))) {
         MemoryArena_free(Darling_arena(), c);
         return nullptr;
     }

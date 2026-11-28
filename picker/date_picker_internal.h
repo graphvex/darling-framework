@@ -8,7 +8,7 @@
 
 #include "vex.h"
 #include "picker/date_picker.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 #include "button/button.h"
 
 /**
@@ -48,7 +48,7 @@ typedef struct DateCellSlot {
  * any onChangeUd              - caller context forwarded to onChangeCb
  */
 struct DatePicker {
-    Panel base;
+    ContentPanel base;
     Button *prevButton;
     Button *nextButton;
     Label *monthLabel;

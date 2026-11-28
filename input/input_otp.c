@@ -80,7 +80,7 @@ static Panel *otpBaseMut(InputOTP *otp)
     if (!otp)
         return nullptr;
 
-    return &(*otp).base;
+    return (Panel*) &(*otp).base;
 }
 
 ;;GETTER
@@ -89,7 +89,7 @@ static const Panel *otpBaseConst(const InputOTP *otp)
     if (!otp)
         return nullptr;
 
-    return &(*otp).base;
+    return (Panel*) &(*otp).base;
 }
 
 ;;GETTER
@@ -527,7 +527,7 @@ static InputOTP *InputOTP_init(u32 slotCount, f32 width, f32 height)
     handler.instance = otp;
     handler.kind = PANEL_KIND_PANEL;
 
-    if (!Panel_initBase(p, w, h, handler)) {
+    if (!ContentPanel_initBase((ContentPanel*) p, w, h, handler)) {
         MemoryArena_free(Darling_arena(), otp);
         return nullptr;
     }

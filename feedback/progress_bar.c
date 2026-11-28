@@ -76,7 +76,7 @@ static Panel *ProgressBar_baseMut(ProgressBar *bar)
     if (!bar)
         return nullptr;
 
-    return &(*bar).base;
+    return (Panel*) &(*bar).base;
 }
 
 ;;GETTER
@@ -259,7 +259,7 @@ bool ProgressBar_initInPlace(ProgressBar *bar, f32 width, f32 height, PanelHandl
 
     memset(bar, 0, sizeof(ProgressBar));
     Panel *p = ProgressBar_baseMut(bar);
-    if (!Panel_initBase(p, width, height, handler))
+    if (!ContentPanel_initBase((ContentPanel*) p, width, height, handler))
         return false;
 
     Panel *fill = Panel(0.0f, height);

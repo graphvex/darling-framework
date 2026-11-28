@@ -347,7 +347,7 @@ Menu *Menu_1(f32 width)
     handler.kind = PANEL_KIND_MENU;
 
     f32 initH = MENU_PAD_Y * 2.0f;
-    if (!Panel_initBase(base, width, initH, handler)) {
+    if (!ContentPanel_initBase((ContentPanel*) base, width, initH, handler)) {
         MemoryArena_free(Darling_arena(), m);
         return nullptr;
     }

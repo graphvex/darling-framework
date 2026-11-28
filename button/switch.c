@@ -84,7 +84,7 @@ static Panel *Switch_baseMut(Switch *sw)
     if (!sw)
         return nullptr;
 
-    return &(*sw).base;
+    return (Panel*) &(*sw).base;
 }
 
 ;;GETTER
@@ -421,7 +421,7 @@ static Switch *Switch_init(string label, f32 width, f32 height)
 
     memset(sw, 0, sizeof(Switch));
     Panel *p = Switch_baseMut(sw);
-    if (!Panel_initBase(p, 0.0f, 0.0f, PanelHandler_fromPanel(p))) {
+    if (!ContentPanel_initBase((ContentPanel*) p, 0.0f, 0.0f, PanelHandler_fromPanel(p))) {
         MemoryArena_free(Darling_arena(), sw);
         return nullptr;
     }

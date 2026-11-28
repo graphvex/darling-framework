@@ -287,7 +287,7 @@ MenuBar *MenuBar_2(f32 width, f32 height)
     handler.instance = bar;
     handler.kind = PANEL_KIND_MENU_BAR;
 
-    if (!Panel_initBase(base, width, height, handler)) {
+    if (!ContentPanel_initBase((ContentPanel*) base, width, height, handler)) {
         MemoryArena_free(Darling_arena(), bar);
         return nullptr;
     }

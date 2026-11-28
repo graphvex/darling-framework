@@ -91,7 +91,7 @@ static Panel *Chip_baseMut(Chip *c)
     if (!c)
         return nullptr;
 
-    return &(*c).base;
+    return (Panel*) &(*c).base;
 }
 
 ;;GETTER
@@ -100,7 +100,7 @@ static const Panel *Chip_baseConst(const Chip *c)
     if (!c)
         return nullptr;
 
-    return &(*c).base;
+    return (Panel*) &(*c).base;
 }
 
 ;;GETTER
@@ -448,7 +448,7 @@ Chip *Chip_2(string text, bool removable)
 
     memset(c, 0, sizeof(Chip));
     Panel *p = Chip_baseMut(c);
-    if (!Panel_initBase(p, 64.0f, CHIP_HEIGHT, PanelHandler_fromPanel(p))) {
+    if (!ContentPanel_initBase((ContentPanel*) p, 64.0f, CHIP_HEIGHT, PanelHandler_fromPanel(p))) {
         MemoryArena_free(Darling_arena(), c);
         return nullptr;
     }

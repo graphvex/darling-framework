@@ -73,7 +73,7 @@ static Panel *Avatar_baseMut(Avatar *av)
     if (!av)
         return nullptr;
 
-    return &(*av).base;
+    return (Panel*) &(*av).base;
 }
 
 ;;GETTER
@@ -82,7 +82,7 @@ static const Panel *Avatar_baseConst(const Avatar *av)
     if (!av)
         return nullptr;
 
-    return &(*av).base;
+    return (Panel*) &(*av).base;
 }
 
 ;;GETTER
@@ -294,7 +294,7 @@ Avatar *Avatar_2(f32 size, string initials)
     memset(av, 0, sizeof(Avatar));
     f32 sz = (isfinite(size) && size >= 12.0f) ? size : AVATAR_DEFAULT_SIZE;
     Panel *p = Avatar_baseMut(av);
-    if (!Panel_initBase(p, sz, sz, PanelHandler_fromPanel(p))) {
+    if (!ContentPanel_initBase((ContentPanel*) p, sz, sz, PanelHandler_fromPanel(p))) {
         MemoryArena_free(Darling_arena(), av);
         return nullptr;
     }

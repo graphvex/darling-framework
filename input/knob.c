@@ -78,7 +78,7 @@ static Panel *Knob_baseMut(Knob *k)
     if (!k)
         return nullptr;
 
-    return &(*k).base;
+    return (Panel*) &(*k).base;
 }
 
 ;;GETTER
@@ -379,7 +379,7 @@ static Knob *Knob_init(f32 size)
     memset(k, 0, sizeof(Knob));
     f32 s = (isfinite(size) && size >= KNOB_MIN_SIZE) ? size : KNOB_DEFAULT_SIZE;
     Panel *p = Knob_baseMut(k);
-    if (!Panel_initBase(p, s, s, PanelHandler_fromPanel(p))) {
+    if (!ContentPanel_initBase((ContentPanel*) p, s, s, PanelHandler_fromPanel(p))) {
         MemoryArena_free(Darling_arena(), k);
         return nullptr;
     }

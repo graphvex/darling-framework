@@ -8,7 +8,7 @@
 
 #include "vex.h"
 #include "input/scroll_bar.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 
 /**
  * ScrollBar storage inheriting Panel at offset 0.
@@ -28,7 +28,7 @@
  * any onChangeUd              - caller context forwarded to onChangeCb
  */
 struct ScrollBar {
-    Panel base;
+    ContentPanel base;
     Panel *thumb;
     ScrollBarOrientation orient;
     ScrollPanel *boundScroll;

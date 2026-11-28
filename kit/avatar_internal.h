@@ -7,7 +7,7 @@
  */
 
 #include "vex.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 #include "kit/avatar.h"
 
 #define AVATAR_INITIALS_CAP 16u
@@ -25,7 +25,7 @@
  * bool hasImage       - true when a valid GraphicsImage is mounted
  */
 struct Avatar {
-    Panel base;
+    ContentPanel base;
     Label *label;
     utf8 initials[AVATAR_INITIALS_CAP];
     AvatarStatus status;

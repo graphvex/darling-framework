@@ -2,7 +2,7 @@
 #define DARLING_OVERLAY_TOAST_STACK_INTERNAL_H
 
 #include "overlay/toast_stack.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 
 /**
  * Internal storage for ToastStack embedding Panel at offset 0.
@@ -18,7 +18,7 @@
  * bool clearing          - re-entrancy guard during dismiss/clear
  */
 struct ToastStack {
-    Panel base;
+    ContentPanel base;
     Toast *items[TOAST_STACK_MAX_ITEMS];
     u32 count;
     f32 width;

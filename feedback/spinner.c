@@ -253,7 +253,7 @@ Spinner *Spinner_1(f32 size)
     handler.instance = sp;
     handler.kind = PANEL_KIND_PANEL;
 
-    if (!Panel_initBase(base, dim, dim, handler)) {
+    if (!ContentPanel_initBase((ContentPanel*) base, dim, dim, handler)) {
         MemoryArena_free(Darling_arena(), sp);
         return nullptr;
     }

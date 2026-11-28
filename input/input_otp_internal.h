@@ -8,7 +8,7 @@
 
 #include "vex.h"
 #include "input/input_otp.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 
 #define INPUT_OTP_MIN_SLOTS     1u
 #define INPUT_OTP_DEFAULT_SLOTS 6u
@@ -31,7 +31,7 @@
  * any onCompleteUd             - completion callback userdata
  */
 struct InputOTP {
-    Panel base;
+    ContentPanel base;
     u32 slotCount;
     u32 activeSlot;
     Panel **slotPanels;

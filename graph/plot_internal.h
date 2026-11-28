@@ -7,7 +7,7 @@
  */
 
 #include "vex.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 #include "graph/plot.h"
 
 #define PLOT_NAME_CAP     64u
@@ -50,7 +50,7 @@ typedef struct PlotSeries {
  * bool dirty          - true when series or mode changed
  */
 struct Plot {
-    Panel base;
+    ContentPanel base;
     Canvas *canvas;
     Panel *legendRow;
     Label *titleLabel;

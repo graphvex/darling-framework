@@ -8,7 +8,7 @@
 
 #include "vex.h"
 #include "input/knob.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 
 /**
  * Knob storage inheriting Panel at offset 0.
@@ -23,7 +23,7 @@
  * any onChangeUd          - caller context forwarded to onChangeCb
  */
 struct Knob {
-    Panel base;
+    ContentPanel base;
     Panel *pip;
     Label *valueLabel;
     f32 minVal;

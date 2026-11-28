@@ -89,7 +89,7 @@ static Panel *ColorPicker_baseMut(ColorPicker *cp)
     if (!cp)
         return nullptr;
 
-    return &(*cp).base;
+    return (Panel*) &(*cp).base;
 }
 
 ;;GETTER
@@ -888,7 +888,7 @@ static ColorPicker *ColorPicker_init(f32 width, f32 height)
     f32 w = width > 0.0f ? width : CPICKER_DEFAULT_WIDTH;
     f32 h = height > 0.0f ? height : CPICKER_DEFAULT_HEIGHT;
     Panel *p = ColorPicker_baseMut(cp);
-    if (!Panel_initBase(p, w, h, PanelHandler_fromPanel(p))) {
+    if (!ContentPanel_initBase((ContentPanel*) p, w, h, PanelHandler_fromPanel(p))) {
         MemoryArena_free(Darling_arena(), cp);
         return nullptr;
     }

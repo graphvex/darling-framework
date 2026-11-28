@@ -8,7 +8,7 @@
 
 #include "vex.h"
 #include "radio/radio_group.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 
 #define RADIO_ITEM_LABEL_CAP 64u
 
@@ -48,7 +48,7 @@ typedef struct RadioItemSlot {
  * any onChangeUd                - caller context forwarded to onChangeCb
  */
 struct RadioGroup {
-    Panel base;
+    ContentPanel base;
     RadioItemSlot items[RADIO_GROUP_MAX_ITEMS];
     u32 itemCount;
     i32 selectedIndex;

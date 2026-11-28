@@ -8,7 +8,7 @@
 
 #include "vex.h"
 #include "input/number_input.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 #include "button/button.h"
 
 #define NUMBER_INPUT_DISPLAY_CAP 64u
@@ -30,7 +30,7 @@
  * any onChangeUd                  - change callback userdata
  */
 struct NumberInput {
-    Panel base;
+    ContentPanel base;
     Button *decBtn;
     Button *incBtn;
     Label *valueLabel;

@@ -2,7 +2,7 @@
 #define DARLING_OVERLAY_TOAST_INTERNAL_H
 
 #include "overlay/toast.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 
 /**
  * Internal storage for Toast embedding Panel at offset 0.
@@ -25,7 +25,7 @@
  * any onDismissUd          - caller context passed to onDismissCb
  */
 struct Toast {
-    Panel base;
+    ContentPanel base;
     Panel *accentBar;
     Label *titleLabel;
     Label *messageLabel;

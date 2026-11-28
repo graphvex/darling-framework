@@ -82,7 +82,7 @@ static Panel *cfBaseMut(CodeField *cf)
     if (!cf)
         return nullptr;
 
-    return &(*cf).base;
+    return (Panel*) &(*cf).base;
 }
 
 ;;GETTER
@@ -91,7 +91,7 @@ static const Panel *cfBaseConst(const CodeField *cf)
     if (!cf)
         return nullptr;
 
-    return &(*cf).base;
+    return (Panel*) &(*cf).base;
 }
 
 ;;GETTER
@@ -441,7 +441,7 @@ static CodeField *CodeField_init(f32 width, f32 height)
     handler.instance = cf;
     handler.kind = PANEL_KIND_PANEL;
 
-    if (!Panel_initBase(p, w, h, handler)) {
+    if (!ContentPanel_initBase((ContentPanel*) p, w, h, handler)) {
         MemoryArena_free(Darling_arena(), cf);
         return nullptr;
     }

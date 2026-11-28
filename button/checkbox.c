@@ -80,7 +80,7 @@ static Panel *Checkbox_baseMut(Checkbox *cb)
     if (!cb)
         return nullptr;
 
-    return &(*cb).base;
+    return (Panel*) &(*cb).base;
 }
 
 ;;GETTER
@@ -380,7 +380,7 @@ static Checkbox *Checkbox_init(string label, f32 width, f32 height)
 
     memset(cb, 0, sizeof(Checkbox));
     Panel *p = Checkbox_baseMut(cb);
-    if (!Panel_initBase(p, 0.0f, 0.0f, PanelHandler_fromPanel(p))) {
+    if (!ContentPanel_initBase((ContentPanel*) p, 0.0f, 0.0f, PanelHandler_fromPanel(p))) {
         MemoryArena_free(Darling_arena(), cb);
         return nullptr;
     }

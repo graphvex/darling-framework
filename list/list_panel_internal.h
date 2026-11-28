@@ -7,7 +7,7 @@
  */
 
 #include "vex.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 #include "list/list_panel.h"
 
 /**
@@ -24,7 +24,7 @@
  * any onSelectUd           - caller context forwarded to onSelectCb
  */
 struct ListPanel {
-    Panel base;
+    ContentPanel base;
     ListOrientation orient;
     f32 spacingHeight;
     f32 spacingWidth;

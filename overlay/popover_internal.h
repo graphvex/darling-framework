@@ -2,7 +2,7 @@
 #define DARLING_OVERLAY_POPOVER_INTERNAL_H
 
 #include "overlay/popover.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 
 /**
  * Popover storage embedding Panel at offset 0.
@@ -20,7 +20,7 @@
  * any onCloseUd         - caller userdata passed to onCloseCb
  */
 struct Popover {
-    Panel base;
+    ContentPanel base;
     Panel *content;
     Frame *hostFrame;
     Panel *previousFocus;

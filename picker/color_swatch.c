@@ -63,7 +63,7 @@ static Panel *ColorSwatch_baseMut(ColorSwatch *cs)
     if (!cs)
         return nullptr;
 
-    return &(*cs).base;
+    return (Panel*) &(*cs).base;
 }
 
 ;;GETTER
@@ -280,7 +280,7 @@ static ColorSwatch *ColorSwatch_init(u32 rgba, f32 size)
     memset(cs, 0, sizeof(ColorSwatch));
     f32 s = size >= COLOR_SWATCH_MIN_SIZE ? size : COLOR_SWATCH_DEFAULT_SIZE;
     Panel *p = ColorSwatch_baseMut(cs);
-    if (!Panel_initBase(p, s, s, PanelHandler_fromPanel(p))) {
+    if (!ContentPanel_initBase((ContentPanel*) p, s, s, PanelHandler_fromPanel(p))) {
         MemoryArena_free(Darling_arena(), cs);
         return nullptr;
     }

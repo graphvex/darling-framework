@@ -105,7 +105,7 @@ static Panel *CollapseListPanel_baseMut(CollapseListPanel *t)
     if (!t)
         return nullptr;
 
-    return &(*t).base;
+    return (Panel*) &(*t).base;
 }
 
 ;;GETTER
@@ -114,7 +114,7 @@ static const Panel *CollapseListPanel_baseConst(const CollapseListPanel *t)
     if (!t)
         return nullptr;
 
-    return &(*t).base;
+    return (Panel*) &(*t).base;
 }
 
 ;;GETTER
@@ -684,7 +684,7 @@ static CollapseListPanel *CollapseListPanel_init(f32 width, f32 height)
 
     memset(t, 0, sizeof(CollapseListPanel));
     Panel *base = CollapseListPanel_baseMut(t);
-    if (!Panel_initBase(base, width, height, collapsePanelHandler(t))) {
+    if (!ContentPanel_initBase((ContentPanel*) base, width, height, collapsePanelHandler(t))) {
         MemoryArena_free(Darling_arena(), t);
         return nullptr;
     }

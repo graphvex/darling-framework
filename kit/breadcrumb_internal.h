@@ -7,7 +7,7 @@
  */
 
 #include "vex.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 #include "kit/breadcrumb.h"
 
 #define BREADCRUMB_TEXT_CAP 128u
@@ -40,7 +40,7 @@ typedef struct BreadcrumbItem {
  * bool dirty            - true when trail items changed and need rebuild
  */
 struct Breadcrumb {
-    Panel base;
+    ContentPanel base;
     BreadcrumbItem *items;
     u32 count;
     u32 capacity;

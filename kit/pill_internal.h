@@ -7,7 +7,7 @@
  */
 
 #include "vex.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 #include "kit/pill.h"
 
 #define PILL_TEXT_CAP 128u
@@ -22,7 +22,7 @@
  * u32 textRGBA - packed RGBA8 caption text color
  */
 struct Pill {
-    Panel base;
+    ContentPanel base;
     Label *label;
     utf8 text[PILL_TEXT_CAP];
     u32 fillRGBA;

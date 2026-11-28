@@ -527,7 +527,7 @@ Sheet *Sheet_3(SheetSide side, f32 extentPx, string title)
     handler.instance = s;
     handler.kind = PANEL_KIND_PANEL;
 
-    if (!Panel_initBase(base, ext, 600.0f, handler)) {
+    if (!ContentPanel_initBase((ContentPanel*) base, ext, 600.0f, handler)) {
         MemoryArena_free(Darling_arena(), s);
         return nullptr;
     }

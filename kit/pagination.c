@@ -79,7 +79,7 @@ static Panel *Pagination_baseMut(Pagination *pg)
     if (!pg)
         return nullptr;
 
-    return &(*pg).base;
+    return (Panel*) &(*pg).base;
 }
 
 ;;GETTER
@@ -88,7 +88,7 @@ static const Panel *Pagination_baseConst(const Pagination *pg)
     if (!pg)
         return nullptr;
 
-    return &(*pg).base;
+    return (Panel*) &(*pg).base;
 }
 
 ;;GETTER
@@ -489,7 +489,7 @@ Pagination *Pagination_3(u32 totalPages, f32 width, f32 height)
     f32 w = width > 0.0f ? width : PG_DEFAULT_WIDTH;
     f32 h = height > 0.0f ? height : PG_DEFAULT_HEIGHT;
     Panel *base = Pagination_baseMut(pg);
-    if (!Panel_initBase(base, w, h, PanelHandler_fromPanel(base))) {
+    if (!ContentPanel_initBase((ContentPanel*) base, w, h, PanelHandler_fromPanel(base))) {
         MemoryArena_free(Darling_arena(), pg);
         return nullptr;
     }

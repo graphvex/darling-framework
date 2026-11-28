@@ -98,7 +98,7 @@ static Panel *RichLabel_baseMut(RichLabel *rl)
     if (!rl)
         return nullptr;
 
-    return &(*rl).base;
+    return (Panel*) &(*rl).base;
 }
 
 ;;GETTER
@@ -107,7 +107,7 @@ static const Panel *RichLabel_baseConst(const RichLabel *rl)
     if (!rl)
         return nullptr;
 
-    return &(*rl).base;
+    return (Panel*) &(*rl).base;
 }
 
 ;;GETTER
@@ -937,7 +937,7 @@ RichLabel *RichLabel_2(f32 width, f32 height)
     f32 w = width > 0.0f ? width : RICH_DEFAULT_WIDTH;
     f32 h = height > 0.0f ? height : RICH_DEFAULT_HEIGHT;
     Panel *base = RichLabel_baseMut(rl);
-    if (!Panel_initBase(base, w, h, PanelHandler_fromPanel(base))) {
+    if (!ContentPanel_initBase((ContentPanel*) base, w, h, PanelHandler_fromPanel(base))) {
         MemoryArena_free(Darling_arena(), rl);
         return nullptr;
     }

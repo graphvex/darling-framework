@@ -593,7 +593,7 @@ AlertBanner *AlertBanner_4(AlertVariant variant, string title, string message, f
     handler.instance = ab;
     handler.kind = PANEL_KIND_PANEL;
 
-    if (!Panel_initBase(base, w, ALERT_MIN_HEIGHT, handler)) {
+    if (!ContentPanel_initBase((ContentPanel*) base, w, ALERT_MIN_HEIGHT, handler)) {
         MemoryArena_free(Darling_arena(), ab);
         return nullptr;
     }

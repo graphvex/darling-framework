@@ -3,7 +3,7 @@
 
 #include "overlay/menu_bar.h"
 #include "overlay/menu_internal.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 #include "window/menu_bar.h"
 
 /**
@@ -33,7 +33,7 @@ typedef struct MenuBarSlot {
  * OsMenuBar *nativeBar     - owned native OsMenuBar synced on demand
  */
 struct MenuBar {
-    Panel base;
+    ContentPanel base;
     MenuBarSlot menus[MENU_BAR_MAX_MENUS];
     u32 menuCount;
     Frame *hostFrame;

@@ -74,7 +74,7 @@ static Panel *Badge_baseMut(Badge *b)
     if (!b)
         return nullptr;
 
-    return &(*b).base;
+    return (Panel*) &(*b).base;
 }
 
 ;;GETTER
@@ -83,7 +83,7 @@ static const Panel *Badge_baseConst(const Badge *b)
     if (!b)
         return nullptr;
 
-    return &(*b).base;
+    return (Panel*) &(*b).base;
 }
 
 ;;GETTER
@@ -255,7 +255,7 @@ Badge *Badge_2(string text, BadgeVariant variant)
 
     memset(b, 0, sizeof(Badge));
     Panel *p = Badge_baseMut(b);
-    if (!Panel_initBase(p, 48.0f, BADGE_MIN_HEIGHT, PanelHandler_fromPanel(p))) {
+    if (!ContentPanel_initBase((ContentPanel*) p, 48.0f, BADGE_MIN_HEIGHT, PanelHandler_fromPanel(p))) {
         MemoryArena_free(Darling_arena(), b);
         return nullptr;
     }

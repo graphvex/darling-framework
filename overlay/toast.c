@@ -510,7 +510,7 @@ Toast *Toast_4(string title, string message, ToastVariant variant, f32 width)
     handler.instance = t;
     handler.kind = PANEL_KIND_PANEL;
 
-    if (!Panel_initBase(base, w, TOAST_MIN_HEIGHT, handler)) {
+    if (!ContentPanel_initBase((ContentPanel*) base, w, TOAST_MIN_HEIGHT, handler)) {
         MemoryArena_free(Darling_arena(), t);
         return nullptr;
     }

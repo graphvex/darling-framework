@@ -102,7 +102,7 @@ OverlayRoot *OverlayRoot_2(f32 width, f32 height)
     memset(root, 0, sizeof(OverlayRoot));
     Panel *base = OverlayRoot_panel(root);
     PanelHandler handler = { base, root, PANEL_KIND_OVERLAY };
-    if (!Panel_initBase(base, width, height, handler)) {
+    if (!ContentPanel_initBase((ContentPanel*) base, width, height, handler)) {
         MemoryArena_free(Darling_arena(), root);
         return nullptr;
     }

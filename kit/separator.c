@@ -69,7 +69,7 @@ static Panel *Separator_baseMut(Separator *s)
     if (!s)
         return nullptr;
 
-    return &(*s).base;
+    return (Panel*) &(*s).base;
 }
 
 ;;GETTER
@@ -78,7 +78,7 @@ static const Panel *Separator_baseConst(const Separator *s)
     if (!s)
         return nullptr;
 
-    return &(*s).base;
+    return (Panel*) &(*s).base;
 }
 
 ;;GETTER
@@ -196,7 +196,7 @@ Separator *Separator_2(bool vertical, f32 length)
     f32 h = vertical ? len : SEPARATOR_DEFAULT_THICK;
 
     Panel *p = Separator_baseMut(s);
-    if (!Panel_initBase(p, w, h, PanelHandler_fromPanel(p))) {
+    if (!ContentPanel_initBase((ContentPanel*) p, w, h, PanelHandler_fromPanel(p))) {
         MemoryArena_free(Darling_arena(), s);
         return nullptr;
     }

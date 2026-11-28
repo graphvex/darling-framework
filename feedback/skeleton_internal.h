@@ -2,7 +2,7 @@
 #define DARLING_FEEDBACK_SKELETON_INTERNAL_H
 
 #include "feedback/skeleton.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 
 /**
  * Internal storage for Skeleton embedding Panel at offset 0.
@@ -17,7 +17,7 @@
  * bool animated    - true while shimmer animation runs
  */
 struct Skeleton {
-    Panel base;
+    ContentPanel base;
     Panel *shimmer;
     u32 baseRGBA;
     u32 highlightRGBA;

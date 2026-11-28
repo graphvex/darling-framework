@@ -815,7 +815,7 @@ CommandPalette *CommandPalette_2(f32 width, f32 height)
     handler.instance = cp;
     handler.kind = PANEL_KIND_PANEL;
 
-    if (!Panel_initBase(base, w, h, handler)) {
+    if (!ContentPanel_initBase((ContentPanel*) base, w, h, handler)) {
         MemoryArena_free(Darling_arena(), cp);
         return nullptr;
     }

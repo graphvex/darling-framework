@@ -344,7 +344,7 @@ ToastStack *ToastStack_1(f32 width)
     handler.instance = ts;
     handler.kind = PANEL_KIND_PANEL;
 
-    if (!Panel_initBase(base, w, 0.0f, handler)) {
+    if (!ContentPanel_initBase((ContentPanel*) base, w, 0.0f, handler)) {
         MemoryArena_free(Darling_arena(), ts);
         return nullptr;
     }

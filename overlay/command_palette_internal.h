@@ -2,7 +2,7 @@
 #define DARLING_OVERLAY_COMMAND_PALETTE_INTERNAL_H
 
 #include "overlay/command_palette.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 
 /**
  * Single registered command slot inside CommandPalette.
@@ -50,7 +50,7 @@ typedef struct CommandPaletteSlot {
  * bool closing                    - re-entrancy guard during close
  */
 struct CommandPalette {
-    Panel base;
+    ContentPanel base;
     Panel *searchBox;
     Label *promptLabel;
     Label *queryLabel;

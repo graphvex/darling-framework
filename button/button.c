@@ -2,7 +2,7 @@
 
 #define DARLING_PANEL_IMPL
 #include "vex.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 #include "nio/darling_memory.h"
 
 #include <string.h>
@@ -64,7 +64,7 @@ static Panel *Button_baseMut(Button *b)
     if (!b)
         return nullptr;
 
-    return &(*b).base;
+    return (Panel*) &(*b).base;
 }
 
 ;;GETTER
@@ -73,7 +73,7 @@ static const Panel *Button_baseConst(const Button *b)
     if (!b)
         return nullptr;
 
-    return &(*b).base;
+    return (Panel*) &(*b).base;
 }
 
 ;;GETTER
@@ -348,7 +348,7 @@ static Button *Button_init(const TextAtlas *atlas, string text, f32 width, f32 h
 
     memset(b, 0, sizeof(Button));
     Panel *p = Button_baseMut(b);
-    if (!Panel_initBase(p, 0.0f, 0.0f, PanelHandler_fromButton(b))) {
+    if (!LeafPanel_initBase((LeafPanel*) p, 0.0f, 0.0f, PanelHandler_fromButton(b))) {
         MemoryArena_free(Darling_arena(), b);
         return nullptr;
     }

@@ -7,7 +7,7 @@
  */
 
 #include "vex.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 #include "label/rich_label.h"
 
 #define RICH_FAMILY_CAP 64u
@@ -69,7 +69,7 @@ typedef struct RichFrag {
  * any onSpoilerUd            - spoiler callback userdata
  */
 struct RichLabel {
-    Panel base;
+    ContentPanel base;
     RichSpan *spans;
     u32 spanCount;
     u32 spanCap;

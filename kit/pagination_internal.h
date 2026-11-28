@@ -7,7 +7,7 @@
  */
 
 #include "vex.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 #include "kit/pagination.h"
 
 #define PAGINATION_MAX_SLOTS    11u
@@ -66,7 +66,7 @@ typedef struct PaginationSlot {
  * any onChangeUd              - callback userdata
  */
 struct Pagination {
-    Panel base;
+    ContentPanel base;
     PaginationSlot slots[PAGINATION_MAX_SLOTS];
     u32 totalPages;
     u32 currentPage;

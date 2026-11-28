@@ -2,7 +2,7 @@
 #define DARLING_OVERLAY_MENU_INTERNAL_H
 
 #include "overlay/menu.h"
-#include "panel/panel_internal.h"
+#include "panel/panel_element.h"
 
 /**
  * Single item or separator row stored inside Menu.
@@ -44,7 +44,7 @@ typedef struct MenuItemSlot {
  * bool open              - true while mounted in OverlayRoot
  */
 struct Menu {
-    Panel base;
+    ContentPanel base;
     MenuItemSlot items[MENU_MAX_ITEMS];
     u32 itemCount;
     f32 menuWidth;
