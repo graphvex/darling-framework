@@ -1079,6 +1079,12 @@ static fn frameCollectHitNodes(Panel *panel, i32 parentIdx, i32 z,
     node.clipDown = Panel_isClipDown(panel);
     node.visible = hitVisible;
     node.z = effectiveZ;
+    node.clipRadius = Panel_cornerRadius(panel);
+    PanelInsets hs = Panel_hitSlop(panel);
+    node.hitSlopLeft = hs.left;
+    node.hitSlopTop = hs.top;
+    node.hitSlopRight = hs.right;
+    node.hitSlopBottom = hs.bottom;
     if (Panel_hasTransform(panel))
         node.hasInvH = Panel_copyInvHomography(panel, node.invH);
     nodes[idx] = node;
