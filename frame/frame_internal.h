@@ -50,7 +50,6 @@
  * Clock clock                   - monotonic virtual frame clock
  * u64 lastTickMs                - timestamp of last Frame_step tick
  * u64 lastPresentMs             - timestamp of last Frame present
- * u64 lastResizePresentUs       - monotonic microsecond timestamp of last resize present
  * FramePasteFn onPasteCb        - optional clipboard paste callback
  * any onPasteUd                 - clipboard paste callback userdata
  * any hot                       - borrowed opaque hot-reload watcher (hotcwap)
@@ -110,7 +109,6 @@ struct Frame {
     Clock clock;
     u64 lastTickMs;
     u64 lastPresentMs;
-    u64 lastResizePresentUs;
     FramePasteFn onPasteCb;
     any onPasteUd;
     any hot;
