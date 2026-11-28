@@ -9,7 +9,6 @@
 #include "nio/darling_memory.h"
 
 #include <stdio.h>
-#include <string.h>
 
 ;;DEFINITION
 /**
@@ -713,7 +712,7 @@ static fn onDemoPaste([[maybe_unused]] Frame *frame, string text, any ud)
 
 static fn onOsMenuAction(u32 itemId, any ud)
 {
-    DemoShell *shell = (DemoShell*) ud;
+    DemoShell *shell = ud;
     if (!shell)
         return;
 
@@ -1185,7 +1184,7 @@ Panel *DemoShell_sidebarButtonPanel(const DemoShell *shell, u32 index)
 
 static i32 demoFakeHotPoll(any hot, u32 *loaded)
 {
-    u32 *counter = (u32*) hot;
+    u32 *counter = hot;
     if (!counter || !loaded)
         return -1;
 
@@ -1196,7 +1195,7 @@ static i32 demoFakeHotPoll(any hot, u32 *loaded)
 
 static fn demoOnHotReload([[maybe_unused]] Frame *frame, u32 loaded, any ud)
 {
-    u32 *seen = (u32*) ud;
+    u32 *seen = ud;
     if (seen)
         *seen = *seen + loaded;
 }
@@ -1245,7 +1244,7 @@ static bool verifyCanonicalPanelAndSplitEngine()
     f32 ratios[2] = { 0.25f, 0.75f };
     if (!SplitPanel_setDividerRatios(sp, ratios, 2u))
         ok = false;
-    Panel_resolveLayout(SplitPanel_panel(sp), Rect_4(0.0f, 0.0f, 1000.0f, 600.0f));
+    Panel_resolveLayout(SplitPanel_panel(sp), Rect(0.0f, 0.0f, 1000.0f, 600.0f));
     Rect r0 = Panel_resolvedRect(p0);
     Rect r1 = Panel_resolvedRect(p1);
     Rect r2 = Panel_resolvedRect(SplitPanel_panel(nested));
@@ -1261,7 +1260,7 @@ static bool verifyCanonicalPanelAndSplitEngine()
     (discard) SplitPanel_setFixedSize(sp, 1u, 300.0f);
     (discard) SplitPanel_setAnchor(sp, 2u, true);
     (discard) SplitPanel_setFixedSize(sp, 2u, 300.0f);
-    Panel_resolveLayout(SplitPanel_panel(sp), Rect_4(0.0f, 0.0f, 400.0f, 600.0f));
+    Panel_resolveLayout(SplitPanel_panel(sp), Rect(0.0f, 0.0f, 400.0f, 600.0f));
     Rect r0s = Panel_resolvedRect(p0);
     if (rectGetW(&r0s) != 300.0f)
         ok = false;
@@ -1290,7 +1289,7 @@ static bool verifyCanonicalPanelAndSplitEngine()
     Panel_destroy(root);
 
     Panel *box = Panel(100.0f, 60.0f);
-    ElementFilter *ef = ElementFilter_0();
+    ElementFilter *ef = ElementFilter();
     if (!box || !ef) {
         Panel_destroy(box);
         ElementFilter_destroy(ef);
@@ -1301,7 +1300,7 @@ static bool verifyCanonicalPanelAndSplitEngine()
     ElementFilter_setBlur(ef, 12.0f);
     Panel_setElementFilter(box, ef);
     Panel_setHitSlop(box, 0.0f, 4.0f, 0.0f, 4.0f);
-    Panel_resolveLayout(box, Rect_4(0.0f, 0.0f, 400.0f, 300.0f));
+    Panel_resolveLayout(box, Rect(0.0f, 0.0f, 400.0f, 300.0f));
     Rect hr = Panel_hitRect(box);
     Rect rb = Panel_renderBounds(box);
     if (rectGetX(&hr) != 46.0f || rectGetY(&hr) != 40.0f ||
@@ -1315,25 +1314,19 @@ static bool verifyCanonicalPanelAndSplitEngine()
     Panel_destroy(box);
     ElementFilter_destroy(ef);
 
-    HitNode nodes[2];
-    memset(nodes, 0, sizeof(nodes));
-    nodes[0].id = 1;
-    nodes[0].parent = -1;
-    nodes[0].rect = Rect_4(0.0f, 0.0f, 100.0f, 100.0f);
-    nodes[0].clip = true;
-    nodes[0].visible = true;
-    nodes[0].clipRadius = CornerRadius(24.0f);
-    nodes[1].id = 2;
-    nodes[1].parent = 0;
-    nodes[1].rect = Rect_4(0.0f, 0.0f, 100.0f, 100.0f);
-    nodes[1].visible = true;
-    Hit hCorner;
-    Hit hCenter;
-    memset(&hCorner, 0, sizeof(hCorner));
-    memset(&hCenter, 0, sizeof(hCenter));
-    if (Hit_resolve(nodes, 2, 2.0f, 2.0f, &hCorner) && hCorner.id == 2)
+    HitNode nodes[2] = {
+        HitNode(1, -1, Rect(0.0f, 0.0f, 100.0f, 100.0f)),
+        HitNode(2, 0, Rect(0.0f, 0.0f, 100.0f, 100.0f))
+    };
+    HitNode_setClip(&nodes[0], true);
+    HitNode_setVisible(&nodes[0], true);
+    HitNode_setClipRadius(&nodes[0], CornerRadius(24.0f));
+    HitNode_setVisible(&nodes[1], true);
+    Hit hCorner = Hit();
+    Hit hCenter = Hit();
+    if (Hit_resolve(nodes, 2, 2.0f, 2.0f, &hCorner) && Hit_id(&hCorner) == 2)
         ok = false;
-    if (!Hit_resolve(nodes, 2, 50.0f, 50.0f, &hCenter) || hCenter.id != 2)
+    if (!Hit_resolve(nodes, 2, 50.0f, 50.0f, &hCenter) || Hit_id(&hCenter) != 2)
         ok = false;
 
     Panel *farRot = Panel(120.0f, 68.0f);
@@ -1344,7 +1337,7 @@ static bool verifyCanonicalPanelAndSplitEngine()
     Panel_setRotation(farRot, 30.0f, -18.0f, 45.0f);
     Panel_setPerspective(farRot, 820.0f);
     Panel_setScale(farRot, 1.44f, 0.72f);
-    Panel_resolveLayout(farRot, Rect_4(0.0f, 0.0f, 1400.0f, 900.0f));
+    Panel_resolveLayout(farRot, Rect(0.0f, 0.0f, 1400.0f, 900.0f));
     if (!Panel_homographyInvertible(farRot))
         ok = false;
     Panel_destroy(farRot);
@@ -1761,7 +1754,7 @@ bool DemoShell_verifyAllPages(DemoShell *shell, Frame *frame)
 
         if (i == DEMO_PAGE_IMAGES) {
             GraphicsImage elem = ImagesPage_scopeImage(shellGetImages(shell), 2u);
-            const u8 *px = (const u8*) ImageMemory_map(pool, GraphicsImage_data(&elem));
+            const u8 *px = ImageMemory_map(pool, GraphicsImage_data(&elem));
             if (!px)
                 return false;
             bytes haloOff = (bytes) 90u * (bytes) GraphicsImage_strideBytes(&elem) + 23u * 4u;
