@@ -21,7 +21,7 @@
 #define FRAME_DEFAULT_POOL_BYTES (1024u * 1024u)
 #define FRAME_MAX_HIT_NODES      2048
 #define FRAME_MAX_PRESENT_MISSES 60u
-#define FRAME_DEMAND_INTERVAL_MS 16u
+#define FRAME_DEMAND_INTERVAL_US 8333ULL
 #define FRAME_MAX_SELECT_LABELS  128u
 
 _Static_assert(offsetof(Frame, base) == 0, "Frame must inherit CompositeSurface at offset 0");
@@ -485,11 +485,6 @@ static fn Frame_setLastTickMs(Frame *f, u64 ms)
 {
     if (f)
         (*f).lastTickMs = ms;
-}
-;;GETTER
-static u64 Frame_lastPresentMs(const Frame *f)
-{
-    return f ? (*f).lastPresentMs : 0u;
 }
 ;;SETTER
 static fn Frame_setLastPresentMs(Frame *f, u64 ms)
@@ -2292,6 +2287,8 @@ bool Frame_run(Frame *frame) {
     Clock *clk = Frame_clockPtr(frame);
     Clock_reset(clk);
     u64 startMs = Clock_virtualTimeMillis(clk);
+    u64 lastTickUs = NanoTime_now() / 1000ULL;
+    u64 lastPresentUs = lastTickUs;
     Frame_setLastTickMs(frame, startMs);
     Frame_setLastPresentMs(frame, startMs);
     bool animating = false;
@@ -2299,18 +2296,19 @@ bool Frame_run(Frame *frame) {
     u32 consecutiveMisses = ok ? 0u : 1u;
     while (!Window_shouldClose(win)) {
         Clock_tick(clk);
-        u64 loopMs = Clock_virtualTimeMillis(clk);
+        u64 loopUs = NanoTime_now() / 1000ULL;
         bool hasDemand = animating || consecutiveMisses > 0u ||
                          CompositeSurface_needsComposite(Frame_compositeSurface(frame));
         i32 waitMs = 0;
         if (hasDemand) {
-            u64 sincePresent = loopMs >= Frame_lastPresentMs(frame)
-                ? (loopMs - Frame_lastPresentMs(frame))
-                : FRAME_DEMAND_INTERVAL_MS;
-            u64 rem = sincePresent < FRAME_DEMAND_INTERVAL_MS
-                ? (FRAME_DEMAND_INTERVAL_MS - sincePresent)
-                : 1u;
-            waitMs = (i32) rem;
+            u64 sincePresentUs = loopUs >= lastPresentUs
+                ? (loopUs - lastPresentUs)
+                : FRAME_DEMAND_INTERVAL_US;
+            u64 remUs = sincePresentUs < FRAME_DEMAND_INTERVAL_US
+                ? (FRAME_DEMAND_INTERVAL_US - sincePresentUs)
+                : 1000ULL;
+            u64 remMs = (remUs + 999ULL) / 1000ULL;
+            waitMs = (i32) (remMs > 0u ? remMs : 1u);
         }
         Window_waitEvents(win, waitMs);
         if (Window_shouldClose(win))
@@ -2334,12 +2332,16 @@ bool Frame_run(Frame *frame) {
         }
         Clock_tick(clk);
         u64 nowMs = Clock_virtualTimeMillis(clk);
-        u64 prevMs = Frame_lastTickMs(frame);
+        u64 nowUs = NanoTime_now() / 1000ULL;
+        u64 dtUs = nowUs > lastTickUs ? (nowUs - lastTickUs) : 0u;
+        lastTickUs = nowUs;
         Frame_setLastTickMs(frame, nowMs);
-        f32 dt = nowMs > prevMs ? (f32) (nowMs - prevMs) * 0.001f : 0.0f;
+        f32 dt = (f32) dtUs * 0.000001f;
         if (dt > 0.1f)
             dt = 0.1f;
-        bool shouldStep = dt > 0.0f || animating ||
+
+        bool wasContinuous = animating;
+        bool shouldStep = dtUs > 0u || animating ||
                           CompositeSurface_needsComposite(Frame_compositeSurface(frame));
         animating = shouldStep ? Frame_step(frame, dt > 0.0f ? dt : 0.0001f) : false;
 
@@ -2347,15 +2349,17 @@ bool Frame_run(Frame *frame) {
         u32 curH = 0u;
         frameActiveSurfaceSize(frame, &curW, &curH);
         bool sizeChanged = (curW != Frame_lastW(frame)) || (curH != Frame_lastH(frame));
-        u64 elapsed = nowMs >= Frame_lastPresentMs(frame)
-            ? (nowMs - Frame_lastPresentMs(frame))
-            : FRAME_DEMAND_INTERVAL_MS;
-        bool dueForPresent = sizeChanged || (elapsed + 1u) >= FRAME_DEMAND_INTERVAL_MS;
-        if (dueForPresent && (sizeChanged || animating || consecutiveMisses > 0u ||
-                              CompositeSurface_needsComposite(Frame_compositeSurface(frame)))) {
+        bool dirty = CompositeSurface_needsComposite(Frame_compositeSurface(frame));
+        u64 elapsedUs = nowUs >= lastPresentUs
+            ? (nowUs - lastPresentUs)
+            : FRAME_DEMAND_INTERVAL_US;
+        bool discreteWake = !wasContinuous && dirty;
+        bool dueForPresent = sizeChanged || discreteWake || (elapsedUs + 500ULL) >= FRAME_DEMAND_INTERVAL_US;
+        if (dueForPresent && (sizeChanged || animating || consecutiveMisses > 0u || dirty)) {
             if (frameRenderWindowIfNeeded(frame, false, false)) {
                 ok = true;
                 consecutiveMisses = 0u;
+                lastPresentUs = nowUs;
                 Frame_setLastPresentMs(frame, nowMs);
             } else {
                 Frame_invalidate(frame);
