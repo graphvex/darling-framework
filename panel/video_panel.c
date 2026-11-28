@@ -4,6 +4,7 @@
 #include "vex.h"
 #include "panel/video_panel_internal.h"
 #include "nio/darling_memory.h"
+#include "window/window.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -320,35 +321,36 @@ static fn videoPanelReleaseHeld(VideoPanel *vp)
     VideoPanel_setHeldSeqField(vp, 0u);
 }
 
-static fn videoPanelSwapFrame(VideoPanel *vp, bool nonBlocking)
+static fn videoPanelOnStreamFrameReady(any ud)
+{
+    (discard) ud;
+    Window_wake();
+}
+
+static bool videoPanelSwapFrame(VideoPanel *vp)
 {
     if (!vp)
-        return;
+        return false;
 
     VideoStream *stream = VideoPanel_streamField(vp);
     if (!stream)
-        return;
-
-    u64 nextSeq = 0u;
-    const Image *nextImg = nonBlocking
-        ? VideoStream_tryAcquireImage(stream, &nextSeq)
-        : VideoStream_acquireImage(stream, &nextSeq);
-    if (!nextImg)
-        return;
+        return false;
 
     const Image *prevImg = VideoPanel_heldImageField(vp);
     u64 prevSeq = VideoPanel_heldSeqField(vp);
-    if (nextImg == prevImg && nextSeq == prevSeq) {
-        VideoStream_releaseImage(stream, nextImg);
-        return;
-    }
+    u64 nextSeq = prevSeq;
+    const Image *nextImg = VideoStream_swapImage(stream, prevImg, &nextSeq);
+    if (!nextImg)
+        return false;
+
+    if (nextImg == prevImg && nextSeq == prevSeq)
+        return false;
 
     Panel *base = VideoPanel_baseMut(vp);
     VideoPanel_setHeldImageField(vp, nextImg);
     VideoPanel_setHeldSeqField(vp, nextSeq);
     videoPanelAttachFrameImage(vp, Panel_width(base), Panel_height(base));
-    if (prevImg)
-        VideoStream_releaseImage(stream, prevImg);
+    return true;
 }
 
 static fn videoPanelSyncControls(VideoPanel *vp)
@@ -359,8 +361,10 @@ static fn videoPanelSyncControls(VideoPanel *vp)
     Button *btn = VideoPanel_playBtnField(vp);
     if (btn) {
         bool playing = VideoPanel_isPlaying(vp);
-        Button_setText(btn, playing ? "Pause" : "Play");
-        Button_setActive(btn, playing);
+        if (Button_isActive(btn) != playing) {
+            Button_setText(btn, playing ? "Pause" : "Play");
+            Button_setActive(btn, playing);
+        }
     }
 
     Label *tl = VideoPanel_timeLabelField(vp);
@@ -431,6 +435,7 @@ static fn videoPanelCleanupHook(Panel *panel, any ud)
     videoPanelReleaseHeld(vp);
     VideoStream *stream = VideoPanel_streamField(vp);
     if (stream) {
+        VideoStream_setOnFrameReady(stream, nullptr, nullptr);
         VideoStream_destroy(stream);
         VideoPanel_setStreamField(vp, nullptr);
     }
@@ -497,9 +502,9 @@ static bool videoPanelTickHook(Panel *panel, [[maybe_unused]] f32 dtSeconds, any
     if (!vp || VideoPanel_baseConst(vp) != panel)
         return false;
 
-    videoPanelSwapFrame(vp, true);
+    bool changed = videoPanelSwapFrame(vp);
     videoPanelSyncControls(vp);
-    return VideoStream_hasPendingWork(VideoPanel_streamField(vp));
+    return changed;
 }
 
 static fn videoPanelOnPlayButton(Button *btn, any ud)
@@ -649,6 +654,7 @@ VideoPanel *VideoPanel_2(f32 width, f32 height)
         Panel_destroy(base);
         return nullptr;
     }
+    VideoStream_setOnFrameReady(stream, videoPanelOnStreamFrameReady, vp);
     VideoPanel_setStreamField(vp, stream);
 
     if (!videoPanelBuildControls(vp, safeW, safeH)) {
@@ -706,7 +712,7 @@ fn VideoPanel_bindGraphics(VideoPanel *vp, Graphics *g, ImageArena *arena)
 
     videoPanelReleaseHeld(vp);
     VideoStream_bindGraphics(VideoPanel_streamField(vp), g, arena);
-    videoPanelSwapFrame(vp, false);
+    (discard) videoPanelSwapFrame(vp);
     videoPanelSyncStreamInfo(vp);
 }
 
@@ -718,7 +724,7 @@ bool VideoPanel_openFile(VideoPanel *vp, string path)
     videoPanelReleaseHeld(vp);
     bool ok = VideoStream_openFile(VideoPanel_streamField(vp), path);
     if (ok)
-        videoPanelSwapFrame(vp, false);
+        (discard) videoPanelSwapFrame(vp);
 
     videoPanelSyncStreamInfo(vp);
     videoPanelSyncControls(vp);
@@ -733,7 +739,7 @@ bool VideoPanel_openSynthetic(VideoPanel *vp, u32 width, u32 height, u32 fps, u3
     videoPanelReleaseHeld(vp);
     bool ok = VideoStream_openSynthetic(VideoPanel_streamField(vp), width, height, fps, frameCount);
     if (ok)
-        videoPanelSwapFrame(vp, false);
+        (discard) videoPanelSwapFrame(vp);
 
     videoPanelSyncStreamInfo(vp);
     videoPanelSyncControls(vp);
