@@ -400,13 +400,13 @@ static fn videoSyncReadout(VideoPage *page)
     f32 rate = videoGetRate(page);
 
     Button *playBtn = videoGetPlayBtn(page);
-    if (playBtn) {
+    if (playBtn && Button_isActive(playBtn) != playing) {
         Button_setText(playBtn, playing ? "Pause" : "Play");
         Button_setActive(playBtn, playing);
     }
 
     Button *loopBtn = videoGetLoopBtn(page);
-    if (loopBtn) {
+    if (loopBtn && Button_isActive(loopBtn) != loop) {
         Button_setText(loopBtn, loop ? "Loop: ON" : "Loop: OFF");
         Button_setActive(loopBtn, loop);
     }
