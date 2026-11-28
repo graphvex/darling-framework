@@ -246,6 +246,18 @@ bool GridPanel_add(GridPanel *grid, Panel *child)
     return true;
 }
 
+bool GridPanel_remove(GridPanel *grid, Panel *child)
+{
+    if (!grid || !child)
+        return false;
+
+    if (!Panel_remove(GridPanel_baseMut(grid), child))
+        return false;
+
+    GridPanel_layout(grid);
+    return true;
+}
+
 fn GridPanel_setColumns(GridPanel *grid, u32 columns)
 {
     if (!grid)

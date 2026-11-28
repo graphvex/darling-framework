@@ -33,8 +33,10 @@ fn FlexPanel_destroy(FlexPanel *flex);
 
 Panel *FlexPanel_panel(const FlexPanel *flex);
 bool FlexPanel_add(FlexPanel *flex, Panel *child);
+bool FlexPanel_remove(FlexPanel *flex, Panel *child);
 #ifndef DARLING_PANEL_IMPL
 #define FlexPanel_add(flex, child) (FlexPanel_add)((flex), Panel_as(child))
+#define FlexPanel_remove(flex, child) (FlexPanel_remove)((flex), Panel_as(child))
 #endif
 
 fn FlexPanel_setDirection(FlexPanel *flex, FlexDirection direction);

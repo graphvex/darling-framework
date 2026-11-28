@@ -229,6 +229,11 @@ Panel *LayeredPanel_panel(const LayeredPanel *layered)
     return (Panel*) LayeredPanel_baseConst(layered);
 }
 
+bool LayeredPanel_add(LayeredPanel *layered, Panel *layer)
+{
+    return LayeredPanel_addLayer(layered, layer, 0);
+}
+
 bool LayeredPanel_addLayer(LayeredPanel *layered, Panel *layer, i32 zIndex)
 {
     if (!layered || !layer)
@@ -248,6 +253,27 @@ bool LayeredPanel_addLayer(LayeredPanel *layered, Panel *layer, i32 zIndex)
     LayeredPanel_setCountField(layered, count + 1u);
     layeredSortSlots(layered);
     return true;
+}
+
+bool LayeredPanel_remove(LayeredPanel *layered, Panel *layer)
+{
+    if (!layered || !layer)
+        return false;
+
+    LayeredSlot *slots = LayeredPanel_slotsField(layered);
+    u32 count = LayeredPanel_countField(layered);
+    for (u32 i = 0u; i < count; i++) {
+        if (slots[i].panel == layer) {
+            for (u32 j = i; j + 1u < count; j++)
+                slots[j] = slots[j + 1u];
+
+            LayeredPanel_setCountField(layered, count - 1u);
+            (discard) Panel_remove(LayeredPanel_baseMut(layered), layer);
+            layeredSortSlots(layered);
+            return true;
+        }
+    }
+    return false;
 }
 
 bool LayeredPanel_setLayerZ(LayeredPanel *layered, Panel *layer, i32 zIndex)

@@ -72,11 +72,14 @@ SplitOrientation SplitPanel_orientation(const SplitPanel *split);
 
 bool SplitPanel_addPanel(SplitPanel *split, Panel *child);
 bool SplitPanel_setPanePanel(SplitPanel *split, u32 index, Panel *child);
+bool SplitPanel_removePanel(SplitPanel *split, Panel *child);
+bool SplitPanel_removeAt(SplitPanel *split, u32 index);
 #define SplitPanel_add(split, panelLike) \
     SplitPanel_addPanel((split), Panel_as(panelLike))
 #define SplitPanel_setPane(split, index, panelLike) \
     SplitPanel_setPanePanel((split), (index), Panel_as(panelLike))
-bool SplitPanel_remove(SplitPanel *split, u32 index);
+#define SplitPanel_remove(split, panelLike) \
+    SplitPanel_removePanel((split), Panel_as(panelLike))
 u32 SplitPanel_paneCount(const SplitPanel *split);
 Panel *SplitPanel_pane(const SplitPanel *split, u32 index);
 

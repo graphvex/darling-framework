@@ -33,12 +33,16 @@ LayeredPanel *LayeredPanel_2(f32 width, f32 height);
 fn LayeredPanel_destroy(LayeredPanel *layered);
 
 Panel *LayeredPanel_panel(const LayeredPanel *layered);
+bool LayeredPanel_add(LayeredPanel *layered, Panel *layer);
 bool LayeredPanel_addLayer(LayeredPanel *layered, Panel *layer, i32 zIndex);
+bool LayeredPanel_remove(LayeredPanel *layered, Panel *layer);
 bool LayeredPanel_setLayerZ(LayeredPanel *layered, Panel *layer, i32 zIndex);
 bool LayeredPanel_bringToFront(LayeredPanel *layered, Panel *layer);
 bool LayeredPanel_sendToBack(LayeredPanel *layered, Panel *layer);
 #ifndef DARLING_PANEL_IMPL
+#define LayeredPanel_add(lp, layer) (LayeredPanel_add)((lp), Panel_as(layer))
 #define LayeredPanel_addLayer(lp, layer, z) (LayeredPanel_addLayer)((lp), Panel_as(layer), (z))
+#define LayeredPanel_remove(lp, layer) (LayeredPanel_remove)((lp), Panel_as(layer))
 #define LayeredPanel_setLayerZ(lp, layer, z) (LayeredPanel_setLayerZ)((lp), Panel_as(layer), (z))
 #define LayeredPanel_bringToFront(lp, layer) (LayeredPanel_bringToFront)((lp), Panel_as(layer))
 #define LayeredPanel_sendToBack(lp, layer) (LayeredPanel_sendToBack)((lp), Panel_as(layer))

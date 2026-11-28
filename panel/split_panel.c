@@ -918,7 +918,7 @@ bool SplitPanel_setPanePanel(SplitPanel *split, u32 index, Panel *child)
     return true;
 }
 
-bool SplitPanel_remove(SplitPanel *split, u32 index)
+bool SplitPanel_removeAt(SplitPanel *split, u32 index)
 {
     if (!split)
         return false;
@@ -943,6 +943,19 @@ bool SplitPanel_remove(SplitPanel *split, u32 index)
     SplitPanel_setPaneCountField(split, n - 1u);
     SplitPanel_layout(split);
     return true;
+}
+
+bool SplitPanel_removePanel(SplitPanel *split, Panel *child)
+{
+    if (!split || !child)
+        return false;
+
+    u32 n = SplitPanel_paneCountField(split);
+    for (u32 i = 0u; i < n; i++) {
+        if (SplitPanel_paneField(split, i) == child)
+            return SplitPanel_removeAt(split, i);
+    }
+    return false;
 }
 
 u32 SplitPanel_paneCount(const SplitPanel *split)

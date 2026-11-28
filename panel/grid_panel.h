@@ -22,8 +22,10 @@ fn GridPanel_destroy(GridPanel *grid);
 
 Panel *GridPanel_panel(const GridPanel *grid);
 bool GridPanel_add(GridPanel *grid, Panel *child);
+bool GridPanel_remove(GridPanel *grid, Panel *child);
 #ifndef DARLING_PANEL_IMPL
 #define GridPanel_add(grid, child) (GridPanel_add)((grid), Panel_as(child))
+#define GridPanel_remove(grid, child) (GridPanel_remove)((grid), Panel_as(child))
 #endif
 fn GridPanel_setColumns(GridPanel *grid, u32 columns);
 u32 GridPanel_columns(const GridPanel *grid);

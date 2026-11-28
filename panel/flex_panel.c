@@ -225,6 +225,18 @@ bool FlexPanel_add(FlexPanel *flex, Panel *child)
     return true;
 }
 
+bool FlexPanel_remove(FlexPanel *flex, Panel *child)
+{
+    if (!flex || !child)
+        return false;
+
+    if (!Panel_remove(FlexPanel_baseMut(flex), child))
+        return false;
+
+    FlexPanel_layout(flex);
+    return true;
+}
+
 fn FlexPanel_setDirection(FlexPanel *flex, FlexDirection direction)
 {
     FlexPanel_setDirField(flex, direction);
