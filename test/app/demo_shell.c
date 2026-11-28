@@ -1185,6 +1185,24 @@ Panel *DemoShell_sidebarButtonPanel(const DemoShell *shell, u32 index)
     return btn ? Button_panel(btn) : nullptr;
 }
 
+static i32 demoFakeHotPoll(any hot, u32 *loaded)
+{
+    u32 *counter = (u32*) hot;
+    if (!counter || !loaded)
+        return -1;
+
+    *counter = *counter + 1u;
+    *loaded = (*counter == 1u) ? 2u : 0u;
+    return 0;
+}
+
+static fn demoOnHotReload([[maybe_unused]] Frame *frame, u32 loaded, any ud)
+{
+    u32 *seen = (u32*) ud;
+    if (seen)
+        *seen = *seen + loaded;
+}
+
 static bool verifyCanonicalPanelAndSplitEngine()
 {
     LayoutPanel *lp = LayoutPanel(1000.0f, 600.0f);
@@ -1845,6 +1863,23 @@ bool DemoShell_verifyAllPages(DemoShell *shell, Frame *frame)
         fprint(stderr, "verify: FAIL clipboard getText");
         return false;
     }
+
+    u32 fakeHotPolls = 0u;
+    u32 fakeHotLoaded = 0u;
+    Frame_setHot(frame, &fakeHotPolls);
+    Frame_setHotPoll(frame, demoFakeHotPoll);
+    Frame_onHotReload(frame, demoOnHotReload, &fakeHotLoaded);
+    if (Frame_hot(frame) != &fakeHotPolls || Frame_hotPoll(frame) != demoFakeHotPoll ||
+        !Frame_pollHot(frame) || fakeHotLoaded != 2u || Frame_pollHot(frame)) {
+        fprint(stderr, "verify: FAIL Frame hotcwap hookup");
+        Frame_setHot(frame, nullptr);
+        Frame_setHotPoll(frame, nullptr);
+        Frame_onHotReload(frame, nullptr, nullptr);
+        return false;
+    }
+    Frame_setHot(frame, nullptr);
+    Frame_setHotPoll(frame, nullptr);
+    Frame_onHotReload(frame, nullptr, nullptr);
 
     DemoShell_selectPage(shell, DEMO_PAGE_LOCATION);
     print("darling_demo: PASS (driver=", Graphics_driverName(g),
