@@ -613,19 +613,19 @@ TogglesPickersPage *TogglesPickersPage_3(const DemoTheme *theme, f32 width, f32 
             Panel_setOffset(Checkbox_panel(cb1), 18.0f, 48.0f);
             Checkbox_setState(cb1, CHECK_CHECKED);
             Checkbox_onChange(cb1, onCheckboxChange, page);
-            Panel_add(boolCard, Checkbox_panel(cb1));
+            Panel_add(boolCard, cb1);
         }
         if (cb2) {
             Panel_setOffset(Checkbox_panel(cb2), 18.0f, 82.0f);
             Checkbox_setState(cb2, CHECK_INDETERMINATE);
             Checkbox_onChange(cb2, onCheckboxChange, page);
-            Panel_add(boolCard, Checkbox_panel(cb2));
+            Panel_add(boolCard, cb2);
         }
         if (cb3) {
             Panel_setOffset(Checkbox_panel(cb3), 18.0f, 116.0f);
             Checkbox_setState(cb3, CHECK_UNCHECKED);
             Checkbox_onChange(cb3, onCheckboxChange, page);
-            Panel_add(boolCard, Checkbox_panel(cb3));
+            Panel_add(boolCard, cb3);
         }
         tpSetCheckboxes(page, cb1, cb2, cb3);
 
@@ -635,13 +635,13 @@ TogglesPickersPage *TogglesPickersPage_3(const DemoTheme *theme, f32 width, f32 
             Panel_setOffset(Switch_panel(sw1), 24.0f, 152.0f);
             Switch_setOn(sw1, true);
             Switch_onChange(sw1, onSwitchChange, page);
-            Panel_add(boolCard, Switch_panel(sw1));
+            Panel_add(boolCard, sw1);
         }
         if (sw2) {
             Panel_setOffset(Switch_panel(sw2), 210.0f, 152.0f);
             Switch_setOn(sw2, false);
             Switch_onChange(sw2, onSwitchChange, page);
-            Panel_add(boolCard, Switch_panel(sw2));
+            Panel_add(boolCard, sw2);
         }
         tpSetSwitches(page, sw1, sw2);
 
@@ -658,7 +658,7 @@ TogglesPickersPage *TogglesPickersPage_3(const DemoTheme *theme, f32 width, f32 
             RadioGroup_addItem(rg, "Software Reference Raster");
             RadioGroup_setSelectedIndex(rg, 0);
             RadioGroup_onChange(rg, onRadioChange, page);
-            Panel_add(boolCard, RadioGroup_panel(rg));
+            Panel_add(boolCard, rg);
             tpSetRadioGroup(page, rg);
         }
 
@@ -673,7 +673,7 @@ TogglesPickersPage *TogglesPickersPage_3(const DemoTheme *theme, f32 width, f32 
             ToggleGroup_addOption(tg, "Year");
             ToggleGroup_setSelected(tg, 1u, true);
             ToggleGroup_onChange(tg, onToggleChange, page);
-            Panel_add(boolCard, ToggleGroup_panel(tg));
+            Panel_add(boolCard, tg);
             tpSetToggleGroup(page, tg);
         }
 
@@ -694,7 +694,7 @@ TogglesPickersPage *TogglesPickersPage_3(const DemoTheme *theme, f32 width, f32 
             RangeSlider_setRange(rs, 0.0f, 100.0f);
             RangeSlider_setValues(rs, 20.0f, 75.0f);
             RangeSlider_onChange(rs, onRangeChange, page);
-            Panel_add(dialCard, RangeSlider_panel(rs));
+            Panel_add(dialCard, rs);
             tpSetRangeSlider(page, rs);
         }
 
@@ -704,7 +704,7 @@ TogglesPickersPage *TogglesPickersPage_3(const DemoTheme *theme, f32 width, f32 
             Knob_setRange(knob, 0.0f, 100.0f);
             Knob_setValue(knob, 64.0f);
             Knob_onChange(knob, onKnobChange, page);
-            Panel_add(dialCard, Knob_panel(knob));
+            Panel_add(dialCard, knob);
             tpSetKnob(page, knob);
         }
 
@@ -747,7 +747,7 @@ TogglesPickersPage *TogglesPickersPage_3(const DemoTheme *theme, f32 width, f32 
                     Panel_add(content, row);
                 }
             }
-            Panel_add(dialCard, ScrollPanel_panel(mini));
+            Panel_add(dialCard, mini);
         }
 
         if (sb) {
@@ -756,7 +756,7 @@ TogglesPickersPage *TogglesPickersPage_3(const DemoTheme *theme, f32 width, f32 
             Panel_setOffset(ScrollBar_panel(sb), -20.0f, 46.0f);
             ScrollBar_bindScrollPanel(sb, mini);
             ScrollBar_onChange(sb, onScrollBarChange, page);
-            Panel_add(dialCard, ScrollBar_panel(sb));
+            Panel_add(dialCard, sb);
         }
         tpSetScrollSync(page, mini, sb);
 
@@ -776,7 +776,7 @@ TogglesPickersPage *TogglesPickersPage_3(const DemoTheme *theme, f32 width, f32 
             Panel_setOffset(ColorPicker_panel(cp), 18.0f, 44.0f);
             ColorPicker_setRGBA(cp, 0x38BDF8FFu);
             ColorPicker_onChange(cp, onColorPickerChange, page);
-            Panel_add(pickCard, ColorPicker_panel(cp));
+            Panel_add(pickCard, cp);
             tpSetColorPicker(page, cp);
         }
 
@@ -791,7 +791,7 @@ TogglesPickersPage *TogglesPickersPage_3(const DemoTheme *theme, f32 width, f32 
                 if (i == 0u)
                     ColorSwatch_setSelected(sw, true);
                 ColorSwatch_onClick(sw, onSwatchClick, page);
-                Panel_add(pickCard, ColorSwatch_panel(sw));
+                Panel_add(pickCard, sw);
                 tpSetSwatch(page, i, sw);
             }
         }
@@ -805,7 +805,7 @@ TogglesPickersPage *TogglesPickersPage_3(const DemoTheme *theme, f32 width, f32 
             Panel_setOffset(DatePicker_panel(dp), 0.0f, 44.0f);
             DatePicker_setDate(dp, 2026, 11, 27);
             DatePicker_onChange(dp, onDateChange, page);
-            Panel_add(pickCard, DatePicker_panel(dp));
+            Panel_add(pickCard, dp);
             tpSetDatePicker(page, dp);
         }
 

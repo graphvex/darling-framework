@@ -526,7 +526,7 @@ static Panel *buildThemeStripCard(ThemeMode mode, string title, f32 width)
     Pill *tag = Pill("Active Tokens", accent, accentFg);
     if (tag) {
         Panel_setOffset(Pill_panel(tag), width - 114.0f, 12.0f);
-        Panel_add(strip, Pill_panel(tag));
+        Panel_add(strip, tag);
     }
 
     u32 roles[6];
@@ -646,7 +646,7 @@ KitChartsPage *KitChartsPage_3(const DemoTheme *theme, f32 width, f32 height)
             Badge *b = Badge(badgeNames[i], badgeVars[i]);
             if (b) {
                 Panel_setOffset(Badge_panel(b), bx, 46.0f);
-                Panel_add(kitCard, Badge_panel(b));
+                Panel_add(kitCard, b);
                 bx += Panel_width(Badge_panel(b)) + 10.0f;
             }
         }
@@ -656,17 +656,17 @@ KitChartsPage *KitChartsPage_3(const DemoTheme *theme, f32 width, f32 height)
         Pill *p2 = Pill("Zero Leak", 0x3B1D5AFFu, 0xC084FCFFu);
         if (p0) {
             Panel_setOffset(Pill_panel(p0), bx + 12.0f, 46.0f);
-            Panel_add(kitCard, Pill_panel(p0));
+            Panel_add(kitCard, p0);
             bx += Panel_width(Pill_panel(p0)) + 20.0f;
         }
         if (p1) {
             Panel_setOffset(Pill_panel(p1), bx, 46.0f);
-            Panel_add(kitCard, Pill_panel(p1));
+            Panel_add(kitCard, p1);
             bx += Panel_width(Pill_panel(p1)) + 8.0f;
         }
         if (p2) {
             Panel_setOffset(Pill_panel(p2), bx, 46.0f);
-            Panel_add(kitCard, Pill_panel(p2));
+            Panel_add(kitCard, p2);
         }
 
         static string chipNames[4] = {
@@ -682,7 +682,7 @@ KitChartsPage *KitChartsPage_3(const DemoTheme *theme, f32 width, f32 height)
                 Chip_onClick(c, onChipClick, page);
                 Chip_onRemove(c, onChipRemove, page);
                 Panel_setOffset(Chip_panel(c), cx, 88.0f);
-                Panel_add(kitCard, Chip_panel(c));
+                Panel_add(kitCard, c);
                 kcSetChip(page, i, c);
                 cx += Panel_width(Chip_panel(c)) + 10.0f;
             }
@@ -699,7 +699,7 @@ KitChartsPage *KitChartsPage_3(const DemoTheme *theme, f32 width, f32 height)
             Panel_setStickiness(Separator_panel(hSep), true, true, false, false);
             Panel_setPaddingEdges(Separator_panel(hSep), 0.0f, 18.0f, 0.0f, 18.0f);
             Panel_setOffset(Separator_panel(hSep), 0.0f, 134.0f);
-            Panel_add(kitCard, Separator_panel(hSep));
+            Panel_add(kitCard, hSep);
         }
 
         static string avInit[4] = { "VX", "DL", "CG", "MF" };
@@ -717,14 +717,14 @@ KitChartsPage *KitChartsPage_3(const DemoTheme *theme, f32 width, f32 height)
                 if (i == 0u)
                     Avatar_setImage(av, DemoTheme_foxPortrait(theme));
                 Panel_setOffset(Avatar_panel(av), 18.0f + (f32) i * 62.0f, 158.0f);
-                Panel_add(kitCard, Avatar_panel(av));
+                Panel_add(kitCard, av);
             }
         }
 
         Separator *vSep = Separator(true, 56.0f);
         if (vSep) {
             Panel_setOffset(Separator_panel(vSep), 282.0f, 154.0f);
-            Panel_add(kitCard, Separator_panel(vSep));
+            Panel_add(kitCard, vSep);
         }
 
         static string keys[6] = { "Cmd", "K", "Shift", "Tab", "Enter", "Esc" };
@@ -733,7 +733,7 @@ KitChartsPage *KitChartsPage_3(const DemoTheme *theme, f32 width, f32 height)
             Kbd *k = Kbd(keys[i]);
             if (k) {
                 Panel_setOffset(Kbd_panel(k), kx, 168.0f);
-                Panel_add(kitCard, Kbd_panel(k));
+                Panel_add(kitCard, k);
                 kx += Panel_width(Kbd_panel(k)) + 10.0f;
             }
         }
@@ -761,12 +761,12 @@ KitChartsPage *KitChartsPage_3(const DemoTheme *theme, f32 width, f32 height)
                 Plot_addSeries(spark, "ms", sparkPts, 8u, 0x34D399FFu);
                 StatCard_setSparkline(sc0, Plot_panel(spark));
             }
-            GridPanel_add(statRow, StatCard_panel(sc0));
+            GridPanel_add(statRow, sc0);
         }
         if (sc1)
-            GridPanel_add(statRow, StatCard_panel(sc1));
+            GridPanel_add(statRow, sc1);
         if (sc2)
-            GridPanel_add(statRow, StatCard_panel(sc2));
+            GridPanel_add(statRow, sc2);
 
         FlexPanel_add(flow, statRow);
     }
@@ -783,7 +783,7 @@ KitChartsPage *KitChartsPage_3(const DemoTheme *theme, f32 width, f32 height)
         if (bc) {
             Panel_setOffset(Breadcrumb_panel(bc), 18.0f, 44.0f);
             populateBreadcrumb(page, bc);
-            Panel_add(navCard, Breadcrumb_panel(bc));
+            Panel_add(navCard, bc);
             kcSetBreadcrumb(page, bc);
         }
 
@@ -800,7 +800,7 @@ KitChartsPage *KitChartsPage_3(const DemoTheme *theme, f32 width, f32 height)
             Panel_setOffset(Pagination_panel(pg), -18.0f, 43.0f);
             Pagination_setPage(pg, 4u);
             Pagination_onChange(pg, onPaginationChange, page);
-            Panel_add(navCard, Pagination_panel(pg));
+            Panel_add(navCard, pg);
             kcSetPagination(page, pg);
         }
 
@@ -829,7 +829,7 @@ KitChartsPage *KitChartsPage_3(const DemoTheme *theme, f32 width, f32 height)
                                                      "32-byte payload alignment floor"),
                                      false);
                 Accordion_onChange(acc, onAccordionChange, page);
-                GridPanel_add(navGrid, Accordion_panel(acc));
+                GridPanel_add(navGrid, acc);
                 kcSetAccordion(page, acc);
             }
 
@@ -839,7 +839,7 @@ KitChartsPage *KitChartsPage_3(const DemoTheme *theme, f32 width, f32 height)
                                                              "Click the header bar to collapse or expand this card.",
                                                              "Supports dynamic height reflow and toggle callbacks."));
                 SectionPanel_onToggle(sec, onSectionToggle, page);
-                GridPanel_add(navGrid, SectionPanel_panel(sec));
+                GridPanel_add(navGrid, sec);
                 kcSetSection(page, sec);
             }
 
@@ -877,7 +877,7 @@ KitChartsPage *KitChartsPage_3(const DemoTheme *theme, f32 width, f32 height)
             RichLabel_addSpan(rl, RICH_SPAN_SPOILER, "zero malloc outside mem.c", nullptr, 0xFBBF24FFu);
             RichLabel_onLinkClick(rl, onRichLinkClick, page);
             RichLabel_onSpoilerToggle(rl, onRichSpoilerToggle, page);
-            Panel_add(richCard, RichLabel_panel(rl));
+            Panel_add(richCard, rl);
             kcSetRichLabel(page, rl);
         }
 
@@ -908,7 +908,7 @@ KitChartsPage *KitChartsPage_3(const DemoTheme *theme, f32 width, f32 height)
             Canvas_drawPolyline(cv, wavePts, 5u, 0xFBBF24FFu, 3.0f);
             Canvas_drawLine(cv, 20.0f, 212.0f, 290.0f, 212.0f, 0x475569FFu, 1.5f);
 
-            Panel_add(gfxCard, Canvas_panel(cv));
+            Panel_add(gfxCard, cv);
             kcSetCanvas(page, cv);
         }
 
@@ -947,7 +947,7 @@ KitChartsPage *KitChartsPage_3(const DemoTheme *theme, f32 width, f32 height)
             Panel_setStickiness(Plot_panel(plot), true, true, false, false);
             Panel_setPaddingEdges(Plot_panel(plot), 0.0f, 18.0f, 0.0f, plotX);
             Panel_setOffset(Plot_panel(plot), 0.0f, 54.0f);
-            Panel_add(gfxCard, Plot_panel(plot));
+            Panel_add(gfxCard, plot);
             kcSetPlot(page, plot);
         }
 

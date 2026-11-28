@@ -370,13 +370,13 @@ Scene3dPage *Scene3dPage_3(const DemoTheme *theme, f32 width, f32 height)
             sceneSetSpinBtn(page, bSpin);
             sceneSetWireBtn(page, bWire);
             if (bSpin)
-                FlexPanel_add(row, Button_panel(bSpin));
+                FlexPanel_add(row, bSpin);
             if (bWire)
-                FlexPanel_add(row, Button_panel(bWire));
+                FlexPanel_add(row, bWire);
             if (bReset)
-                FlexPanel_add(row, Button_panel(bReset));
+                FlexPanel_add(row, bReset);
             if (bStep)
-                FlexPanel_add(row, Button_panel(bStep));
+                FlexPanel_add(row, bStep);
 
             Panel_add(toolbar, rowPanel);
         }
@@ -388,7 +388,7 @@ Scene3dPage *Scene3dPage_3(const DemoTheme *theme, f32 width, f32 height)
         ScenePanel_bindGraphics(sp, sceneThemeGraphics(theme), sceneThemeArena(theme));
         ScenePanel_setOrbit(sp, 32.0f, 22.0f, 4.6f);
         ScenePanel_renderFrameNow(sp);
-        FlexPanel_add(flow, ScenePanel_panel(sp));
+        FlexPanel_add(flow, sp);
         sceneSetPanel(page, sp);
     }
 

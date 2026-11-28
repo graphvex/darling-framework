@@ -723,15 +723,15 @@ VideoPage *VideoPage_3(const DemoTheme *theme, f32 width, f32 height)
             videoSetRateBtn(page, 2u, bR2);
 
             if (bPlay)
-                FlexPanel_add(row1, Button_panel(bPlay));
+                FlexPanel_add(row1, bPlay);
             if (bLoop)
-                FlexPanel_add(row1, Button_panel(bLoop));
+                FlexPanel_add(row1, bLoop);
             if (bR0)
-                FlexPanel_add(row1, Button_panel(bR0));
+                FlexPanel_add(row1, bR0);
             if (bR1)
-                FlexPanel_add(row1, Button_panel(bR1));
+                FlexPanel_add(row1, bR1);
             if (bR2)
-                FlexPanel_add(row1, Button_panel(bR2));
+                FlexPanel_add(row1, bR2);
 
             Panel_add(ctrlCard, rowPanel);
         }
@@ -749,11 +749,11 @@ VideoPage *VideoPage_3(const DemoTheme *theme, f32 width, f32 height)
             Button *bOpen = makeVideoBtn("Open Video File...", onOpenFile, page);
 
             if (bS0)
-                FlexPanel_add(row2, Button_panel(bS0));
+                FlexPanel_add(row2, bS0);
             if (bS5)
-                FlexPanel_add(row2, Button_panel(bS5));
+                FlexPanel_add(row2, bS5);
             if (bOpen)
-                FlexPanel_add(row2, Button_panel(bOpen));
+                FlexPanel_add(row2, bOpen);
 
             Panel_add(ctrlCard, row2Panel);
         }

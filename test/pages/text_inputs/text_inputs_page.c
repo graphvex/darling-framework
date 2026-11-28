@@ -599,7 +599,7 @@ TextInputsPage *TextInputsPage_3(const DemoTheme *theme, f32 width, f32 height)
                     TextField_setText(tf, "darling_widget");
                     TextField_onChange(tf, onTextFieldChange, page);
                     TextField_onSubmit(tf, onTextFieldSubmit, page);
-                    Panel_add(leftCol, TextField_panel(tf));
+                    Panel_add(leftCol, tf);
                     tiSetTextField(page, tf);
                 }
 
@@ -612,7 +612,7 @@ TextInputsPage *TextInputsPage_3(const DemoTheme *theme, f32 width, f32 height)
                     PasswordField_setText(pf, "vex-c23-token");
                     PasswordField_onChange(pf, onPasswordChange, page);
                     PasswordField_onSubmit(pf, onPasswordSubmit, page);
-                    Panel_add(leftCol, PasswordField_panel(pf));
+                    Panel_add(leftCol, pf);
                     tiSetPassField(page, pf);
                 }
 
@@ -624,7 +624,7 @@ TextInputsPage *TextInputsPage_3(const DemoTheme *theme, f32 width, f32 height)
                     SearchField_setPlaceholder(sf, "Search widgets, colors, glyphs...");
                     SearchField_onChange(sf, onSearchChange, page);
                     SearchField_onSearch(sf, onSearchSubmit, page);
-                    Panel_add(leftCol, SearchField_panel(sf));
+                    Panel_add(leftCol, sf);
                     tiSetSearchField(page, sf);
                 }
 
@@ -643,7 +643,7 @@ TextInputsPage *TextInputsPage_3(const DemoTheme *theme, f32 width, f32 height)
                     InputOTP_setValue(otp, "420918");
                     InputOTP_onChange(otp, onOtpChange, page);
                     InputOTP_onComplete(otp, onOtpComplete, page);
-                    Panel_add(rightCol, InputOTP_panel(otp));
+                    Panel_add(rightCol, otp);
                     tiSetInputOTP(page, otp);
                 }
 
@@ -656,7 +656,7 @@ TextInputsPage *TextInputsPage_3(const DemoTheme *theme, f32 width, f32 height)
                     NumberInput_setPrecision(ni, 1u);
                     NumberInput_setValue(ni, 24.0f);
                     NumberInput_onChange(ni, onNumberChange, page);
-                    Panel_add(rightCol, NumberInput_panel(ni));
+                    Panel_add(rightCol, ni);
                     tiSetNumberInput(page, ni);
                 }
 
@@ -705,7 +705,7 @@ TextInputsPage *TextInputsPage_3(const DemoTheme *theme, f32 width, f32 height)
                              "Supports caret blink, selection, clipboard copy/paste, and History undo/redo.\n"
                              "Press Enter inside TextArea to insert newlines.");
             TextArea_onChange(ta, onTextAreaChange, page);
-            Panel_add(multiCard, TextArea_panel(ta));
+            Panel_add(multiCard, ta);
             tiSetTextArea(page, ta);
         }
 
@@ -735,7 +735,7 @@ TextInputsPage *TextInputsPage_3(const DemoTheme *theme, f32 width, f32 height)
             CodeField_setLanguage(cf, "C23");
             CodeField_setText(cf, kCodeSample);
             CodeField_onChange(cf, onCodeChange, page);
-            Panel_add(codeCard, CodeField_panel(cf));
+            Panel_add(codeCard, cf);
             tiSetCodeField(page, cf);
         }
 

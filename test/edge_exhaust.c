@@ -648,11 +648,11 @@ static bool edgeTestTextInputs(Frame *frame)
         return false;
     }
 
-    Panel_add(host, TextInput_panel(ti));
-    Panel_add(host, TextInput_panel(ta));
-    Panel_add(host, PasswordField_panel(pf));
-    Panel_add(host, InputOTP_panel(otp));
-    Panel_add(host, NumberInput_panel(ni));
+    Panel_add(host, ti);
+    Panel_add(host, ta);
+    Panel_add(host, pf);
+    Panel_add(host, otp);
+    Panel_add(host, ni);
 
     if (!Frame_setContentPanel(frame, host)) {
         Frame_removePanels(frame);
@@ -888,9 +888,9 @@ static bool edgeTestOverlaysFeedback(Frame *frame)
     }
 
     Panel_add(host, anchor);
-    Panel_add(host, Spinner_panel(sp));
-    Panel_add(host, Skeleton_panel(sk));
-    Panel_add(host, AlertBanner_panel(ab));
+    Panel_add(host, sp);
+    Panel_add(host, sk);
+    Panel_add(host, ab);
     Popover_setContentRaw(pop, popBody);
 
     bool ok = Frame_setContentPanel(frame, host);

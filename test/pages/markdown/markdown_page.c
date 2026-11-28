@@ -328,11 +328,11 @@ MarkdownPage *MarkdownPage_3(const DemoTheme *theme, f32 width, f32 height)
             mdSetFlavorBtn(page, 1u, b1);
             mdSetFlavorBtn(page, 2u, b2);
             if (b0)
-                FlexPanel_add(btnRow, Button_panel(b0));
+                FlexPanel_add(btnRow, b0);
             if (b1)
-                FlexPanel_add(btnRow, Button_panel(b1));
+                FlexPanel_add(btnRow, b1);
             if (b2)
-                FlexPanel_add(btnRow, Button_panel(b2));
+                FlexPanel_add(btnRow, b2);
 
             Panel_add(flavorBar, rowPanel);
         }

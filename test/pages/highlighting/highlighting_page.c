@@ -144,7 +144,7 @@ HighlightingPage *HighlightingPage_3(const DemoTheme *theme, f32 width, f32 heig
     FlexPanel_setPadding(flow, 24.0f, 18.0f);
     FlexPanel_setGap(flow, 16.0f);
     FlexPanel_setAlign(flow, FLEX_STRETCH);
-    Panel_add(root, FlexPanel_panel(flow));
+    Panel_add(root, flow);
 
     f32 innerW = width - 48.0f;
 
