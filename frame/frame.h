@@ -90,6 +90,17 @@ bool Frame_isScalingAgnostic(const Frame *frame);
 fn Frame_setScale(Frame *frame, f32 scale);
 f32 Frame_scale(const Frame *frame);
 
+/** Hot-reload tool hookup (opaque seam for hotcwap; darling never links tools) */
+typedef i32 (*FrameHotPollFn)(any hot, u32 *loaded);
+typedef fn (*FrameHotReloadFn)(Frame *frame, u32 loaded, any userdata);
+
+fn Frame_setHot(Frame *frame, any hot);
+any Frame_hot(const Frame *frame);
+fn Frame_setHotPoll(Frame *frame, FrameHotPollFn poll);
+FrameHotPollFn Frame_hotPoll(const Frame *frame);
+fn Frame_onHotReload(Frame *frame, FrameHotReloadFn fn, any userdata);
+bool Frame_pollHot(Frame *frame);
+
 /** Rendering, presentation, and run loop (runs until the window closes) */
 fn Frame_invalidate(Frame *frame);
 bool Frame_step(Frame *frame, f32 dtSeconds);

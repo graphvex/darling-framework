@@ -21,8 +21,9 @@
 #define FRAME_DEFAULT_POOL_BYTES (1024u * 1024u)
 #define FRAME_MAX_HIT_NODES      2048
 #define FRAME_MAX_PRESENT_MISSES 60u
-#define FRAME_DEMAND_INTERVAL_US 8333ULL
-#define FRAME_MAX_SELECT_LABELS  128u
+#define FRAME_DEMAND_INTERVAL_US   8333ULL
+#define FRAME_HOT_POLL_INTERVAL_US 250000ULL
+#define FRAME_MAX_SELECT_LABELS    128u
 
 _Static_assert(offsetof(Frame, base) == 0, "Frame must inherit CompositeSurface at offset 0");
 
@@ -99,6 +100,79 @@ static fn Frame_setPasteFields(Frame *f, FramePasteFn cb, any ud) {
         return;
     (*f).onPasteCb = cb;
     (*f).onPasteUd = ud;
+}
+;;GETTER
+static any Frame_hotField(const Frame *f)
+{
+    if (!f)
+        return nullptr;
+
+    return (*f).hot;
+}
+;;SETTER
+static fn Frame_setHotField(Frame *f, any hot)
+{
+    if (!f)
+        return;
+
+    (*f).hot = hot;
+}
+;;GETTER
+static FrameHotPollFn Frame_hotPollField(const Frame *f)
+{
+    if (!f)
+        return nullptr;
+
+    return (*f).hotPoll;
+}
+;;SETTER
+static fn Frame_setHotPollField(Frame *f, FrameHotPollFn poll)
+{
+    if (!f)
+        return;
+
+    (*f).hotPoll = poll;
+}
+;;GETTER
+static FrameHotReloadFn Frame_onHotReloadCbField(const Frame *f)
+{
+    if (!f)
+        return nullptr;
+
+    return (*f).onHotReloadCb;
+}
+;;GETTER
+static any Frame_onHotReloadUdField(const Frame *f)
+{
+    if (!f)
+        return nullptr;
+
+    return (*f).onHotReloadUd;
+}
+;;SETTER
+static fn Frame_setHotReloadFields(Frame *f, FrameHotReloadFn cb, any ud)
+{
+    if (!f)
+        return;
+
+    (*f).onHotReloadCb = cb;
+    (*f).onHotReloadUd = ud;
+}
+;;GETTER
+static u64 Frame_lastHotPollUsField(const Frame *f)
+{
+    if (!f)
+        return 0u;
+
+    return (*f).lastHotPollUs;
+}
+;;SETTER
+static fn Frame_setLastHotPollUsField(Frame *f, u64 us)
+{
+    if (!f)
+        return;
+
+    (*f).lastHotPollUs = us;
 }
 ;;GETTER
 static ImagePool *Frame_poolField(const Frame *f)
@@ -1915,7 +1989,10 @@ static fn frameOnWindowResize(any userdata) {
         return;
 
     Window *win = Frame_windowField(frame);
-    bool live = win != nullptr && Window_isLiveResizing(win);
+    if (!win || Window_shouldClose(win))
+        return;
+
+    bool live = Window_isLiveResizing(win);
 
     Clock *clk = Frame_clockPtr(frame);
     Clock_tick(clk);
@@ -1968,6 +2045,89 @@ static fn frameOnMouseScroll(any self, d64 dx, d64 dy) {
 fn Frame_setPasteHandler(Frame *frame, FramePasteFn cb, any userdata)
 {
     Frame_setPasteFields(frame, cb, userdata);
+}
+
+/**
+ * Attaches an opaque hot-reload watcher handle (e.g. hotcwap HotModule) to
+ * the Frame without coupling darling to any tool repository.
+ * @param frame target Frame
+ * @param hot   borrowed opaque hot-reload handle (nullptr disables)
+ */
+fn Frame_setHot(Frame *frame, any hot)
+{
+    Frame_setHotField(frame, hot);
+}
+
+/**
+ * Returns the borrowed opaque hot-reload watcher attached to the Frame.
+ * @param frame target Frame
+ * @return attached opaque handle or nullptr
+ */
+any Frame_hot(const Frame *frame)
+{
+    return Frame_hotField(frame);
+}
+
+/**
+ * Registers the hot-reload poll function (e.g. Hot_poll) invoked on the main
+ * thread at a 250ms cadence inside Frame_run or explicitly via Frame_pollHot.
+ * @param frame target Frame
+ * @param poll  poll callback returning 0 on success with loaded module count
+ */
+fn Frame_setHotPoll(Frame *frame, FrameHotPollFn poll)
+{
+    Frame_setHotPollField(frame, poll);
+}
+
+/**
+ * Returns the registered hot-reload poll function.
+ * @param frame target Frame
+ * @return registered poll callback or nullptr
+ */
+FrameHotPollFn Frame_hotPoll(const Frame *frame)
+{
+    return Frame_hotPollField(frame);
+}
+
+/**
+ * Registers the callback notified when a hot-reload swap lands.
+ * @param frame    target Frame
+ * @param fn       reload notification callback
+ * @param userdata caller context forwarded to fn
+ */
+fn Frame_onHotReload(Frame *frame, FrameHotReloadFn fn, any userdata)
+{
+    Frame_setHotReloadFields(frame, fn, userdata);
+}
+
+/**
+ * Polls the attached hot-reload tool seam once on the calling thread.
+ * When a swap lands (poll returns 0 and loaded > 0), invokes the reload
+ * callback and invalidates the Frame so the updated UI repaints immediately.
+ * @param frame target Frame
+ * @return true when at least one reloaded module landed, false otherwise
+ */
+bool Frame_pollHot(Frame *frame)
+{
+    if (!frame)
+        return false;
+
+    any hot = Frame_hotField(frame);
+    FrameHotPollFn poll = Frame_hotPollField(frame);
+    if (!hot || !poll)
+        return false;
+
+    u32 loaded = 0u;
+    i32 rc = poll(hot, &loaded);
+    if (rc != 0 || loaded == 0u)
+        return false;
+
+    FrameHotReloadFn cb = Frame_onHotReloadCbField(frame);
+    if (cb)
+        cb(frame, loaded, Frame_onHotReloadUdField(frame));
+
+    Frame_invalidate(frame);
+    return true;
 }
 
 bool Frame_copySelection(Frame *frame) {
@@ -2299,6 +2459,7 @@ bool Frame_run(Frame *frame) {
         u64 loopUs = NanoTime_now() / 1000ULL;
         bool hasDemand = animating || consecutiveMisses > 0u ||
                          CompositeSurface_needsComposite(Frame_compositeSurface(frame));
+        bool hasHot = Frame_hotField(frame) != nullptr && Frame_hotPollField(frame) != nullptr;
         i32 waitMs = 0;
         if (hasDemand) {
             u64 sincePresentUs = loopUs >= lastPresentUs
@@ -2309,6 +2470,8 @@ bool Frame_run(Frame *frame) {
                 : 1000ULL;
             u64 remMs = (remUs + 999ULL) / 1000ULL;
             waitMs = (i32) (remMs > 0u ? remMs : 1u);
+        } else if (hasHot) {
+            waitMs = (i32) (FRAME_HOT_POLL_INTERVAL_US / 1000ULL);
         }
         Window_waitEvents(win, waitMs);
         if (Window_shouldClose(win))
@@ -2317,6 +2480,9 @@ bool Frame_run(Frame *frame) {
         if (Window_shouldClose(win))
             break;
         Window_dispatchEvents(win);
+        if (Window_shouldClose(win))
+            break;
+
         if (Window_isFocused(win)) {
             f32 scale = Frame_scale(frame);
             f32 mx = (f32) Mouse_x() / scale;
@@ -2339,6 +2505,14 @@ bool Frame_run(Frame *frame) {
         f32 dt = (f32) dtUs * 0.000001f;
         if (dt > 0.1f)
             dt = 0.1f;
+
+        if (hasHot) {
+            u64 lastHotUs = Frame_lastHotPollUsField(frame);
+            if (lastHotUs == 0u || (nowUs >= lastHotUs && (nowUs - lastHotUs) >= FRAME_HOT_POLL_INTERVAL_US)) {
+                Frame_setLastHotPollUsField(frame, nowUs);
+                (discard) Frame_pollHot(frame);
+            }
+        }
 
         bool wasContinuous = animating;
         bool shouldStep = dtUs > 0u || animating ||

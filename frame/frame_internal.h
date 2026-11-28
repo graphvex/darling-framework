@@ -52,6 +52,11 @@
  * u64 lastPresentMs             - timestamp of last Frame present
  * FramePasteFn onPasteCb        - optional clipboard paste callback
  * any onPasteUd                 - clipboard paste callback userdata
+ * any hot                       - borrowed opaque hot-reload watcher (hotcwap)
+ * FrameHotPollFn hotPoll        - hot-reload poll seam (e.g. Hot_poll)
+ * FrameHotReloadFn onHotReloadCb - callback fired after a hot swap lands
+ * any onHotReloadUd             - hot-reload callback userdata
+ * u64 lastHotPollUs             - monotonic microsecond timestamp of last hot poll
  */
 struct Frame {
     CompositeSurface base;
@@ -106,6 +111,11 @@ struct Frame {
     u64 lastPresentMs;
     FramePasteFn onPasteCb;
     any onPasteUd;
+    any hot;
+    FrameHotPollFn hotPoll;
+    FrameHotReloadFn onHotReloadCb;
+    any onHotReloadUd;
+    u64 lastHotPollUs;
 };
 
 _Static_assert(offsetof(Frame, base) == 0, "Frame must inherit CompositeSurface at offset 0");
