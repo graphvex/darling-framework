@@ -323,7 +323,10 @@ static fn videoPanelReleaseHeld(VideoPanel *vp)
 
 static fn videoPanelOnStreamFrameReady(any ud)
 {
-    (discard) ud;
+    const VideoPanel *vp = (const VideoPanel*) ud;
+    if (!vp || !Panel_isVisible(VideoPanel_baseConst(vp)))
+        return;
+
     Window_wake();
 }
 
