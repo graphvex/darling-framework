@@ -11,8 +11,8 @@
  * DEFINITION: WidgetsPage
  * ============================================================================
  * Responsive Controls & Tabs showcase proving that TabPanel participates in
- * flat Panel layout dispatch: dragging the outer LayoutPanel divider resizes
- * the TabPanel, tab bar, inner LayoutPanel("0[1|2]"), ScrollPanel list, rows,
+ * flat Panel layout dispatch: dragging the outer SplitPanel divider resizes
+ * the TabPanel, tab bar, inner SplitPanel("0[1|2]"), ScrollPanel list, rows,
  * and anchored control buttons seamlessly.
  * ============================================================================
  */
@@ -22,7 +22,7 @@
  * ============================================================================
  * CLASS: WidgetsPage (test/pages/widgets/widgets_page.c)
  * ============================================================================
- * Composes 4-edge sticky TabPanel, nested LayoutPanel("0[1|2]"), ScrollPanel,
+ * Composes 4-edge sticky TabPanel, nested SplitPanel("0[1|2]"), ScrollPanel,
  * FLEX_STRETCH FlexPanel rows, Buttons, and draggable CardPanels.
  *
  * --CONSTRUCTORS-------------------------
@@ -60,7 +60,7 @@ static fn WidgetsPage_setTabs(WidgetsPage *p, TabPanel *tabs)
         (*p).tabs = tabs;
 }
 ;;SETTER
-static fn WidgetsPage_setTabSplit(WidgetsPage *p, LayoutPanel *lp)
+static fn WidgetsPage_setTabSplit(WidgetsPage *p, SplitPanel *lp)
 {
     if (p)
         (*p).tabSplit = lp;
@@ -157,7 +157,7 @@ WidgetsPage *WidgetsPage_3(const DemoTheme *theme, f32 width, f32 height)
     WidgetsPage_setRoot(page, root);
 
     Label *hdr = Label("Controls & Tabs (Fully Responsive)", ColorRGBA_pack(240u, 246u, 255u, 255u));
-    Label *sub = Label("Drag the outer LayoutPanel divider -- TabPanel, inner split, ScrollPanel rows, and buttons all resize smoothly!",
+    Label *sub = Label("Drag the outer SplitPanel divider -- TabPanel, inner split, ScrollPanel rows, and buttons all resize smoothly!",
                        ColorRGBA_pack(146u, 174u, 214u, 255u));
     if (hdr) {
         Label_setFont(hdr, "Helvetica Neue", 28.0f, true);
@@ -180,12 +180,12 @@ WidgetsPage *WidgetsPage_3(const DemoTheme *theme, f32 width, f32 height)
     Panel_setPaddingEdges(tabs, bodyTop, 24.0f, 20.0f, 24.0f);
     WidgetsPage_setTabs(page, tabs);
 
-    LayoutPanel *tabSplit = LayoutPanel(width - 48.0f, height - bodyTop - 72.0f);
+    SplitPanel *tabSplit = SplitPanel(SPLIT_ROW, width - 48.0f, height - bodyTop - 72.0f);
     ScrollPanel *scroll = ScrollPanel(640.0f, height - bodyTop - 72.0f);
     FlexPanel *list = FlexPanel(FLEX_COLUMN, 620.0f, 3400.0f);
     FlexPanel *controls = FlexPanel(FLEX_COLUMN, 210.0f, 260.0f);
     if (!tabSplit || !scroll || !list || !controls) {
-        LayoutPanel_destroy(tabSplit);
+        SplitPanel_destroy(tabSplit);
         ScrollPanel_destroy(scroll);
         FlexPanel_destroy(list);
         FlexPanel_destroy(controls);
@@ -197,7 +197,6 @@ WidgetsPage *WidgetsPage_3(const DemoTheme *theme, f32 width, f32 height)
     WidgetsPage_setList(page, list);
     WidgetsPage_setControls(page, controls);
 
-    (discard) LayoutPanel_setLayout(tabSplit, "0[1|2]");
     Panel_setBackground(tabSplit, ColorRGBA_pack(14u, 19u, 30u, 255u));
 
     Panel_setBackground(list, ColorRGBA_pack(16u, 22u, 36u, 255u));
@@ -221,7 +220,7 @@ WidgetsPage *WidgetsPage_3(const DemoTheme *theme, f32 width, f32 height)
         "Automatic flow layout stretching to parent width",
         "Nested clip intersection + momentum edge-latch",
         "Composed container keeping badge pinned on resize",
-        "Header bar + active tab page auto-resize with LayoutPanel"
+        "Header bar + active tab page auto-resize with SplitPanel"
     };
     static const u32 rowColors[7] = {
         0x60A5FAFFu, 0x38BDF8FFu, 0x34D399FFu, 0xF472B6FFu,
@@ -285,20 +284,30 @@ WidgetsPage *WidgetsPage_3(const DemoTheme *theme, f32 width, f32 height)
     FlexPanel_add(controls, downBtn);
     FlexPanel_add(controls, topBtn);
 
-    (discard) LayoutPanel_add(tabSplit, 1u, scroll);
-    (discard) LayoutPanel_add(tabSplit, 2u, controls);
-    (discard) LayoutPanel_setPanelAnchor(tabSplit, 2u, true);
+    (discard) SplitPanel_add(tabSplit, scroll);
+    (discard) SplitPanel_add(tabSplit, controls);
+    (discard) SplitPanel_setAnchor(tabSplit, 1u, true);
 
-    LayoutPanel *cardsTab = LayoutPanel(width - 48.0f, height - bodyTop - 72.0f);
-    if (!cardsTab) {
+    SplitPanel *cardsTab = SplitPanel(SPLIT_COLUMN, width - 48.0f, height - bodyTop - 72.0f);
+    SplitPanel *topRow = SplitPanel(SPLIT_ROW, width - 80.0f, 220.0f);
+    SplitPanel *botRow = SplitPanel(SPLIT_ROW, width - 80.0f, 220.0f);
+    if (!cardsTab || !topRow || !botRow) {
+        SplitPanel_destroy(topRow);
+        SplitPanel_destroy(botRow);
+        SplitPanel_destroy(cardsTab);
         WidgetsPage_destroy(page);
         return nullptr;
     }
-    (discard) LayoutPanel_setLayout(cardsTab, "0[1[2|3]-4[5|6]]");
     Panel_setBackground(cardsTab, ColorRGBA_pack(14u, 19u, 30u, 255u));
-    LayoutPanel_setGap(cardsTab, 14.0f);
-    LayoutPanel_setPadding(cardsTab, 16.0f, 16.0f);
-    LayoutPanel_setDividersEnabled(cardsTab, false);
+    SplitPanel_setGap(cardsTab, 14.0f);
+    SplitPanel_setPadding(cardsTab, 16.0f, 16.0f);
+    SplitPanel_setDividersEnabled(cardsTab, false);
+    Panel_setBackground(topRow, ColorRGBA_pack(0u, 0u, 0u, 0u));
+    SplitPanel_setGap(topRow, 14.0f);
+    SplitPanel_setDividersEnabled(topRow, false);
+    Panel_setBackground(botRow, ColorRGBA_pack(0u, 0u, 0u, 0u));
+    SplitPanel_setGap(botRow, 14.0f);
+    SplitPanel_setDividersEnabled(botRow, false);
     static string cardTitles[4] = { "graphvex", "collage", "darling", "lifetime" };
     static string cardSubs[4] = {
         "Pure Metal / UMA GPU",
@@ -307,7 +316,6 @@ WidgetsPage *WidgetsPage_3(const DemoTheme *theme, f32 width, f32 height)
         "Native Window & Input"
     };
     static const u32 cardDots[4] = { 0x60A5FAFFu, 0x34D399FFu, 0xF472B6FFu, 0xFBBF24FFu };
-    static const u32 cardSlots[4] = { 2u, 3u, 5u, 6u };
     for (u32 i = 0u; i < 4u; i++) {
         CardPanel *c = CardPanel(cardTitles[i], cardSubs[i], 280.0f, 200.0f);
         if (!c) {
@@ -315,10 +323,12 @@ WidgetsPage *WidgetsPage_3(const DemoTheme *theme, f32 width, f32 height)
             return nullptr;
         }
         CardPanel_setAccent(c, cardDots[i]);
-        LayoutPanel_add(cardsTab, cardSlots[i], c);
+        (discard) SplitPanel_add(i < 2u ? topRow : botRow, c);
         if (i < 3u)
             WidgetsPage_setCard(page, i, c);
     }
+    (discard) SplitPanel_add(cardsTab, topRow);
+    (discard) SplitPanel_add(cardsTab, botRow);
 
     TabPanel_addTab(tabs, "Scroll & Flex", SIZE_AUTO, tabSplit);
     TabPanel_addTab(tabs, "Card Grid", SIZE_AUTO, cardsTab);

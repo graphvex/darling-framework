@@ -16,7 +16,7 @@
  * ============================================================================
  * DEFINITION: DemoShell
  * ============================================================================
- * Unified DarlingDemo showcase shell hosting the root LayoutPanel("0[1|2]"),
+ * Unified DarlingDemo showcase shell hosting the root SplitPanel("0[1|2]"),
  * native macOS OsMenuBar, shared DemoTheme font atlases and disk-loaded
  * _resources photography, responsive scrollable sidebar navigation, and all
  * 33 atomic single-focus showcase exhibits plus comprehensive headless
@@ -32,7 +32,7 @@
  * Orchestrates 33 atomic single-focus Darling exhibits (Location, Anchors,
  * Rotation, Scale & UI Scale, Panels, Corner Radius, Borders, Transparency,
  * Images & GIF, Clipping, Shadows, Gradients & SVG, Compositor, Filters &
- * Blur, ScrollPanel, LayoutPanel, ListPanel, CollapseListPanel, TablePanel,
+ * Blur, ScrollPanel, SplitPanel, ListPanel, CollapseListPanel, TablePanel,
  * Slider & Progress, ComboBox, Text Inputs & Code, Toggles & Pickers, Overlays
  * & Feedback, UI Kit & Charts, Dialogs, Menu Bar & App, Markdown Flavors, Text
  * & Clipboard, Events, Controls / Tabs, Video / Datamosh, 3D / Meld) plus
@@ -107,12 +107,12 @@ GraphicsImage DemoTheme_sunflower(const DemoTheme *theme)
     return theme ? (*theme).sunflower : empty;
 }
 ;;GETTER
-static LayoutPanel *shellGetLayout(const DemoShell *s)
+static SplitPanel *shellGetLayout(const DemoShell *s)
 {
     return s ? (*s).layout : nullptr;
 }
 ;;SETTER
-static fn DemoShell_setLayout(DemoShell *s, LayoutPanel *layout)
+static fn DemoShell_setLayout(DemoShell *s, SplitPanel *layout)
 {
     if (s)
         (*s).layout = layout;
@@ -840,13 +840,13 @@ DemoShell *DemoShell_1(Frame *frame)
     }
 
     f32 sidebarContentH = 112.0f + (f32) DEMO_PAGE_COUNT * 48.0f + 56.0f;
-    LayoutPanel *layout = LayoutPanel((f32) DEMO_WINDOW_W, (f32) DEMO_WINDOW_H);
+    SplitPanel *layout = SplitPanel(SPLIT_ROW, (f32) DEMO_WINDOW_W, (f32) DEMO_WINDOW_H);
     ScrollPanel *sidebarScroll = ScrollPanel((f32) DEMO_SIDEBAR_W, (f32) DEMO_WINDOW_H);
     ScrollPanel *pageScroll = ScrollPanel((f32) DEMO_PAGE_W, (f32) DEMO_PAGE_H);
     Panel *sidebar = Panel((f32) DEMO_SIDEBAR_W, sidebarContentH);
     FlexPanel *navList = FlexPanel(FLEX_COLUMN, (f32) (DEMO_SIDEBAR_W - 20), (f32) DEMO_PAGE_COUNT * 48.0f + 12.0f);
     if (!layout || !sidebarScroll || !pageScroll || !sidebar || !navList) {
-        LayoutPanel_destroy(layout);
+        SplitPanel_destroy(layout);
         ScrollPanel_destroy(sidebarScroll);
         ScrollPanel_destroy(pageScroll);
         Panel_destroy(sidebar);
@@ -871,10 +871,7 @@ DemoShell *DemoShell_1(Frame *frame)
     ScrollPanel_setFitWidth(pageScroll, true);
 
     Panel_setFillParent(layout, true);
-    if (!LayoutPanel_setLayout(layout, "0[1|2]")) {
-        DemoShell_destroy(shell);
-        return nullptr;
-    }
+
 
     Panel_setBackground(sidebar, ColorRGBA_pack(14u, 19u, 30u, 255u));
 
@@ -915,7 +912,7 @@ DemoShell *DemoShell_1(Frame *frame)
         "Compositor",
         "Filters & Blur",
         "ScrollPanel",
-        "LayoutPanel",
+        "SplitPanel",
         "ListPanel",
         "CollapseListPanel",
         "TablePanel",
@@ -1076,9 +1073,9 @@ DemoShell *DemoShell_1(Frame *frame)
     DemoShell_setPagePanel(shell, DEMO_PAGE_ANIMATIONS, AnimationsPage_panel(p33));
 
     if (!ScrollPanel_setContent(sidebarScroll, sidebar) ||
-        !LayoutPanel_add(layout, 1u, sidebarScroll) ||
-        !LayoutPanel_setPanelAnchor(layout, 1u, true) ||
-        !LayoutPanel_add(layout, 2u, pageScroll)) {
+        !SplitPanel_add(layout, sidebarScroll) ||
+        !SplitPanel_setAnchor(layout, 0u, true) ||
+        !SplitPanel_add(layout, pageScroll)) {
         DemoShell_destroy(shell);
         return nullptr;
     }
@@ -1138,9 +1135,9 @@ fn DemoShell_destroy(DemoShell *shell)
     AnimationsPage_destroy(shellGetAnimations(shell));
 
     OsMenuBar_destroy(shellGetOsMenuBar(shell));
-    LayoutPanel *layout = shellGetLayout(shell);
-    if (layout && !Panel_isOwnedByFrame(LayoutPanel_panel(layout)))
-        LayoutPanel_destroy(layout);
+    SplitPanel *layout = shellGetLayout(shell);
+    if (layout && !Panel_isOwnedByFrame(SplitPanel_panel(layout)))
+        SplitPanel_destroy(layout);
 
     const DemoTheme *t = shellThemeConst(shell);
     TextAtlas_destroy(themeGetTitle(t));
@@ -1206,29 +1203,70 @@ static fn demoOnHotReload([[maybe_unused]] Frame *frame, u32 loaded, any ud)
 
 static bool verifyCanonicalPanelAndSplitEngine()
 {
-    LayoutPanel *lp = LayoutPanel(1000.0f, 600.0f);
-    if (!lp)
+    bool ok = true;
+
+    LeafPanel *leaf = LeafPanel(80.0f, 40.0f);
+    ContentPanel *cp = ContentPanel(200.0f, 120.0f);
+    Panel *kid = Panel(40.0f, 40.0f);
+    if (!leaf || !cp || !kid) {
+        LeafPanel_destroy(leaf);
+        ContentPanel_destroy(cp);
+        Panel_destroy(kid);
+        return false;
+    }
+    if (!Panel_isLeaf(LeafPanel_panel(leaf)) || Panel_isContent(LeafPanel_panel(leaf)))
+        ok = false;
+    if (!Panel_isContent(ContentPanel_panel(cp)) || Panel_isLeaf(ContentPanel_panel(cp)))
+        ok = false;
+    if (Panel_add(LeafPanel_panel(leaf), kid) || Panel_childCount(LeafPanel_panel(leaf)) != 0)
+        ok = false;
+    if (!ContentPanel_add(cp, kid) || ContentPanel_childCount(cp) != 1)
+        ok = false;
+    LeafPanel_destroy(leaf);
+    ContentPanel_destroy(cp);
+
+    SplitPanel *sp = SplitPanel(SPLIT_ROW, 1000.0f, 600.0f);
+    if (!sp)
         return false;
 
-    bool ok = true;
-    if (!LayoutPanel_setLayout(lp, "0[1|2]"))
+    Panel *p0 = Panel(200.0f, 600.0f);
+    Panel *p1 = Panel(200.0f, 600.0f);
+    SplitPanel *nested = SplitPanel(SPLIT_COLUMN, 400.0f, 600.0f);
+    Panel *n0 = Panel(400.0f, 300.0f);
+    Panel *n1 = Panel(400.0f, 300.0f);
+    if (!p0 || !p1 || !nested || !n0 || !n1 ||
+        !SplitPanel_add(nested, n0) || !SplitPanel_add(nested, n1) ||
+        !SplitPanel_add(sp, p0) || !SplitPanel_add(sp, p1) || !SplitPanel_add(sp, nested)) {
+        ok = false;
+    }
+    if (SplitPanel_dividerCount(sp) != 2u || SplitPanel_dividerCount(nested) != 1u)
         ok = false;
 
-    Panel *p1 = Panel(100.0f, 100.0f);
-    Panel *p2 = Panel(100.0f, 100.0f);
-    if (!p1 || !p2 || !LayoutPanel_add(lp, 1u, p1) || !LayoutPanel_add(lp, 2u, p2))
+    f32 ratios[2] = { 0.25f, 0.75f };
+    if (!SplitPanel_setDividerRatios(sp, ratios, 2u))
+        ok = false;
+    Panel_resolveLayout(SplitPanel_panel(sp), Rect_4(0.0f, 0.0f, 1000.0f, 600.0f));
+    Rect r0 = Panel_resolvedRect(p0);
+    Rect r1 = Panel_resolvedRect(p1);
+    Rect r2 = Panel_resolvedRect(SplitPanel_panel(nested));
+    if (rectGetW(&r0) < 245.0f || rectGetW(&r0) > 255.0f ||
+        rectGetW(&r1) < 495.0f || rectGetW(&r1) > 505.0f ||
+        rectGetW(&r2) < 245.0f || rectGetW(&r2) > 255.0f) {
+        ok = false;
+    }
+
+    (discard) SplitPanel_setAnchor(sp, 0u, true);
+    (discard) SplitPanel_setFixedSize(sp, 0u, 300.0f);
+    (discard) SplitPanel_setAnchor(sp, 1u, true);
+    (discard) SplitPanel_setFixedSize(sp, 1u, 300.0f);
+    (discard) SplitPanel_setAnchor(sp, 2u, true);
+    (discard) SplitPanel_setFixedSize(sp, 2u, 300.0f);
+    Panel_resolveLayout(SplitPanel_panel(sp), Rect_4(0.0f, 0.0f, 400.0f, 600.0f));
+    Rect r0s = Panel_resolvedRect(p0);
+    if (rectGetW(&r0s) != 300.0f)
         ok = false;
 
-    if (!LayoutPanel_splitSlot(lp, 2u, LAYOUT_AXIS_HORIZONTAL, 3u, 4u))
-        ok = false;
-
-    Panel *p3 = Panel(100.0f, 100.0f);
-    if (!p3 || !LayoutPanel_add(lp, 4u, p3))
-        ok = false;
-    if (LayoutPanel_dividerCount(lp) != 2u)
-        ok = false;
-
-    LayoutPanel_destroy(lp);
+    SplitPanel_destroy(sp);
 
     Panel *root = Panel(800.0f, 600.0f);
     Panel *kids[6];
@@ -1481,23 +1519,18 @@ static bool verifyResizeExpansion(DemoShell *shell, Frame *frame)
         fprint(stderr, "verify: FAIL resize widgets card grid missing");
         return false;
     }
-    Panel *visCards[4];
-    u32 visCount = 0u;
-    i32 totalCardsChildren = Panel_childCount(cardsTab);
-    for (i32 ci = 0; ci < totalCardsChildren && visCount < 4u; ci++) {
-        Panel *ch = Panel_child(cardsTab, ci);
-        if (ch && Panel_isVisible(ch)) {
-            visCards[visCount] = ch;
-            visCount = visCount + 1u;
-        }
-    }
-    if (visCount < 4u) {
-        fprint(stderr, "verify: FAIL resize widgets card grid visible count=", visCount);
+    Panel *row0 = Panel_child(cardsTab, 0);
+    Panel *row1 = Panel_child(cardsTab, 1);
+    Panel *card0 = row0 ? Panel_child(row0, 0) : nullptr;
+    Panel *card1 = row0 ? Panel_child(row0, 1) : nullptr;
+    Panel *card2 = row1 ? Panel_child(row1, 0) : nullptr;
+    if (!card0 || !card1 || !card2) {
+        fprint(stderr, "verify: FAIL resize widgets nested SplitPanel cards missing");
         return false;
     }
-    Rect c0 = Panel_resolvedRect(visCards[0]);
-    Rect c1 = Panel_resolvedRect(visCards[1]);
-    Rect c2 = Panel_resolvedRect(visCards[2]);
+    Rect c0 = Panel_resolvedRect(card0);
+    Rect c1 = Panel_resolvedRect(card1);
+    Rect c2 = Panel_resolvedRect(card2);
     if (rectGetW(&c0) < 100.0f || rectGetX(&c1) <= rectGetX(&c0) + 50.0f ||
         rectGetY(&c2) <= rectGetY(&c0) + 50.0f) {
         fprint(stderr, "verify: FAIL resize widgets 2x2 split overlap");
@@ -1649,7 +1682,7 @@ bool DemoShell_verifyAllPages(DemoShell *shell, Frame *frame)
         fprint(stderr, "verify: FAIL compositor initial render");
         return false;
     }
-    if (!Panel_subtreeNeedsOffscreen(LayoutPanel_panel(shellGetLayout(shell)))) {
+    if (!Panel_subtreeNeedsOffscreen(SplitPanel_panel(shellGetLayout(shell)))) {
         fprint(stderr, "verify: FAIL compositor offscreen flag");
         return false;
     }
@@ -1674,7 +1707,7 @@ bool DemoShell_verifyAllPages(DemoShell *shell, Frame *frame)
         fprint(stderr, "verify: FAIL filters retina render");
         return false;
     }
-    if (!Panel_subtreeNeedsOffscreen(LayoutPanel_panel(shellGetLayout(shell)))) {
+    if (!Panel_subtreeNeedsOffscreen(SplitPanel_panel(shellGetLayout(shell)))) {
         fprint(stderr, "verify: FAIL filters offscreen flag");
         return false;
     }
@@ -1694,7 +1727,7 @@ bool DemoShell_verifyAllPages(DemoShell *shell, Frame *frame)
     }
 
     DemoShell_selectPage(shell, DEMO_PAGE_TEXT);
-    if (Panel_subtreeNeedsOffscreen(LayoutPanel_panel(shellGetLayout(shell)))) {
+    if (Panel_subtreeNeedsOffscreen(SplitPanel_panel(shellGetLayout(shell)))) {
         fprint(stderr, "verify: FAIL text should return to direct surface");
         return false;
     }
@@ -1707,12 +1740,12 @@ bool DemoShell_verifyAllPages(DemoShell *shell, Frame *frame)
     if (!Frame_renderInto(frame, DEMO_WINDOW_W, DEMO_WINDOW_H, &board))
         return false;
     LayoutPage *lpPage = shellGetLayoutPage(shell);
-    u32 divBefore = LayoutPanel_dividerCount(LayoutPage_studio(lpPage));
+    u32 divBefore = SplitPanel_dividerCount(LayoutPage_studio(lpPage));
     if (!LayoutPage_splitActive(lpPage, true)) {
         fprint(stderr, "verify: FAIL LayoutPage_splitActive");
         return false;
     }
-    if (LayoutPanel_dividerCount(LayoutPage_studio(lpPage)) != divBefore + 1u) {
+    if (SplitPanel_dividerCount(LayoutPage_studio(lpPage)) != divBefore + 1u) {
         fprint(stderr, "verify: FAIL LayoutPage divider count");
         return false;
     }
@@ -1951,6 +1984,6 @@ bool DemoShell_verifyAllPages(DemoShell *shell, Frame *frame)
           ", 34/34 showcase pages rendered, real _resources fox+sunflower images + GIF, ",
           "live GPU filters+blends+gradients, SVG+Shape, OsMenuBar, transparency, ",
           "TextInputs, Toggles+Pickers, Overlays, UI Kit+Plot, Markdown 3 flavors, ",
-          "VideoPanel datamosh, ScenePanel meld 3D, Anim easing+spring, clipboard, and LayoutPanel split verified)");
+          "VideoPanel datamosh, ScenePanel meld 3D, Anim easing+spring, clipboard, and SplitPanel split verified)");
     return true;
 }

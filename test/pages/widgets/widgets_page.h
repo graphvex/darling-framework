@@ -2,7 +2,7 @@
 #define DARLING_TEST_PAGES_WIDGETS_PAGE_H
 
 /**
- * darling/test/pages/widgets/widgets_page.h -- responsive TabPanel, LayoutPanel,
+ * darling/test/pages/widgets/widgets_page.h -- responsive TabPanel, SplitPanel,
  * ScrollPanel, FlexPanel, CardPanel, and Button composition showcase page.
  */
 
@@ -10,7 +10,7 @@
 #include "panel/panel.h"
 #include "panel/scroll_panel.h"
 #include "panel/flex_panel.h"
-#include "panel/layout_panel.h"
+#include "panel/split_panel.h"
 #include "panel/tab_panel.h"
 #include "panel/card_panel.h"
 #include "button/button.h"
@@ -21,9 +21,9 @@
 /**
  * State container for the responsive Controls & Tabs showcase page.
  *
- * Panel *root          - root panel stretched by outer ScrollPanel/LayoutPanel
+ * Panel *root          - root panel stretched by outer ScrollPanel/SplitPanel
  * TabPanel *tabs       - 4-edge sticky TabPanel resizing with the page
- * LayoutPanel *tabSplit - inner LayoutPanel("0[1|2]") splitting list and controls
+ * SplitPanel *tabSplit - inner SplitPanel("0[1|2]") splitting list and controls
  * ScrollPanel *scroll  - responsive scrollable row list
  * FlexPanel *list      - FLEX_STRETCH column of rows
  * FlexPanel *controls  - anchored right control column
@@ -33,7 +33,7 @@
 typedef struct WidgetsPage {
     Panel *root;
     TabPanel *tabs;
-    LayoutPanel *tabSplit;
+    SplitPanel *tabSplit;
     ScrollPanel *scroll;
     FlexPanel *list;
     FlexPanel *controls;

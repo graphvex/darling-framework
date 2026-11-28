@@ -3,12 +3,12 @@
 
 /**
  * darling/test/app/demo_shell_internal.h -- private DemoShell struct hosting
- * all 33 atomic showcase pages, shared DemoTheme, OsMenuBar, and LayoutPanel.
+ * all 33 atomic showcase pages, shared DemoTheme, OsMenuBar, and SplitPanel.
  */
 
 #include "app/demo_shell.h"
 #include "panel/flex_panel.h"
-#include "panel/layout_panel.h"
+#include "panel/split_panel.h"
 #include "panel/scroll_panel.h"
 #include "button/button.h"
 #include "window/menu_bar.h"
@@ -49,14 +49,14 @@
 #include "pages/animations/animations_page.h"
 
 /**
- * Root showcase shell state owning the outer LayoutPanel("0[1|2]"), native
+ * Root showcase shell state owning the outer SplitPanel("0[1|2]"), native
  * OsMenuBar, scrollable sidebar navigation, scrollable active page viewport,
  * and all 33 atomic exhibits.
  *
  * DemoTheme theme                           - shared atlases & real disk photo textures
  * Frame *hostFrame                          - borrowed host Frame
  * OsMenuBar *osMenuBar                      - owned native OS menu bar
- * LayoutPanel *layout                       - root 2-pane split ("0[1|2]")
+ * SplitPanel *layout                       - root 2-pane split ("0[1|2]")
  * ScrollPanel *sidebarScroll                - left scrollable navigation container
  * ScrollPanel *pageScroll                   - right scrollable active exhibit stage
  * Panel *sidebar                            - sidebar document mounted in sidebarScroll
@@ -79,7 +79,7 @@
  * CompositorPage *compositorPage            - page 12: Compositor
  * FiltersPage *filtersPage                  - page 13: Filters & Blur
  * ScrollPage *scrollPage                    - page 14: ScrollPanel
- * LayoutPage *layoutPage                    - page 15: LayoutPanel
+ * LayoutPage *layoutPage                    - page 15: SplitPanel
  * ListPage *listPage                        - page 16: ListPanel
  * CollapseListPage *collapseListPage        - page 17: CollapseListPanel
  * TablePage *tablePage                      - page 18: TablePanel
@@ -104,7 +104,7 @@ struct DemoShell {
     DemoTheme theme;
     Frame *hostFrame;
     OsMenuBar *osMenuBar;
-    LayoutPanel *layout;
+    SplitPanel *layout;
     ScrollPanel *sidebarScroll;
     ScrollPanel *pageScroll;
     Panel *sidebar;

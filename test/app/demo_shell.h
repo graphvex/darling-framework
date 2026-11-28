@@ -4,7 +4,7 @@
 /**
  * darling/test/app/demo_shell.h -- unified sidebar showcase shell for darling.
  * Owns shared glyph atlases, real disk-loaded _resources images, left
- * navigation sidebar inside a LayoutPanel, native OsMenuBar, and 33 atomic
+ * navigation sidebar inside a SplitPanel, native OsMenuBar, and 33 atomic
  * responsive showcase pages.
  */
 
