@@ -68,6 +68,8 @@
  * PanelInsets hitSlop             - pointer hit expansion insets
  * i32 zIndex                      - sibling stacking order (push-down on collision)
  * Rect resolvedRect               - last layout-resolved rectangle in Frame space
+ * Rect renderBounds               - absolute visual render envelope (with shadow/filter/badge/transform)
+ * Rect hitRect                    - local interactive hit-test rectangle (with hitSlop only)
  * CornerRadius radius             - four independent corner radii (TL/TR/BR/BL)
  * f32 minRadius / maxRadius       - corner radius clamp bounds
  * u32 backgroundRGBA              - packed RGBA8 fill color
@@ -180,6 +182,8 @@ struct Panel {
     PanelInsets hitSlop;
     i32 zIndex;
     Rect resolvedRect;
+    Rect renderBounds;
+    Rect hitRect;
 
     CornerRadius radius;
     f32 minRadius;

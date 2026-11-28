@@ -220,6 +220,10 @@ fn ElementFilter_setBlurMode(ElementFilter *filter, PanelBlurMode mode) {
 PanelBlurMode ElementFilter_blurMode(const ElementFilter *filter) {
     return filter ? (*filter).blurMode : BLUR_DUAL_KAWASE;
 }
+;;GETTER
+static f32 ElementFilter_blurRadiusField(const ElementFilter *filter) {
+    return filter ? (*filter).blurRadius : 0.0f;
+}
 ;;SETTER
 fn ElementFilter_setBrightness(ElementFilter *filter, f32 value) {
     if (filter)
@@ -457,6 +461,46 @@ static fn Panel_setResolvedRectField(Panel *p, Rect r)
 {
     if (p)
         (*p).resolvedRect = r;
+}
+;;GETTER
+static Rect Panel_renderBoundsField(const Panel *p)
+{
+    if (!p)
+        return Rect_0();
+
+    return (*p).renderBounds;
+}
+;;SETTER
+static fn Panel_setRenderBoundsField(Panel *p, Rect r)
+{
+    if (!p)
+        return;
+
+    (*p).renderBounds = r;
+}
+;;GETTER
+static Rect Panel_hitRectField(const Panel *p)
+{
+    if (!p)
+        return Rect_0();
+
+    return (*p).hitRect;
+}
+;;SETTER
+static fn Panel_setHitRectField(Panel *p, Rect r)
+{
+    if (!p)
+        return;
+
+    (*p).hitRect = r;
+}
+;;GETTER
+static mat4f Panel_worldMatrixField(const Panel *p)
+{
+    if (!p)
+        return mat4f_identity();
+
+    return (*p).worldMatrix;
 }
 ;;GETTER
 static CornerRadius Panel_radiusField(const Panel *p) {
@@ -3184,6 +3228,39 @@ Rect Panel_screenBounds(const Panel *panel)
     return Rect_4(minX, minY, maxX - minX, maxY - minY);
 }
 
+/**
+ * Returns the Panel's absolute visual render envelope in Frame space,
+ * including its composed mat4f transform, drop shadow, filter blur, and badge.
+ * Never used for pointer hit-testing.
+ * @param panel target Panel
+ * @return absolute visual render bounds
+ */
+Rect Panel_renderBounds(const Panel *panel)
+{
+    return Panel_renderBoundsField(panel);
+}
+
+/**
+ * Returns the Panel's interactive hit-test rectangle in local layout space
+ * (resolvedRect expanded only by hitSlop, excluding shadow/blur/filter).
+ * @param panel target Panel
+ * @return interactive hit-test rectangle
+ */
+Rect Panel_hitRect(const Panel *panel)
+{
+    return Panel_hitRectField(panel);
+}
+
+/**
+ * Returns the single composed world mat4f transform for this Panel.
+ * @param panel target Panel
+ * @return 4x4 world transform matrix in Frame units
+ */
+mat4f Panel_worldMatrix(const Panel *panel)
+{
+    return Panel_worldMatrixField(panel);
+}
+
 /** ---------------------------------------------------------------- Layout & Render */
 
 static f32 anchorFactorX(PanelAnchor a) {
@@ -3442,6 +3519,37 @@ static fn panelResolveLayoutTree(Panel *panel, Rect parentRect, f32 parentUiScal
         invOk = panelInvertH3(wh, ih);
     }
     Panel_setWorldTransformFields(panel, worldMat, wh, ih, hasWt, invOk);
+    PanelInsets hs = Panel_hitSlopField(panel);
+    Panel_setHitRectField(panel, Rect_4(r.x - hs.left, r.y - hs.top,
+                                        r.width + hs.left + hs.right,
+                                        r.height + hs.top + hs.bottom));
+    Rect visualRect = hasWt ? Panel_screenBounds(panel) : r;
+    f32 vPadX = 0.0f;
+    f32 vPadY = 0.0f;
+    if (Panel_shadowBlurField(panel) > 0.0f) {
+        f32 shBlur = (Panel_shadowBlurField(panel) + 4.0f) * effUis * 1.5f;
+        vPadX = shBlur + fabsf(Panel_shadowOffX(panel) * effUis);
+        vPadY = shBlur + fabsf(Panel_shadowOffY(panel) * effUis);
+    }
+    const ElementFilter *ef = Panel_elementFilterField(panel);
+    f32 efBlur = ElementFilter_blurRadiusField(ef);
+    if (efBlur > 0.0f) {
+        f32 fb = ceilf(efBlur * effUis) + 4.0f;
+        if (fb > vPadX)
+            vPadX = fb;
+        if (fb > vPadY)
+            vPadY = fb;
+    }
+    if (Panel_hasBadgeField(panel)) {
+        f32 br = Panel_badgeRadiusField(panel) * effUis + 2.0f * effUis;
+        if (br > vPadX)
+            vPadX = br;
+        if (br > vPadY)
+            vPadY = br;
+    }
+    Panel_setRenderBoundsField(panel, Rect_4(visualRect.x - vPadX, visualRect.y - vPadY,
+                                             visualRect.width + vPadX * 2.0f,
+                                             visualRect.height + vPadY * 2.0f));
 
     switch (Panel_kind(panel)) {
         case PANEL_KIND_LAYOUT:
@@ -3570,13 +3678,13 @@ static CompositorFilterParams panelFilterToParams(const ElementFilter *f, f32 sc
 
 static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch *textBatch,
                                 Graphics *g, ImageArena *assetArena, ImageArena *frameArena,
-                                Image *target, Rect clip, f32 scale,
+                                Image *target, Rect clip, CollageClip roundedClip, f32 scale,
                                 f32 shiftX, f32 shiftY, f32 inheritedOpacity, bool skipSelfLayer);
 
 static bool panelRenderChildrenSorted(const Panel *panel, RectBatch *batch, TextBatch *textBatch,
                                       Graphics *g, ImageArena *assetArena, ImageArena *frameArena,
-                                      Image *target, Rect innerClip, f32 baseScale,
-                                      f32 shiftX, f32 shiftY, f32 inheritedOpacity)
+                                      Image *target, Rect innerClip, CollageClip innerRoundedClip,
+                                      f32 baseScale, f32 shiftX, f32 shiftY, f32 inheritedOpacity)
 {
     i32 n = Panel_childCountField(panel);
     if (n > 1 && n <= 64) {
@@ -3595,7 +3703,7 @@ static bool panelRenderChildrenSorted(const Panel *panel, RectBatch *batch, Text
         }
         for (i32 i = 0; i < n; i++) {
             if (!panelRenderScaledAt(Panel_child(panel, order[i]), batch, textBatch, g,
-                                     assetArena, frameArena, target, innerClip,
+                                     assetArena, frameArena, target, innerClip, innerRoundedClip,
                                      baseScale, shiftX, shiftY, inheritedOpacity, false)) {
                 return false;
             }
@@ -3605,7 +3713,7 @@ static bool panelRenderChildrenSorted(const Panel *panel, RectBatch *batch, Text
 
     for (i32 i = 0; i < n; i++) {
         if (!panelRenderScaledAt(Panel_child(panel, i), batch, textBatch, g,
-                                 assetArena, frameArena, target, innerClip,
+                                 assetArena, frameArena, target, innerClip, innerRoundedClip,
                                  baseScale, shiftX, shiftY, inheritedOpacity, false)) {
             return false;
         }
@@ -3632,7 +3740,7 @@ static fn panelMakePixelHomography(const Panel *panel, f32 baseScale, f32 shiftX
 
 static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch *textBatch,
                                 Graphics *g, ImageArena *assetArena, ImageArena *frameArena,
-                                Image *target, Rect clip, f32 scale,
+                                Image *target, Rect clip, CollageClip roundedClip, f32 scale,
                                 f32 shiftX, f32 shiftY, f32 inheritedOpacity, bool skipSelfLayer)
 {
     if (!panel || !Panel_isVisible(panel))
@@ -3782,7 +3890,7 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
         }
 
         bool ok = panelRenderScaledAt(panel, batch, textBatch, g, assetArena, frameArena,
-                                      layerTarget, Rect_0(), baseScale,
+                                      layerTarget, Rect_0(), CollageClip_0(), baseScale,
                                       shiftX - (f32) bx0, shiftY - (f32) by0,
                                       inheritedOpacity, true);
         Graphics_setTarget(g, target);
@@ -3823,6 +3931,7 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
 
     if (!selfCulled && Panel_shadowBlurField(panel) > 0.0f && (shadowRGBA & 0xFFu) != 0u) {
         RectBatch_reset(batch);
+        RectBatch_setClip(batch, roundedClip);
         Rect sh = Rect_4(sr.x + Panel_shadowOffX(panel) * geomScale,
                          sr.y + Panel_shadowOffY(panel) * geomScale,
                          sr.width, sr.height);
@@ -3848,6 +3957,7 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
 
     if (!selfCulled && hasFill) {
         RectBatch_reset(batch);
+        RectBatch_setClip(batch, roundedClip);
         const Gradient *gp = hasBgGrad ? &bgGrad : nullptr;
         bool pushed = (hasWt || hasBgGrad)
             ? RectBatch_pushRectMatrix(batch, sr, cr, bgRGBA, gp, 0u,
@@ -3877,6 +3987,18 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
     }
     bool hasInnerClip = innerClip.width > 0.0f && innerClip.height > 0.0f;
     bool innerEmpty = anyClip && !hasInnerClip;
+    CollageClip innerRoundedClip = roundedClip;
+    if (cL && cR && cU && cD) {
+        bool hasSelfRadii = cr.topLeft > 0.0f || cr.topRight > 0.0f ||
+                            cr.bottomRight > 0.0f || cr.bottomLeft > 0.0f;
+        if (hasWt) {
+            f32 invHPx[9];
+            if (panelInvertH3(hPx, invHPx))
+                innerRoundedClip = CollageClip_oriented(sr, cr, invHPx);
+        } else if (hasSelfRadii) {
+            innerRoundedClip = CollageClip_rounded(sbPx, cr);
+        }
+    }
 
     if (!innerEmpty) {
         GraphicsImage *dstGi = Image_asGraphics(target);
@@ -3895,7 +4017,8 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
                             !slot.clipRadius &&
                             slot.opacity >= 0.999f &&
                             op >= 0.999f &&
-                            !hasWt;
+                            !hasWt &&
+                            (innerRoundedClip.flags & (COLLAGE_CLIP_ROUNDED | COLLAGE_CLIP_MATRIX)) == 0u;
             if (fastCopy) {
                 if (hasInnerClip) {
                     Graphics_setScissor(g, (i32) innerClip.x, (i32) innerClip.y,
@@ -3920,12 +4043,9 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
                                       sr.y + (f32) slot.offsetY * geomScale,
                                       imgW, imgH);
                 CornerRadius imgCr = slot.clipRadius ? cr : CornerRadius_0();
-                bool imgOk = hasWt
-                    ? Compositor_drawImageMatrix(g, frameArena, target, srcImg, imgRect, imgCr,
-                                                 slot.opacity * op, hPx, innerClip, (u32) slot.fit)
-                    : Compositor_drawImage(g, frameArena, target, srcImg, imgRect, imgCr,
-                                           slot.opacity * op, 0.0f, 0.0f, 0.0f,
-                                           innerClip, (u32) slot.fit);
+                bool imgOk = Compositor_drawImageClipped(g, frameArena, target, srcImg, imgRect, imgCr,
+                                                         slot.opacity * op, hasWt ? hPx : nullptr,
+                                                         innerClip, innerRoundedClip, (u32) slot.fit);
                 if (!imgOk)
                     return false;
             }
@@ -3934,6 +4054,7 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
         if (textBatch) {
             u32 labelCount = Panel_labelCountField(panel);
             RectBatch_reset(batch);
+            RectBatch_setClip(batch, innerRoundedClip);
             for (u32 i = 0u; i < labelCount; i++) {
                 Label *lbl = Panel_labelAt(panel, i);
                 if (!lbl || !Label_isVisible(lbl) || !Label_isHighlightable(lbl))
@@ -3941,14 +4062,17 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
                 const TextAtlas *atlas = Label_resolveAtlas(lbl, g, assetArena, s);
                 if (!atlas)
                     continue;
-                if (!Label_pushHighlightsScaledOpacity(lbl, batch, atlas, lblBaseX, lblBaseY, s, op, innerClip))
+                if (!Label_pushHighlightsMatrix(lbl, batch, atlas, lblBaseX, lblBaseY, s, op,
+                                                hasWt ? hLbl : nullptr, innerClip)) {
                     return false;
+                }
             }
             if (RectBatch_count(batch) > 0u && !RectBatch_render(batch, g, frameArena, target))
                 return false;
 
             const TextAtlas *activeAtlas = nullptr;
             TextBatch_reset(textBatch);
+            TextBatch_setClip(textBatch, innerRoundedClip);
             for (u32 i = 0u; i < labelCount; i++) {
                 Label *lbl = Panel_labelAt(panel, i);
                 if (!lbl || !Label_isVisible(lbl))
@@ -3962,6 +4086,7 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
                         return false;
                     }
                     TextBatch_reset(textBatch);
+                    TextBatch_setClip(textBatch, innerRoundedClip);
                 }
                 activeAtlas = atlas;
                 bool lblOk = hasWt
@@ -3977,6 +4102,7 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
             }
 
             RectBatch_reset(batch);
+            RectBatch_setClip(batch, innerRoundedClip);
             for (u32 i = 0u; i < labelCount; i++) {
                 Label *lbl = Panel_labelAt(panel, i);
                 if (!lbl || !Label_isVisible(lbl))
@@ -3986,8 +4112,10 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
                 const TextAtlas *atlas = Label_resolveAtlas(lbl, g, assetArena, s);
                 if (!atlas)
                     continue;
-                if (!Label_pushDecorationsScaledOpacity(lbl, batch, atlas, lblBaseX, lblBaseY, s, op, innerClip))
+                if (!Label_pushDecorationsMatrix(lbl, batch, atlas, lblBaseX, lblBaseY, s, op,
+                                                 hasWt ? hLbl : nullptr, innerClip)) {
                     return false;
+                }
             }
             if (RectBatch_count(batch) > 0u && !RectBatch_render(batch, g, frameArena, target))
                 return false;
@@ -4028,7 +4156,7 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
                 }
 
                 bool ok = panelRenderChildrenSorted(panel, batch, textBatch, g, assetArena, frameArena,
-                                                    childTarget, Rect_0(), baseScale,
+                                                    childTarget, Rect_0(), CollageClip_0(), baseScale,
                                                     shiftX - (f32) cx0, shiftY - (f32) cy0, op);
                 Graphics_setTarget(g, target);
                 if (!ok)
@@ -4042,7 +4170,7 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
             }
         } else if (n > 0) {
             if (!panelRenderChildrenSorted(panel, batch, textBatch, g, assetArena, frameArena,
-                                           target, innerClip, baseScale, shiftX, shiftY, op)) {
+                                           target, innerClip, innerRoundedClip, baseScale, shiftX, shiftY, op)) {
                 return false;
             }
         }
@@ -4052,16 +4180,22 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
     bool needTopPass = !selfCulled && (hasBorder || Panel_hasBadgeField(panel) || showGrip);
     if (needTopPass) {
         RectBatch_reset(batch);
+        RectBatch_setClip(batch, roundedClip);
         if (Panel_hasBadgeField(panel)) {
-            if (!RectBatch_pushCircle(batch,
-                                      sr.x + Panel_badgeOffX(panel) * s,
-                                      sr.y + Panel_badgeOffY(panel) * s,
-                                      Panel_badgeRadiusField(panel) * s,
-                                      panelScaleAlpha(Panel_badgeFillField(panel), op),
-                                      panelScaleAlpha(Panel_badgeBorderField(panel), op),
-                                      1.0f * s, clip)) {
+            f32 brad = Panel_badgeRadiusField(panel) * geomScale;
+            Rect bRect = Rect_4(sr.x + Panel_badgeOffX(panel) * geomScale - brad,
+                                sr.y + Panel_badgeOffY(panel) * geomScale - brad,
+                                brad * 2.0f, brad * 2.0f);
+            CornerRadius bCr = CornerRadius(brad);
+            u32 bFill = panelScaleAlpha(Panel_badgeFillField(panel), op);
+            u32 bBord = panelScaleAlpha(Panel_badgeBorderField(panel), op);
+            f32 bStroke = 1.0f * geomScale;
+            bool bOk = hasWt
+                ? RectBatch_pushRectMatrix(batch, bRect, bCr, bFill, nullptr, bBord,
+                                           bStroke, bStroke, bStroke, bStroke, hPx, clip)
+                : RectBatch_pushRect(batch, bRect, bCr, bFill, bBord, bStroke, clip);
+            if (!bOk)
                 return false;
-            }
         }
         if (hasBorder) {
             bool pushed = hasWt
@@ -4073,17 +4207,18 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
             if (!pushed)
                 return false;
         }
-        if (showGrip && sr.width >= 24.0f * s && sr.height >= 24.0f * s) {
+        if (showGrip && sr.width >= 24.0f * geomScale && sr.height >= 24.0f * geomScale) {
             u32 gripColor = panelScaleAlpha(ColorRGBA_pack(140u, 185u, 245u, hovered ? 235u : 155u), op);
-            f32 gx = sr.x + sr.width - 14.0f * s;
-            f32 gy = sr.y + sr.height - 14.0f * s;
-            Rect gBarH = Rect_4(gx + 2.0f * s, gy + 9.0f * s, 9.0f * s, 2.0f * s);
-            Rect gBarV = Rect_4(gx + 9.0f * s, gy + 2.0f * s, 2.0f * s, 9.0f * s);
-            Rect gDot = Rect_4(gx + 5.0f * s, gy + 5.0f * s, 2.5f * s, 2.5f * s);
-            CornerRadius gCr = CornerRadius(1.0f * s);
-            if (!RectBatch_pushRect(batch, gBarH, gCr, gripColor, 0u, 0.0f, clip) ||
-                !RectBatch_pushRect(batch, gBarV, gCr, gripColor, 0u, 0.0f, clip) ||
-                !RectBatch_pushRect(batch, gDot, gCr, gripColor, 0u, 0.0f, clip)) {
+            f32 gx = sr.x + sr.width - 14.0f * geomScale;
+            f32 gy = sr.y + sr.height - 14.0f * geomScale;
+            Rect gBarH = Rect_4(gx + 2.0f * geomScale, gy + 9.0f * geomScale, 9.0f * geomScale, 2.0f * geomScale);
+            Rect gBarV = Rect_4(gx + 9.0f * geomScale, gy + 2.0f * geomScale, 2.0f * geomScale, 9.0f * geomScale);
+            Rect gDot = Rect_4(gx + 5.0f * geomScale, gy + 5.0f * geomScale, 2.5f * geomScale, 2.5f * geomScale);
+            CornerRadius gCr = CornerRadius(1.0f * geomScale);
+            const f32 *gh = hasWt ? hPx : nullptr;
+            if (!RectBatch_pushRectMatrix(batch, gBarH, gCr, gripColor, nullptr, 0u, 0.0f, 0.0f, 0.0f, 0.0f, gh, clip) ||
+                !RectBatch_pushRectMatrix(batch, gBarV, gCr, gripColor, nullptr, 0u, 0.0f, 0.0f, 0.0f, 0.0f, gh, clip) ||
+                !RectBatch_pushRectMatrix(batch, gDot, gCr, gripColor, nullptr, 0u, 0.0f, 0.0f, 0.0f, 0.0f, gh, clip)) {
                 return false;
             }
         }
@@ -4098,7 +4233,7 @@ bool Panel_renderScaled(const Panel *panel, RectBatch *batch, TextBatch *textBat
                         Image *target, Rect clip, f32 scale)
 {
     return panelRenderScaledAt(panel, batch, textBatch, g, assetArena, frameArena,
-                               target, clip, scale, 0.0f, 0.0f, 1.0f, false);
+                               target, clip, CollageClip_0(), scale, 0.0f, 0.0f, 1.0f, false);
 }
 
 bool Panel_render(const Panel *panel, RectBatch *batch, TextBatch *textBatch,
