@@ -507,7 +507,7 @@ static bool videoPanelTickHook(Panel *panel, [[maybe_unused]] f32 dtSeconds, any
 
     bool changed = videoPanelSwapFrame(vp);
     videoPanelSyncControls(vp);
-    return changed;
+    return changed || (Panel_isVisible(panel) && VideoPanel_isPlaying(vp));
 }
 
 static fn videoPanelOnPlayButton(Button *btn, any ud)
