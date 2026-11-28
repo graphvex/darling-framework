@@ -1,5 +1,6 @@
 #include "vex.h"
 #include "event/hit.h"
+#include <math.h>
 
 
 ;;DEFINITION
@@ -180,6 +181,32 @@ static bool node_clip_chain(const HitNode *n, i32 count, i32 i, f32 px, f32 py)
                 return false;
             if (cD && ly >= oy + r.height)
                 return false;
+            CornerRadius cr = n[cur].clipRadius;
+            if (cL && cR && cU && cD &&
+                (cr.topLeft > 0.0f || cr.topRight > 0.0f ||
+                 cr.bottomRight > 0.0f || cr.bottomLeft > 0.0f)) {
+                f32 hx = r.width * 0.5f;
+                f32 hy = r.height * 0.5f;
+                f32 pxLocal = lx - (ox + hx);
+                f32 pyLocal = ly - (oy + hy);
+                f32 rad = (pxLocal > 0.0f)
+                    ? ((pyLocal > 0.0f) ? cr.bottomRight : cr.topRight)
+                    : ((pyLocal > 0.0f) ? cr.bottomLeft : cr.topLeft);
+                f32 maxR = hx < hy ? hx : hy;
+                if (rad > maxR)
+                    rad = maxR;
+                if (rad > 0.0f) {
+                    f32 qx = fabsf(pxLocal) - hx + rad;
+                    f32 qy = fabsf(pyLocal) - hy + rad;
+                    f32 mx = qx > 0.0f ? qx : 0.0f;
+                    f32 my = qy > 0.0f ? qy : 0.0f;
+                    f32 inside = qx > qy ? qx : qy;
+                    if (inside > 0.0f)
+                        inside = 0.0f;
+                    if (inside + sqrtf(mx * mx + my * my) - rad > 0.0f)
+                        return false;
+                }
+            }
         }
         cur = n[cur].parent;
     }
@@ -253,7 +280,11 @@ bool Hit_resolve(const HitNode *nodes, i32 count, f32 winX, f32 winY, Hit *out) 
         if (!hitUnproject(nodes[i], winX, winY, &lx, &ly))
             continue;
         const Rect r = nodes[i].rect;
-        if (!(lx >= ox && lx < ox + r.width && ly >= oy && ly < oy + r.height))
+        f32 hx0 = ox - nodes[i].hitSlopLeft;
+        f32 hy0 = oy - nodes[i].hitSlopTop;
+        f32 hx1 = ox + r.width + nodes[i].hitSlopRight;
+        f32 hy1 = oy + r.height + nodes[i].hitSlopBottom;
+        if (!(lx >= hx0 && lx < hx1 && ly >= hy0 && ly < hy1))
             continue;
         if (!node_visible_chain(nodes, count, i))
             continue;
