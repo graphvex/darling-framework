@@ -65,7 +65,7 @@ struct Label {
 };
 
 static Graphics *s_fontGraphics = nullptr;
-static VideoArena *s_fontArena = nullptr;
+static ImageArena *s_fontArena = nullptr;
 static LabelAtlasEntry *s_atlasCache = nullptr;
 static u32 s_atlasCacheCount = 0u;
 static u32 s_atlasCacheCap = 0u;
@@ -333,7 +333,7 @@ static Graphics *LabelAtlasEntry_graphics(const LabelAtlasEntry *e) {
     return e ? (*e).graphics : nullptr;
 }
 ;;GETTER
-static VideoArena *LabelAtlasEntry_arena(const LabelAtlasEntry *e)
+static ImageArena *LabelAtlasEntry_arena(const LabelAtlasEntry *e)
 {
     return e ? (*e).arena : nullptr;
 }
@@ -358,7 +358,7 @@ static TextAtlas *LabelAtlasEntry_atlas(const LabelAtlasEntry *e)
     return e ? (*e).atlas : nullptr;
 }
 ;;SETTER
-static fn LabelAtlasEntry_setFields(LabelAtlasEntry *e, Graphics *g, VideoArena *arena,
+static fn LabelAtlasEntry_setFields(LabelAtlasEntry *e, Graphics *g, ImageArena *arena,
                                     string family, f32 pxH, bool bold, TextAtlas *atlas) {
     if (!e)
         return;
@@ -418,7 +418,7 @@ static bool labelCacheGrow() {
     return true;
 }
 
-static const TextAtlas *labelCacheGet(Graphics *g, VideoArena *arena,
+static const TextAtlas *labelCacheGet(Graphics *g, ImageArena *arena,
                                       string family, f32 pixelHeight, bool bold) {
     if (!g || !arena)
         return nullptr;
@@ -453,16 +453,16 @@ static const TextAtlas *labelCacheGet(Graphics *g, VideoArena *arena,
 /**
  * Binds the font context used for automatic TextAtlas caching.
  * @param g          active Graphics context
- * @param assetArena VideoArena backing cached glyph atlases
+ * @param assetArena ImageArena backing cached glyph atlases
  */
-fn Label_bindFontContext(Graphics *g, VideoArena *assetArena) {
+fn Label_bindFontContext(Graphics *g, ImageArena *assetArena) {
     if (!g || !assetArena)
         return;
     s_fontGraphics = g;
     s_fontArena = assetArena;
 }
 
-fn Label_unbindFontContext(Graphics *g, VideoArena *assetArena) {
+fn Label_unbindFontContext(Graphics *g, ImageArena *assetArena) {
     u32 write = 0u;
     for (u32 i = 0u; i < s_atlasCacheCount; i++) {
         const LabelAtlasEntry *e = &s_atlasCache[i];
@@ -944,14 +944,14 @@ bool Label_isVisible(const Label *label)
     return Label_visibleField(label);
 }
 
-const TextAtlas *Label_resolveAtlas(const Label *label, Graphics *g, VideoArena *assetArena, f32 scale) {
+const TextAtlas *Label_resolveAtlas(const Label *label, Graphics *g, ImageArena *assetArena, f32 scale) {
     if (!label)
         return nullptr;
     const TextAtlas *explicitAtlas = Label_explicitAtlasField(label);
     if (explicitAtlas)
         return explicitAtlas;
     Graphics *useG = g ? g : s_fontGraphics;
-    VideoArena *useArena = assetArena ? assetArena : s_fontArena;
+    ImageArena *useArena = assetArena ? assetArena : s_fontArena;
     f32 s = scale > 0.0f ? scale : 1.0f;
     return labelCacheGet(useG, useArena,
                          Label_fontFamilyField(label),
@@ -1410,8 +1410,8 @@ bool Label_push(const Label *label, TextBatch *batch,
     return Label_pushScaled(label, batch, Label_atlas(label), originX, originY, 1.0f, clip);
 }
 
-bool Label_render(const Label *label, TextBatch *batch, Graphics *g, VideoArena *arena,
-                  GraphicsImage *target, f32 originX, f32 originY, Rect clip) {
+bool Label_render(const Label *label, TextBatch *batch, Graphics *g, ImageArena *arena,
+                  Image *target, f32 originX, f32 originY, Rect clip) {
     if (!label || !Label_visibleField(label))
         return true;
     const TextAtlas *atlas = Label_resolveAtlas(label, g, arena, 1.0f);

@@ -52,7 +52,7 @@ typedef struct Label Label;
  * Cached TextAtlas entry keyed by graphics device, arena, font family, height, and weight.
  *
  * Graphics *graphics  - Graphics device owning the atlas texture
- * VideoArena *arena   - VideoArena backing the atlas texture
+ * ImageArena *arena   - ImageArena backing the atlas texture
  * utf8 family[]       - NUL-terminated font family name
  * f32 pixelHeight     - quantized pixel height used to rasterize glyphs
  * bool bold           - true for bold weight
@@ -60,7 +60,7 @@ typedef struct Label Label;
  */
 typedef struct LabelAtlasEntry {
     Graphics *graphics;
-    VideoArena *arena;
+    ImageArena *arena;
     utf8 family[LABEL_FAMILY_CAP];
     f32 pixelHeight;
     bool bold;
@@ -75,9 +75,9 @@ Label *Label_3(const TextAtlas *atlas, string text, u32 colorRGBA);
 
 fn Label_destroy(Label *label);
 
-/** Active Graphics/VideoArena context for automatic TextAtlas caching (bound by Frame). */
-fn Label_bindFontContext(Graphics *g, VideoArena *assetArena);
-fn Label_unbindFontContext(Graphics *g, VideoArena *assetArena);
+/** Active Graphics/ImageArena context for automatic TextAtlas caching (bound by Frame). */
+fn Label_bindFontContext(Graphics *g, ImageArena *assetArena);
+fn Label_unbindFontContext(Graphics *g, ImageArena *assetArena);
 
 /** Swing-style typography, sizing, and decoration setters */
 fn Label_setText(Label *label, string text);
@@ -134,7 +134,7 @@ bool Label_isVisible(const Label *label);
 fn Label_measure(const Label *label, f32 *outW, f32 *outH);
 
 /** Scaled atlas resolution and batch push (used by Panel_renderScaled) */
-const TextAtlas *Label_resolveAtlas(const Label *label, Graphics *g, VideoArena *assetArena, f32 scale);
+const TextAtlas *Label_resolveAtlas(const Label *label, Graphics *g, ImageArena *assetArena, f32 scale);
 bool Label_pushHighlightsScaled(const Label *label, RectBatch *rectBatch, const TextAtlas *atlas,
                                 f32 originX, f32 originY, f32 scale, Rect clip);
 bool Label_pushHighlightsScaledOpacity(const Label *label, RectBatch *rectBatch, const TextAtlas *atlas,
@@ -157,7 +157,7 @@ bool Label_pushScaled(const Label *label, TextBatch *batch, const TextAtlas *atl
                       f32 originX, f32 originY, f32 scale, Rect clip);
 bool Label_push(const Label *label, TextBatch *batch,
                 f32 originX, f32 originY, Rect clip);
-bool Label_render(const Label *label, TextBatch *batch, Graphics *g, VideoArena *arena,
-                  GraphicsImage *target, f32 originX, f32 originY, Rect clip);
+bool Label_render(const Label *label, TextBatch *batch, Graphics *g, ImageArena *arena,
+                  Image *target, f32 originX, f32 originY, Rect clip);
 
 #endif
