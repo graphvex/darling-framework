@@ -566,6 +566,17 @@ static fn Frame_setLastPresentMs(Frame *f, u64 ms)
     if (f)
         (*f).lastPresentMs = ms;
 }
+;;GETTER
+static u64 Frame_lastResizePresentUs(const Frame *f)
+{
+    return f ? (*f).lastResizePresentUs : 0u;
+}
+;;SETTER
+static fn Frame_setLastResizePresentUs(Frame *f, u64 us)
+{
+    if (f)
+        (*f).lastResizePresentUs = us;
+}
 
 /** ---------------------------------------------------------------- Lifecycle */
 
@@ -1999,6 +2010,11 @@ static fn frameOnWindowResize(any userdata) {
         return;
 
     bool live = Window_isLiveResizing(win);
+    u64 nowUs = NanoTime_now() / 1000ULL;
+    u64 lastResizeUs = Frame_lastResizePresentUs(frame);
+    if (live && lastResizeUs > 0u && nowUs >= lastResizeUs &&
+        (nowUs - lastResizeUs) < FRAME_DEMAND_INTERVAL_US)
+        return;
 
     Clock *clk = Frame_clockPtr(frame);
     Clock_tick(clk);
@@ -2011,8 +2027,11 @@ static fn frameOnWindowResize(any userdata) {
 
     (discard) Frame_step(frame, dt > 0.0f ? dt : 0.0001f);
 
-    if (frameRenderWindowIfNeeded(frame, false, live))
+    bool forceFinal = !live && Frame_wasLiveResizing(frame);
+    if (frameRenderWindowIfNeeded(frame, forceFinal, true)) {
         Frame_setLastPresentMs(frame, nowMs);
+        Frame_setLastResizePresentUs(frame, nowUs);
+    }
 }
 
 static fn frameOnOcclusionChanged(any self, [[maybe_unused]] Window *win, bool visible)
