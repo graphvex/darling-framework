@@ -5,6 +5,7 @@
 #include "panel/layered_panel.h"
 #include "panel/grid_panel.h"
 #include "label/label.h"
+#include "event/hit.h"
 #include "nio/darling_memory.h"
 
 #include <stdio.h>
@@ -1249,6 +1250,54 @@ static bool verifyCanonicalPanelAndSplitEngine()
         ok = false;
 
     Panel_destroy(root);
+
+    Panel *box = Panel(100.0f, 60.0f);
+    ElementFilter *ef = ElementFilter_0();
+    if (!box || !ef) {
+        Panel_destroy(box);
+        ElementFilter_destroy(ef);
+        return false;
+    }
+    Panel_setLocation(box, 50.0f, 40.0f);
+    Panel_setShadow(box, 0.0f, 8.0f, 20.0f, ColorRGBA_pack(0u, 0u, 0u, 180u));
+    ElementFilter_setBlur(ef, 12.0f);
+    Panel_setElementFilter(box, ef);
+    Panel_setHitSlop(box, 0.0f, 4.0f, 0.0f, 4.0f);
+    Panel_resolveLayout(box, Rect_4(0.0f, 0.0f, 400.0f, 300.0f));
+    Rect hr = Panel_hitRect(box);
+    Rect rb = Panel_renderBounds(box);
+    if (rectGetX(&hr) != 46.0f || rectGetY(&hr) != 40.0f ||
+        rectGetW(&hr) != 108.0f || rectGetH(&hr) != 60.0f) {
+        ok = false;
+    }
+    if (rectGetX(&rb) >= 50.0f || rectGetY(&rb) >= 40.0f ||
+        rectGetW(&rb) <= 100.0f || rectGetH(&rb) <= 60.0f) {
+        ok = false;
+    }
+    Panel_destroy(box);
+    ElementFilter_destroy(ef);
+
+    HitNode nodes[2];
+    memset(nodes, 0, sizeof(nodes));
+    nodes[0].id = 1;
+    nodes[0].parent = -1;
+    nodes[0].rect = Rect_4(0.0f, 0.0f, 100.0f, 100.0f);
+    nodes[0].clip = true;
+    nodes[0].visible = true;
+    nodes[0].clipRadius = CornerRadius(24.0f);
+    nodes[1].id = 2;
+    nodes[1].parent = 0;
+    nodes[1].rect = Rect_4(0.0f, 0.0f, 100.0f, 100.0f);
+    nodes[1].visible = true;
+    Hit hCorner;
+    Hit hCenter;
+    memset(&hCorner, 0, sizeof(hCorner));
+    memset(&hCenter, 0, sizeof(hCenter));
+    if (Hit_resolve(nodes, 2, 2.0f, 2.0f, &hCorner) && hCorner.id == 2)
+        ok = false;
+    if (!Hit_resolve(nodes, 2, 50.0f, 50.0f, &hCenter) || hCenter.id != 2)
+        ok = false;
+
     return ok;
 }
 
