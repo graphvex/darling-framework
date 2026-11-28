@@ -59,7 +59,7 @@
  * private  videoGetReadoutBuf(...)  borrows telemetry buffer
  * private  videoGetStatusBuf(...)   borrows status buffer
  * private  videoThemeGraphics(...)  borrows DemoTheme Graphics context
- * private  videoThemeArena(...)     borrows DemoTheme VideoArena
+ * private  videoThemeArena(...)     borrows DemoTheme ImageArena
  * private  streamCodec(...)         returns codec name from VideoStreamInfo
  * private  streamWidth(...)         returns pixel width from VideoStreamInfo
  * private  streamHeight(...)        returns pixel height from VideoStreamInfo
@@ -333,7 +333,7 @@ static Graphics *videoThemeGraphics(const DemoTheme *t)
 }
 
 ;;GETTER
-static VideoArena *videoThemeArena(const DemoTheme *t)
+static ImageArena *videoThemeArena(const DemoTheme *t)
 {
     if (!t)
         return nullptr;

@@ -610,7 +610,7 @@ static fn pushToastVariant(OverlaysFeedbackPage *p, ToastVariant variant, string
 static fn onPushInfoToast([[maybe_unused]] Button *b, any ud)
 {
     pushToastVariant((OverlaysFeedbackPage*) ud, TOAST_INFO,
-                     "Asset Indexed", "Glyph atlas cached in VideoArena.");
+                     "Asset Indexed", "Glyph atlas cached in ImageArena.");
 }
 
 static fn onPushSuccessToast([[maybe_unused]] Button *b, any ud)

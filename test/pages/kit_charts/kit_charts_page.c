@@ -75,7 +75,7 @@
  * public   KitChartsPage_plot(...)      borrows Plot widget
  * public   KitChartsPage_richLabel(...) borrows RichLabel widget
  * private  kcThemeGraphics(...)         borrows Graphics from DemoTheme
- * private  kcThemeArena(...)            borrows VideoArena from DemoTheme
+ * private  kcThemeArena(...)            borrows ImageArena from DemoTheme
  * private  kcGetRoot(...)               borrows root Panel
  * private  kcGetChip(...)               borrows Chip at index
  * private  kcGetBreadcrumb(...)         borrows Breadcrumb
@@ -109,7 +109,7 @@ static Graphics *kcThemeGraphics(const DemoTheme *t)
 }
 
 ;;GETTER
-static VideoArena *kcThemeArena(const DemoTheme *t)
+static ImageArena *kcThemeArena(const DemoTheme *t)
 {
     if (!t)
         return nullptr;

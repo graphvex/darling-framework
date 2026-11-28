@@ -64,7 +64,7 @@ enum {
  * borrowed by every DarlingDemo showcase exhibit.
  *
  * Graphics *graphics        - active graphvex GPU context
- * VideoArena *assetArena    - persistent VideoArena for atlases and images
+ * ImageArena *assetArena    - persistent ImageArena for atlases and images
  * TextAtlas *titleAtlas     - display heading atlas
  * TextAtlas *bodyAtlas      - body copy atlas
  * TextAtlas *smallAtlas     - caption / metadata atlas
@@ -75,7 +75,7 @@ enum {
  */
 typedef struct DemoTheme {
     Graphics *graphics;
-    VideoArena *assetArena;
+    ImageArena *assetArena;
     TextAtlas *titleAtlas;
     TextAtlas *bodyAtlas;
     TextAtlas *smallAtlas;

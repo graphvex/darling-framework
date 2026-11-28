@@ -52,7 +52,7 @@ static Graphics *themeGraphics(const DemoTheme *t)
 }
 
 ;;GETTER
-static VideoArena *themeArena(const DemoTheme *t)
+static ImageArena *themeArena(const DemoTheme *t)
 {
     if (!t)
         return nullptr;

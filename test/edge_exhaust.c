@@ -1052,7 +1052,7 @@ static bool edgeTestMediaSceneGifFlavors(Frame *frame)
     MarkdownPanel_destroy(mp);
 
     Graphics *g = Frame_graphics(frame);
-    VideoArena *arena = Frame_assetArena(frame);
+    ImageArena *arena = Frame_assetArena(frame);
     AnimatedImage *anim = Compositor_proceduralAnimatedImage(g, arena, 32u, 32u, 8u);
     Panel *animPanel = Panel(64.0f, 64.0f);
     if (!anim || !animPanel || AnimatedImage_frameCount(anim) != 8u) {

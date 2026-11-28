@@ -66,7 +66,7 @@ static const DemoTheme *shellThemeConst(const DemoShell *s)
     return s ? &(*s).theme : nullptr;
 }
 ;;SETTER
-static fn DemoTheme_setFields(DemoTheme *t, Graphics *g, VideoArena *arena,
+static fn DemoTheme_setFields(DemoTheme *t, Graphics *g, ImageArena *arena,
                               TextAtlas *title, TextAtlas *body,
                               TextAtlas *small, TextAtlas *mono,
                               GraphicsImage foxPortrait, GraphicsImage foxForest,
@@ -668,7 +668,7 @@ static f32 rectGetH(const Rect *r)
     return r ? (*r).height : 0.0f;
 }
 
-static GraphicsImage loadResourceImage(Graphics *g, VideoArena *arena, string filename, u32 maxDim)
+static GraphicsImage loadResourceImage(Graphics *g, ImageArena *arena, string filename, u32 maxDim)
 {
     GraphicsImage img;
     memset(&img, 0, sizeof(GraphicsImage));
@@ -811,7 +811,7 @@ DemoShell *DemoShell_1(Frame *frame)
         return nullptr;
 
     Graphics *g = Frame_graphics(frame);
-    VideoArena *arena = Frame_assetArena(frame);
+    ImageArena *arena = Frame_assetArena(frame);
     if (!g || !arena)
         return nullptr;
 
@@ -1449,7 +1449,7 @@ bool DemoShell_verifyAllPages(DemoShell *shell, Frame *frame)
     }
 
     Graphics *g = Frame_graphics(frame);
-    const VideoPool *pool = Frame_pool(frame);
+    const ImagePool *pool = Frame_pool(frame);
     const DemoTheme *theme = shellThemeConst(shell);
 
     GraphicsImage foxP = DemoTheme_foxPortrait(theme);
@@ -1648,7 +1648,7 @@ bool DemoShell_verifyAllPages(DemoShell *shell, Frame *frame)
 
         if (i == DEMO_PAGE_IMAGES) {
             GraphicsImage elem = ImagesPage_scopeImage(shellGetImages(shell), 2u);
-            const u8 *px = (const u8*) VideoMemory_map(pool, GraphicsImage_data(&elem));
+            const u8 *px = (const u8*) ImageMemory_map(pool, GraphicsImage_data(&elem));
             if (!px)
                 return false;
             bytes haloOff = (bytes) 90u * (bytes) GraphicsImage_strideBytes(&elem) + 23u * 4u;

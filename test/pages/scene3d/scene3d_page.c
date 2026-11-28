@@ -48,7 +48,7 @@
  * private  sceneGetReadout(...)     borrows readout Label
  * private  sceneGetBuf(...)         borrows readout string buffer
  * private  sceneThemeGraphics(...)  borrows DemoTheme Graphics context
- * private  sceneThemeArena(...)     borrows DemoTheme VideoArena
+ * private  sceneThemeArena(...)     borrows DemoTheme ImageArena
  * private  meldViewWidth(...)       returns MeldView width in pixels
  * private  meldViewHeight(...)      returns MeldView height in pixels
  *
@@ -168,7 +168,7 @@ static Graphics *sceneThemeGraphics(const DemoTheme *t)
 }
 
 ;;GETTER
-static VideoArena *sceneThemeArena(const DemoTheme *t)
+static ImageArena *sceneThemeArena(const DemoTheme *t)
 {
     if (!t)
         return nullptr;

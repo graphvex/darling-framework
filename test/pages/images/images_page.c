@@ -51,7 +51,7 @@ enum {
  * private  imagesGetGifAnim          borrows AnimatedImage sequence
  * private  imagesGetGifBuf           borrows formatted GIF metadata buffer
  * private  imagesThemeGraphics       borrows DemoTheme Graphics device
- * private  imagesThemeArena          borrows DemoTheme VideoArena
+ * private  imagesThemeArena          borrows DemoTheme ImageArena
  * private  imagesThemeTitle          borrows DemoTheme title TextAtlas
  *
  * --SETTERS------------------------------
@@ -141,7 +141,7 @@ static Graphics *imagesThemeGraphics(const DemoTheme *t)
 }
 
 ;;GETTER
-static VideoArena *imagesThemeArena(const DemoTheme *t)
+static ImageArena *imagesThemeArena(const DemoTheme *t)
 {
     if (!t)
         return nullptr;
@@ -158,12 +158,12 @@ static TextAtlas *imagesThemeTitle(const DemoTheme *t)
     return (*t).titleAtlas;
 }
 
-static fn putImagePixel(const VideoPool *pool, const GraphicsImage *img, u32 x, u32 y, u32 rgba)
+static fn putImagePixel(const ImagePool *pool, const GraphicsImage *img, u32 x, u32 y, u32 rgba)
 {
     if (!GraphicsImage_isValid(img) || x >= GraphicsImage_width(img) || y >= GraphicsImage_height(img))
         return;
 
-    u8 *base = (u8*) VideoMemory_map(pool, GraphicsImage_data(img));
+    u8 *base = (u8*) ImageMemory_map(pool, GraphicsImage_data(img));
     if (!base)
         return;
 
@@ -174,7 +174,7 @@ static fn putImagePixel(const VideoPool *pool, const GraphicsImage *img, u32 x, 
     px[3] = ColorRGBA_alpha(rgba);
 }
 
-static fn fillImageSolid(const VideoPool *pool, const GraphicsImage *img, u32 rgba)
+static fn fillImageSolid(const ImagePool *pool, const GraphicsImage *img, u32 rgba)
 {
     u32 w = GraphicsImage_width(img);
     u32 h = GraphicsImage_height(img);
@@ -184,7 +184,7 @@ static fn fillImageSolid(const VideoPool *pool, const GraphicsImage *img, u32 rg
     }
 }
 
-static fn fillImagePattern(const VideoPool *pool, const GraphicsImage *img)
+static fn fillImagePattern(const ImagePool *pool, const GraphicsImage *img)
 {
     u32 w = GraphicsImage_width(img);
     u32 h = GraphicsImage_height(img);
@@ -198,7 +198,7 @@ static fn fillImagePattern(const VideoPool *pool, const GraphicsImage *img)
     }
 }
 
-static fn fillImageChecker(const VideoPool *pool, const GraphicsImage *img)
+static fn fillImageChecker(const ImagePool *pool, const GraphicsImage *img)
 {
     u32 w = GraphicsImage_width(img);
     u32 h = GraphicsImage_height(img);
@@ -210,10 +210,10 @@ static fn fillImageChecker(const VideoPool *pool, const GraphicsImage *img)
     }
 }
 
-static bool renderScopeCard(Graphics *g, VideoArena *arena, TextAtlas *titleAtlas,
+static bool renderScopeCard(Graphics *g, ImageArena *arena, TextAtlas *titleAtlas,
                             u32 which, GraphicsImage *outImage)
 {
-    const VideoPool *pool = Graphics_pool(g);
+    const ImagePool *pool = Graphics_pool(g);
     GraphicsImage baseline = GraphicsImage(
         g, arena, IMAGES_SCOPE_W, IMAGES_SCOPE_H, PIXEL_FORMAT_RGBA8_UNORM);
     GraphicsImage decoration = GraphicsImage(
@@ -260,7 +260,7 @@ static bool renderScopeCard(Graphics *g, VideoArena *arena, TextAtlas *titleAtla
             f32 gy = (f32) ch > th ? ((f32) ch - th) * 0.5f : 2.0f;
             bool ok = TextBatch_pushText(tb, titleAtlas, gx, gy, "Glass",
                                          ColorRGBA_pack(12u, 37u, 65u, 255u), Rect_0()) &&
-                      TextBatch_render(tb, titleAtlas, g, arena, &content) &&
+                      TextBatch_render(tb, titleAtlas, g, arena, GraphicsImage_image(&content)) &&
                       Graphics_submit(g);
             TextBatch_destroy(tb);
             if (!ok)
@@ -523,7 +523,7 @@ ImagesPage *ImagesPage_3(const DemoTheme *theme, f32 width, f32 height)
         static string details[3] = { "Blurs pixels behind card", "Blurs child clipped", "Blurs whole surface" };
         static const u32 accents[3] = { 0x60A5FAFFu, 0x34D399FFu, 0xF472B6FFu };
         Graphics *g = imagesThemeGraphics(theme);
-        VideoArena *arena = imagesThemeArena(theme);
+        ImageArena *arena = imagesThemeArena(theme);
 
         for (u32 i = 0u; i < 3u; i++) {
             GraphicsImage scopeImg;
