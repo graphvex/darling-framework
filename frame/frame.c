@@ -1118,26 +1118,20 @@ static fn frameCollectHitNodes(Panel *panel, i32 parentIdx, i32 z,
     bool hitVisible = Panel_isVisible(panel) &&
                       Panel_pointerEvents(panel) == PANEL_POINTER_AUTO &&
                       Panel_homographyInvertible(panel);
-    HitNode node;
-    memset(&node, 0, sizeof(HitNode));
-    node.id = idx;
-    node.parent = parentIdx;
-    node.rect = local;
-    node.clip = Panel_clipsChildren(panel);
-    node.clipLeft = Panel_isClipLeft(panel);
-    node.clipRight = Panel_isClipRight(panel);
-    node.clipUp = Panel_isClipUp(panel);
-    node.clipDown = Panel_isClipDown(panel);
-    node.visible = hitVisible;
-    node.z = effectiveZ;
-    node.clipRadius = Panel_cornerRadius(panel);
+    HitNode node = HitNode(idx, parentIdx, local);
+    HitNode_setClip(&node, Panel_clipsChildren(panel));
+    HitNode_setClipEdges(&node, Panel_isClipLeft(panel), Panel_isClipRight(panel),
+                         Panel_isClipUp(panel), Panel_isClipDown(panel));
+    HitNode_setVisible(&node, hitVisible);
+    HitNode_setZ(&node, effectiveZ);
+    HitNode_setClipRadius(&node, Panel_cornerRadius(panel));
     PanelInsets hs = Panel_hitSlop(panel);
-    node.hitSlopLeft = hs.left;
-    node.hitSlopTop = hs.top;
-    node.hitSlopRight = hs.right;
-    node.hitSlopBottom = hs.bottom;
-    if (Panel_hasTransform(panel))
-        node.hasInvH = Panel_copyInvHomography(panel, node.invH);
+    HitNode_setHitSlop(&node, hs.left, hs.top, hs.right, hs.bottom);
+    if (Panel_hasTransform(panel)) {
+        f32 invH[9];
+        if (Panel_copyInvHomography(panel, invH))
+            HitNode_setInvHomography(&node, invH);
+    }
     nodes[idx] = node;
     panelMap[idx] = panel;
     *count = idx + 1;
