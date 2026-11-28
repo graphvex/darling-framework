@@ -4224,7 +4224,7 @@ fn Panel_fireTextDrag(Panel *panel, const TextDragEvent *event) {
 }
 
 bool Panel_tickTree(Panel *panel, f32 dtSeconds) {
-    if (!panel || !isfinite(dtSeconds) || dtSeconds <= 0.0f)
+    if (!panel || !Panel_isVisible(panel) || !isfinite(dtSeconds) || dtSeconds <= 0.0f)
         return false;
 
     bool active = false;

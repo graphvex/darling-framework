@@ -4,7 +4,6 @@
 #include "vex.h"
 #include "panel/video_panel_internal.h"
 #include "nio/darling_memory.h"
-#include "window/window.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -321,15 +320,6 @@ static fn videoPanelReleaseHeld(VideoPanel *vp)
     VideoPanel_setHeldSeqField(vp, 0u);
 }
 
-static fn videoPanelOnStreamFrameReady(any ud)
-{
-    const VideoPanel *vp = (const VideoPanel*) ud;
-    if (!vp || !Panel_isVisible(VideoPanel_baseConst(vp)))
-        return;
-
-    Window_wake();
-}
-
 static bool videoPanelSwapFrame(VideoPanel *vp)
 {
     if (!vp)
@@ -441,7 +431,6 @@ static fn videoPanelCleanupHook(Panel *panel, any ud)
     videoPanelReleaseHeld(vp);
     VideoStream *stream = VideoPanel_streamField(vp);
     if (stream) {
-        VideoStream_setOnFrameReady(stream, nullptr, nullptr);
         VideoStream_destroy(stream);
         VideoPanel_setStreamField(vp, nullptr);
     }
@@ -510,7 +499,7 @@ static bool videoPanelTickHook(Panel *panel, [[maybe_unused]] f32 dtSeconds, any
 
     bool changed = videoPanelSwapFrame(vp);
     videoPanelSyncControls(vp);
-    return changed || (Panel_isVisible(panel) && VideoPanel_isPlaying(vp));
+    return changed || VideoPanel_isPlaying(vp);
 }
 
 static fn videoPanelOnPlayButton(Button *btn, any ud)
@@ -660,7 +649,6 @@ VideoPanel *VideoPanel_2(f32 width, f32 height)
         Panel_destroy(base);
         return nullptr;
     }
-    VideoStream_setOnFrameReady(stream, videoPanelOnStreamFrameReady, vp);
     VideoPanel_setStreamField(vp, stream);
 
     if (!videoPanelBuildControls(vp, safeW, safeH)) {
