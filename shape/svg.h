@@ -22,7 +22,7 @@ Rect Svg_viewBox(const SvgDocument *doc);
 u32 Svg_shapeCount(const SvgDocument *doc);
 const Shape *Svg_shapeAt(const SvgDocument *doc, u32 idx);
 
-bool Svg_rasterize(const SvgDocument *doc, Graphics *g, VideoArena *arena,
+bool Svg_rasterize(const SvgDocument *doc, Graphics *g, ImageArena *arena,
                    u32 w, u32 h, GraphicsImage *outImage);
 
 #endif

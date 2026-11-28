@@ -1453,7 +1453,7 @@ const Shape *Svg_shapeAt(const SvgDocument *doc, u32 idx)
     return shapes ? shapes[idx] : nullptr;
 }
 
-bool Svg_rasterize(const SvgDocument *doc, Graphics *g, VideoArena *arena,
+bool Svg_rasterize(const SvgDocument *doc, Graphics *g, ImageArena *arena,
                    u32 w, u32 h, GraphicsImage *outImage)
 {
     if (!doc || !g || !arena || !outImage || w == 0u || h == 0u)
@@ -1463,8 +1463,8 @@ bool Svg_rasterize(const SvgDocument *doc, Graphics *g, VideoArena *arena,
     if (!GraphicsImage_isValid(&img))
         return false;
 
-    const VideoPool *pool = Graphics_pool(g);
-    u8 *dst = (u8*) VideoMemory_map(pool, GraphicsImage_data(&img));
+    const ImagePool *pool = Graphics_pool(g);
+    u8 *dst = (u8*) ImageMemory_map(pool, GraphicsImage_data(&img));
     if (!dst)
         return false;
 
