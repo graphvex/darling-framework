@@ -3,7 +3,9 @@
 
 /**
  * darling/panel/video_panel.h -- retained video playback Panel inheriting
- * Panel at offset 0 and backed by datamosh MediaPool/MediaArena + VideoDecoder.
+ * Panel at offset 0 and delegating decode/threading/scrubbing to datamosh's
+ * VideoStream, consuming universal Image currency (zero-copy GraphicsBackingImage
+ * on hardware drivers or MediaPool/ImageArena GraphicsImage fallback).
  */
 
 #include "vex.h"
@@ -30,7 +32,7 @@ VideoPanel *VideoPanel_2(f32 width, f32 height);
 #define VideoPanel(...) CONSTRUCTOR_DISPATCH(VideoPanel, __VA_ARGS__)
 
 /**
- * Destroys a detached VideoPanel and its owned datamosh decoder/pool resources.
+ * Destroys a detached VideoPanel and its owned datamosh VideoStream.
  * @param vp target VideoPanel
  */
 fn VideoPanel_destroy(VideoPanel *vp);
@@ -43,15 +45,22 @@ fn VideoPanel_destroy(VideoPanel *vp);
 Panel *VideoPanel_panel(const VideoPanel *vp);
 
 /**
- * Binds a Graphics device and VideoArena for uploading decoded video frames.
- * @param vp    target VideoPanel
- * @param g     borrowed Graphics context
- * @param arena borrowed VideoArena for cached frame texture
+ * Returns the owned datamosh VideoStream powering this VideoPanel.
+ * @param vp target VideoPanel
+ * @return borrowed VideoStream pointer, or nullptr
  */
-fn VideoPanel_bindGraphics(VideoPanel *vp, Graphics *g, VideoArena *arena);
+VideoStream *VideoPanel_stream(const VideoPanel *vp);
 
 /**
- * Opens a media file on disk using AVFoundation (VideoDecoder_avf).
+ * Binds a Graphics device and fallback ImageArena to the owned VideoStream.
+ * @param vp    target VideoPanel
+ * @param g     borrowed Graphics context
+ * @param arena borrowed ImageArena for synthetic/software frame upload
+ */
+fn VideoPanel_bindGraphics(VideoPanel *vp, Graphics *g, ImageArena *arena);
+
+/**
+ * Opens a media file on disk using datamosh's native platform decoder.
  * @param vp   target VideoPanel
  * @param path filesystem path to media file
  * @return true when file opened and first frame decoded cleanly
@@ -59,7 +68,7 @@ fn VideoPanel_bindGraphics(VideoPanel *vp, Graphics *g, VideoArena *arena);
 bool VideoPanel_openFile(VideoPanel *vp, string path);
 
 /**
- * Opens a deterministic synthetic video stream (VideoDecoder_synthetic).
+ * Opens a deterministic synthetic video stream via VideoStream_openSynthetic.
  * @param vp         target VideoPanel
  * @param width      frame width in pixels
  * @param height     frame height in pixels
@@ -95,6 +104,13 @@ fn VideoPanel_togglePlay(VideoPanel *vp);
 bool VideoPanel_isPlaying(const VideoPanel *vp);
 
 /**
+ * Queries whether the active stream is using zero-copy GraphicsBackingImage frames.
+ * @param vp target VideoPanel
+ * @return true when hardware zero-copy backing is active
+ */
+bool VideoPanel_isUsingBacking(const VideoPanel *vp);
+
+/**
  * Enables or disables looping when playback reaches stream duration.
  * @param vp   target VideoPanel
  * @param loop true to wrap back to start at end of stream
@@ -109,10 +125,10 @@ fn VideoPanel_setLoop(VideoPanel *vp, bool loop);
 fn VideoPanel_setRate(VideoPanel *vp, f32 rate);
 
 /**
- * Seeks active video stream to targetUs microseconds and decodes that frame.
+ * Queues a non-blocking coalesced seek/scrub target in microseconds.
  * @param vp       target VideoPanel
  * @param targetUs target timestamp in microseconds
- * @return true on successful seek and frame decode
+ * @return true on successful seek enqueue
  */
 bool VideoPanel_seekUs(VideoPanel *vp, u64 targetUs);
 

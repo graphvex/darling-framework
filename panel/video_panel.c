@@ -1,23 +1,19 @@
-/** darling/panel/video_panel.c -- video playback Panel inheriting Panel at offset 0. */
+/** darling/panel/video_panel.c -- video playback Panel over datamosh VideoStream. */
 
 #define DARLING_PANEL_IMPL
 #include "vex.h"
 #include "panel/video_panel_internal.h"
 #include "nio/darling_memory.h"
 
-#include <errno.h>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
-#include <time.h>
 
 _Static_assert(offsetof(VideoPanel, base) == 0, "VideoPanel must inherit Panel at offset 0");
 
-#define VIDEO_PANEL_DEFAULT_W      640.0f
-#define VIDEO_PANEL_DEFAULT_H      360.0f
-#define VIDEO_PANEL_BAR_H          46.0f
-#define VIDEO_PANEL_POOL_BYTES     (4u * 1024u * 1024u)
-#define VIDEO_PANEL_CATCHUP_LIMIT  8u
+#define VIDEO_PANEL_DEFAULT_W 640.0f
+#define VIDEO_PANEL_DEFAULT_H 360.0f
+#define VIDEO_PANEL_BAR_H     46.0f
 
 ;;INHERITS("Panel")
 ;;DEFINITION
@@ -25,12 +21,12 @@ _Static_assert(offsetof(VideoPanel, base) == 0, "VideoPanel must inherit Panel a
  * ============================================================================
  * DEFINITION: VideoPanel (graphvex/darling/panel/video_panel.c)
  * ============================================================================
- * Video playback widget inheriting Panel at offset 0. Runs a dedicated
- * real-time background decode thread backed by double-buffered MediaArenas
- * inside an isolated guard-paged MediaPool. The UI/Frame thread never blocks
- * on video decoding or seeking -- Panel_onTick acquires the latest decoded
- * frame non-blockingly via trylock and uploads it into a cached VideoArena
- * GraphicsImage while the background thread paces playback and coalesces seeks.
+ * Retained video playback Panel inheriting Panel at offset 0. Delegates all
+ * background decoding, real-time playback pacing, coalesced fast-forward
+ * scrubbing, MediaPool fallback, and zero-copy IOSurface GraphicsBackingImage
+ * management down to datamosh's VideoStream. VideoPanel owns strictly UI
+ * transport controls and pins the newest universal Image pointer from its
+ * VideoStream onto the base Panel for direct collage compositing.
  * ============================================================================
  */
 
@@ -39,504 +35,243 @@ _Static_assert(offsetof(VideoPanel, base) == 0, "VideoPanel must inherit Panel a
  * ============================================================================
  * CLASS: VideoPanel (panel/video_panel.c)
  * ============================================================================
- * Retained media playback Panel with dedicated background decode thread.
+ * Thin darling playback viewport wrapping datamosh VideoStream + chrome bar.
  *
  * --CONSTANTS----------------------------
- * private  const f32   VIDEO_PANEL_DEFAULT_W      default width (640)
- * private  const f32   VIDEO_PANEL_DEFAULT_H      default height (360)
- * private  const f32   VIDEO_PANEL_BAR_H          transport control bar height
- * private  const bytes VIDEO_PANEL_POOL_BYTES     initial isolated MediaPool (32 MiB)
- * private  const u32   VIDEO_PANEL_CATCHUP_LIMIT  max sequential catchup frames
+ * private  const f32 VIDEO_PANEL_DEFAULT_W         default width (640)
+ * private  const f32 VIDEO_PANEL_DEFAULT_H         default height (360)
+ * private  const f32 VIDEO_PANEL_BAR_H             transport control bar height
+ *
+ * --FIELDS-------------------------------
+ * public   Panel        base                       inherited Panel at offset 0
+ * private  VideoStream *stream                     owns datamosh VideoStream, 1:1
+ * private  const Image *heldImage                  pinned VideoStream Image slot
+ * private  u64          heldSeq                    monotonic frame sequence
+ * private  Panel       *controlBar                 owns bottom transport bar
+ * private  Button      *playPauseBtn               owns Play/Pause toggle button
+ * private  Label       *timeLabel / infoLabel      owns timestamp & metadata labels
+ * private  Panel       *progressTrack / Fill       owns interactive seek track
  *
  * --CONSTRUCTORS-------------------------
- * public   VideoPanel_0                           default 640x360 VideoPanel
- * public   VideoPanel_2                           sized VideoPanel(width, height)
- * public   VideoPanel_destroy                     destroys detached VideoPanel
+ * public   VideoPanel_0 / VideoPanel_2             allocates VideoPanel + VideoStream
  *
  * --FUNCTIONS----------------------------
- * public   VideoPanel_bindGraphics                binds Graphics and VideoArena
- * public   VideoPanel_openFile                    opens video file via AVFoundation
- * public   VideoPanel_openSynthetic               opens synthetic test stream
- * public   VideoPanel_play / pause / togglePlay   transport playback controls
- * public   VideoPanel_seekUs                      queues non-blocking coalesced seek
- * private  videoPanelDecodeLoop                   dedicated real-time decode thread
- * private  videoPanelCleanupHook                  stops thread and tears down resources
- * private  videoPanelTickHook                     acquires latest frame non-blockingly
- * private  videoPanelLayoutHook                   positions bar and video quad
+ * public   VideoPanel_destroy                      destroys detached VideoPanel
+ * public   VideoPanel_bindGraphics                 binds Graphics + fallback ImageArena
+ * public   VideoPanel_openFile / openSynthetic     opens media via VideoStream
+ * public   VideoPanel_play / pause / togglePlay    transport playback controls
+ * public   VideoPanel_seekUs                       queues coalesced fast-forward scrub
+ * private  videoPanelCleanupHook                   releases heldImage + destroys VideoStream
+ * private  videoPanelTickHook                      acquires newest Image non-blockingly
+ * private  videoPanelLayoutHook                    positions bar and fitted Image quad
  *
  * --GETTERS------------------------------
- * public   VideoPanel_panel                       returns base Panel pointer
- * public   VideoPanel_isPlaying                   returns active playback state
- * public   VideoPanel_progress                    returns progress in [0, 1]
- * public   VideoPanel_positionUs / durationUs     returns playback timestamps
- * public   VideoPanel_streamInfo                  returns VideoStreamInfo
+ * public   VideoPanel_panel / stream               borrowed base Panel / VideoStream
+ * public   VideoPanel_isPlaying / isUsingBacking   playback and backing-path status
+ * public   VideoPanel_progress / positionUs / dur  playback clock queries
+ * public   VideoPanel_streamInfo                   cached VideoStreamInfo
  *
  * --SETTERS------------------------------
- * public   VideoPanel_setLoop                     toggles loop playback
- * public   VideoPanel_setRate                     sets speed multiplier
+ * public   VideoPanel_setLoop / setRate            transport configuration
  * ============================================================================
  */
 
 ;;GETTER
 static Panel *VideoPanel_baseMut(VideoPanel *vp)
 {
-    return vp ? &(*vp).base : nullptr;
+    if (!vp)
+        return nullptr;
+
+    return &(*vp).base;
 }
 
 ;;GETTER
 static const Panel *VideoPanel_baseConst(const VideoPanel *vp)
 {
-    return vp ? &(*vp).base : nullptr;
+    if (!vp)
+        return nullptr;
+
+    return &(*vp).base;
 }
 
 ;;GETTER
-static MediaPool *VideoPanel_poolField(const VideoPanel *vp)
+static VideoStream *VideoPanel_streamField(const VideoPanel *vp)
 {
-    return vp ? (*vp).mediaPool : nullptr;
+    if (!vp)
+        return nullptr;
+
+    return (*vp).stream;
 }
 
 ;;SETTER
-static fn VideoPanel_setPoolField(VideoPanel *vp, MediaPool *p)
+static fn VideoPanel_setStreamField(VideoPanel *vp, VideoStream *s)
 {
-    if (vp)
-        (*vp).mediaPool = p;
+    if (!vp)
+        return;
+
+    (*vp).stream = s;
 }
 
 ;;GETTER
-static MediaArena *VideoPanel_arenaSlot(const VideoPanel *vp, u32 slot)
+static const Image *VideoPanel_heldImageField(const VideoPanel *vp)
 {
-    return (vp && slot < 2u) ? (*vp).mediaArenas[slot] : nullptr;
+    if (!vp)
+        return nullptr;
+
+    return (*vp).heldImage;
 }
 
 ;;SETTER
-static fn VideoPanel_setArenaSlot(VideoPanel *vp, u32 slot, MediaArena *a)
+static fn VideoPanel_setHeldImageField(VideoPanel *vp, const Image *img)
 {
-    if (vp && slot < 2u)
-        (*vp).mediaArenas[slot] = a;
+    if (!vp)
+        return;
+
+    (*vp).heldImage = img;
 }
 
 ;;GETTER
-static VideoDecoder *VideoPanel_decoderField(const VideoPanel *vp)
+static u64 VideoPanel_heldSeqField(const VideoPanel *vp)
 {
-    return vp ? (*vp).decoder : nullptr;
+    if (!vp)
+        return 0u;
+
+    return (*vp).heldSeq;
 }
 
 ;;SETTER
-static fn VideoPanel_setDecoderField(VideoPanel *vp, VideoDecoder *d)
+static fn VideoPanel_setHeldSeqField(VideoPanel *vp, u64 seq)
 {
-    if (vp)
-        (*vp).decoder = d;
-}
+    if (!vp)
+        return;
 
-;;GETTER
-static VideoStreamInfo VideoPanel_infoField(const VideoPanel *vp)
-{
-    VideoStreamInfo empty;
-    memset(&empty, 0, sizeof(VideoStreamInfo));
-    return vp ? (*vp).info : empty;
-}
-
-;;SETTER
-static fn VideoPanel_setInfoField(VideoPanel *vp, VideoStreamInfo info)
-{
-    if (vp)
-        (*vp).info = info;
-}
-
-;;GETTER
-static Graphics *VideoPanel_graphicsField(const VideoPanel *vp)
-{
-    return vp ? (*vp).graphics : nullptr;
-}
-
-;;SETTER
-static fn VideoPanel_setGraphicsField(VideoPanel *vp, Graphics *g)
-{
-    if (vp)
-        (*vp).graphics = g;
-}
-
-;;GETTER
-static VideoArena *VideoPanel_videoArenaField(const VideoPanel *vp)
-{
-    return vp ? (*vp).videoArena : nullptr;
-}
-
-;;SETTER
-static fn VideoPanel_setVideoArenaField(VideoPanel *vp, VideoArena *a)
-{
-    if (vp)
-        (*vp).videoArena = a;
-}
-
-;;GETTER
-static GraphicsImage VideoPanel_cachedImgField(const VideoPanel *vp)
-{
-    return vp ? (*vp).cachedImg : GraphicsImage();
-}
-
-;;SETTER
-static fn VideoPanel_setCachedImgField(VideoPanel *vp, GraphicsImage img)
-{
-    if (vp)
-        (*vp).cachedImg = img;
-}
-
-;;GETTER
-static u32 VideoPanel_cachedWField(const VideoPanel *vp)
-{
-    return vp ? (*vp).cachedW : 0u;
-}
-
-;;GETTER
-static u32 VideoPanel_cachedHField(const VideoPanel *vp)
-{
-    return vp ? (*vp).cachedH : 0u;
-}
-
-;;SETTER
-static fn VideoPanel_setCachedSizeFields(VideoPanel *vp, u32 w, u32 h)
-{
-    if (vp) {
-        (*vp).cachedW = w;
-        (*vp).cachedH = h;
-    }
+    (*vp).heldSeq = seq;
 }
 
 ;;GETTER
 static Panel *VideoPanel_controlBarField(const VideoPanel *vp)
 {
-    return vp ? (*vp).controlBar : nullptr;
+    if (!vp)
+        return nullptr;
+
+    return (*vp).controlBar;
 }
 
 ;;SETTER
 static fn VideoPanel_setControlBarField(VideoPanel *vp, Panel *p)
 {
-    if (vp)
-        (*vp).controlBar = p;
+    if (!vp)
+        return;
+
+    (*vp).controlBar = p;
 }
 
 ;;GETTER
 static Button *VideoPanel_playBtnField(const VideoPanel *vp)
 {
-    return vp ? (*vp).playPauseBtn : nullptr;
+    if (!vp)
+        return nullptr;
+
+    return (*vp).playPauseBtn;
 }
 
 ;;SETTER
 static fn VideoPanel_setPlayBtnField(VideoPanel *vp, Button *b)
 {
-    if (vp)
-        (*vp).playPauseBtn = b;
+    if (!vp)
+        return;
+
+    (*vp).playPauseBtn = b;
 }
 
 ;;GETTER
 static Label *VideoPanel_timeLabelField(const VideoPanel *vp)
 {
-    return vp ? (*vp).timeLabel : nullptr;
+    if (!vp)
+        return nullptr;
+
+    return (*vp).timeLabel;
 }
 
 ;;SETTER
 static fn VideoPanel_setTimeLabelField(VideoPanel *vp, Label *l)
 {
-    if (vp)
-        (*vp).timeLabel = l;
+    if (!vp)
+        return;
+
+    (*vp).timeLabel = l;
 }
 
 ;;GETTER
 static Label *VideoPanel_infoLabelField(const VideoPanel *vp)
 {
-    return vp ? (*vp).infoLabel : nullptr;
+    if (!vp)
+        return nullptr;
+
+    return (*vp).infoLabel;
 }
 
 ;;SETTER
 static fn VideoPanel_setInfoLabelField(VideoPanel *vp, Label *l)
 {
-    if (vp)
-        (*vp).infoLabel = l;
+    if (!vp)
+        return;
+
+    (*vp).infoLabel = l;
 }
 
 ;;GETTER
 static Panel *VideoPanel_progressTrackField(const VideoPanel *vp)
 {
-    return vp ? (*vp).progressTrack : nullptr;
+    if (!vp)
+        return nullptr;
+
+    return (*vp).progressTrack;
 }
 
 ;;SETTER
 static fn VideoPanel_setProgressTrackField(VideoPanel *vp, Panel *p)
 {
-    if (vp)
-        (*vp).progressTrack = p;
+    if (!vp)
+        return;
+
+    (*vp).progressTrack = p;
 }
 
 ;;GETTER
 static Panel *VideoPanel_progressFillField(const VideoPanel *vp)
 {
-    return vp ? (*vp).progressFill : nullptr;
+    if (!vp)
+        return nullptr;
+
+    return (*vp).progressFill;
 }
 
 ;;SETTER
 static fn VideoPanel_setProgressFillField(VideoPanel *vp, Panel *p)
 {
-    if (vp)
-        (*vp).progressFill = p;
-}
+    if (!vp)
+        return;
 
-;;GETTER
-static pthread_t *VideoPanel_threadPtr(VideoPanel *vp)
-{
-    return &(*vp).decodeThread;
-}
-
-;;GETTER
-static pthread_mutex_t *VideoPanel_lockPtr(VideoPanel *vp)
-{
-    return &(*vp).decodeLock;
-}
-
-;;GETTER
-static pthread_cond_t *VideoPanel_condPtr(VideoPanel *vp)
-{
-    return &(*vp).decodeCond;
-}
-
-;;GETTER
-static bool VideoPanel_threadRunningField(const VideoPanel *vp)
-{
-    return vp ? (*vp).threadRunning : false;
-}
-
-;;SETTER
-static fn VideoPanel_setThreadRunningField(VideoPanel *vp, bool running)
-{
-    if (vp)
-        (*vp).threadRunning = running;
-}
-
-;;GETTER
-static bool VideoPanel_stopRequestedField(const VideoPanel *vp)
-{
-    return vp ? (*vp).stopRequested : true;
-}
-
-;;SETTER
-static fn VideoPanel_setStopRequestedField(VideoPanel *vp, bool stop)
-{
-    if (vp)
-        (*vp).stopRequested = stop;
-}
-
-;;GETTER
-static bool VideoPanel_playingField(const VideoPanel *vp)
-{
-    return vp ? (*vp).playing : false;
-}
-
-;;SETTER
-static fn VideoPanel_setPlayingField(VideoPanel *vp, bool playing)
-{
-    if (vp)
-        (*vp).playing = playing;
-}
-
-;;GETTER
-static bool VideoPanel_loopField(const VideoPanel *vp)
-{
-    return vp ? (*vp).loop : false;
-}
-
-;;SETTER
-static fn VideoPanel_setLoopField(VideoPanel *vp, bool loop)
-{
-    if (vp)
-        (*vp).loop = loop;
-}
-
-;;GETTER
-static f32 VideoPanel_rateField(const VideoPanel *vp)
-{
-    return vp ? (*vp).rate : 1.0f;
-}
-
-;;SETTER
-static fn VideoPanel_setRateField(VideoPanel *vp, f32 rate)
-{
-    if (vp)
-        (*vp).rate = rate;
-}
-
-;;GETTER
-static u64 VideoPanel_positionField(const VideoPanel *vp)
-{
-    return vp ? (*vp).positionUs : 0u;
-}
-
-;;SETTER
-static fn VideoPanel_setPositionField(VideoPanel *vp, u64 posUs)
-{
-    if (vp)
-        (*vp).positionUs = posUs;
-}
-
-;;GETTER
-static u64 VideoPanel_durationField(const VideoPanel *vp)
-{
-    return vp ? (*vp).durationUs : 0u;
-}
-
-;;SETTER
-static fn VideoPanel_setDurationField(VideoPanel *vp, u64 durUs)
-{
-    if (vp)
-        (*vp).durationUs = durUs;
-}
-
-;;GETTER
-static u64 VideoPanel_lastPtsField(const VideoPanel *vp)
-{
-    return vp ? (*vp).lastDecodedPtsUs : 0u;
-}
-
-;;SETTER
-static fn VideoPanel_setLastPtsField(VideoPanel *vp, u64 ptsUs)
-{
-    if (vp)
-        (*vp).lastDecodedPtsUs = ptsUs;
-}
-
-;;GETTER
-static bool VideoPanel_hasPendingSeekField(const VideoPanel *vp)
-{
-    return vp ? (*vp).hasPendingSeek : false;
-}
-
-;;GETTER
-static u64 VideoPanel_pendingSeekField(const VideoPanel *vp)
-{
-    return vp ? (*vp).pendingSeekUs : 0u;
-}
-
-;;SETTER
-static fn VideoPanel_setPendingSeekField(VideoPanel *vp, bool pending, u64 targetUs)
-{
-    if (vp) {
-        (*vp).hasPendingSeek = pending;
-        (*vp).pendingSeekUs = targetUs;
-    }
-}
-
-;;GETTER
-static u32 VideoPanel_frontSlotField(const VideoPanel *vp)
-{
-    return vp ? (*vp).frontSlot : 0u;
-}
-
-;;SETTER
-static fn VideoPanel_setFrontSlotField(VideoPanel *vp, u32 slot)
-{
-    if (vp)
-        (*vp).frontSlot = slot & 1u;
-}
-
-;;GETTER
-static MediaFrame VideoPanel_frontFrameField(const VideoPanel *vp)
-{
-    MediaFrame empty;
-    memset(&empty, 0, sizeof(MediaFrame));
-    return vp ? (*vp).frontFrame : empty;
-}
-
-;;SETTER
-static fn VideoPanel_setFrontFrameField(VideoPanel *vp, MediaFrame frame)
-{
-    if (vp)
-        (*vp).frontFrame = frame;
-}
-
-;;GETTER
-static u64 VideoPanel_frontSeqField(const VideoPanel *vp)
-{
-    return vp ? (*vp).frontSeq : 0u;
-}
-
-;;SETTER
-static fn VideoPanel_setFrontSeqField(VideoPanel *vp, u64 seq)
-{
-    if (vp)
-        (*vp).frontSeq = seq;
-}
-
-;;GETTER
-static u64 VideoPanel_uploadedSeqField(const VideoPanel *vp)
-{
-    return vp ? (*vp).uploadedSeq : 0u;
-}
-
-;;SETTER
-static fn VideoPanel_setUploadedSeqField(VideoPanel *vp, u64 seq)
-{
-    if (vp)
-        (*vp).uploadedSeq = seq;
-}
-
-;;GETTER
-static bool VideoPanel_hasFrameField(const VideoPanel *vp)
-{
-    return vp ? (*vp).hasFrame : false;
-}
-
-;;SETTER
-static fn VideoPanel_setHasFrameField(VideoPanel *vp, bool hasFrame)
-{
-    if (vp)
-        (*vp).hasFrame = hasFrame;
+    (*vp).progressFill = p;
 }
 
 ;;GETTER
 static utf8 *VideoPanel_timeTextBuf(VideoPanel *vp)
 {
-    return vp ? (*vp).timeText : nullptr;
+    if (!vp)
+        return nullptr;
+
+    return (*vp).timeText;
 }
 
 ;;GETTER
 static utf8 *VideoPanel_infoTextBuf(VideoPanel *vp)
 {
-    return vp ? (*vp).infoText : nullptr;
-}
+    if (!vp)
+        return nullptr;
 
-;;GETTER
-static u64 videoMonotonicUs()
-{
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (u64) ts.tv_sec * 1000000ULL + (u64) (ts.tv_nsec / 1000L);
-}
-
-;;GETTER
-static long videoTimespecNsec(const struct timespec *ts)
-{
-    return (*ts).tv_nsec;
-}
-
-;;SETTER
-static fn videoTimespecAddUs(struct timespec *ts, u64 addUs)
-{
-    u64 addNs = addUs * 1000ULL;
-    (*ts).tv_sec += (time_t) (addNs / 1000000000ULL);
-    (*ts).tv_nsec += (long) (addNs % 1000000000ULL);
-    if (videoTimespecNsec(ts) >= 1000000000L) {
-        (*ts).tv_sec += 1;
-        (*ts).tv_nsec -= 1000000000L;
-    }
-}
-
-static u64 videoFrameStepUs(VideoStreamInfo info)
-{
-    u64 step = 33333ULL;
-    if (info.fpsNum > 0u && info.fpsDen > 0u)
-        step = (1000000ULL * (u64) info.fpsDen) / (u64) info.fpsNum;
-    if (step < 1000ULL)
-        step = 1000ULL;
-    return step;
+    return (*vp).infoText;
 }
 
 static f32 videoPanelBarHeight(f32 totalH)
@@ -556,9 +291,9 @@ static fn videoPanelAttachFrameImage(VideoPanel *vp, f32 panelW, f32 panelH)
         return;
 
     Panel *base = VideoPanel_baseMut(vp);
-    GraphicsImage img = VideoPanel_cachedImgField(vp);
+    const Image *img = VideoPanel_heldImageField(vp);
     Panel_clearImages(base);
-    if (!GraphicsImage_isValid(&img))
+    if (!img || !Image_isValid(img))
         return;
 
     f32 barH = videoPanelBarHeight(panelH);
@@ -566,8 +301,54 @@ static fn videoPanelAttachFrameImage(VideoPanel *vp, f32 panelW, f32 panelH)
     if (imgH < 1.0f || panelW < 1.0f)
         return;
 
-    Panel_addImageFitted(base, img, 0.0f, 0.0f,
-                         panelW, imgH, IMAGE_FIT_CONTAIN, 1.0f, true);
+    Panel_addImageRefFitted(base, img, 0.0f, 0.0f,
+                            panelW, imgH, IMAGE_FIT_CONTAIN, 1.0f, true);
+}
+
+static fn videoPanelReleaseHeld(VideoPanel *vp)
+{
+    if (!vp)
+        return;
+
+    Panel_clearImages(VideoPanel_baseMut(vp));
+    const Image *held = VideoPanel_heldImageField(vp);
+    VideoStream *stream = VideoPanel_streamField(vp);
+    if (held && stream)
+        VideoStream_releaseImage(stream, held);
+
+    VideoPanel_setHeldImageField(vp, nullptr);
+    VideoPanel_setHeldSeqField(vp, 0u);
+}
+
+static fn videoPanelSwapFrame(VideoPanel *vp, bool nonBlocking)
+{
+    if (!vp)
+        return;
+
+    VideoStream *stream = VideoPanel_streamField(vp);
+    if (!stream)
+        return;
+
+    u64 nextSeq = 0u;
+    const Image *nextImg = nonBlocking
+        ? VideoStream_tryAcquireImage(stream, &nextSeq)
+        : VideoStream_acquireImage(stream, &nextSeq);
+    if (!nextImg)
+        return;
+
+    const Image *prevImg = VideoPanel_heldImageField(vp);
+    u64 prevSeq = VideoPanel_heldSeqField(vp);
+    if (nextImg == prevImg && nextSeq == prevSeq) {
+        VideoStream_releaseImage(stream, nextImg);
+        return;
+    }
+
+    Panel *base = VideoPanel_baseMut(vp);
+    VideoPanel_setHeldImageField(vp, nextImg);
+    VideoPanel_setHeldSeqField(vp, nextSeq);
+    videoPanelAttachFrameImage(vp, Panel_width(base), Panel_height(base));
+    if (prevImg)
+        VideoStream_releaseImage(stream, prevImg);
 }
 
 static fn videoPanelSyncControls(VideoPanel *vp)
@@ -627,339 +408,17 @@ static fn videoPanelSyncStreamInfo(VideoPanel *vp)
     if (!il || !ibuf)
         return;
 
-    VideoStreamInfo info = VideoPanel_infoField(vp);
+    VideoStreamInfo info = VideoPanel_streamInfo(vp);
     if (info.width == 0u || info.height == 0u) {
         snprintf(ibuf, VIDEO_PANEL_INFO_BUF_CAP, "%s", "No media");
     } else {
         f32 fps = info.fpsDen > 0u ? ((f32) info.fpsNum / (f32) info.fpsDen) : 30.0f;
         string codec = info.codecName ? info.codecName : "raw";
-        snprintf(ibuf, VIDEO_PANEL_INFO_BUF_CAP, "%ux%u @ %.1f fps [%s]",
-                 info.width, info.height, (d64) fps, codec);
+        string pathTag = VideoPanel_isUsingBacking(vp) ? "zero-copy" : "media-pool";
+        snprintf(ibuf, VIDEO_PANEL_INFO_BUF_CAP, "%ux%u @ %.1f fps [%s | %s]",
+                 info.width, info.height, (d64) fps, codec, pathTag);
     }
     Label_setText(il, (string) ibuf);
-}
-
-static bool videoPanelEnsureMediaCapacity(VideoPanel *vp, MediaPixelFormat fmt,
-                                          u32 width, u32 height)
-{
-    if (!vp)
-        return false;
-
-    bytes needFrame = MediaPixelFormat_frameBytes(fmt, width, height, nullptr);
-    bytes wantCap = needFrame * 2u + 1024u * 1024u;
-    if (wantCap < VIDEO_PANEL_POOL_BYTES)
-        wantCap = VIDEO_PANEL_POOL_BYTES;
-
-    MediaPool *pool = VideoPanel_poolField(vp);
-    MediaArena *a0 = VideoPanel_arenaSlot(vp, 0u);
-    MediaArena *a1 = VideoPanel_arenaSlot(vp, 1u);
-    if (pool && a0 && a1 &&
-        MediaArena_capacityBytes(a0) >= needFrame &&
-        MediaArena_capacityBytes(a1) >= needFrame) {
-        return true;
-    }
-
-    if (a0) {
-        MediaArena_destroy(a0);
-        VideoPanel_setArenaSlot(vp, 0u, nullptr);
-    }
-    if (a1) {
-        MediaArena_destroy(a1);
-        VideoPanel_setArenaSlot(vp, 1u, nullptr);
-    }
-    if (pool) {
-        MediaPool_destroy(pool);
-        VideoPanel_setPoolField(vp, nullptr);
-    }
-
-    MediaPool *nextPool = MediaPool(wantCap);
-    if (!nextPool)
-        return false;
-
-    bytes halfCap = MediaPool_capacityBytes(nextPool) / 2u;
-    MediaArena *nextA0 = MediaArena(nextPool, halfCap);
-    MediaArena *nextA1 = MediaArena(nextPool, halfCap);
-    if (!nextA0 || !nextA1) {
-        MediaArena_destroy(nextA0);
-        MediaArena_destroy(nextA1);
-        MediaPool_destroy(nextPool);
-        return false;
-    }
-
-    VideoPanel_setPoolField(vp, nextPool);
-    VideoPanel_setArenaSlot(vp, 0u, nextA0);
-    VideoPanel_setArenaSlot(vp, 1u, nextA1);
-    return true;
-}
-
-static fn videoPanelReleaseCachedTexture(VideoPanel *vp)
-{
-    if (!vp)
-        return;
-
-    GraphicsImage cached = VideoPanel_cachedImgField(vp);
-    VideoArena *arena = VideoPanel_videoArenaField(vp);
-    if (GraphicsImage_isValid(&cached) && arena)
-        VideoArena_free(arena, GraphicsImage_data(&cached));
-
-    VideoPanel_setCachedImgField(vp, GraphicsImage());
-    VideoPanel_setCachedSizeFields(vp, 0u, 0u);
-    Panel_clearImages(VideoPanel_baseMut(vp));
-}
-
-static bool videoPanelUploadFrame(VideoPanel *vp, MediaFrame frame)
-{
-    if (!vp || !MediaFrame_isValid(&frame))
-        return false;
-
-    Graphics *g = VideoPanel_graphicsField(vp);
-    VideoArena *arena = VideoPanel_videoArenaField(vp);
-    if (!g || !arena)
-        return true;
-
-    Panel *base = VideoPanel_baseMut(vp);
-    u32 fw = frame.width;
-    u32 fh = frame.height;
-    PixelFormat targetFmt = (frame.format == MEDIA_PIXEL_NV12)
-        ? PIXEL_FORMAT_NV12
-        : PIXEL_FORMAT_RGBA8_UNORM;
-
-    GraphicsImage img = VideoPanel_cachedImgField(vp);
-    if (!GraphicsImage_isValid(&img) ||
-        VideoPanel_cachedWField(vp) != fw ||
-        VideoPanel_cachedHField(vp) != fh ||
-        GraphicsImage_format(&img) != targetFmt) {
-        videoPanelReleaseCachedTexture(vp);
-        img = GraphicsImage(g, arena, fw, fh, targetFmt);
-        if (!GraphicsImage_isValid(&img))
-            return false;
-
-        VideoPanel_setCachedImgField(vp, img);
-        VideoPanel_setCachedSizeFields(vp, fw, fh);
-    }
-
-    const VideoPool *pool = Graphics_pool(g);
-    u8 *dst = (u8*) VideoMemory_map(pool, GraphicsImage_data(&img));
-    if (targetFmt == PIXEL_FORMAT_NV12) {
-        bytes copyBytes = GraphicsImage_byteSize(&img);
-        if (frame.byteSize < copyBytes)
-            copyBytes = frame.byteSize;
-        if (dst)
-            memcpy(dst, frame.data, copyBytes);
-        else
-            VideoMemory_write(pool, GraphicsImage_data(&img), frame.data, copyBytes);
-    } else {
-        u32 dstStride = GraphicsImage_strideBytes(&img);
-        u32 srcStride = frame.strideBytes;
-        bytes rowBytes = (bytes) fw * 4u;
-        if (dst) {
-            for (u32 y = 0u; y < fh; y++) {
-                memcpy(dst + (bytes) y * (bytes) dstStride,
-                       frame.data + (bytes) y * (bytes) srcStride,
-                       rowBytes);
-            }
-        } else {
-            vpointer dstAddr = GraphicsImage_data(&img);
-            for (u32 y = 0u; y < fh; y++) {
-                VideoMemory_write(pool,
-                                  dstAddr + (u64) y * (u64) dstStride,
-                                  frame.data + (bytes) y * (bytes) srcStride,
-                                  rowBytes);
-            }
-        }
-    }
-
-    videoPanelAttachFrameImage(vp, Panel_width(base), Panel_height(base));
-    return true;
-}
-
-static bool videoPanelPublishFrame(VideoPanel *vp, u32 backSlot, MediaFrame frame)
-{
-    if (!vp || !MediaFrame_isValid(&frame))
-        return false;
-
-    pthread_mutex_lock(VideoPanel_lockPtr(vp));
-    VideoPanel_setFrontSlotField(vp, backSlot);
-    VideoPanel_setFrontFrameField(vp, frame);
-    VideoPanel_setLastPtsField(vp, frame.ptsUs);
-    VideoPanel_setHasFrameField(vp, true);
-    VideoPanel_setFrontSeqField(vp, VideoPanel_frontSeqField(vp) + 1u);
-    pthread_mutex_unlock(VideoPanel_lockPtr(vp));
-    return true;
-}
-
-static any videoPanelDecodeLoop(any arg)
-{
-    VideoPanel *vp = (VideoPanel*) arg;
-    if (!vp)
-        return nullptr;
-
-    u64 prevWallUs = videoMonotonicUs();
-    for (;;) {
-        pthread_mutex_lock(VideoPanel_lockPtr(vp));
-        for (;;) {
-            if (VideoPanel_stopRequestedField(vp)) {
-                pthread_mutex_unlock(VideoPanel_lockPtr(vp));
-                return nullptr;
-            }
-            bool hasWork = VideoPanel_hasPendingSeekField(vp) ||
-                           (VideoPanel_playingField(vp) && VideoPanel_decoderField(vp) != nullptr);
-            if (hasWork)
-                break;
-
-            pthread_cond_wait(VideoPanel_condPtr(vp), VideoPanel_lockPtr(vp));
-            prevWallUs = videoMonotonicUs();
-        }
-
-        VideoDecoder *dec = VideoPanel_decoderField(vp);
-        bool doSeek = VideoPanel_hasPendingSeekField(vp);
-        u64 seekTarget = VideoPanel_pendingSeekField(vp);
-        if (doSeek)
-            VideoPanel_setPendingSeekField(vp, false, 0u);
-
-        bool playing = VideoPanel_playingField(vp);
-        bool loop = VideoPanel_loopField(vp);
-        f32 rate = VideoPanel_rateField(vp);
-        u64 durUs = VideoPanel_durationField(vp);
-        u64 stepUs = videoFrameStepUs(VideoPanel_infoField(vp));
-        u32 backSlot = 1u - VideoPanel_frontSlotField(vp);
-        MediaArena *backArena = VideoPanel_arenaSlot(vp, backSlot);
-
-        u64 nowUs = videoMonotonicUs();
-        u64 wallDtUs = nowUs > prevWallUs ? (nowUs - prevWallUs) : 0u;
-        prevWallUs = nowUs;
-        if (wallDtUs > 250000ULL)
-            wallDtUs = 250000ULL;
-
-        u64 targetPosUs = VideoPanel_positionField(vp);
-        if (doSeek) {
-            targetPosUs = seekTarget;
-            VideoPanel_setPositionField(vp, targetPosUs);
-        } else if (playing && wallDtUs > 0u) {
-            u64 scaled = (u64) ((d64) wallDtUs * (d64) rate + 0.5);
-            if (scaled == 0u)
-                scaled = 1u;
-            targetPosUs += scaled;
-            if (durUs > 0u && targetPosUs >= durUs) {
-                if (loop) {
-                    targetPosUs = targetPosUs % durUs;
-                    doSeek = true;
-                    seekTarget = targetPosUs;
-                } else {
-                    targetPosUs = durUs;
-                    VideoPanel_setPlayingField(vp, false);
-                    playing = false;
-                }
-            }
-            VideoPanel_setPositionField(vp, targetPosUs);
-        }
-
-        u64 lastPts = VideoPanel_lastPtsField(vp);
-        bool hasFrame = VideoPanel_hasFrameField(vp);
-        pthread_mutex_unlock(VideoPanel_lockPtr(vp));
-
-        if (!dec || !backArena)
-            continue;
-
-        if (doSeek) {
-            if (VideoDecoder_seekUs(dec, seekTarget)) {
-                MediaArena_reset(backArena);
-                MediaFrame frame;
-                memset(&frame, 0, sizeof(MediaFrame));
-                if (VideoDecoder_readFrame(dec, backArena, &frame))
-                    videoPanelPublishFrame(vp, backSlot, frame);
-            }
-            continue;
-        }
-
-        if (playing && (!hasFrame || targetPosUs >= lastPts + stepUs)) {
-            u64 gap = targetPosUs > lastPts ? (targetPosUs - lastPts) : 0u;
-            if (gap > stepUs * (u64) VIDEO_PANEL_CATCHUP_LIMIT) {
-                if (VideoDecoder_seekUs(dec, targetPosUs)) {
-                    MediaArena_reset(backArena);
-                    MediaFrame frame;
-                    memset(&frame, 0, sizeof(MediaFrame));
-                    if (VideoDecoder_readFrame(dec, backArena, &frame))
-                        videoPanelPublishFrame(vp, backSlot, frame);
-                }
-            } else {
-                MediaFrame lastGood;
-                memset(&lastGood, 0, sizeof(MediaFrame));
-                bool gotGood = false;
-                for (u32 step = 0u; step < VIDEO_PANEL_CATCHUP_LIMIT; step++) {
-                    MediaArena_reset(backArena);
-                    MediaFrame frame;
-                    memset(&frame, 0, sizeof(MediaFrame));
-                    if (!VideoDecoder_readFrame(dec, backArena, &frame)) {
-                        if (loop && VideoDecoder_seekUs(dec, 0u)) {
-                            pthread_mutex_lock(VideoPanel_lockPtr(vp));
-                            VideoPanel_setPositionField(vp, 0u);
-                            pthread_mutex_unlock(VideoPanel_lockPtr(vp));
-                            MediaArena_reset(backArena);
-                            if (VideoDecoder_readFrame(dec, backArena, &frame)) {
-                                lastGood = frame;
-                                gotGood = true;
-                            }
-                        } else {
-                            pthread_mutex_lock(VideoPanel_lockPtr(vp));
-                            VideoPanel_setPlayingField(vp, false);
-                            pthread_mutex_unlock(VideoPanel_lockPtr(vp));
-                        }
-                        break;
-                    }
-                    lastGood = frame;
-                    gotGood = true;
-                    if (frame.ptsUs + stepUs > targetPosUs)
-                        break;
-                }
-                if (gotGood)
-                    videoPanelPublishFrame(vp, backSlot, lastGood);
-            }
-            continue;
-        }
-
-        pthread_mutex_lock(VideoPanel_lockPtr(vp));
-        if (!VideoPanel_stopRequestedField(vp) &&
-            !VideoPanel_hasPendingSeekField(vp) &&
-            VideoPanel_playingField(vp)) {
-            u64 waitUs = stepUs > 2000ULL ? (stepUs / 2ULL) : 1000ULL;
-            if (waitUs > 8000ULL)
-                waitUs = 8000ULL;
-            struct timespec ts;
-            clock_gettime(CLOCK_REALTIME, &ts);
-            videoTimespecAddUs(&ts, waitUs);
-            pthread_cond_timedwait(VideoPanel_condPtr(vp), VideoPanel_lockPtr(vp), &ts);
-        }
-        pthread_mutex_unlock(VideoPanel_lockPtr(vp));
-    }
-}
-
-static fn videoPanelStopDecodeThread(VideoPanel *vp)
-{
-    if (!vp || !VideoPanel_threadRunningField(vp))
-        return;
-
-    pthread_mutex_lock(VideoPanel_lockPtr(vp));
-    VideoPanel_setStopRequestedField(vp, true);
-    pthread_cond_broadcast(VideoPanel_condPtr(vp));
-    pthread_mutex_unlock(VideoPanel_lockPtr(vp));
-
-    pthread_join(*VideoPanel_threadPtr(vp), nullptr);
-    VideoPanel_setThreadRunningField(vp, false);
-    VideoPanel_setStopRequestedField(vp, false);
-}
-
-static bool videoPanelStartDecodeThread(VideoPanel *vp)
-{
-    if (!vp || VideoPanel_threadRunningField(vp))
-        return true;
-
-    VideoPanel_setStopRequestedField(vp, false);
-    if (pthread_create(VideoPanel_threadPtr(vp), nullptr, videoPanelDecodeLoop, vp) != 0)
-        return false;
-
-    VideoPanel_setThreadRunningField(vp, true);
-    return true;
 }
 
 static fn videoPanelCleanupHook(Panel *panel, any ud)
@@ -969,37 +428,12 @@ static fn videoPanelCleanupHook(Panel *panel, any ud)
     if (!vp)
         return;
 
-    videoPanelStopDecodeThread(vp);
-
-    VideoDecoder *dec = VideoPanel_decoderField(vp);
-    if (dec) {
-        VideoDecoder_destroy(dec);
-        VideoPanel_setDecoderField(vp, nullptr);
+    videoPanelReleaseHeld(vp);
+    VideoStream *stream = VideoPanel_streamField(vp);
+    if (stream) {
+        VideoStream_destroy(stream);
+        VideoPanel_setStreamField(vp, nullptr);
     }
-
-    videoPanelReleaseCachedTexture(vp);
-
-    for (u32 s = 0u; s < 2u; s++) {
-        MediaArena *arena = VideoPanel_arenaSlot(vp, s);
-        if (arena) {
-            MediaArena_destroy(arena);
-            VideoPanel_setArenaSlot(vp, s, nullptr);
-        }
-    }
-
-    MediaPool *pool = VideoPanel_poolField(vp);
-    if (pool) {
-        MediaPool_destroy(pool);
-        VideoPanel_setPoolField(vp, nullptr);
-    }
-
-    pthread_cond_destroy(VideoPanel_condPtr(vp));
-    pthread_mutex_destroy(VideoPanel_lockPtr(vp));
-
-    VideoPanel_setGraphicsField(vp, nullptr);
-    VideoPanel_setVideoArenaField(vp, nullptr);
-    VideoPanel_setHasFrameField(vp, false);
-    VideoPanel_setPlayingField(vp, false);
 }
 
 static fn videoPanelLayoutHook(Panel *panel, Rect resolvedRect, any ud)
@@ -1029,6 +463,7 @@ static fn videoPanelLayoutHook(Panel *panel, Rect resolvedRect, any ud)
             Label *il = VideoPanel_infoLabelField(vp);
             if (tl)
                 Label_setOffset(tl, 94.0f, 6.0f);
+
             if (il)
                 Label_setOffset(il, 94.0f, 22.0f);
 
@@ -1062,22 +497,9 @@ static bool videoPanelTickHook(Panel *panel, [[maybe_unused]] f32 dtSeconds, any
     if (!vp || VideoPanel_baseConst(vp) != panel)
         return false;
 
-    bool active = false;
-    if (pthread_mutex_trylock(VideoPanel_lockPtr(vp)) == 0) {
-        u64 seq = VideoPanel_frontSeqField(vp);
-        active = VideoPanel_playingField(vp) || VideoPanel_hasPendingSeekField(vp);
-        if (seq != VideoPanel_uploadedSeqField(vp) && VideoPanel_hasFrameField(vp)) {
-            MediaFrame latest = VideoPanel_frontFrameField(vp);
-            if (videoPanelUploadFrame(vp, latest))
-                VideoPanel_setUploadedSeqField(vp, seq);
-        }
-        pthread_mutex_unlock(VideoPanel_lockPtr(vp));
-    } else {
-        active = true;
-    }
-
+    videoPanelSwapFrame(vp, true);
     videoPanelSyncControls(vp);
-    return active;
+    return VideoStream_hasPendingWork(VideoPanel_streamField(vp));
 }
 
 static fn videoPanelOnPlayButton(Button *btn, any ud)
@@ -1104,6 +526,7 @@ static fn videoPanelOnTrackPressed(Panel *track, f32 localX, f32 localY, any ud)
     f32 frac = localX / w;
     if (frac < 0.0f)
         frac = 0.0f;
+
     if (frac > 1.0f)
         frac = 1.0f;
 
@@ -1221,32 +644,16 @@ VideoPanel *VideoPanel_2(f32 width, f32 height)
     Panel_setRadius(base, 10.0f);
     Panel_setClipsChildren(base, true);
 
-    MediaPool *pool = MediaPool(VIDEO_PANEL_POOL_BYTES);
-    bytes halfCap = pool ? (MediaPool_capacityBytes(pool) / 2u) : 0u;
-    MediaArena *a0 = pool ? MediaArena(pool, halfCap) : nullptr;
-    MediaArena *a1 = pool ? MediaArena(pool, halfCap) : nullptr;
-    if (!pool || !a0 || !a1) {
-        MediaArena_destroy(a0);
-        MediaArena_destroy(a1);
-        MediaPool_destroy(pool);
+    VideoStream *stream = VideoStream();
+    if (!stream) {
         Panel_destroy(base);
         return nullptr;
     }
-
-    pthread_mutex_init(VideoPanel_lockPtr(vp), nullptr);
-    pthread_cond_init(VideoPanel_condPtr(vp), nullptr);
-    VideoPanel_setPoolField(vp, pool);
-    VideoPanel_setArenaSlot(vp, 0u, a0);
-    VideoPanel_setArenaSlot(vp, 1u, a1);
-    VideoPanel_setRateField(vp, 1.0f);
-    VideoPanel_setLoopField(vp, true);
+    VideoPanel_setStreamField(vp, stream);
 
     if (!videoPanelBuildControls(vp, safeW, safeH)) {
-        pthread_cond_destroy(VideoPanel_condPtr(vp));
-        pthread_mutex_destroy(VideoPanel_lockPtr(vp));
-        MediaArena_destroy(a0);
-        MediaArena_destroy(a1);
-        MediaPool_destroy(pool);
+        VideoStream_destroy(stream);
+        VideoPanel_setStreamField(vp, nullptr);
         Panel_destroy(base);
         return nullptr;
     }
@@ -1286,81 +693,21 @@ Panel *VideoPanel_panel(const VideoPanel *vp)
     return (Panel*) VideoPanel_baseConst(vp);
 }
 
-fn VideoPanel_bindGraphics(VideoPanel *vp, Graphics *g, VideoArena *arena)
+;;GETTER
+VideoStream *VideoPanel_stream(const VideoPanel *vp)
+{
+    return VideoPanel_streamField(vp);
+}
+
+fn VideoPanel_bindGraphics(VideoPanel *vp, Graphics *g, ImageArena *arena)
 {
     if (!vp)
         return;
 
-    if (VideoPanel_graphicsField(vp) != g || VideoPanel_videoArenaField(vp) != arena)
-        videoPanelReleaseCachedTexture(vp);
-
-    VideoPanel_setGraphicsField(vp, g);
-    VideoPanel_setVideoArenaField(vp, arena);
-
-    pthread_mutex_lock(VideoPanel_lockPtr(vp));
-    if (g && arena && VideoPanel_hasFrameField(vp)) {
-        MediaFrame latest = VideoPanel_frontFrameField(vp);
-        if (videoPanelUploadFrame(vp, latest))
-            VideoPanel_setUploadedSeqField(vp, VideoPanel_frontSeqField(vp));
-    }
-    pthread_mutex_unlock(VideoPanel_lockPtr(vp));
-}
-
-static bool videoPanelInstallDecoder(VideoPanel *vp, VideoDecoder *nextDec)
-{
-    if (!vp || !nextDec)
-        return false;
-
-    videoPanelStopDecodeThread(vp);
-
-    VideoStreamInfo info = VideoDecoder_streamInfo(nextDec);
-    if (!videoPanelEnsureMediaCapacity(vp, info.format, info.width, info.height)) {
-        VideoDecoder_destroy(nextDec);
-        return false;
-    }
-
-    VideoDecoder *prev = VideoPanel_decoderField(vp);
-    if (prev)
-        VideoDecoder_destroy(prev);
-
-    VideoPanel_setDecoderField(vp, nextDec);
-    VideoPanel_setInfoField(vp, info);
-    VideoPanel_setPositionField(vp, 0u);
-    VideoPanel_setDurationField(vp, info.durationUs);
-    VideoPanel_setLastPtsField(vp, 0u);
-    VideoPanel_setPendingSeekField(vp, false, 0u);
-    VideoPanel_setHasFrameField(vp, false);
-    VideoPanel_setPlayingField(vp, false);
-    VideoPanel_setFrontSlotField(vp, 0u);
-    VideoPanel_setFrontSeqField(vp, 0u);
-    VideoPanel_setUploadedSeqField(vp, 0u);
-
-    MediaArena *a0 = VideoPanel_arenaSlot(vp, 0u);
-    MediaArena_reset(a0);
-    MediaFrame firstFrame;
-    memset(&firstFrame, 0, sizeof(MediaFrame));
-    if (!VideoDecoder_readFrame(nextDec, a0, &firstFrame)) {
-        VideoDecoder_destroy(nextDec);
-        VideoPanel_setDecoderField(vp, nullptr);
-        memset(&info, 0, sizeof(VideoStreamInfo));
-        VideoPanel_setInfoField(vp, info);
-        VideoPanel_setDurationField(vp, 0u);
-        videoPanelSyncStreamInfo(vp);
-        videoPanelSyncControls(vp);
-        return false;
-    }
-
-    VideoPanel_setFrontFrameField(vp, firstFrame);
-    VideoPanel_setLastPtsField(vp, firstFrame.ptsUs);
-    VideoPanel_setHasFrameField(vp, true);
-    VideoPanel_setFrontSeqField(vp, 1u);
-    if (videoPanelUploadFrame(vp, firstFrame))
-        VideoPanel_setUploadedSeqField(vp, 1u);
-
-    (discard) videoPanelStartDecodeThread(vp);
+    videoPanelReleaseHeld(vp);
+    VideoStream_bindGraphics(VideoPanel_streamField(vp), g, arena);
+    videoPanelSwapFrame(vp, false);
     videoPanelSyncStreamInfo(vp);
-    videoPanelSyncControls(vp);
-    return true;
 }
 
 bool VideoPanel_openFile(VideoPanel *vp, string path)
@@ -1368,11 +715,14 @@ bool VideoPanel_openFile(VideoPanel *vp, string path)
     if (!vp || !path || path[0] == '\0')
         return false;
 
-    VideoDecoder *dec = VideoDecoder_avf(path);
-    if (!dec)
-        return false;
+    videoPanelReleaseHeld(vp);
+    bool ok = VideoStream_openFile(VideoPanel_streamField(vp), path);
+    if (ok)
+        videoPanelSwapFrame(vp, false);
 
-    return videoPanelInstallDecoder(vp, dec);
+    videoPanelSyncStreamInfo(vp);
+    videoPanelSyncControls(vp);
+    return ok;
 }
 
 bool VideoPanel_openSynthetic(VideoPanel *vp, u32 width, u32 height, u32 fps, u32 frameCount)
@@ -1380,11 +730,14 @@ bool VideoPanel_openSynthetic(VideoPanel *vp, u32 width, u32 height, u32 fps, u3
     if (!vp || width == 0u || height == 0u || frameCount == 0u)
         return false;
 
-    VideoDecoder *dec = VideoDecoder_synthetic(width, height, fps, frameCount);
-    if (!dec)
-        return false;
+    videoPanelReleaseHeld(vp);
+    bool ok = VideoStream_openSynthetic(VideoPanel_streamField(vp), width, height, fps, frameCount);
+    if (ok)
+        videoPanelSwapFrame(vp, false);
 
-    return videoPanelInstallDecoder(vp, dec);
+    videoPanelSyncStreamInfo(vp);
+    videoPanelSyncControls(vp);
+    return ok;
 }
 
 fn VideoPanel_play(VideoPanel *vp)
@@ -1392,17 +745,7 @@ fn VideoPanel_play(VideoPanel *vp)
     if (!vp)
         return;
 
-    pthread_mutex_lock(VideoPanel_lockPtr(vp));
-    if (VideoPanel_decoderField(vp)) {
-        u64 dur = VideoPanel_durationField(vp);
-        if (dur > 0u && VideoPanel_positionField(vp) >= dur) {
-            VideoPanel_setPositionField(vp, 0u);
-            VideoPanel_setPendingSeekField(vp, true, 0u);
-        }
-        VideoPanel_setPlayingField(vp, true);
-        pthread_cond_signal(VideoPanel_condPtr(vp));
-    }
-    pthread_mutex_unlock(VideoPanel_lockPtr(vp));
+    VideoStream_play(VideoPanel_streamField(vp));
     videoPanelSyncControls(vp);
 }
 
@@ -1411,9 +754,7 @@ fn VideoPanel_pause(VideoPanel *vp)
     if (!vp)
         return;
 
-    pthread_mutex_lock(VideoPanel_lockPtr(vp));
-    VideoPanel_setPlayingField(vp, false);
-    pthread_mutex_unlock(VideoPanel_lockPtr(vp));
+    VideoStream_pause(VideoPanel_streamField(vp));
     videoPanelSyncControls(vp);
 }
 
@@ -1422,10 +763,8 @@ fn VideoPanel_togglePlay(VideoPanel *vp)
     if (!vp)
         return;
 
-    if (VideoPanel_isPlaying(vp))
-        VideoPanel_pause(vp);
-    else
-        VideoPanel_play(vp);
+    VideoStream_togglePlay(VideoPanel_streamField(vp));
+    videoPanelSyncControls(vp);
 }
 
 ;;GETTER
@@ -1434,11 +773,16 @@ bool VideoPanel_isPlaying(const VideoPanel *vp)
     if (!vp)
         return false;
 
-    VideoPanel *mut = (VideoPanel*) vp;
-    pthread_mutex_lock(VideoPanel_lockPtr(mut));
-    bool p = VideoPanel_playingField(mut);
-    pthread_mutex_unlock(VideoPanel_lockPtr(mut));
-    return p;
+    return VideoStream_isPlaying(VideoPanel_streamField(vp));
+}
+
+;;GETTER
+bool VideoPanel_isUsingBacking(const VideoPanel *vp)
+{
+    if (!vp)
+        return false;
+
+    return VideoStream_isUsingBacking(VideoPanel_streamField(vp));
 }
 
 ;;SETTER
@@ -1447,26 +791,16 @@ fn VideoPanel_setLoop(VideoPanel *vp, bool loop)
     if (!vp)
         return;
 
-    pthread_mutex_lock(VideoPanel_lockPtr(vp));
-    VideoPanel_setLoopField(vp, loop);
-    pthread_mutex_unlock(VideoPanel_lockPtr(vp));
+    VideoStream_setLoop(VideoPanel_streamField(vp), loop);
 }
 
 ;;SETTER
 fn VideoPanel_setRate(VideoPanel *vp, f32 rate)
 {
-    if (!vp || !isfinite(rate))
+    if (!vp)
         return;
 
-    f32 clamped = rate;
-    if (clamped < 0.1f)
-        clamped = 0.1f;
-    if (clamped > 8.0f)
-        clamped = 8.0f;
-
-    pthread_mutex_lock(VideoPanel_lockPtr(vp));
-    VideoPanel_setRateField(vp, clamped);
-    pthread_mutex_unlock(VideoPanel_lockPtr(vp));
+    VideoStream_setRate(VideoPanel_streamField(vp), rate);
 }
 
 bool VideoPanel_seekUs(VideoPanel *vp, u64 targetUs)
@@ -1474,40 +808,18 @@ bool VideoPanel_seekUs(VideoPanel *vp, u64 targetUs)
     if (!vp)
         return false;
 
-    pthread_mutex_lock(VideoPanel_lockPtr(vp));
-    if (!VideoPanel_decoderField(vp)) {
-        pthread_mutex_unlock(VideoPanel_lockPtr(vp));
-        return false;
-    }
-
-    u64 dur = VideoPanel_durationField(vp);
-    u64 clamped = targetUs;
-    if (dur > 0u && clamped > dur)
-        clamped = dur;
-
-    VideoPanel_setPositionField(vp, clamped);
-    VideoPanel_setPendingSeekField(vp, true, clamped);
-    pthread_cond_signal(VideoPanel_condPtr(vp));
-    pthread_mutex_unlock(VideoPanel_lockPtr(vp));
-
+    bool ok = VideoStream_seekUs(VideoPanel_streamField(vp), targetUs);
     videoPanelSyncControls(vp);
-    return true;
+    return ok;
 }
 
+;;GETTER
 f32 VideoPanel_progress(const VideoPanel *vp)
 {
     if (!vp)
         return 0.0f;
 
-    u64 dur = VideoPanel_durationUs(vp);
-    if (dur == 0u)
-        return 0.0f;
-
-    u64 pos = VideoPanel_positionUs(vp);
-    if (pos >= dur)
-        return 1.0f;
-
-    return (f32) ((d64) pos / (d64) dur);
+    return VideoStream_progress(VideoPanel_streamField(vp));
 }
 
 ;;GETTER
@@ -1516,21 +828,20 @@ u64 VideoPanel_positionUs(const VideoPanel *vp)
     if (!vp)
         return 0u;
 
-    VideoPanel *mut = (VideoPanel*) vp;
-    pthread_mutex_lock(VideoPanel_lockPtr(mut));
-    u64 pos = VideoPanel_positionField(mut);
-    pthread_mutex_unlock(VideoPanel_lockPtr(mut));
-    return pos;
+    return VideoStream_positionUs(VideoPanel_streamField(vp));
 }
 
 ;;GETTER
 u64 VideoPanel_durationUs(const VideoPanel *vp)
 {
-    return VideoPanel_durationField(vp);
+    if (!vp)
+        return 0u;
+
+    return VideoStream_durationUs(VideoPanel_streamField(vp));
 }
 
 ;;GETTER
 VideoStreamInfo VideoPanel_streamInfo(const VideoPanel *vp)
 {
-    return VideoPanel_infoField(vp);
+    return VideoStream_streamInfo(VideoPanel_streamField(vp));
 }
