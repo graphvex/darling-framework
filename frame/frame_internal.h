@@ -15,9 +15,9 @@
  * string title                  - window title text
  * i32 initWidth / initHeight    - requested logical dimensions
  * u32 backgroundRGBA            - packed RGBA8 frame clear color
- * VideoPool *pool               - owned GPU VideoPool
- * VideoArena *assetArena        - owned persistent GPU asset arena
- * VideoArena *frameArenas[]     - rotating per-frame GPU arenas
+ * CompositorPool *pool          - owned GPU CompositorPool
+ * CompositorArena *assetArena   - owned persistent GPU asset arena
+ * CompositorArena *frameArenas[] - rotating per-frame GPU arenas
  * u32 frameArenaIndex           - active per-frame arena index
  * Graphics *graphics            - owned Graphics context
  * Window *window                - owned OS Window while Frame_run is active
@@ -60,9 +60,9 @@ struct Frame {
     i32 initHeight;
     u32 backgroundRGBA;
 
-    VideoPool *pool;
-    VideoArena *assetArena;
-    VideoArena *frameArenas[FRAME_BUFFER_COUNT];
+    CompositorPool *pool;
+    CompositorArena *assetArena;
+    CompositorArena *frameArenas[FRAME_BUFFER_COUNT];
     u32 frameArenaIndex;
     Graphics *graphics;
     Window *window;

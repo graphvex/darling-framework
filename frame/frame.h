@@ -6,9 +6,10 @@
  *
  * Boundary:
  * darling Frame extends collage CompositeSurface (which extends graphvex
- * Surface, which extends GraphicsImage). Frame owns the Window, Panel tree,
- * layout resolution, pointer hit-testing (Hit_resolve), dragging, the run loop,
- * and calling Surface_present to present frames to the screen.
+ * Surface, which extends GraphicsBackingImage, which extends Image). Frame
+ * owns the Window, CompositorPool/CompositorArena, Panel tree, layout
+ * resolution, pointer hit-testing (Hit_resolve), dragging, the run loop, and
+ * calling Surface_present to present frames to the screen.
  */
 
 #include "vex.h"
@@ -33,12 +34,13 @@ fn Frame_destroy(Frame *frame);
 /** Inherited surface chain and subsystem handles (borrowed) */
 CompositeSurface *Frame_compositeSurface(Frame *frame);
 Surface *Frame_surface(Frame *frame);
-GraphicsImage *Frame_image(Frame *frame);
+GraphicsBackingImage *Frame_backing(Frame *frame);
+Image *Frame_image(Frame *frame);
 Window *Frame_window(const Frame *frame);
 Graphics *Frame_graphics(const Frame *frame);
-VideoPool *Frame_pool(const Frame *frame);
-VideoArena *Frame_assetArena(const Frame *frame);
-VideoArena *Frame_frameArena(const Frame *frame);
+CompositorPool *Frame_pool(const Frame *frame);
+CompositorArena *Frame_assetArena(const Frame *frame);
+CompositorArena *Frame_frameArena(const Frame *frame);
 Clock *Frame_clock(Frame *frame);
 
 /** Styling & Panel tree */

@@ -30,7 +30,7 @@ _Static_assert(offsetof(Frame, base) == 0, "Frame must inherit CompositeSurface 
 ;;DEFINITION
 /**
  * Top-level darling window frame inheriting CompositeSurface at offset 0.
- * Owns the native Window, GPU VideoPool and arenas, Graphics context, Panel
+ * Owns the native Window, GPU ImagePool and arenas, Graphics context, Panel
  * tree, Hit_resolve pointer dispatch, and screen presentation via Surface_present.
  */
 
@@ -101,34 +101,34 @@ static fn Frame_setPasteFields(Frame *f, FramePasteFn cb, any ud) {
     (*f).onPasteUd = ud;
 }
 ;;GETTER
-static VideoPool *Frame_poolField(const Frame *f)
+static ImagePool *Frame_poolField(const Frame *f)
 {
     return f ? (*f).pool : nullptr;
 }
 ;;SETTER
-static fn Frame_setPoolField(Frame *f, VideoPool *v)
+static fn Frame_setPoolField(Frame *f, ImagePool *v)
 {
     if (f)
         (*f).pool = v;
 }
 ;;GETTER
-static VideoArena *Frame_assetArenaField(const Frame *f)
+static ImageArena *Frame_assetArenaField(const Frame *f)
 {
     return f ? (*f).assetArena : nullptr;
 }
 ;;SETTER
-static fn Frame_setAssetArenaField(Frame *f, VideoArena *v)
+static fn Frame_setAssetArenaField(Frame *f, ImageArena *v)
 {
     if (f)
         (*f).assetArena = v;
 }
 ;;GETTER
-static VideoArena *Frame_frameArenaAt(const Frame *f, u32 idx)
+static ImageArena *Frame_frameArenaAt(const Frame *f, u32 idx)
 {
     return (f && idx < FRAME_BUFFER_COUNT) ? (*f).frameArenas[idx] : nullptr;
 }
 ;;SETTER
-static fn Frame_setFrameArenaAt(Frame *f, u32 idx, VideoArena *v)
+static fn Frame_setFrameArenaAt(Frame *f, u32 idx, ImageArena *v)
 {
     if (f && idx < FRAME_BUFFER_COUNT)
         (*f).frameArenas[idx] = v;
@@ -139,7 +139,7 @@ static u32 Frame_frameArenaIndex(const Frame *f)
     return f ? (*f).frameArenaIndex : 0u;
 }
 ;;GETTER
-static VideoArena *Frame_frameArenaField(const Frame *f)
+static ImageArena *Frame_frameArenaField(const Frame *f)
 {
     return f ? (*f).frameArenas[Frame_frameArenaIndex(f) % FRAME_BUFFER_COUNT] : nullptr;
 }
@@ -185,7 +185,12 @@ Surface *Frame_surface(Frame *f)
     return CompositeSurface_surface(Frame_compositeSurface(f));
 }
 ;;GETTER
-GraphicsImage *Frame_image(Frame *f)
+GraphicsBackingImage *Frame_backing(Frame *f)
+{
+    return CompositeSurface_backing(Frame_compositeSurface(f));
+}
+
+Image *Frame_image(Frame *f)
 {
     return CompositeSurface_image(Frame_compositeSurface(f));
 }
@@ -503,17 +508,17 @@ static Frame *frameAlloc(string title, i32 widthPx, i32 heightPx) {
 
     i32 w = widthPx > 0 ? widthPx : 800;
     i32 h = heightPx > 0 ? heightPx : 600;
-    VideoPool *pool = VideoPool(FRAME_DEFAULT_POOL_BYTES);
-    VideoArena *assetArena = pool ? VideoArena(pool, VIDEO_MEMORY_SHARED, 0u) : nullptr;
-    VideoArena *frameArena0 = pool ? VideoArena(pool, VIDEO_MEMORY_SHARED, 0u) : nullptr;
-    VideoArena *frameArena1 = pool ? VideoArena(pool, VIDEO_MEMORY_SHARED, 0u) : nullptr;
+    ImagePool *pool = ImagePool(FRAME_DEFAULT_POOL_BYTES);
+    ImageArena *assetArena = pool ? ImageArena(pool, IMAGE_MEMORY_SHARED, 0u) : nullptr;
+    ImageArena *frameArena0 = pool ? ImageArena(pool, IMAGE_MEMORY_SHARED, 0u) : nullptr;
+    ImageArena *frameArena1 = pool ? ImageArena(pool, IMAGE_MEMORY_SHARED, 0u) : nullptr;
     Graphics *g = pool ? Graphics(pool) : nullptr;
     if (!pool || !assetArena || !frameArena0 || !frameArena1 || !g) {
         Graphics_destroy(g);
-        VideoArena_destroy(frameArena1);
-        VideoArena_destroy(frameArena0);
-        VideoArena_destroy(assetArena);
-        VideoPool_destroy(pool);
+        ImageArena_destroy(frameArena1);
+        ImageArena_destroy(frameArena0);
+        ImageArena_destroy(assetArena);
+        ImagePool_destroy(pool);
         MemoryArena_free(Darling_arena(), f);
         return nullptr;
     }
@@ -521,10 +526,10 @@ static Frame *frameAlloc(string title, i32 widthPx, i32 heightPx) {
     if (!CompositeSurface_initInPlace(Frame_compositeSurface(f), g, assetArena, nullptr,
                                       (u32) w, (u32) h, PIXEL_FORMAT_RGBA8_UNORM, 1.0f)) {
         Graphics_destroy(g);
-        VideoArena_destroy(frameArena1);
-        VideoArena_destroy(frameArena0);
-        VideoArena_destroy(assetArena);
-        VideoPool_destroy(pool);
+        ImageArena_destroy(frameArena1);
+        ImageArena_destroy(frameArena0);
+        ImageArena_destroy(assetArena);
+        ImagePool_destroy(pool);
         MemoryArena_free(Darling_arena(), f);
         return nullptr;
     }
@@ -603,9 +608,9 @@ fn Frame_destroy(Frame *frame) {
     CompositeSurface_deinit(Frame_compositeSurface(frame));
     Graphics_destroy(Frame_graphicsField(frame));
     for (u32 i = 0u; i < FRAME_BUFFER_COUNT; i++)
-        VideoArena_destroy(Frame_frameArenaAt(frame, i));
-    VideoArena_destroy(Frame_assetArenaField(frame));
-    VideoPool_destroy(Frame_poolField(frame));
+        ImageArena_destroy(Frame_frameArenaAt(frame, i));
+    ImageArena_destroy(Frame_assetArenaField(frame));
+    ImagePool_destroy(Frame_poolField(frame));
     MemoryArena_free(Darling_arena(), frame);
 }
 
@@ -619,15 +624,15 @@ Graphics *Frame_graphics(const Frame *frame)
 {
     return Frame_graphicsField(frame);
 }
-VideoPool *Frame_pool(const Frame *frame)
+ImagePool *Frame_pool(const Frame *frame)
 {
     return Frame_poolField(frame);
 }
-VideoArena *Frame_assetArena(const Frame *frame)
+ImageArena *Frame_assetArena(const Frame *frame)
 {
     return Frame_assetArenaField(frame);
 }
-VideoArena *Frame_frameArena(const Frame *frame)
+ImageArena *Frame_frameArena(const Frame *frame)
 {
     return Frame_frameArenaField(frame);
 }
@@ -1732,27 +1737,28 @@ bool Frame_renderInto(Frame *frame, u32 width, u32 height, GraphicsImage *outIma
 
     CompositeSurface *cs = Frame_compositeSurface(frame);
     Graphics *g = Frame_graphicsField(frame);
-    VideoArena *assetArena = Frame_assetArenaField(frame);
+    ImageArena *assetArena = Frame_assetArenaField(frame);
     Frame_rotateFrameArena(frame);
-    VideoArena *arena = Frame_frameArenaField(frame);
-    VideoArena_reset(arena);
+    ImageArena *arena = Frame_frameArenaField(frame);
+    ImageArena_reset(arena);
 
     GraphicsImage board = GraphicsImage();
     if (!CompositeSurface_beginOffscreen(cs, arena, width, height, Frame_bgField(frame), &board))
         return false;
 
+    Image *boardImg = GraphicsImage_image(&board);
     Rect noClip = Rect_0();
     RectBatch *batch = Frame_batchField(frame);
     TextBatch *textBatch = Frame_textBatchField(frame);
     i32 n = Frame_panelCountField(frame);
     Panel **panels = Frame_panelsField(frame);
     for (i32 i = 0; i < n; i++) {
-        if (!Panel_renderScaled(panels[i], batch, textBatch, g, assetArena, arena, &board, noClip, s))
+        if (!Panel_renderScaled(panels[i], batch, textBatch, g, assetArena, arena, boardImg, noClip, s))
             return false;
     }
     OverlayRoot *ov = Frame_overlayField(frame);
     if (ov && OverlayRoot_count(ov) > 0u) {
-        if (!Panel_renderScaled(OverlayRoot_panel(ov), batch, textBatch, g, assetArena, arena, &board, noClip, s))
+        if (!Panel_renderScaled(OverlayRoot_panel(ov), batch, textBatch, g, assetArena, arena, boardImg, noClip, s))
             return false;
     }
 
@@ -1760,7 +1766,7 @@ bool Frame_renderInto(Frame *frame, u32 width, u32 height, GraphicsImage *outIma
     if (focused && Panel_isFocused(focused)) {
         RectBatch_reset(batch);
         if (FocusRing_draw(focused, batch, s, 0u) && RectBatch_count(batch) > 0u) {
-            if (!RectBatch_render(batch, g, arena, &board))
+            if (!RectBatch_render(batch, g, arena, boardImg))
                 return false;
         }
     }
@@ -1811,10 +1817,10 @@ static bool frameRenderDirect(Frame *frame, Window *win, u32 w, u32 h, bool sync
 
     CompositeSurface *cs = Frame_compositeSurface(frame);
     Graphics *g = Frame_graphicsField(frame);
-    VideoArena *assetArena = Frame_assetArenaField(frame);
+    ImageArena *assetArena = Frame_assetArenaField(frame);
     Frame_rotateFrameArena(frame);
-    VideoArena *arena = Frame_frameArenaField(frame);
-    VideoArena_reset(arena);
+    ImageArena *arena = Frame_frameArenaField(frame);
+    ImageArena_reset(arena);
 
     u32 surfW = w;
     u32 surfH = h;
@@ -1822,7 +1828,7 @@ static bool frameRenderDirect(Frame *frame, Window *win, u32 w, u32 h, bool sync
     if (!CompositeSurface_beginFrame(cs, arena, w, h, surfW, surfH, Frame_bgField(frame)))
         return false;
 
-    GraphicsImage *board = Frame_image(frame);
+    Image *board = Frame_image(frame);
     Rect noClip = Rect_0();
     RectBatch *batch = Frame_batchField(frame);
     TextBatch *textBatch = Frame_textBatchField(frame);
@@ -1894,7 +1900,7 @@ static bool frameRenderWindowIfNeeded(Frame *frame, bool force, bool syncPresent
         if (!Frame_renderInto(frame, w, h, &board))
             return false;
 
-        presented = Surface_presentImage(Frame_surface(frame), &board, useSync);
+        presented = Surface_presentImage(Frame_surface(frame), GraphicsImage_imageConst(&board), useSync);
     }
     if (!presented)
         return false;
@@ -1940,7 +1946,7 @@ static fn frameOnOcclusionChanged(any self, [[maybe_unused]] Window *win, bool v
     if (!visible) {
         Surface_setPurgeable(Frame_surface(frame), true);
         for (u32 i = 0u; i < FRAME_BUFFER_COUNT; i++)
-            VideoArena_trim(Frame_frameArenaAt(frame, i));
+            ImageArena_trim(Frame_frameArenaAt(frame, i));
     } else {
         Surface_setPurgeable(Frame_surface(frame), false);
         Frame_invalidate(frame);
