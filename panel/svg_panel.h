@@ -21,7 +21,7 @@ SvgPanel *SvgPanel_2(f32 width, f32 height);
 fn SvgPanel_destroy(SvgPanel *p);
 
 Panel *SvgPanel_panel(const SvgPanel *p);
-fn SvgPanel_bindGraphics(SvgPanel *p, Graphics *g, VideoArena *arena);
+fn SvgPanel_bindGraphics(SvgPanel *p, Graphics *g, ImageArena *arena);
 
 bool SvgPanel_setSvg(SvgPanel *p, string xml);
 bool SvgPanel_loadFile(SvgPanel *p, string path);

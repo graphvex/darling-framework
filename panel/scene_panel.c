@@ -53,7 +53,7 @@ _Static_assert(offsetof(ScenePanel, base) == 0, "ScenePanel must inherit Panel a
  * private  Transform crystalTransform         inner octahedron Transform
  * private  Space worldSpace                   Euclidean CoordSpace descriptor
  * private  Graphics *graphics                 borrows Graphics, 1:1
- * private  VideoArena *videoArena             borrows VideoArena, 1:1
+ * private  ImageArena *videoArena             borrows ImageArena, 1:1
  * private  f32 *depthBuf                      reversed-Z scratch depth buffer
  * private  u32 depthCapPixels                 depth buffer pixel capacity
  * private  u32 renderW / renderH              active render target dimensions
@@ -69,7 +69,7 @@ _Static_assert(offsetof(ScenePanel, base) == 0, "ScenePanel must inherit Panel a
  * public   ScenePanel_destroy                 destroys detached ScenePanel
  *
  * --FUNCTIONS----------------------------
- * public   ScenePanel_bindGraphics            binds Graphics and VideoArena
+ * public   ScenePanel_bindGraphics            binds Graphics and ImageArena
  * public   ScenePanel_renderFrameNow          renders and publishes 3D frame
  * private  scenePanelCleanupHook              releases ring slots and GPU buffers
  * private  scenePanelTickHook                 advances auto-spin animation
@@ -207,7 +207,7 @@ static fn ScenePanel_setGraphicsField(ScenePanel *sp, Graphics *g)
 }
 
 ;;GETTER
-static VideoArena *ScenePanel_arenaField(const ScenePanel *sp)
+static ImageArena *ScenePanel_arenaField(const ScenePanel *sp)
 {
     if (!sp)
         return nullptr;
@@ -216,7 +216,7 @@ static VideoArena *ScenePanel_arenaField(const ScenePanel *sp)
 }
 
 ;;SETTER
-static fn ScenePanel_setArenaField(ScenePanel *sp, VideoArena *a)
+static fn ScenePanel_setArenaField(ScenePanel *sp, ImageArena *a)
 {
     if (!sp)
         return;
@@ -1078,13 +1078,13 @@ static fn sceneReleaseRingTextures(ScenePanel *sp)
         ScenePanel_setHeldImageField(sp, nullptr);
     }
 
-    VideoArena *arena = ScenePanel_arenaField(sp);
+    ImageArena *arena = ScenePanel_arenaField(sp);
     if (ring) {
         for (u32 i = 0u; i < SCENE_IMAGE_RING_SLOTS; i++) {
             SceneImage *slot = ringSlotPtr(ring, i);
             const GraphicsImage *img = SceneImage_image(slot);
             if (img && GraphicsImage_isValid(img) && arena)
-                VideoArena_free(arena, GraphicsImage_data(img));
+                ImageArena_free(arena, GraphicsImage_data(img));
             slotSetImage(slot, GraphicsImage());
         }
     }
@@ -1311,7 +1311,7 @@ Panel *ScenePanel_panel(const ScenePanel *sp)
     return (Panel*) ScenePanel_baseConst(sp);
 }
 
-fn ScenePanel_bindGraphics(ScenePanel *sp, Graphics *g, VideoArena *arena)
+fn ScenePanel_bindGraphics(ScenePanel *sp, Graphics *g, ImageArena *arena)
 {
     if (!sp)
         return;
@@ -1406,7 +1406,7 @@ fn ScenePanel_renderFrameNow(ScenePanel *sp)
     SceneImage *slot = ringSlotPtr(ring, slotIdx);
 
     Graphics *g = ScenePanel_graphicsField(sp);
-    VideoArena *arena = ScenePanel_arenaField(sp);
+    ImageArena *arena = ScenePanel_arenaField(sp);
     if (g && arena && slot) {
         const GraphicsImage *cur = SceneImage_image(slot);
         GraphicsImage img = cur ? *cur : GraphicsImage();
@@ -1415,15 +1415,15 @@ fn ScenePanel_renderFrameNow(ScenePanel *sp)
             GraphicsImage_width(&img) != w ||
             GraphicsImage_height(&img) != h) {
             if (GraphicsImage_isValid(&img))
-                VideoArena_free(arena, GraphicsImage_data(&img));
+                ImageArena_free(arena, GraphicsImage_data(&img));
 
             img = GraphicsImage(g, arena, w, h, PIXEL_FORMAT_RGBA8_UNORM);
             slotSetImage(slot, img);
         }
 
         if (GraphicsImage_isValid(&img)) {
-            const VideoPool *pool = Graphics_pool(g);
-            u8 *px = (u8*) VideoMemory_map(pool, GraphicsImage_data(&img));
+            const ImagePool *pool = Graphics_pool(g);
+            u8 *px = (u8*) ImageMemory_map(pool, GraphicsImage_data(&img));
             u32 stride = GraphicsImage_strideBytes(&img);
             if (px) {
                 sceneRenderSoftware3D(sp, px, stride, w, h);
@@ -1435,7 +1435,7 @@ fn ScenePanel_renderFrameNow(ScenePanel *sp)
                     sceneRenderSoftware3D(sp, scratch, tightStride, w, h);
                     vpointer dstAddr = GraphicsImage_data(&img);
                     for (u32 y = 0u; y < h; y++) {
-                        VideoMemory_write(pool,
+                        ImageMemory_write(pool,
                                           dstAddr + (u64) y * (u64) stride,
                                           scratch + (bytes) y * (bytes) tightStride,
                                           (bytes) tightStride);

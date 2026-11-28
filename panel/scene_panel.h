@@ -31,7 +31,7 @@ ScenePanel *ScenePanel_2(f32 width, f32 height);
 #define ScenePanel(...) CONSTRUCTOR_DISPATCH(ScenePanel, __VA_ARGS__)
 
 /**
- * Destroys a detached ScenePanel and releases SceneImageRing + VideoArena slots.
+ * Destroys a detached ScenePanel and releases SceneImageRing + ImageArena slots.
  * @param sp target ScenePanel
  */
 fn ScenePanel_destroy(ScenePanel *sp);
@@ -44,13 +44,13 @@ fn ScenePanel_destroy(ScenePanel *sp);
 Panel *ScenePanel_panel(const ScenePanel *sp);
 
 /**
- * Binds a Graphics device and VideoArena for triple-buffered SceneImageRing
+ * Binds a Graphics device and ImageArena for triple-buffered SceneImageRing
  * allocation and renders the first live 3D frame.
  * @param sp    target ScenePanel
  * @param g     borrowed Graphics context
- * @param arena borrowed VideoArena backing SceneImage slots
+ * @param arena borrowed ImageArena backing SceneImage slots
  */
-fn ScenePanel_bindGraphics(ScenePanel *sp, Graphics *g, VideoArena *arena);
+fn ScenePanel_bindGraphics(ScenePanel *sp, Graphics *g, ImageArena *arena);
 
 /**
  * Sets orbit camera yaw/pitch angles in degrees and orbit radius.

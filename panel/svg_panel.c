@@ -18,7 +18,7 @@ _Static_assert(offsetof(SvgPanel, base) == 0, "SvgPanel must inherit Panel at of
  * ============================================================================
  * Retained SVG display Panel inheriting Panel at offset 0. Holds an owned
  * SvgDocument and/or custom Shape list, rasterizing them into a cached
- * GraphicsImage inside the bound VideoArena when layout resolves or size
+ * GraphicsImage inside the bound ImageArena when layout resolves or size
  * changes, and attaching the image via Panel_addImageFitted.
  * ============================================================================
  */
@@ -28,7 +28,7 @@ _Static_assert(offsetof(SvgPanel, base) == 0, "SvgPanel must inherit Panel at of
  * ============================================================================
  * CLASS: SvgPanel (panel/svg_panel.c)
  * ============================================================================
- * Retained SVG vector display Panel with cached VideoArena rasterization.
+ * Retained SVG vector display Panel with cached ImageArena rasterization.
  *
  * --FIELDS-------------------------------
  * private  Panel base              embedded base Panel at offset 0
@@ -37,7 +37,7 @@ _Static_assert(offsetof(SvgPanel, base) == 0, "SvgPanel must inherit Panel at of
  * private  u32 extraCount          active custom Shape count
  * private  u32 extraCap            allocated custom Shape capacity
  * private  Graphics *graphics      borrowed Graphics device
- * private  VideoArena *videoArena  borrowed VideoArena for image cache
+ * private  ImageArena *videoArena  borrowed ImageArena for image cache
  * private  GraphicsImage cachedImg cached rasterized GraphicsImage
  * private  u32 cachedW             cached raster width in pixels
  * private  u32 cachedH             cached raster height in pixels
@@ -50,7 +50,7 @@ _Static_assert(offsetof(SvgPanel, base) == 0, "SvgPanel must inherit Panel at of
  * public   SvgPanel_destroy        destroys detached SvgPanel
  *
  * --FUNCTIONS----------------------------
- * public   SvgPanel_bindGraphics   binds Graphics and VideoArena for caching
+ * public   SvgPanel_bindGraphics   binds Graphics and ImageArena for caching
  * public   SvgPanel_setSvg         parses XML string into retained SvgDocument
  * public   SvgPanel_loadFile       loads SVG file into retained SvgDocument
  * public   SvgPanel_addShape       appends custom retained Shape
@@ -176,7 +176,7 @@ static fn SvgPanel_setGraphicsField(SvgPanel *p, Graphics *v)
 }
 
 ;;GETTER
-static VideoArena *SvgPanel_arenaField(const SvgPanel *p)
+static ImageArena *SvgPanel_arenaField(const SvgPanel *p)
 {
     if (!p)
         return nullptr;
@@ -185,7 +185,7 @@ static VideoArena *SvgPanel_arenaField(const SvgPanel *p)
 }
 
 ;;SETTER
-static fn SvgPanel_setArenaField(SvgPanel *p, VideoArena *v)
+static fn SvgPanel_setArenaField(SvgPanel *p, ImageArena *v)
 {
     if (!p)
         return;
@@ -369,7 +369,7 @@ Panel *SvgPanel_panel(const SvgPanel *p)
     return (Panel*) SvgPanel_baseConst(p);
 }
 
-fn SvgPanel_bindGraphics(SvgPanel *p, Graphics *g, VideoArena *arena)
+fn SvgPanel_bindGraphics(SvgPanel *p, Graphics *g, ImageArena *arena)
 {
     if (!p)
         return;
@@ -490,7 +490,7 @@ fn SvgPanel_onResolveLayout(SvgPanel *p, Rect resolvedRect)
         return;
 
     Graphics *g = SvgPanel_graphicsField(p);
-    VideoArena *arena = SvgPanel_arenaField(p);
+    ImageArena *arena = SvgPanel_arenaField(p);
     if (!g || !arena)
         return;
 
@@ -522,8 +522,8 @@ fn SvgPanel_onResolveLayout(SvgPanel *p, Rect resolvedRect)
     if (!GraphicsImage_isValid(&img))
         return;
 
-    const VideoPool *pool = Graphics_pool(g);
-    u8 *dst = (u8*) VideoMemory_map(pool, GraphicsImage_data(&img));
+    const ImagePool *pool = Graphics_pool(g);
+    u8 *dst = (u8*) ImageMemory_map(pool, GraphicsImage_data(&img));
     if (!dst)
         return;
 

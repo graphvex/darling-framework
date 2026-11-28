@@ -19,7 +19,7 @@
  * u32 extraCount          - active custom shape count
  * u32 extraCap            - allocated custom shape capacity
  * Graphics *graphics      - borrowed Graphics device for raster cache
- * VideoArena *videoArena  - borrowed VideoArena for raster cache
+ * ImageArena *videoArena  - borrowed ImageArena for raster cache
  * GraphicsImage cachedImg - cached rasterized GraphicsImage
  * u32 cachedW             - cached pixel width
  * u32 cachedH             - cached pixel height
@@ -33,7 +33,7 @@ struct SvgPanel {
     u32 extraCount;
     u32 extraCap;
     Graphics *graphics;
-    VideoArena *videoArena;
+    ImageArena *videoArena;
     GraphicsImage cachedImg;
     u32 cachedW;
     u32 cachedH;

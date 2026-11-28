@@ -22,7 +22,7 @@
  * Transform crystalTransform  - nested counter-rotating octahedron crystal Transform
  * Space worldSpace            - meld Euclidean coordinate space descriptor
  * Graphics *graphics          - borrowed Graphics context for slot textures
- * VideoArena *videoArena      - borrowed VideoArena backing ring GraphicsImages
+ * ImageArena *videoArena      - borrowed ImageArena backing ring GraphicsImages
  * f32 *depthBuf               - Darling_arena-owned reversed-Z depth buffer
  * u32 depthCapPixels          - allocated capacity of depthBuf in pixels
  * u32 renderW                 - active render target width in pixels
@@ -46,7 +46,7 @@ struct ScenePanel {
     Transform crystalTransform;
     Space worldSpace;
     Graphics *graphics;
-    VideoArena *videoArena;
+    ImageArena *videoArena;
     f32 *depthBuf;
     u32 depthCapPixels;
     u32 renderW;
