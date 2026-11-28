@@ -207,22 +207,26 @@ typedef enum ImageFitMode {
 ;;CLASSNAME("Panel")
 
 /**
- * Attached collage GraphicsImage surface, placement box, fit mode, and styling.
+ * Attached collage Image surface (value GraphicsImage or borrowed universal
+ * Image pointer such as zero-copy GraphicsBackingImage), placement box, fit
+ * mode, and styling.
  *
- * GraphicsImage image - image handle to draw
- * AnimatedImage *anim - optional multi-frame AnimatedImage sequence (borrowed)
- * u32 animFrame       - active animated frame index
- * f32 animElapsedMs   - accumulated time on active animated frame
- * i32 offsetX         - horizontal offset in logical pixels
- * i32 offsetY         - vertical offset in logical pixels
- * f32 width           - target width in logical pixels (0 = native width)
- * f32 height          - target height in logical pixels (0 = native height)
- * f32 opacity         - alpha multiplier in [0.0, 1.0]
- * ImageFitMode fit    - scaling and aspect fit policy
- * bool clipRadius     - true to clip image to owning Panel's corner radii
+ * GraphicsImage image  - value-copied GraphicsImage handle (when imageRef is nullptr)
+ * const Image *imageRef - borrowed universal Image pointer (GraphicsImage or GraphicsBackingImage)
+ * AnimatedImage *anim  - optional multi-frame AnimatedImage sequence (borrowed)
+ * u32 animFrame        - active animated frame index
+ * f32 animElapsedMs    - accumulated time on active animated frame
+ * i32 offsetX          - horizontal offset in logical pixels
+ * i32 offsetY          - vertical offset in logical pixels
+ * f32 width            - target width in logical pixels (0 = native width)
+ * f32 height           - target height in logical pixels (0 = native height)
+ * f32 opacity          - alpha multiplier in [0.0, 1.0]
+ * ImageFitMode fit     - scaling and aspect fit policy
+ * bool clipRadius      - true to clip image to owning Panel's corner radii
  */
 typedef struct PanelImageSlot {
     GraphicsImage image;
+    const Image *imageRef;
     AnimatedImage *anim;
     u32 animFrame;
     f32 animElapsedMs;
@@ -777,6 +781,10 @@ bool Panel_addImage(Panel *panel, GraphicsImage image, i32 offsetX, i32 offsetY)
 bool Panel_addImageFitted(Panel *panel, GraphicsImage image, f32 x, f32 y,
                           f32 width, f32 height, ImageFitMode fit,
                           f32 opacity, bool clipRadius);
+bool Panel_addImageRef(Panel *panel, const Image *image, i32 offsetX, i32 offsetY);
+bool Panel_addImageRefFitted(Panel *panel, const Image *image, f32 x, f32 y,
+                             f32 width, f32 height, ImageFitMode fit,
+                             f32 opacity, bool clipRadius);
 bool Panel_addAnimatedImage(Panel *panel, AnimatedImage *anim, f32 x, f32 y,
                             f32 width, f32 height, ImageFitMode fit,
                             f32 opacity, bool clipRadius);
@@ -908,10 +916,10 @@ bool Panel_copyInvHomography(const Panel *panel, f32 outInvH[9]);
  */
 fn Panel_resolveLayout(Panel *panel, Rect parentRect);
 bool Panel_renderScaled(const Panel *panel, RectBatch *batch, TextBatch *textBatch,
-                        Graphics *g, VideoArena *assetArena, VideoArena *frameArena,
-                        GraphicsImage *target, Rect clip, f32 scale);
+                        Graphics *g, ImageArena *assetArena, ImageArena *frameArena,
+                        Image *target, Rect clip, f32 scale);
 bool Panel_render(const Panel *panel, RectBatch *batch, TextBatch *textBatch,
-                  Graphics *g, VideoArena *arena, GraphicsImage *target, Rect clip);
+                  Graphics *g, ImageArena *arena, Image *target, Rect clip);
 
 /** Event firing hooks called by darling/frame pointer dispatcher. */
 fn Panel_fireHover(Panel *panel, bool hovered);

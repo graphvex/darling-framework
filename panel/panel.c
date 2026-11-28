@@ -2449,6 +2449,51 @@ bool Panel_addImageFitted(Panel *panel, GraphicsImage image, f32 x, f32 y,
     PanelImageSlot slot;
     memset(&slot, 0, sizeof(PanelImageSlot));
     slot.image = image;
+    slot.imageRef = nullptr;
+    slot.offsetX = (i32) x;
+    slot.offsetY = (i32) y;
+    slot.width = width > 0.0f ? width : 0.0f;
+    slot.height = height > 0.0f ? height : 0.0f;
+    slot.opacity = opacity < 0.0f ? 0.0f : (opacity > 1.0f ? 1.0f : opacity);
+    slot.fit = fit;
+    slot.clipRadius = clipRadius;
+    Panel_setImageAtField(panel, idx, slot);
+    Panel_setImageCountField(panel, idx + 1u);
+    return true;
+}
+
+bool Panel_addImageRef(Panel *panel, const Image *image, i32 offsetX, i32 offsetY)
+{
+    u32 idx = Panel_imageCountField(panel);
+    if (!panel || !image || !Image_isValid(image) || idx >= PANEL_MAX_IMAGES)
+        return false;
+
+    PanelImageSlot slot;
+    memset(&slot, 0, sizeof(PanelImageSlot));
+    slot.imageRef = image;
+    slot.offsetX = offsetX;
+    slot.offsetY = offsetY;
+    slot.width = 0.0f;
+    slot.height = 0.0f;
+    slot.opacity = 1.0f;
+    slot.fit = IMAGE_FIT_NATIVE;
+    slot.clipRadius = false;
+    Panel_setImageAtField(panel, idx, slot);
+    Panel_setImageCountField(panel, idx + 1u);
+    return true;
+}
+
+bool Panel_addImageRefFitted(Panel *panel, const Image *image, f32 x, f32 y,
+                             f32 width, f32 height, ImageFitMode fit,
+                             f32 opacity, bool clipRadius)
+{
+    u32 idx = Panel_imageCountField(panel);
+    if (!panel || !image || !Image_isValid(image) || idx >= PANEL_MAX_IMAGES)
+        return false;
+
+    PanelImageSlot slot;
+    memset(&slot, 0, sizeof(PanelImageSlot));
+    slot.imageRef = image;
     slot.offsetX = (i32) x;
     slot.offsetY = (i32) y;
     slot.width = width > 0.0f ? width : 0.0f;
@@ -3524,13 +3569,13 @@ static CompositorFilterParams panelFilterToParams(const ElementFilter *f, f32 sc
 }
 
 static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch *textBatch,
-                                Graphics *g, VideoArena *assetArena, VideoArena *frameArena,
-                                GraphicsImage *target, Rect clip, f32 scale,
+                                Graphics *g, ImageArena *assetArena, ImageArena *frameArena,
+                                Image *target, Rect clip, f32 scale,
                                 f32 shiftX, f32 shiftY, f32 inheritedOpacity, bool skipSelfLayer);
 
 static bool panelRenderChildrenSorted(const Panel *panel, RectBatch *batch, TextBatch *textBatch,
-                                      Graphics *g, VideoArena *assetArena, VideoArena *frameArena,
-                                      GraphicsImage *target, Rect innerClip, f32 baseScale,
+                                      Graphics *g, ImageArena *assetArena, ImageArena *frameArena,
+                                      Image *target, Rect innerClip, f32 baseScale,
                                       f32 shiftX, f32 shiftY, f32 inheritedOpacity)
 {
     i32 n = Panel_childCountField(panel);
@@ -3586,8 +3631,8 @@ static fn panelMakePixelHomography(const Panel *panel, f32 baseScale, f32 shiftX
 }
 
 static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch *textBatch,
-                                Graphics *g, VideoArena *assetArena, VideoArena *frameArena,
-                                GraphicsImage *target, Rect clip, f32 scale,
+                                Graphics *g, ImageArena *assetArena, ImageArena *frameArena,
+                                Image *target, Rect clip, f32 scale,
                                 f32 shiftX, f32 shiftY, f32 inheritedOpacity, bool skipSelfLayer)
 {
     if (!panel || !Panel_isVisible(panel))
@@ -3674,9 +3719,13 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
     bool needsOwnLayer = !skipSelfLayer && (elemF != nullptr || blendMode != BLEND_NORMAL);
 
     if (needsOwnLayer) {
+        GraphicsImage *dstGi = Image_asGraphics(target);
+        if (!dstGi)
+            return false;
+
         if (backdropF) {
             CompositorFilterParams bp = panelFilterToParams(backdropF, s);
-            if (!Compositor_applyBackdropFilter(g, frameArena, target, sbPx, cr, clip, bp))
+            if (!Compositor_applyBackdropFilter(g, frameArena, dstGi, sbPx, cr, clip, bp))
                 return false;
         }
 
@@ -3689,8 +3738,8 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
         if (shPad > padF)
             padF = shPad;
         i32 pad = (i32) padF;
-        i32 tw = (i32) GraphicsImage_width(target);
-        i32 th = (i32) GraphicsImage_height(target);
+        i32 tw = (i32) Image_width(target);
+        i32 th = (i32) Image_height(target);
         i32 bx0 = (i32) floorf(sbPx.x) - pad;
         i32 by0 = (i32) floorf(sbPx.y) - pad;
         i32 bx1 = (i32) ceilf(sbPx.x + sbPx.width) + pad;
@@ -3725,21 +3774,22 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
         if (!GraphicsImage_isValid(&layerImg))
             return false;
 
-        Graphics_setTarget(g, &layerImg);
+        Image *layerTarget = GraphicsImage_image(&layerImg);
+        Graphics_setTarget(g, layerTarget);
         if (!Graphics_clear(g, 0u)) {
             Graphics_setTarget(g, target);
             return false;
         }
 
         bool ok = panelRenderScaledAt(panel, batch, textBatch, g, assetArena, frameArena,
-                                      &layerImg, Rect_0(), baseScale,
+                                      layerTarget, Rect_0(), baseScale,
                                       shiftX - (f32) bx0, shiftY - (f32) by0,
                                       inheritedOpacity, true);
         Graphics_setTarget(g, target);
         if (!ok)
             return false;
 
-        return Compositor_compositeLayer(g, frameArena, target, &layerImg,
+        return Compositor_compositeLayer(g, frameArena, dstGi, &layerImg,
                                          bx0, by0, Rect_0(), CornerRadius_0(),
                                          clip, (u32) blendMode, ep);
     }
@@ -3787,8 +3837,12 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
     }
 
     if (!selfCulled && !skipSelfLayer && backdropF) {
+        GraphicsImage *dstGi = Image_asGraphics(target);
+        if (!dstGi)
+            return false;
+
         CompositorFilterParams bp = panelFilterToParams(backdropF, s);
-        if (!Compositor_applyBackdropFilter(g, frameArena, target, sbPx, cr, clip, bp))
+        if (!Compositor_applyBackdropFilter(g, frameArena, dstGi, sbPx, cr, clip, bp))
             return false;
     }
 
@@ -3809,8 +3863,8 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
     if (anyClip) {
         f32 x0 = hasClip ? clip.x : 0.0f;
         f32 y0 = hasClip ? clip.y : 0.0f;
-        f32 x1 = hasClip ? (clip.x + clip.width) : (f32) GraphicsImage_width(target);
-        f32 y1 = hasClip ? (clip.y + clip.height) : (f32) GraphicsImage_height(target);
+        f32 x1 = hasClip ? (clip.x + clip.width) : (f32) Image_width(target);
+        f32 y1 = hasClip ? (clip.y + clip.height) : (f32) Image_height(target);
         if (cL && sbPx.x > x0)
             x0 = sbPx.x;
         if (cU && sbPx.y > y0)
@@ -3825,9 +3879,17 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
     bool innerEmpty = anyClip && !hasInnerClip;
 
     if (!innerEmpty) {
+        GraphicsImage *dstGi = Image_asGraphics(target);
         for (u32 i = 0u; i < imgCount; i++) {
             PanelImageSlot slot = Panel_imageAt(panel, i);
-            bool fastCopy = slot.fit == IMAGE_FIT_NATIVE &&
+            const Image *srcImg = slot.imageRef ? slot.imageRef : GraphicsImage_imageConst(&slot.image);
+            if (!Image_isValid(srcImg))
+                continue;
+
+            bool fastCopy = dstGi != nullptr &&
+                            Image_isGraphics(srcImg) &&
+                            Image_format(target) == Image_format(srcImg) &&
+                            slot.fit == IMAGE_FIT_NATIVE &&
                             slot.width <= 0.0f &&
                             slot.height <= 0.0f &&
                             !slot.clipRadius &&
@@ -3842,7 +3904,7 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
                 }
                 i32 dx = (i32) (sr.x + (f32) slot.offsetX * geomScale);
                 i32 dy = (i32) (sr.y + (f32) slot.offsetY * geomScale);
-                bool ok = Graphics_copyTo(g, target, dx, dy, &slot.image);
+                bool ok = Graphics_copyTo(g, dstGi, dx, dy, srcImg);
                 if (hasInnerClip)
                     Graphics_resetScissor(g);
                 if (!ok)
@@ -3850,18 +3912,18 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
             } else {
                 f32 imgW = slot.width > 0.0f
                     ? slot.width * geomScale
-                    : (slot.fit == IMAGE_FIT_NATIVE ? (f32) GraphicsImage_width(&slot.image) : sr.width);
+                    : (slot.fit == IMAGE_FIT_NATIVE ? (f32) Image_width(srcImg) : sr.width);
                 f32 imgH = slot.height > 0.0f
                     ? slot.height * geomScale
-                    : (slot.fit == IMAGE_FIT_NATIVE ? (f32) GraphicsImage_height(&slot.image) : sr.height);
+                    : (slot.fit == IMAGE_FIT_NATIVE ? (f32) Image_height(srcImg) : sr.height);
                 Rect imgRect = Rect_4(sr.x + (f32) slot.offsetX * geomScale,
                                       sr.y + (f32) slot.offsetY * geomScale,
                                       imgW, imgH);
                 CornerRadius imgCr = slot.clipRadius ? cr : CornerRadius_0();
                 bool imgOk = hasWt
-                    ? Compositor_drawImageMatrix(g, frameArena, target, &slot.image, imgRect, imgCr,
+                    ? Compositor_drawImageMatrix(g, frameArena, target, srcImg, imgRect, imgCr,
                                                  slot.opacity * op, hPx, innerClip, (u32) slot.fit)
-                    : Compositor_drawImage(g, frameArena, target, &slot.image, imgRect, imgCr,
+                    : Compositor_drawImage(g, frameArena, target, srcImg, imgRect, imgCr,
                                            slot.opacity * op, 0.0f, 0.0f, 0.0f,
                                            innerClip, (u32) slot.fit);
                 if (!imgOk)
@@ -3933,10 +3995,13 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
 
         i32 n = Panel_childCountField(panel);
         if (childF && n > 0) {
+            if (!dstGi)
+                return false;
+
             CompositorFilterParams cp = panelFilterToParams(childF, s);
             i32 cpad = (i32) ceilf(cp.blurRadius) + 2;
-            i32 tw = (i32) GraphicsImage_width(target);
-            i32 th = (i32) GraphicsImage_height(target);
+            i32 tw = (i32) Image_width(target);
+            i32 th = (i32) Image_height(target);
             i32 cx0 = (i32) floorf(sr.x) - cpad;
             i32 cy0 = (i32) floorf(sr.y) - cpad;
             i32 cx1 = (i32) ceilf(sr.x + sr.width) + cpad;
@@ -3955,20 +4020,21 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
                 if (!GraphicsImage_isValid(&childImg))
                     return false;
 
-                Graphics_setTarget(g, &childImg);
+                Image *childTarget = GraphicsImage_image(&childImg);
+                Graphics_setTarget(g, childTarget);
                 if (!Graphics_clear(g, 0u)) {
                     Graphics_setTarget(g, target);
                     return false;
                 }
 
                 bool ok = panelRenderChildrenSorted(panel, batch, textBatch, g, assetArena, frameArena,
-                                                    &childImg, Rect_0(), baseScale,
+                                                    childTarget, Rect_0(), baseScale,
                                                     shiftX - (f32) cx0, shiftY - (f32) cy0, op);
                 Graphics_setTarget(g, target);
                 if (!ok)
                     return false;
 
-                if (!Compositor_compositeLayer(g, frameArena, target, &childImg,
+                if (!Compositor_compositeLayer(g, frameArena, dstGi, &childImg,
                                                cx0, cy0, sr, cr, innerClip,
                                                (u32) BLEND_NORMAL, cp)) {
                     return false;
@@ -4028,15 +4094,15 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
 }
 
 bool Panel_renderScaled(const Panel *panel, RectBatch *batch, TextBatch *textBatch,
-                        Graphics *g, VideoArena *assetArena, VideoArena *frameArena,
-                        GraphicsImage *target, Rect clip, f32 scale)
+                        Graphics *g, ImageArena *assetArena, ImageArena *frameArena,
+                        Image *target, Rect clip, f32 scale)
 {
     return panelRenderScaledAt(panel, batch, textBatch, g, assetArena, frameArena,
                                target, clip, scale, 0.0f, 0.0f, 1.0f, false);
 }
 
 bool Panel_render(const Panel *panel, RectBatch *batch, TextBatch *textBatch,
-                  Graphics *g, VideoArena *arena, GraphicsImage *target, Rect clip) {
+                  Graphics *g, ImageArena *arena, Image *target, Rect clip) {
     return Panel_renderScaled(panel, batch, textBatch, g, arena, arena, target, clip, 1.0f);
 }
 
