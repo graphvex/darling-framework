@@ -1298,6 +1298,19 @@ static bool verifyCanonicalPanelAndSplitEngine()
     if (!Hit_resolve(nodes, 2, 50.0f, 50.0f, &hCenter) || hCenter.id != 2)
         ok = false;
 
+    Panel *farRot = Panel(120.0f, 68.0f);
+    if (!farRot)
+        return false;
+    Panel_setLocation(farRot, 840.0f, 460.0f);
+    Panel_setPivot(farRot, PART_CENTER);
+    Panel_setRotation(farRot, 30.0f, -18.0f, 45.0f);
+    Panel_setPerspective(farRot, 820.0f);
+    Panel_setScale(farRot, 1.44f, 0.72f);
+    Panel_resolveLayout(farRot, Rect_4(0.0f, 0.0f, 1400.0f, 900.0f));
+    if (!Panel_homographyInvertible(farRot))
+        ok = false;
+    Panel_destroy(farRot);
+
     return ok;
 }
 
@@ -1728,7 +1741,10 @@ bool DemoShell_verifyAllPages(DemoShell *shell, Frame *frame)
                 fprint(stderr, "verify: FAIL images GIF sequence");
                 return false;
             }
-            (discard) Panel_tickTree(ImagesPage_panel(shellGetImages(shell)), 0.12f);
+            if (!Panel_tickTree(ImagesPage_panel(shellGetImages(shell)), 0.008f)) {
+                fprint(stderr, "verify: FAIL images GIF continuous tick wakeup");
+                return false;
+            }
         } else if (i == DEMO_PAGE_TEXT_INPUTS) {
             TextInputsPage *tip = shellGetTextInputs(shell);
             if (!TextInputsPage_textField(tip) || !TextInputsPage_passwordField(tip) ||
