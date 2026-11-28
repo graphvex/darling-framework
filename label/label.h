@@ -139,10 +139,16 @@ bool Label_pushHighlightsScaled(const Label *label, RectBatch *rectBatch, const 
                                 f32 originX, f32 originY, f32 scale, Rect clip);
 bool Label_pushHighlightsScaledOpacity(const Label *label, RectBatch *rectBatch, const TextAtlas *atlas,
                                        f32 originX, f32 originY, f32 scale, f32 opacity, Rect clip);
+bool Label_pushHighlightsMatrix(const Label *label, RectBatch *rectBatch, const TextAtlas *atlas,
+                                f32 originX, f32 originY, f32 scale, f32 opacity,
+                                const f32 h[9], Rect clip);
 bool Label_pushDecorationsScaled(const Label *label, RectBatch *rectBatch, const TextAtlas *atlas,
                                  f32 originX, f32 originY, f32 scale, Rect clip);
 bool Label_pushDecorationsScaledOpacity(const Label *label, RectBatch *rectBatch, const TextAtlas *atlas,
                                         f32 originX, f32 originY, f32 scale, f32 opacity, Rect clip);
+bool Label_pushDecorationsMatrix(const Label *label, RectBatch *rectBatch, const TextAtlas *atlas,
+                                 f32 originX, f32 originY, f32 scale, f32 opacity,
+                                 const f32 h[9], Rect clip);
 bool Label_pushScaledRotated(const Label *label, TextBatch *batch, const TextAtlas *atlas,
                              f32 originX, f32 originY, f32 scale,
                              f32 rotationRad, f32 pivotX, f32 pivotY, Rect clip);

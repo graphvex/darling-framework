@@ -1205,8 +1205,9 @@ static u32 labelScaleColorAlpha(u32 rgba, f32 opacity) {
     return (rgba & 0xFFFFFF00u) | a;
 }
 
-bool Label_pushHighlightsScaledOpacity(const Label *label, RectBatch *rectBatch, const TextAtlas *atlas,
-                                       f32 originX, f32 originY, f32 scale, f32 opacity, Rect clip) {
+bool Label_pushHighlightsMatrix(const Label *label, RectBatch *rectBatch, const TextAtlas *atlas,
+                                f32 originX, f32 originY, f32 scale, f32 opacity,
+                                const f32 h[9], Rect clip) {
     if (!label || !rectBatch || !atlas || !Label_visibleField(label) || !Label_highlightableField(label))
         return true;
     if (opacity <= 0.0f)
@@ -1244,10 +1245,20 @@ bool Label_pushHighlightsScaledOpacity(const Label *label, RectBatch *rectBatch,
         if (x1 <= x0)
             continue;
         Rect hr = Rect_4(x0, py + (f32) i * lh, x1 - x0, lh);
-        if (!RectBatch_pushRect(rectBatch, hr, cr, hlColor, 0u, 0.0f, useClip))
+        bool pushed = h
+            ? RectBatch_pushRectMatrix(rectBatch, hr, cr, hlColor, nullptr, 0u,
+                                       0.0f, 0.0f, 0.0f, 0.0f, h, useClip)
+            : RectBatch_pushRect(rectBatch, hr, cr, hlColor, 0u, 0.0f, useClip);
+        if (!pushed)
             return false;
     }
     return true;
+}
+
+bool Label_pushHighlightsScaledOpacity(const Label *label, RectBatch *rectBatch, const TextAtlas *atlas,
+                                       f32 originX, f32 originY, f32 scale, f32 opacity, Rect clip)
+{
+    return Label_pushHighlightsMatrix(label, rectBatch, atlas, originX, originY, scale, opacity, nullptr, clip);
 }
 
 bool Label_pushHighlightsScaled(const Label *label, RectBatch *rectBatch, const TextAtlas *atlas,
@@ -1255,8 +1266,9 @@ bool Label_pushHighlightsScaled(const Label *label, RectBatch *rectBatch, const 
     return Label_pushHighlightsScaledOpacity(label, rectBatch, atlas, originX, originY, scale, 1.0f, clip);
 }
 
-bool Label_pushDecorationsScaledOpacity(const Label *label, RectBatch *rectBatch, const TextAtlas *atlas,
-                                        f32 originX, f32 originY, f32 scale, f32 opacity, Rect clip) {
+bool Label_pushDecorationsMatrix(const Label *label, RectBatch *rectBatch, const TextAtlas *atlas,
+                                 f32 originX, f32 originY, f32 scale, f32 opacity,
+                                 const f32 h[9], Rect clip) {
     if (!label || !rectBatch || !atlas || !Label_visibleField(label))
         return true;
     if (opacity <= 0.0f)
@@ -1294,7 +1306,11 @@ bool Label_pushDecorationsScaledOpacity(const Label *label, RectBatch *rectBatch
         f32 lineY = py + (f32) i * lh + barOffY;
         if (underlined && lines[i].width > 0.0f) {
             Rect ur = Rect_4(px, lineY, lines[i].width, barThick);
-            if (!RectBatch_pushRect(rectBatch, ur, flat, color, 0u, 0.0f, useClip))
+            bool pushed = h
+                ? RectBatch_pushRectMatrix(rectBatch, ur, flat, color, nullptr, 0u,
+                                           0.0f, 0.0f, 0.0f, 0.0f, h, useClip)
+                : RectBatch_pushRect(rectBatch, ur, flat, color, 0u, 0.0f, useClip);
+            if (!pushed)
                 return false;
         }
         if (!underlined && mnIdx >= 0 &&
@@ -1303,12 +1319,22 @@ bool Label_pushDecorationsScaledOpacity(const Label *label, RectBatch *rectBatch
             f32 mw = TextAtlas_glyphAdvance(atlas, text[mnIdx]);
             if (mw > 0.0f) {
                 Rect mr = Rect_4(mx, lineY, mw, barThick);
-                if (!RectBatch_pushRect(rectBatch, mr, flat, color, 0u, 0.0f, useClip))
+                bool pushed = h
+                    ? RectBatch_pushRectMatrix(rectBatch, mr, flat, color, nullptr, 0u,
+                                               0.0f, 0.0f, 0.0f, 0.0f, h, useClip)
+                    : RectBatch_pushRect(rectBatch, mr, flat, color, 0u, 0.0f, useClip);
+                if (!pushed)
                     return false;
             }
         }
     }
     return true;
+}
+
+bool Label_pushDecorationsScaledOpacity(const Label *label, RectBatch *rectBatch, const TextAtlas *atlas,
+                                        f32 originX, f32 originY, f32 scale, f32 opacity, Rect clip)
+{
+    return Label_pushDecorationsMatrix(label, rectBatch, atlas, originX, originY, scale, opacity, nullptr, clip);
 }
 
 bool Label_pushDecorationsScaled(const Label *label, RectBatch *rectBatch, const TextAtlas *atlas,
