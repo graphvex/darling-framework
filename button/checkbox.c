@@ -16,7 +16,7 @@
 
 _Static_assert(offsetof(Checkbox, base) == 0, "Checkbox must inherit Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * Tri-state Checkbox widget inheriting Panel at offset 0. Renders a rounded
@@ -220,7 +220,7 @@ static fn checkboxSyncLayout(Checkbox *cb, f32 width, f32 height)
     f32 boxY = (h - CHECKBOX_BOX_SIZE) * 0.5f;
 
     if (box)
-        Panel_setOffset(box, boxX, boxY);
+        Panel_setLocation(box, boxX, boxY);
 
     if (lbl) {
         string text = Label_text(lbl);
@@ -291,7 +291,7 @@ static fn checkboxSyncVisual(Checkbox *cb)
         f32 inset = (CHECKBOX_BOX_SIZE - CHECKBOX_MARK_SIZE) * 0.5f;
         Panel_setVisible(mark, true);
         Panel_setSize(mark, CHECKBOX_MARK_SIZE, CHECKBOX_MARK_SIZE);
-        Panel_setOffset(mark, inset, inset);
+        Panel_setLocation(mark, inset, inset);
         Panel_setRadius(mark, 2.5f);
         Panel_setBackground(mark, ColorRGBA_pack(248u, 250u, 252u, 255u));
     } else if (st == CHECK_INDETERMINATE) {
@@ -299,7 +299,7 @@ static fn checkboxSyncVisual(Checkbox *cb)
         f32 my = (CHECKBOX_BOX_SIZE - CHECKBOX_DASH_HEIGHT) * 0.5f;
         Panel_setVisible(mark, true);
         Panel_setSize(mark, CHECKBOX_MARK_SIZE, CHECKBOX_DASH_HEIGHT);
-        Panel_setOffset(mark, mx, my);
+        Panel_setLocation(mark, mx, my);
         Panel_setRadius(mark, 1.5f);
         Panel_setBackground(mark, ColorRGBA_pack(248u, 250u, 252u, 255u));
     } else {
@@ -508,12 +508,21 @@ fn Checkbox_toggle(Checkbox *cb)
     checkboxApplyState(cb, next, true);
 }
 
-fn Checkbox_setText(Checkbox *cb, string label)
+fn (Checkbox_setText)(Checkbox *cb, string label)
 {
     if (!cb)
         return;
 
     Label_setText(Checkbox_labelField(cb), label ? label : "");
+    checkboxSyncGeometry(cb);
+}
+
+fn Checkbox_setTextArgs(Checkbox *cb, const PrintArg *args, bytes count)
+{
+    if (!cb)
+        return;
+
+    Label_setTextArgs(Checkbox_labelField(cb), args, count);
     checkboxSyncGeometry(cb);
 }
 

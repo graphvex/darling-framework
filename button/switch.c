@@ -19,7 +19,7 @@
 
 _Static_assert(offsetof(Switch, base) == 0, "Switch must inherit Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * Pill Switch toggle widget inheriting Panel at offset 0. Pairs a rounded
@@ -275,7 +275,7 @@ static fn switchSyncVisual(Switch *sw)
 
     f32 travel = SWITCH_TRACK_WIDTH - SWITCH_THUMB_SIZE - SWITCH_THUMB_INSET * 2.0f;
     f32 tx = SWITCH_THUMB_INSET + t * travel;
-    Panel_setOffset(thumb, tx, SWITCH_THUMB_INSET);
+    Panel_setLocation(thumb, tx, SWITCH_THUMB_INSET);
 
     u32 offBg = ColorRGBA_pack(40u, 49u, 68u, 255u);
     u32 onBg = ColorRGBA_pack(37u, 99u, 235u, 255u);
@@ -297,7 +297,7 @@ static fn switchSyncLayout(Switch *sw, f32 height)
     f32 trackY = (h - SWITCH_TRACK_HEIGHT) * 0.5f;
 
     if (track)
-        Panel_setOffset(track, trackX, trackY);
+        Panel_setLocation(track, trackX, trackY);
 
     if (lbl) {
         string text = Label_text(lbl);
@@ -558,12 +558,21 @@ fn Switch_toggle(Switch *sw)
         cb(sw, next, Switch_onChangeUdField(sw));
 }
 
-fn Switch_setText(Switch *sw, string label)
+fn (Switch_setText)(Switch *sw, string label)
 {
     if (!sw)
         return;
 
     Label_setText(Switch_labelField(sw), label ? label : "");
+    switchSyncGeometry(sw);
+}
+
+fn Switch_setTextArgs(Switch *sw, const PrintArg *args, bytes count)
+{
+    if (!sw)
+        return;
+
+    Label_setTextArgs(Switch_labelField(sw), args, count);
     switchSyncGeometry(sw);
 }
 

@@ -32,6 +32,9 @@ bool Switch_isOn(const Switch *sw);
 fn Switch_toggle(Switch *sw);
 
 fn Switch_setText(Switch *sw, string label);
+fn Switch_setTextArgs(Switch *sw, const PrintArg *args, bytes count);
+#define Switch_setText(sw, ...) \
+    Switch_setTextArgs((sw), PRINT_ARGS(__VA_ARGS__), (bytes) PRINT_COUNT(__VA_ARGS__))
 string Switch_text(const Switch *sw);
 
 fn Switch_onChange(Switch *sw, SwitchChangeFn callback, any userdata);

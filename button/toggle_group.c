@@ -13,7 +13,7 @@
 
 _Static_assert(offsetof(ToggleGroup, base) == 0, "ToggleGroup must inherit Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * Segmented button bar widget inheriting Panel at offset 0. Hosts up to
@@ -257,7 +257,7 @@ static fn toggleSyncLayout(ToggleGroup *tg, f32 width, f32 height)
             continue;
 
         f32 bx = TOGGLE_PAD + (f32) i * (btnW + TOGGLE_GAP);
-        Panel_setOffset(Button_panel(btn), bx, TOGGLE_PAD);
+        Panel_setLocation(Button_panel(btn), bx, TOGGLE_PAD);
         Button_setSize(btn, btnW, btnH);
     }
 }

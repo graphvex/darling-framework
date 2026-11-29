@@ -12,7 +12,7 @@
 
 _Static_assert(offsetof(Button, base) == 0, "Button must inherit Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * Swing-style clickable Button widget inheriting Panel at offset 0 with a
@@ -294,7 +294,11 @@ fn Button_onResolveLayout(Button *button, Rect resolvedRect)
     if (!button || resolvedRect.width <= 0.0f || resolvedRect.height <= 0.0f)
         return;
 
-    buttonCenterLabel(button, resolvedRect.width, resolvedRect.height);
+    f32 childUis = Panel_effectiveUiScale(Button_baseConst(button));
+    if (childUis < 0.05f)
+        childUis = 1.0f;
+
+    buttonCenterLabel(button, resolvedRect.width / childUis, resolvedRect.height / childUis);
 }
 
 static fn buttonSyncVisual(Button *b)
@@ -373,7 +377,7 @@ static Button *Button_init(const TextAtlas *atlas, string text, f32 width, f32 h
                            ColorRGBA_pack(72u, 92u, 130u, 255u),
                            ColorRGBA_pack(120u, 178u, 255u, 255u),
                            1.5f);
-    Panel_setRadius(p, 8.0f);
+    Panel_setRadius(p, 5.0f);
     Panel_setPressLift(p, 1.0f);
     Panel_onHover(p, buttonOnPanelHover, b);
     Panel_onPress(p, buttonOnPanelPress, b);
@@ -429,12 +433,21 @@ Label *Button_label(const Button *button)
     return Button_labelField(button);
 }
 
-fn Button_setText(Button *button, string text)
+fn (Button_setText)(Button *button, string text)
 {
     if (!button)
         return;
 
-    Label_setText(Button_labelField(button), text);
+    (Label_setText)(Button_labelField(button), text);
+    buttonSyncGeometry(button);
+}
+
+fn Button_setTextArgs(Button *button, const PrintArg *args, bytes count)
+{
+    if (!button)
+        return;
+
+    Label_setTextArgs(Button_labelField(button), args, count);
     buttonSyncGeometry(button);
 }
 
@@ -508,4 +521,12 @@ bool Button_isActive(const Button *button)
 fn Button_onClick(Button *button, ButtonClickFn cb, any userdata)
 {
     Button_setOnClickFields(button, cb, userdata);
+}
+
+fn Button_syncReactiveLayout(Button *button)
+{
+    if (!button)
+        return;
+
+    buttonSyncGeometry(button);
 }

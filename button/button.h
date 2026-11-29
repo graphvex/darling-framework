@@ -32,6 +32,9 @@ Panel *Button_panel(const Button *button);
 Label *Button_label(const Button *button);
 
 fn Button_setText(Button *button, string text);
+fn Button_setTextArgs(Button *button, const PrintArg *args, bytes count);
+#define Button_setText(button, ...) \
+    Button_setTextArgs((button), PRINT_ARGS(__VA_ARGS__), (bytes) PRINT_COUNT(__VA_ARGS__))
 fn Button_setFontSize(Button *button, f32 size);
 fn Button_setFont(Button *button, string family, f32 size, bool bold);
 fn Button_setSize(Button *button, f32 width, f32 height);
@@ -41,5 +44,6 @@ fn Button_setTextColor(Button *button, u32 rgba);
 fn Button_setActive(Button *button, bool active);
 bool Button_isActive(const Button *button);
 fn Button_onClick(Button *button, ButtonClickFn cb, any userdata);
+fn Button_syncReactiveLayout(Button *button);
 
 #endif

@@ -48,6 +48,9 @@ bool Checkbox_isChecked(const Checkbox *cb);
 fn Checkbox_toggle(Checkbox *cb);
 
 fn Checkbox_setText(Checkbox *cb, string label);
+fn Checkbox_setTextArgs(Checkbox *cb, const PrintArg *args, bytes count);
+#define Checkbox_setText(cb, ...) \
+    Checkbox_setTextArgs((cb), PRINT_ARGS(__VA_ARGS__), (bytes) PRINT_COUNT(__VA_ARGS__))
 string Checkbox_text(const Checkbox *cb);
 
 fn Checkbox_onChange(Checkbox *cb, CheckboxChangeFn callback, any userdata);
