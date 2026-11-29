@@ -17,7 +17,7 @@
 
 _Static_assert(offsetof(Chip, base) == 0, "Chip must inherit Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * ============================================================================
@@ -333,7 +333,7 @@ static fn chipArrangeChildren(Chip *c, f32 w, f32 h)
         Label_setOffset(l, CHIP_PAD_X, cy);
         f32 bx = w - CHIP_PAD_X * 0.7f - CHIP_CLOSE_SIZE;
         f32 by = (h - CHIP_CLOSE_SIZE) * 0.5f;
-        (Panel_setOffset)(closeBtn, bx, by);
+        (Panel_setLocation)(closeBtn, bx, by);
         if (closeLbl) {
             f32 xw = 0.0f;
             f32 xh = 0.0f;
@@ -514,7 +514,7 @@ Panel *Chip_panel(const Chip *chip)
     return (Panel*) Chip_baseConst(chip);
 }
 
-fn Chip_setText(Chip *chip, string text)
+fn (Chip_setText)(Chip *chip, string text)
 {
     if (!chip)
         return;
@@ -527,8 +527,28 @@ fn Chip_setText(Chip *chip, string text)
     chipSyncLayout(chip);
 }
 
+fn Chip_setTextArgs(Chip *chip, const PrintArg *args, bytes count)
+{
+    if (!chip)
+        return;
+
+    Label *l = Chip_labelField(chip);
+    if (l) {
+        Label_setTextArgs(l, args, count);
+        chipCopyText(chip, Label_text(l));
+    }
+    chipSyncLayout(chip);
+}
+
 string Chip_text(const Chip *chip)
 {
+    if (!chip)
+        return "";
+
+    Label *l = Chip_labelField(chip);
+    if (l && Label_hasReactive(l))
+        return Label_text(l);
+
     return Chip_textField(chip);
 }
 

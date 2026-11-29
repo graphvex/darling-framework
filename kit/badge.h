@@ -42,6 +42,9 @@ fn Badge_destroy(Badge *badge);
 
 Panel *Badge_panel(const Badge *badge);
 fn Badge_setText(Badge *badge, string text);
+fn Badge_setTextArgs(Badge *badge, const PrintArg *args, bytes count);
+#define Badge_setText(badge, ...) \
+    Badge_setTextArgs((badge), PRINT_ARGS(__VA_ARGS__), (bytes) PRINT_COUNT(__VA_ARGS__))
 string Badge_text(const Badge *badge);
 fn Badge_setVariant(Badge *badge, BadgeVariant variant);
 BadgeVariant Badge_variant(const Badge *badge);

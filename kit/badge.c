@@ -15,7 +15,7 @@
 
 _Static_assert(offsetof(Badge, base) == 0, "Badge must inherit Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * ============================================================================
@@ -308,7 +308,7 @@ Panel *Badge_panel(const Badge *badge)
     return (Panel*) Badge_baseConst(badge);
 }
 
-fn Badge_setText(Badge *badge, string text)
+fn (Badge_setText)(Badge *badge, string text)
 {
     if (!badge)
         return;
@@ -321,8 +321,28 @@ fn Badge_setText(Badge *badge, string text)
     badgeSyncLayout(badge);
 }
 
+fn Badge_setTextArgs(Badge *badge, const PrintArg *args, bytes count)
+{
+    if (!badge)
+        return;
+
+    Label *l = Badge_labelField(badge);
+    if (l) {
+        Label_setTextArgs(l, args, count);
+        badgeCopyText(badge, Label_text(l));
+    }
+    badgeSyncLayout(badge);
+}
+
 string Badge_text(const Badge *badge)
 {
+    if (!badge)
+        return "";
+
+    Label *l = Badge_labelField(badge);
+    if (l && Label_hasReactive(l))
+        return Label_text(l);
+
     return Badge_textField(badge);
 }
 

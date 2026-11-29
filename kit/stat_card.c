@@ -14,7 +14,7 @@
 
 _Static_assert(offsetof(StatCard, base) == 0, "StatCard must inherit Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * ============================================================================
@@ -342,7 +342,7 @@ static fn statSyncLayout(StatCard *sc, f32 w, f32 h)
 
     (Panel_setSize)(dp, pillW, pillH);
     (Panel_setRadius)(dp, pillH * 0.5f);
-    (Panel_setOffset)(dp, STAT_PAD_X, useH - STAT_PAD_Y - pillH);
+    (Panel_setLocation)(dp, STAT_PAD_X, useH - STAT_PAD_Y - pillH);
     Label_setOffset(dl, (pillW - dw) * 0.5f, (pillH - dh) * 0.5f);
 
     if (spark) {
@@ -356,7 +356,7 @@ static fn statSyncLayout(StatCard *sc, f32 w, f32 h)
         if (sh < 24.0f)
             sh = 24.0f;
 
-        (Panel_setOffset)(spark, sx, sy);
+        (Panel_setLocation)(spark, sx, sy);
         (Panel_setSize)(spark, sw, sh);
     }
 }
@@ -448,7 +448,7 @@ Panel *StatCard_panel(const StatCard *card)
     return (Panel*) StatCard_baseConst(card);
 }
 
-fn StatCard_setTitle(StatCard *card, string title)
+fn (StatCard_setTitle)(StatCard *card, string title)
 {
     if (!card)
         return;
@@ -462,7 +462,22 @@ fn StatCard_setTitle(StatCard *card, string title)
     statSyncLayout(card, (Panel_width)(p), (Panel_height)(p));
 }
 
-fn StatCard_setValue(StatCard *card, string value)
+fn StatCard_setTitleArgs(StatCard *card, const PrintArg *args, bytes count)
+{
+    if (!card)
+        return;
+
+    Label *tl = StatCard_titleLabelField(card);
+    if (tl) {
+        Label_setTextArgs(tl, args, count);
+        statCopyText(StatCard_titleBuf(card), Label_text(tl));
+    }
+
+    Panel *p = StatCard_baseMut(card);
+    statSyncLayout(card, (Panel_width)(p), (Panel_height)(p));
+}
+
+fn (StatCard_setValue)(StatCard *card, string value)
 {
     if (!card)
         return;
@@ -471,6 +486,21 @@ fn StatCard_setValue(StatCard *card, string value)
     Label *vl = StatCard_valueLabelField(card);
     if (vl)
         Label_setText(vl, StatCard_valuePtr(card));
+
+    Panel *p = StatCard_baseMut(card);
+    statSyncLayout(card, (Panel_width)(p), (Panel_height)(p));
+}
+
+fn StatCard_setValueArgs(StatCard *card, const PrintArg *args, bytes count)
+{
+    if (!card)
+        return;
+
+    Label *vl = StatCard_valueLabelField(card);
+    if (vl) {
+        Label_setTextArgs(vl, args, count);
+        statCopyText(StatCard_valueBuf(card), Label_text(vl));
+    }
 
     Panel *p = StatCard_baseMut(card);
     statSyncLayout(card, (Panel_width)(p), (Panel_height)(p));
@@ -516,11 +546,25 @@ fn (StatCard_setSparkline)(StatCard *card, Panel *sparkline)
 
 string StatCard_title(const StatCard *card)
 {
+    if (!card)
+        return "";
+
+    Label *tl = StatCard_titleLabelField(card);
+    if (tl && Label_hasReactive(tl))
+        return Label_text(tl);
+
     return StatCard_titlePtr(card);
 }
 
 string StatCard_value(const StatCard *card)
 {
+    if (!card)
+        return "";
+
+    Label *vl = StatCard_valueLabelField(card);
+    if (vl && Label_hasReactive(vl))
+        return Label_text(vl);
+
     return StatCard_valuePtr(card);
 }
 

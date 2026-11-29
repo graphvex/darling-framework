@@ -16,7 +16,7 @@
 
 _Static_assert(offsetof(Pagination, base) == 0, "Pagination must inherit Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * ============================================================================
@@ -402,7 +402,7 @@ static fn pgSyncSlots(Pagination *pg)
 
         (Panel_setVisible)(btn, true);
         (Panel_setSize)(btn, widths[i], btnH);
-        (Panel_setOffset)(btn, curX, cy);
+        (Panel_setLocation)(btn, curX, cy);
         curX += widths[i] + PG_BTN_GAP;
 
         f32 lw = 0.0f;

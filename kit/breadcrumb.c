@@ -17,7 +17,7 @@
 
 _Static_assert(offsetof(Breadcrumb, base) == 0, "Breadcrumb must inherit Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * ============================================================================
@@ -319,7 +319,7 @@ static fn bcRebuild(Breadcrumb *bc)
             continue;
         }
 
-        (Panel_setOffset)(btn, curX, (h - ih) * 0.5f);
+        (Panel_setLocation)(btn, curX, (h - ih) * 0.5f);
         (Panel_setRadius)(btn, 6.0f);
         (Panel_setBackground)(btn, 0u);
         Label_setOffset(lbl, BC_ITEM_PAD_X, (ih - lh) * 0.5f);
@@ -351,7 +351,7 @@ static fn bcRebuild(Breadcrumb *bc)
                 Label_measure(sepLbl, &sw, &sh);
                 Panel *sep = Panel(sw + 4.0f, ih);
                 if (sep) {
-                    (Panel_setOffset)(sep, curX, (h - ih) * 0.5f);
+                    (Panel_setLocation)(sep, curX, (h - ih) * 0.5f);
                     (Panel_setBackground)(sep, 0u);
                     (Panel_setPointerEvents)(sep, PANEL_POINTER_NONE);
                     Label_setOffset(sepLbl, 2.0f, (ih - sh) * 0.5f);

@@ -14,7 +14,7 @@
 
 _Static_assert(offsetof(Pill, base) == 0, "Pill must inherit Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * ============================================================================
@@ -259,7 +259,7 @@ Panel *Pill_panel(const Pill *pill)
     return (Panel*) Pill_baseConst(pill);
 }
 
-fn Pill_setText(Pill *pill, string text)
+fn (Pill_setText)(Pill *pill, string text)
 {
     if (!pill)
         return;
@@ -272,8 +272,28 @@ fn Pill_setText(Pill *pill, string text)
     pillSyncLayout(pill);
 }
 
+fn Pill_setTextArgs(Pill *pill, const PrintArg *args, bytes count)
+{
+    if (!pill)
+        return;
+
+    Label *l = Pill_labelField(pill);
+    if (l) {
+        Label_setTextArgs(l, args, count);
+        pillCopyText(pill, Label_text(l));
+    }
+    pillSyncLayout(pill);
+}
+
 string Pill_text(const Pill *pill)
 {
+    if (!pill)
+        return "";
+
+    Label *l = Pill_labelField(pill);
+    if (l && Label_hasReactive(l))
+        return Label_text(l);
+
     return Pill_textField(pill);
 }
 

@@ -22,6 +22,9 @@ fn Chip_destroy(Chip *chip);
 
 Panel *Chip_panel(const Chip *chip);
 fn Chip_setText(Chip *chip, string text);
+fn Chip_setTextArgs(Chip *chip, const PrintArg *args, bytes count);
+#define Chip_setText(chip, ...) \
+    Chip_setTextArgs((chip), PRINT_ARGS(__VA_ARGS__), (bytes) PRINT_COUNT(__VA_ARGS__))
 string Chip_text(const Chip *chip);
 fn Chip_setSelected(Chip *chip, bool selected);
 bool Chip_isSelected(const Chip *chip);

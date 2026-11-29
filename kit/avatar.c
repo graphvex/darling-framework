@@ -12,7 +12,7 @@
 
 _Static_assert(offsetof(Avatar, base) == 0, "Avatar must inherit Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * ============================================================================

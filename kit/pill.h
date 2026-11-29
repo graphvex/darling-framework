@@ -21,6 +21,9 @@ fn Pill_destroy(Pill *pill);
 
 Panel *Pill_panel(const Pill *pill);
 fn Pill_setText(Pill *pill, string text);
+fn Pill_setTextArgs(Pill *pill, const PrintArg *args, bytes count);
+#define Pill_setText(pill, ...) \
+    Pill_setTextArgs((pill), PRINT_ARGS(__VA_ARGS__), (bytes) PRINT_COUNT(__VA_ARGS__))
 string Pill_text(const Pill *pill);
 fn Pill_setColors(Pill *pill, u32 fillRGBA, u32 textRGBA);
 
