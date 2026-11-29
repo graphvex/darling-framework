@@ -13,7 +13,7 @@
 
 _Static_assert(offsetof(Canvas, base) == 0, "Canvas must inherit Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * ============================================================================
@@ -193,7 +193,7 @@ static fn canvasLayoutHook([[maybe_unused]] Panel *panel, Rect resolvedRect, any
         return;
 
     Panel *sp = SvgPanel_panel(svg);
-    (Panel_setOffset)(sp, 0.0f, 0.0f);
+    (Panel_setLocation)(sp, 0.0f, 0.0f);
     (Panel_setSize)(sp, resolvedRect.width, resolvedRect.height);
 
     if (fabsf(resolvedRect.width - Canvas_viewWField(c)) > 0.5f ||
