@@ -21,7 +21,7 @@ _Static_assert(offsetof(MenuBar, base) == 0, "MenuBar must embed Panel at offset
 #define MENU_BAR_BTN_PRESS      0x3B4252FFu
 #define MENU_BAR_TEXT_RGBA      0xECEFF4FFu
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * ============================================================================

@@ -14,7 +14,7 @@
 
 _Static_assert(offsetof(Popover, base) == 0, "Popover must embed Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * ============================================================================
@@ -455,6 +455,9 @@ fn Popover_openFor(Popover *pop, Frame *frame, Panel *anchor)
     }
 
     Popover_openAt(pop, frame, x, y);
+    OverlayRoot *ov = Frame_overlay(frame);
+    if (ov && Popover_isOpen(pop))
+        OverlayRoot_setEntryOwner(ov, base, anchor);
 }
 
 fn Popover_close(Popover *pop)

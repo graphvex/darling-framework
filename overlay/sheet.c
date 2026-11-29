@@ -18,7 +18,7 @@
 
 _Static_assert(offsetof(Sheet, base) == 0, "Sheet must embed Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * ============================================================================

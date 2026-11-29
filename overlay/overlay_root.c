@@ -275,6 +275,93 @@ fn OverlayRoot_dismissTop(OverlayRoot *root)
         cb(root, content, ud);
 }
 
+fn OverlayRoot_setEntryOwner(OverlayRoot *root, Panel *content, Panel *owner)
+{
+    if (!root || !content)
+        return;
+
+    u32 count = OverlayRoot_count(root);
+    for (u32 i = 0u; i < count; i++) {
+        OverlayEntry entry = OverlayRoot_entryAt(root, i);
+        if (entry.content == content) {
+            entry.owner = owner;
+            OverlayRoot_setEntryAt(root, i, entry);
+            return;
+        }
+    }
+}
+
+/**
+ * Checks whether an overlay's owning panel is still live, visible along its
+ * entire ancestor chain, and rooted under one of the Frame's active root panels.
+ * @param owner     owning anchor panel
+ * @param roots     Frame root panel array
+ * @param rootCount number of active Frame root panels
+ * @return true if owner is live, visible, and mounted in roots
+ */
+static bool overlayOwnerIsVisibleInRoots(const Panel *owner, Panel *const *roots, i32 rootCount)
+{
+    if (!owner || !roots || rootCount <= 0)
+        return false;
+
+    if (Memory_isFreed((any) owner) || Memory_arenaFor((any) owner) == nullptr)
+        return false;
+
+    const Panel *cur = owner;
+    const Panel *top = owner;
+    for (u32 depth = 0u; depth < 128u && cur != nullptr; depth++) {
+        if (Memory_isFreed((any) cur) || Memory_arenaFor((any) cur) == nullptr)
+            return false;
+
+        if (!Panel_isVisible(cur))
+            return false;
+
+        top = cur;
+        cur = Panel_parent(cur);
+    }
+
+    if (cur != nullptr)
+        return false;
+
+    for (i32 i = 0; i < rootCount; i++) {
+        if (roots[i] == top)
+            return true;
+    }
+
+    return false;
+}
+
+bool OverlayRoot_pruneHiddenOwners(OverlayRoot *root, Panel *const *roots, i32 rootCount)
+{
+    if (!root)
+        return false;
+
+    bool pruned = false;
+    u32 i = OverlayRoot_count(root);
+    while (i > 0u) {
+        i = i - 1u;
+        OverlayEntry entry = OverlayRoot_entryAt(root, i);
+        if (!entry.owner || !entry.content)
+            continue;
+
+        if (overlayOwnerIsVisibleInRoots(entry.owner, roots, rootCount))
+            continue;
+
+        Panel *content = entry.content;
+        OverlayDismissFn cb = entry.onDismiss;
+        any ud = entry.userdata;
+        if (OverlayRoot_removeRaw(root, content)) {
+            pruned = true;
+            if (cb)
+                cb(root, content, ud);
+        }
+        if (i > OverlayRoot_count(root))
+            i = OverlayRoot_count(root);
+    }
+
+    return pruned;
+}
+
 bool OverlayRoot_isScrimPanel(const OverlayRoot *root, const Panel *panel)
 {
     if (!root || !panel)
@@ -299,7 +386,7 @@ fn OverlayRoot_onResolveLayout(OverlayRoot *root, Rect resolvedRect)
         OverlayEntry entry = OverlayRoot_entryAt(root, i);
         if (entry.scrim) {
             (Panel_setSize)(entry.scrim, resolvedRect.width, resolvedRect.height);
-            (Panel_setOffset)(entry.scrim, 0.0f, 0.0f);
+            (Panel_setLocation)(entry.scrim, 0.0f, 0.0f);
         }
     }
 }

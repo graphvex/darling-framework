@@ -17,6 +17,7 @@ typedef fn (*OverlayDismissFn)(OverlayRoot *root, Panel *content, any userdata);
  *
  * Panel *scrim               - backdrop scrim Panel (owned by OverlayRoot)
  * Panel *content             - mounted overlay content Panel (borrowed)
+ * Panel *owner               - optional owning anchor Panel whose visibility governs lifetime
  * bool modal                 - true to block background pointer/scroll events
  * bool dismissOnOutsideClick - true to pop on outside click
  * u32 scrimRGBA              - packed RGBA8 scrim color
@@ -26,6 +27,7 @@ typedef fn (*OverlayDismissFn)(OverlayRoot *root, Panel *content, any userdata);
 typedef struct OverlayEntry {
     Panel *scrim;
     Panel *content;
+    Panel *owner;
     bool modal;
     bool dismissOnOutsideClick;
     u32 scrimRGBA;
@@ -47,6 +49,9 @@ bool OverlayRoot_pushRaw(OverlayRoot *root, Panel *content, bool modal,
 #define OverlayRoot_push(root, contentLike, modal, dismissOnOutside, scrimRGBA, onDismiss, ud) \
     OverlayRoot_pushRaw((root), Panel_as(contentLike), (modal), (dismissOnOutside), \
                         (scrimRGBA), (onDismiss), (ud))
+
+fn OverlayRoot_setEntryOwner(OverlayRoot *root, Panel *content, Panel *owner);
+bool OverlayRoot_pruneHiddenOwners(OverlayRoot *root, Panel *const *roots, i32 rootCount);
 
 bool OverlayRoot_removeRaw(OverlayRoot *root, Panel *content);
 #define OverlayRoot_remove(root, contentLike) \

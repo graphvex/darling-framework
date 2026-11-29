@@ -10,7 +10,7 @@
 
 _Static_assert(offsetof(ToastStack, base) == 0, "ToastStack must embed Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * ============================================================================

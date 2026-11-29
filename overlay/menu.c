@@ -22,7 +22,7 @@ _Static_assert(offsetof(Menu, base) == 0, "Menu must embed Panel at offset 0");
 #define MENU_DISABLED_RGBA    0x6C7380FFu
 #define MENU_SEP_RGBA         0x3B4252FFu
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * ============================================================================

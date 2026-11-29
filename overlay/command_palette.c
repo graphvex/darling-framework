@@ -24,7 +24,7 @@
 
 _Static_assert(offsetof(CommandPalette, base) == 0, "CommandPalette must embed Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * ============================================================================

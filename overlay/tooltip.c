@@ -615,6 +615,7 @@ fn Tooltip_showNow(Tooltip *tt)
     if (!OverlayRoot_pushRaw(ov, pill, false, false, 0u, tooltipOverlayOnDismiss, tt))
         return;
 
+    OverlayRoot_setEntryOwner(ov, pill, target);
     Tooltip_setOpenField(tt, true);
     Frame_invalidate(frame);
 }
