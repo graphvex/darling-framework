@@ -20,7 +20,7 @@
 
 _Static_assert(offsetof(CodeField, base) == 0, "CodeField must inherit Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * ============================================================================
@@ -338,14 +338,14 @@ static fn cfSyncLayout(CodeField *cf, f32 width, f32 height)
 
     Panel *gp = cfGutterPanelField(cf);
     if (gp) {
-        (Panel_setOffset)(gp, 0.0f, 0.0f);
+        (Panel_setLocation)(gp, 0.0f, 0.0f);
         (Panel_setSize)(gp, gutW, edH);
     }
 
     TextInput *ed = cfEditorField(cf);
     if (ed) {
         Panel *ep = TextInput_panel(ed);
-        (Panel_setOffset)(ep, gutW, 0.0f);
+        (Panel_setLocation)(ep, gutW, 0.0f);
         (Panel_setSize)(ep, edW, edH);
     }
 
@@ -353,7 +353,7 @@ static fn cfSyncLayout(CodeField *cf, f32 width, f32 height)
     Label *sl = cfStatusLabelField(cf);
     if (sp) {
         (Panel_setVisible)(sp, statusH > 0.0f);
-        (Panel_setOffset)(sp, 0.0f, edH);
+        (Panel_setLocation)(sp, 0.0f, edH);
         (Panel_setSize)(sp, w, statusH);
         if (sl) {
             f32 lh = Label_height(sl);
