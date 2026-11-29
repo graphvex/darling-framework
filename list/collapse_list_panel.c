@@ -17,7 +17,7 @@
 _Static_assert(offsetof(CollapseListPanel, base) == 0,
                "CollapseListPanel must inherit Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * ============================================================================
