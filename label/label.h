@@ -81,6 +81,9 @@ fn Label_unbindFontContext(Graphics *g, ImageArena *assetArena);
 
 /** Swing-style typography, sizing, and decoration setters */
 fn Label_setText(Label *label, string text);
+fn Label_setTextArgs(Label *label, const PrintArg *args, bytes count);
+#define Label_setText(label, ...) \
+    Label_setTextArgs((label), PRINT_ARGS(__VA_ARGS__), (bytes) PRINT_COUNT(__VA_ARGS__))
 fn Label_setFontSize(Label *label, f32 size);
 fn Label_setFontFamily(Label *label, string family);
 fn Label_setBold(Label *label, bool bold);
@@ -101,9 +104,11 @@ fn Label_setAtlas(Label *label, const TextAtlas *atlas);
 fn Label_setColor(Label *label, u32 rgba);
 fn Label_setOffset(Label *label, f32 x, f32 y);
 fn Label_setVisible(Label *label, bool visible);
+bool Label_syncReactive(Label *label);
 
 /** Queries (null-safe; width/height resolve SIZE_AUTO from font + wrap + text + padding) */
 string Label_text(const Label *label);
+bool Label_hasReactive(const Label *label);
 f32 Label_fontSize(const Label *label);
 string Label_fontFamily(const Label *label);
 bool Label_isBold(const Label *label);
@@ -163,6 +168,8 @@ bool Label_pushScaled(const Label *label, TextBatch *batch, const TextAtlas *atl
                       f32 originX, f32 originY, f32 scale, Rect clip);
 bool Label_push(const Label *label, TextBatch *batch,
                 f32 originX, f32 originY, Rect clip);
+bool Label_pushWireframe(const Label *label, RectBatch *rectBatch, const TextAtlas *atlas,
+                         f32 originX, f32 originY, f32 scale, const f32 h[9], Rect clip);
 bool Label_render(const Label *label, TextBatch *batch, Graphics *g, ImageArena *arena,
                   Image *target, f32 originX, f32 originY, Rect clip);
 

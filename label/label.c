@@ -37,6 +37,12 @@
  * f32 offsetY                    - Y offset inside parent Panel
  * u32 colorRGBA                  - packed RGBA8 glyph fill color
  * bool visible                   - visibility flag
+ * utf8 *ownedText                - reusable arena buffer for variadic Label_setText
+ * bytes ownedCap                 - byte capacity of ownedText
+ * PrintArg *reactiveArgs         - retained PrintArg template when bound to r* reactives
+ * u64 *reactiveVersions          - last-synced version per reactive arg slot
+ * bytes reactiveArgCount         - number of entries in reactiveArgs/reactiveVersions
+ * bool hasReactive               - true when Label_setText captured at least one reactive
  */
 struct Label {
     const TextAtlas *explicitAtlas;
@@ -62,6 +68,12 @@ struct Label {
     f32 offsetY;
     u32 colorRGBA;
     bool visible;
+    utf8 *ownedText;
+    bytes ownedCap;
+    PrintArg *reactiveArgs;
+    u64 *reactiveVersions;
+    bytes reactiveArgCount;
+    bool hasReactive;
 };
 
 static Graphics *s_fontGraphics = nullptr;
@@ -326,6 +338,74 @@ static bool Label_visibleField(const Label *l)
 static fn Label_setVisibleField(Label *l, bool v) {
     if (l)
         (*l).visible = v;
+}
+;;GETTER
+static utf8 *Label_ownedTextField(const Label *l)
+{
+    if (!l)
+        return nullptr;
+
+    return (*l).ownedText;
+}
+;;GETTER
+static bytes Label_ownedCapField(const Label *l)
+{
+    if (!l)
+        return 0u;
+
+    return (*l).ownedCap;
+}
+;;SETTER
+static fn Label_setOwnedTextFields(Label *l, utf8 *buf, bytes cap)
+{
+    if (!l)
+        return;
+
+    (*l).ownedText = buf;
+    (*l).ownedCap = cap;
+}
+;;GETTER
+static PrintArg *Label_reactiveArgsField(const Label *l)
+{
+    if (!l)
+        return nullptr;
+
+    return (*l).reactiveArgs;
+}
+;;GETTER
+static u64 *Label_reactiveVersionsField(const Label *l)
+{
+    if (!l)
+        return nullptr;
+
+    return (*l).reactiveVersions;
+}
+;;GETTER
+static bytes Label_reactiveArgCountField(const Label *l)
+{
+    if (!l)
+        return 0u;
+
+    return (*l).reactiveArgCount;
+}
+;;GETTER
+static bool Label_hasReactiveField(const Label *l)
+{
+    if (!l)
+        return false;
+
+    return (*l).hasReactive;
+}
+;;SETTER
+static fn Label_setReactiveFields(Label *l, PrintArg *args, u64 *vers, bytes count, bool active)
+{
+    if (!l)
+        return;
+
+    (*l).reactiveArgs = args;
+    (*l).reactiveVersions = vers;
+    (*l).reactiveArgCount = count;
+    (*l).hasReactive = active;
 }
 
 ;;GETTER
@@ -669,17 +749,158 @@ Label *Label_3(const TextAtlas *atlas, string text, u32 colorRGBA) {
     return Label_init(atlas, text ? text : "", colorRGBA);
 }
 
+static fn labelClearReactive(Label *label)
+{
+    if (!label)
+        return;
+
+    PrintArg *rArgs = Label_reactiveArgsField(label);
+    u64 *rVers = Label_reactiveVersionsField(label);
+    if (rArgs)
+        MemoryArena_free(Darling_arena(), rArgs);
+    if (rVers)
+        MemoryArena_free(Darling_arena(), rVers);
+
+    Label_setReactiveFields(label, nullptr, nullptr, 0u, false);
+}
+
+static fn labelFormatArgsIntoOwned(Label *label, const PrintArg *args, bytes count)
+{
+    bytes len = Print_measureArgs(args, count);
+    bytes need = len + 1u;
+    utf8 *buf = Label_ownedTextField(label);
+    bytes cap = Label_ownedCapField(label);
+    if (!buf || cap < need) {
+        bytes nextCap = cap > 0u ? cap : 64u;
+        while (nextCap < need)
+            nextCap *= 2u;
+        utf8 *next = (utf8*) MemoryArena_realloc(Darling_arena(), buf, nextCap);
+        if (!next)
+            return;
+        buf = next;
+        cap = nextCap;
+        Label_setOwnedTextFields(label, buf, cap);
+    }
+    Print_concatArgs(buf, cap, args, count);
+    (Label_setText)(label, (string) buf);
+}
+
 ;;DECONSTRUCT
-fn Label_destroy(Label *label) {
-    if (label)
-        MemoryArena_free(Darling_arena(), label);
+fn Label_destroy(Label *label)
+{
+    if (!label)
+        return;
+
+    labelClearReactive(label);
+    utf8 *owned = Label_ownedTextField(label);
+    if (owned)
+        MemoryArena_free(Darling_arena(), owned);
+
+    MemoryArena_free(Darling_arena(), label);
 }
 
 /** ---------------------------------------------------------------- Setters & Queries */
 
-fn Label_setText(Label *label, string text) {
+fn (Label_setText)(Label *label, string text)
+{
     Label_setTextField(label, text ? text : "");
     Label_setSelFields(label, 0, 0);
+}
+
+fn Label_setTextArgs(Label *label, const PrintArg *args, bytes count)
+{
+    if (!label)
+        return;
+
+    labelClearReactive(label);
+    if (!args || count == 0u) {
+        (Label_setText)(label, "");
+        return;
+    }
+
+    if (count == 1u && args[0].kind == PRINT_ARG_CSTR) {
+        (Label_setText)(label, args[0].value.cstr);
+        return;
+    }
+
+    if (count == 1u && args[0].kind == PRINT_ARG_NULL) {
+        (Label_setText)(label, "");
+        return;
+    }
+
+    bool foundReactive = false;
+    for (bytes i = 0u; i < count; i++) {
+        if (args[i].kind == PRINT_ARG_REACTIVE) {
+            foundReactive = true;
+            break;
+        }
+    }
+
+    if (foundReactive) {
+        PrintArg *rArgs = (PrintArg*) MemoryArena_alloc(Darling_arena(), 0, count * sizeof(PrintArg));
+        u64 *rVers = (u64*) MemoryArena_alloc(Darling_arena(), 0, count * sizeof(u64));
+        if (rArgs && rVers) {
+            memcpy(rArgs, args, count * sizeof(PrintArg));
+            for (bytes i = 0u; i < count; i++) {
+                if (args[i].kind == PRINT_ARG_REACTIVE)
+                    rVers[i] = RCell_version(args[i].value.reactive);
+                else
+                    rVers[i] = 0u;
+            }
+            Label_setReactiveFields(label, rArgs, rVers, count, true);
+        } else {
+            if (rArgs)
+                MemoryArena_free(Darling_arena(), rArgs);
+            if (rVers)
+                MemoryArena_free(Darling_arena(), rVers);
+        }
+    }
+
+    labelFormatArgsIntoOwned(label, args, count);
+}
+
+/**
+ * Synchronizes a reactive-bound Label against all captured r* primitives.
+ * Re-formats the Label text only when at least one reactive version advanced.
+ * @param label target Label
+ * @return true when text was regenerated from updated reactive state
+ */
+bool Label_syncReactive(Label *label)
+{
+    if (!label || !Label_hasReactiveField(label))
+        return false;
+
+    PrintArg *rArgs = Label_reactiveArgsField(label);
+    u64 *rVers = Label_reactiveVersionsField(label);
+    bytes count = Label_reactiveArgCountField(label);
+    if (!rArgs || !rVers || count == 0u)
+        return false;
+
+    bool dirty = false;
+    bool detached = false;
+    for (bytes i = 0u; i < count; i++) {
+        if (rArgs[i].kind != PRINT_ARG_REACTIVE)
+            continue;
+        const RCell *cell = rArgs[i].value.reactive;
+        if (!cell || Memory_isFreed((any) cell) || (RCell_flags(cell) & REACTIVE_FLAG_FREED) != 0u) {
+            detached = true;
+            break;
+        }
+        u64 ver = RCell_version(cell);
+        if (ver != rVers[i]) {
+            rVers[i] = ver;
+            dirty = true;
+        }
+    }
+    if (detached) {
+        labelClearReactive(label);
+        return false;
+    }
+    if (!dirty)
+        return false;
+
+    labelFormatArgsIntoOwned(label, rArgs, count);
+    return true;
 }
 
 fn Label_setFontSize(Label *label, f32 size) {
@@ -857,7 +1078,15 @@ fn Label_setVisible(Label *label, bool visible)
 
 string Label_text(const Label *label)
 {
+    if (label && Label_hasReactiveField(label))
+        (discard) Label_syncReactive((Label*) label);
+
     return Label_textField(label);
+}
+
+bool Label_hasReactive(const Label *label)
+{
+    return Label_hasReactiveField(label);
 }
 f32 Label_fontSize(const Label *label)
 {
@@ -1434,6 +1663,83 @@ bool Label_pushScaled(const Label *label, TextBatch *batch, const TextAtlas *atl
 bool Label_push(const Label *label, TextBatch *batch,
                 f32 originX, f32 originY, Rect clip) {
     return Label_pushScaled(label, batch, Label_atlas(label), originX, originY, 1.0f, clip);
+}
+
+/**
+ * Pushes wireframe debug boxes for a Label: outer bounding box (amber) plus
+ * per-character glyph stamp rectangles (magenta) across every wrapped line.
+ * @param label     target Label
+ * @param rectBatch destination RectBatch
+ * @param atlas     scaled TextAtlas matching scale
+ * @param originX   parent Panel X in Label scale units
+ * @param originY   parent Panel Y in Label scale units
+ * @param scale     effective pixel scale
+ * @param h         optional 3x3 pixel homography for transformed parents
+ * @param clip      clip rectangle in target pixels
+ * @return true on success
+ */
+bool Label_pushWireframe(const Label *label, RectBatch *rectBatch, const TextAtlas *atlas,
+                         f32 originX, f32 originY, f32 scale, const f32 h[9], Rect clip)
+{
+    if (!label || !rectBatch || !Label_visibleField(label))
+        return true;
+
+    f32 s = scale > 0.0f ? scale : 1.0f;
+    f32 boxX = (originX + Label_offXField(label)) * s;
+    f32 boxY = (originY + Label_offYField(label)) * s;
+    f32 boxW = Label_width(label) * s;
+    f32 boxH = Label_height(label) * s;
+    CornerRadius flat = CornerRadius(0.0f);
+    f32 stroke = s > 1.0f ? s : 1.0f;
+
+    if (boxW > 0.0f && boxH > 0.0f) {
+        Rect outer = Rect_4(boxX, boxY, boxW, boxH);
+        u32 boxColor = ColorRGBA_pack(250u, 204u, 21u, 220u);
+        bool ok = h
+            ? RectBatch_pushRectMatrix(rectBatch, outer, flat, 0u, nullptr, boxColor,
+                                       stroke, stroke, stroke, stroke, h, clip)
+            : RectBatch_pushRect(rectBatch, outer, flat, 0u, boxColor, stroke, clip);
+        if (!ok)
+            return false;
+    }
+
+    string text = Label_textField(label);
+    if (!text || text[0] == '\0')
+        return true;
+
+    f32 px = (originX + Label_offXField(label) + Label_padXField(label)) * s;
+    f32 py = (originY + Label_offYField(label) + Label_padYField(label)) * s;
+    f32 fallbackPx = Label_fontSizeField(label) * s;
+    f32 lh = atlas ? TextAtlas_lineHeight(atlas) : (fallbackPx * 1.25f);
+    if (lh <= 0.0f)
+        lh = fallbackPx * 1.25f;
+
+    LabelLineSpan lines[LABEL_MAX_LINES];
+    f32 wrapLimit = labelEffectiveWrapLimit(label, s);
+    u32 lineCount = labelComputeLines(text, atlas, fallbackPx,
+                                      Label_wrapField(label), wrapLimit,
+                                      lines, LABEL_MAX_LINES);
+    u32 glyphColor = ColorRGBA_pack(244u, 114u, 182u, 185u);
+    f32 gStroke = 1.0f;
+    for (u32 i = 0u; i < lineCount; i++) {
+        f32 ly = py + (f32) i * lh;
+        for (bytes b = lines[i].start; b < lines[i].end; b++) {
+            f32 gx = px + (atlas
+                ? TextAtlas_measureRange(atlas, text, lines[i].start, b)
+                : ((f32) (b - lines[i].start) * fallbackPx * 0.56f));
+            f32 gw = labelCharWidth(atlas, fallbackPx, text[b]);
+            if (gw <= 0.0f)
+                continue;
+            Rect gr = Rect_4(gx, ly, gw, lh);
+            bool gOk = h
+                ? RectBatch_pushRectMatrix(rectBatch, gr, flat, 0u, nullptr, glyphColor,
+                                           gStroke, gStroke, gStroke, gStroke, h, clip)
+                : RectBatch_pushRect(rectBatch, gr, flat, 0u, glyphColor, gStroke, clip);
+            if (!gOk)
+                return false;
+        }
+    }
+    return true;
 }
 
 bool Label_render(const Label *label, TextBatch *batch, Graphics *g, ImageArena *arena,

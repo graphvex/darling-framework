@@ -16,7 +16,7 @@
 
 _Static_assert(offsetof(RichLabel, base) == 0, "RichLabel must inherit Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * ============================================================================
@@ -752,7 +752,7 @@ static fn richEmitFragment(RichLabel *rl, u32 spanIdx, string slice, bytes slice
         return;
     }
 
-    (Panel_setOffset)(fp, *curX, *curY);
+    (Panel_setLocation)(fp, *curX, *curY);
     u32 bg = 0u;
     if (kind == RICH_SPAN_CODE) {
         bg = Theme_color(THEME_COLOR_SURFACE_ALT);
@@ -780,7 +780,7 @@ static fn richEmitFragment(RichLabel *rl, u32 spanIdx, string slice, bytes slice
     if (kind == RICH_SPAN_STRIKE) {
         Panel *strikeBar = Panel(lw > 2.0f ? lw : 2.0f, 1.5f);
         if (strikeBar) {
-            (Panel_setOffset)(strikeBar, padX, padY + lh * 0.5f);
+            (Panel_setLocation)(strikeBar, padX, padY + lh * 0.5f);
             (Panel_setBackground)(strikeBar, fg);
             (Panel_setPointerEvents)(strikeBar, PANEL_POINTER_NONE);
             if (!(Panel_add)(fp, strikeBar))
