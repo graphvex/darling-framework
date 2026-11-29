@@ -19,7 +19,7 @@
 
 _Static_assert(offsetof(Plot, base) == 0, "Plot must inherit Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * ============================================================================
@@ -574,11 +574,11 @@ static fn plotRebuildLegend(Plot *p, f32 availW)
         }
 
         curX -= pw;
-        (Panel_setOffset)(pill, curX, 2.0f);
+        (Panel_setLocation)(pill, curX, 2.0f);
         (Panel_setBackground)(pill, pillBg);
         (Panel_setBorder)(pill, col, 1.0f);
         (Panel_setRadius)(pill, 10.0f);
-        (Panel_setOffset)(dot, 6.0f, 6.0f);
+        (Panel_setLocation)(dot, 6.0f, 6.0f);
         (Panel_setBackground)(dot, col);
         (Panel_setRadius)(dot, 4.0f);
         Label_setOffset(lbl, 17.0f, (ph - lh) * 0.5f);
@@ -733,7 +733,7 @@ static fn plotRebuild(Plot *p, f32 w, f32 h)
         return;
 
     Panel *cvPanel = Canvas_panel(cv);
-    (Panel_setOffset)(cvPanel, 0.0f, 0.0f);
+    (Panel_setLocation)(cvPanel, 0.0f, 0.0f);
     (Panel_setSize)(cvPanel, useW, useH);
     Canvas_clear(cv);
 
@@ -871,7 +871,7 @@ Plot *Plot_2(f32 width, f32 height)
     Label_setFont(tl, "Helvetica", 13.0f, true);
     Label_setVisible(tl, false);
     (Panel_setBackground)(legend, 0u);
-    (Panel_setOffset)(legend, 0.0f, 6.0f);
+    (Panel_setLocation)(legend, 0.0f, 6.0f);
     (Panel_setPointerEvents)(legend, PANEL_POINTER_NONE);
     (Panel_setPointerEvents)(Canvas_panel(cv), PANEL_POINTER_NONE);
 
