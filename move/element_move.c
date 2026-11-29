@@ -231,7 +231,7 @@ fn ElementMove_move(ElementMove *em, f32 toX, f32 toY, f32 durationSec,
     if (!em || !p)
         return;
 
-    vec2f from = vec2f(Panel_offsetX(p), Panel_offsetY(p));
+    vec2f from = vec2f(Panel_locationX(p), Panel_locationY(p));
     vec2f to = vec2f(toX, toY);
     Anim *a = emPosAnim(em);
     if (!a) {
@@ -255,7 +255,7 @@ fn ElementMove_moveSpring(ElementMove *em, f32 toX, f32 toY,
     if (!em || !p)
         return;
 
-    vec2f from = vec2f(Panel_offsetX(p), Panel_offsetY(p));
+    vec2f from = vec2f(Panel_locationX(p), Panel_locationY(p));
     vec2f to = vec2f(toX, toY);
     Anim *a = emPosAnim(em);
     if (!a) {
@@ -393,13 +393,13 @@ bool ElementMove_sync(ElementMove *em)
         vec3f pos = Body_position(b);
         f32 halfW = Panel_width(p) * 0.5f;
         f32 halfH = Panel_height(p) * 0.5f;
-        Panel_setOffset(p, vec3f_x(pos) - halfW, vec3f_y(pos) - halfH);
+        Panel_setLocation(p, vec3f_x(pos) - halfW, vec3f_y(pos) - halfH);
         if (Body_kind(b) != BODY_STATIC && !Body_isSleeping(b))
             active = true;
     } else if (emHasPos(em) && emPosAnim(em)) {
         Anim *a = emPosAnim(em);
         vec2f pos = Anim_vec2Value(a);
-        Panel_setOffset(p, vec2f_x(pos), vec2f_y(pos));
+        Panel_setLocation(p, vec2f_x(pos), vec2f_y(pos));
         if (Anim_isRunning(a))
             active = true;
     }
