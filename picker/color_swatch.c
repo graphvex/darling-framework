@@ -11,7 +11,7 @@
 
 _Static_assert(offsetof(ColorSwatch, base) == 0, "ColorSwatch must inherit Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * Clickable ColorSwatch chip inheriting Panel at offset 0. Renders a subtle
@@ -194,25 +194,25 @@ static fn swatchSyncLayout(ColorSwatch *cs, f32 width, f32 height)
     Panel *bl = ColorSwatch_checkerField(cs, 2u);
     Panel *br = ColorSwatch_checkerField(cs, 3u);
     if (tl) {
-        Panel_setOffset(tl, 0.0f, 0.0f);
+        Panel_setLocation(tl, 0.0f, 0.0f);
         Panel_setSize(tl, halfW, halfH);
     }
     if (tr) {
-        Panel_setOffset(tr, halfW, 0.0f);
+        Panel_setLocation(tr, halfW, 0.0f);
         Panel_setSize(tr, halfW, halfH);
     }
     if (bl) {
-        Panel_setOffset(bl, 0.0f, halfH);
+        Panel_setLocation(bl, 0.0f, halfH);
         Panel_setSize(bl, halfW, halfH);
     }
     if (br) {
-        Panel_setOffset(br, halfW, halfH);
+        Panel_setLocation(br, halfW, halfH);
         Panel_setSize(br, halfW, halfH);
     }
 
     Panel *chip = ColorSwatch_chipField(cs);
     if (chip) {
-        Panel_setOffset(chip, 0.0f, 0.0f);
+        Panel_setLocation(chip, 0.0f, 0.0f);
         Panel_setSize(chip, w, h);
     }
 }

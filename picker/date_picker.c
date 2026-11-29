@@ -14,7 +14,7 @@
 
 _Static_assert(offsetof(DatePicker, base) == 0, "DatePicker must inherit Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * Interactive calendar DatePicker widget inheriting Panel at offset 0. Uses
@@ -423,10 +423,10 @@ static fn dateSyncLayout(DatePicker *dp, f32 width, f32 height)
     Label *monthLbl = DatePicker_monthLabelField(dp);
 
     if (prevBtn)
-        Panel_setOffset(Button_panel(prevBtn), DATE_PICKER_PAD, DATE_PICKER_PAD);
+        Panel_setLocation(Button_panel(prevBtn), DATE_PICKER_PAD, DATE_PICKER_PAD);
 
     if (nextBtn)
-        Panel_setOffset(Button_panel(nextBtn), width - DATE_PICKER_PAD - 28.0f, DATE_PICKER_PAD);
+        Panel_setLocation(Button_panel(nextBtn), width - DATE_PICKER_PAD - 28.0f, DATE_PICKER_PAD);
 
     if (monthLbl) {
         f32 lw = Label_width(monthLbl);
@@ -468,7 +468,7 @@ static fn dateSyncLayout(DatePicker *dp, f32 width, f32 height)
         u32 col = i % 7u;
         f32 cx = DATE_PICKER_PAD + (f32) col * (cellW + cellGap);
         f32 cy = gridTop + (f32) row * (cellH + cellGap);
-        Panel_setOffset(cellP, cx, cy);
+        Panel_setLocation(cellP, cx, cy);
         Panel_setSize(cellP, cellW, cellH);
 
         if (cellL) {

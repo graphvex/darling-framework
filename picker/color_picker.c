@@ -18,7 +18,7 @@
 
 _Static_assert(offsetof(ColorPicker, base) == 0, "ColorPicker must inherit Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * Interactive HSVA ColorPicker widget inheriting Panel at offset 0. Combines
@@ -568,7 +568,7 @@ static fn cpSyncVisuals(ColorPicker *cp)
         f32 svH = Panel_height(svArea);
         f32 cx = s * svW - CPICKER_CURSOR_SIZE * 0.5f;
         f32 cy = (1.0f - v) * svH - CPICKER_CURSOR_SIZE * 0.5f;
-        Panel_setOffset(svCursor, cx, cy);
+        Panel_setLocation(svCursor, cx, cy);
         Panel_setBackground(svCursor, rgba | 0x000000FFu);
     }
 
@@ -580,7 +580,7 @@ static fn cpSyncVisuals(ColorPicker *cp)
         if (travel < 0.0f)
             travel = 0.0f;
 
-        Panel_setOffset(hueThumb, (h / 360.0f) * travel, 0.0f);
+        Panel_setLocation(hueThumb, (h / 360.0f) * travel, 0.0f);
     }
 
     Panel *alphaGrad = ColorPicker_alphaGradField(cp);
@@ -598,7 +598,7 @@ static fn cpSyncVisuals(ColorPicker *cp)
         if (travel < 0.0f)
             travel = 0.0f;
 
-        Panel_setOffset(alphaThumb, a * travel, 0.0f);
+        Panel_setLocation(alphaThumb, a * travel, 0.0f);
     }
 
     ColorSwatch *prev = ColorPicker_previewField(cp);
@@ -639,7 +639,7 @@ static fn cpSyncLayout(ColorPicker *cp, f32 width, f32 height)
     Panel *svHue = ColorPicker_svHueField(cp);
     Panel *svVal = ColorPicker_svValField(cp);
     if (svArea) {
-        Panel_setOffset(svArea, CPICKER_PAD, y);
+        Panel_setLocation(svArea, CPICKER_PAD, y);
         Panel_setSize(svArea, innerW, svH);
     }
     if (svHue)
@@ -653,15 +653,15 @@ static fn cpSyncLayout(ColorPicker *cp, f32 width, f32 height)
     Panel *hueLeft = ColorPicker_hueLeftField(cp);
     Panel *hueRight = ColorPicker_hueRightField(cp);
     if (hueBar) {
-        Panel_setOffset(hueBar, CPICKER_PAD, y);
+        Panel_setLocation(hueBar, CPICKER_PAD, y);
         Panel_setSize(hueBar, innerW, CPICKER_BAR_HEIGHT);
     }
     if (hueLeft) {
-        Panel_setOffset(hueLeft, 0.0f, 0.0f);
+        Panel_setLocation(hueLeft, 0.0f, 0.0f);
         Panel_setSize(hueLeft, innerW * 0.5f, CPICKER_BAR_HEIGHT);
     }
     if (hueRight) {
-        Panel_setOffset(hueRight, innerW * 0.5f, 0.0f);
+        Panel_setLocation(hueRight, innerW * 0.5f, 0.0f);
         Panel_setSize(hueRight, innerW * 0.5f, CPICKER_BAR_HEIGHT);
     }
 
@@ -669,7 +669,7 @@ static fn cpSyncLayout(ColorPicker *cp, f32 width, f32 height)
     Panel *alphaBar = ColorPicker_alphaBarField(cp);
     Panel *alphaGrad = ColorPicker_alphaGradField(cp);
     if (alphaBar) {
-        Panel_setOffset(alphaBar, CPICKER_PAD, y);
+        Panel_setLocation(alphaBar, CPICKER_PAD, y);
         Panel_setSize(alphaBar, innerW, CPICKER_BAR_HEIGHT);
     }
     if (alphaGrad)
@@ -679,7 +679,7 @@ static fn cpSyncLayout(ColorPicker *cp, f32 width, f32 height)
     ColorSwatch *prev = ColorPicker_previewField(cp);
     Label *hexLbl = ColorPicker_hexLabelField(cp);
     if (prev)
-        Panel_setOffset(ColorSwatch_panel(prev), CPICKER_PAD, y);
+        Panel_setLocation(ColorSwatch_panel(prev), CPICKER_PAD, y);
 
     if (hexLbl) {
         f32 lh = Label_height(hexLbl);
@@ -695,7 +695,7 @@ static fn cpSyncLayout(ColorPicker *cp, f32 width, f32 height)
     for (u32 i = 0u; i < COLOR_PICKER_PRESET_COUNT; i++) {
         ColorSwatch *sw = PresetSlot_swatch(ColorPicker_presetSlotConst(cp, i));
         if (sw)
-            Panel_setOffset(ColorSwatch_panel(sw), CPICKER_PAD + (f32) i * stepX, y);
+            Panel_setLocation(ColorSwatch_panel(sw), CPICKER_PAD + (f32) i * stepX, y);
     }
 
     cpSyncVisuals(cp);
