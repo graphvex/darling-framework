@@ -35,7 +35,7 @@ bool FocusRing_draw(const Panel *panel, RectBatch *batch, f32 scale, u32 colorRG
         return true;
 
     f32 s = scale > 0.0f ? scale : 1.0f;
-    f32 uiS = Panel_effectiveUiScale(panel);
+    f32 uiS = Panel_inheritedUiScale(panel);
     if (uiS <= 0.0f)
         uiS = 1.0f;
 

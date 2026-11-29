@@ -1,6 +1,7 @@
 /** darling/feedback/progress_bar.c -- modular ProgressBar inheriting Panel. */
 
 #include "vex.h"
+#include "re/reactive/reactive.h"
 #include "feedback/progress_bar_internal.h"
 #include "nio/darling_memory.h"
 
@@ -14,7 +15,7 @@
 
 _Static_assert(offsetof(ProgressBar, base) == 0, "ProgressBar must inherit Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * Modular determinate and indeterminate ProgressBar widget inheriting Panel
@@ -77,6 +78,24 @@ static Panel *ProgressBar_baseMut(ProgressBar *bar)
         return nullptr;
 
     return (Panel*) &(*bar).base;
+}
+
+;;GETTER
+static Panel *ProgressBar_trackClipField(const ProgressBar *bar)
+{
+    if (!bar)
+        return nullptr;
+
+    return (*bar).trackClip;
+}
+
+;;SETTER
+static fn ProgressBar_setTrackClipField(ProgressBar *bar, Panel *clip)
+{
+    if (!bar)
+        return;
+
+    (*bar).trackClip = clip;
 }
 
 ;;GETTER
@@ -169,6 +188,53 @@ static fn ProgressBar_setPhaseField(ProgressBar *bar, f32 phase)
     (*bar).indetPhase = phase;
 }
 
+;;GETTER
+static rf32 *ProgressBar_boundField(const ProgressBar *bar)
+{
+    if (!bar)
+        return nullptr;
+
+    return (*bar).boundValue;
+}
+
+;;GETTER
+static u64 ProgressBar_boundVerField(const ProgressBar *bar)
+{
+    if (!bar)
+        return 0u;
+
+    return (*bar).boundVersion;
+}
+
+;;GETTER
+static bool ProgressBar_ownsBoundField(const ProgressBar *bar)
+{
+    if (!bar)
+        return false;
+
+    return (*bar).ownsBound;
+}
+
+;;SETTER
+static fn ProgressBar_setBoundFields(ProgressBar *bar, rf32 *target, u64 ver, bool owns)
+{
+    if (!bar)
+        return;
+
+    (*bar).boundValue = target;
+    (*bar).boundVersion = ver;
+    (*bar).ownsBound = owns;
+}
+
+;;SETTER
+static fn ProgressBar_setBoundVerField(ProgressBar *bar, u64 ver)
+{
+    if (!bar)
+        return;
+
+    (*bar).boundVersion = ver;
+}
+
 /**
  * Computes and applies the fill child Panel position and size inside the track.
  * @param bar   target ProgressBar
@@ -177,12 +243,20 @@ static fn ProgressBar_setPhaseField(ProgressBar *bar, f32 phase)
  */
 static fn progressBarSyncFillRect(ProgressBar *bar, f32 width, f32 height)
 {
+    Panel *base = ProgressBar_baseMut(bar);
+    Panel *clip = ProgressBar_trackClipField(bar);
     Panel *fill = ProgressBar_fillField(bar);
     if (!fill)
         return;
 
     f32 w = width > 0.0f ? width : 0.0f;
     f32 h = height > 0.0f ? height : 0.0f;
+    if (clip && base) {
+        (Panel_setLocation)(clip, 0.0f, 0.0f);
+        (Panel_setSize)(clip, w, h);
+        (Panel_setCornerRadius)(clip, Panel_cornerRadius(base));
+        (Panel_setClipsChildren)(clip, true);
+    }
     ProgressOrientation orient = ProgressBar_orientField(bar);
     bool indet = ProgressBar_indetField(bar);
 
@@ -192,7 +266,7 @@ static fn progressBarSyncFillRect(ProgressBar *bar, f32 width, f32 height)
             f32 slugH = h * PROGRESS_INDET_RATIO;
             f32 travel = h + slugH;
             f32 y = h - phase * travel;
-            (Panel_setOffset)(fill, 0.0f, y);
+            (Panel_setLocation)(fill, 0.0f, y);
             (Panel_setSize)(fill, w, slugH);
             return;
         }
@@ -200,7 +274,7 @@ static fn progressBarSyncFillRect(ProgressBar *bar, f32 width, f32 height)
         f32 slugW = w * PROGRESS_INDET_RATIO;
         f32 travel = w + slugW;
         f32 x = -slugW + phase * travel;
-        (Panel_setOffset)(fill, x, 0.0f);
+        (Panel_setLocation)(fill, x, 0.0f);
         (Panel_setSize)(fill, slugW, h);
         return;
     }
@@ -208,13 +282,13 @@ static fn progressBarSyncFillRect(ProgressBar *bar, f32 width, f32 height)
     f32 val = ProgressBar_valueField(bar);
     if (orient == PROGRESS_VERTICAL) {
         f32 fillH = h * val;
-        (Panel_setOffset)(fill, 0.0f, h - fillH);
+        (Panel_setLocation)(fill, 0.0f, h - fillH);
         (Panel_setSize)(fill, w, fillH);
         return;
     }
 
     f32 fillW = w * val;
-    (Panel_setOffset)(fill, 0.0f, 0.0f);
+    (Panel_setLocation)(fill, 0.0f, 0.0f);
     (Panel_setSize)(fill, fillW, h);
 }
 
@@ -262,27 +336,37 @@ bool ProgressBar_initInPlace(ProgressBar *bar, f32 width, f32 height, PanelHandl
     if (!ContentPanel_initBase((ContentPanel*) p, width, height, handler))
         return false;
 
+    Panel *trackClip = Panel(width, height);
     Panel *fill = Panel(0.0f, height);
-    if (!fill) {
+    if (!trackClip || !fill) {
+        Panel_destroy(fill);
+        Panel_destroy(trackClip);
         Panel_destroy(p);
         return false;
     }
 
     (Panel_setClipsChildren)(p, true);
-    (Panel_setRadius)(p, 6.0f);
+    (Panel_setRadius)(p, 4.0f);
     (Panel_setBackground)(p, ColorRGBA_pack(30u, 38u, 54u, 255u));
     (Panel_setBorder)(p, ColorRGBA_pack(68u, 84u, 114u, 255u), 1.0f);
 
-    (Panel_setRadius)(fill, 6.0f);
+    (Panel_setClipsChildren)(trackClip, true);
+    (Panel_setRadius)(trackClip, 4.0f);
+    (Panel_setBackground)(trackClip, ColorRGBA_pack(0u, 0u, 0u, 0u));
+    (Panel_setPointerEvents)(trackClip, PANEL_POINTER_NONE);
+
+    (Panel_setRadius)(fill, 0.0f);
     (Panel_setBackground)(fill, ColorRGBA_pack(76u, 154u, 255u, 255u));
     (Panel_setPointerEvents)(fill, PANEL_POINTER_NONE);
 
-    if (!(Panel_add)(p, fill)) {
+    if (!(Panel_add)(trackClip, fill) || !(Panel_add)(p, trackClip)) {
         Panel_destroy(fill);
+        Panel_destroy(trackClip);
         Panel_destroy(p);
         return false;
     }
 
+    ProgressBar_setTrackClipField(bar, trackClip);
     ProgressBar_setFillField(bar, fill);
     ProgressBar_setValueField(bar, 0.0f);
     ProgressBar_setOrientField(bar, PROGRESS_HORIZONTAL);
@@ -327,12 +411,34 @@ ProgressBar *ProgressBar_2(f32 width, f32 height)
     return ProgressBar_init(width, height);
 }
 
+static bool progressBarBoundAlive(const rf32 *r)
+{
+    if (!r || Memory_isFreed((any) r))
+        return false;
+
+    const RCell *cell = (const RCell*) r;
+    return (RCell_flags(cell) & REACTIVE_FLAG_FREED) == 0u;
+}
+
+static fn progressBarReleaseBound(ProgressBar *bar)
+{
+    if (!bar)
+        return;
+
+    rf32 *prev = ProgressBar_boundField(bar);
+    bool owns = ProgressBar_ownsBoundField(bar);
+    ProgressBar_setBoundFields(bar, nullptr, 0u, false);
+    if (owns && prev && progressBarBoundAlive(prev))
+        rfree(prev);
+}
+
 ;;DECONSTRUCT
 fn ProgressBar_destroy(ProgressBar *bar)
 {
     if (!bar)
         return;
 
+    progressBarReleaseBound(bar);
     Panel *p = ProgressBar_baseMut(bar);
     if (!(Panel_parent)(p) && !(Panel_isOwnedByFrame)(p))
         Panel_destroy(p);
@@ -370,11 +476,91 @@ fn ProgressBar_setValue(ProgressBar *bar, f32 value)
 
     ProgressBar_setValueField(bar, v);
     progressBarSyncCurrentSize(bar);
+
+    rf32 *bound = ProgressBar_boundField(bar);
+    if (bound) {
+        if (!progressBarBoundAlive(bound)) {
+            ProgressBar_setBoundFields(bar, nullptr, 0u, false);
+            return;
+        }
+        rset(bound, v);
+        ProgressBar_setBoundVerField(bar, RCell_version((const RCell*) bound));
+    }
 }
 
 f32 ProgressBar_value(const ProgressBar *bar)
 {
     return ProgressBar_valueField(bar);
+}
+
+rf32 *ProgressBar_reactive(ProgressBar *bar)
+{
+    if (!bar)
+        return nullptr;
+
+    rf32 *bound = ProgressBar_boundField(bar);
+    if (bound && progressBarBoundAlive(bound))
+        return bound;
+
+    rf32 *created = rf32_in(Darling_arena(), ProgressBar_valueField(bar));
+    if (!created)
+        return nullptr;
+
+    ProgressBar_setBoundFields(bar, created, RCell_version((const RCell*) created), true);
+    return created;
+}
+
+fn ProgressBar_bind(ProgressBar *bar, rf32 *target)
+{
+    if (!bar)
+        return;
+
+    if (ProgressBar_boundField(bar) == target)
+        return;
+
+    progressBarReleaseBound(bar);
+    if (!target || !progressBarBoundAlive(target))
+        return;
+
+    ProgressBar_setBoundFields(bar, target, RCell_version((const RCell*) target), false);
+    f32 v = rget(target);
+    f32 clamped = isfinite(v) ? v : 0.0f;
+    if (clamped < 0.0f)
+        clamped = 0.0f;
+    if (clamped > 1.0f)
+        clamped = 1.0f;
+    ProgressBar_setValueField(bar, clamped);
+    progressBarSyncCurrentSize(bar);
+}
+
+bool ProgressBar_syncReactive(ProgressBar *bar)
+{
+    if (!bar)
+        return false;
+
+    rf32 *bound = ProgressBar_boundField(bar);
+    if (!bound)
+        return false;
+
+    if (!progressBarBoundAlive(bound)) {
+        ProgressBar_setBoundFields(bar, nullptr, 0u, false);
+        return false;
+    }
+
+    u64 ver = RCell_version((const RCell*) bound);
+    if (ver == ProgressBar_boundVerField(bar))
+        return false;
+
+    ProgressBar_setBoundVerField(bar, ver);
+    f32 v = rget(bound);
+    f32 clamped = isfinite(v) ? v : 0.0f;
+    if (clamped < 0.0f)
+        clamped = 0.0f;
+    if (clamped > 1.0f)
+        clamped = 1.0f;
+    ProgressBar_setValueField(bar, clamped);
+    progressBarSyncCurrentSize(bar);
+    return true;
 }
 
 fn ProgressBar_setOrientation(ProgressBar *bar, ProgressOrientation orient)
@@ -435,7 +621,7 @@ fn ProgressBar_setFillImage(ProgressBar *bar, GraphicsImage img, ImageFitMode fi
         return;
 
     (Panel_clearImages)(fill);
-    (Panel_addImageFitted)(fill, img, 0.0f, 0.0f, 0.0f, 0.0f, fit, 1.0f, true);
+    (Panel_addImageFitted)(fill, img, 0.0f, 0.0f, 0.0f, 0.0f, fit, 1.0f, false);
 }
 
 fn ProgressBar_onResolveLayout(ProgressBar *bar, Rect resolvedRect)

@@ -37,6 +37,9 @@ Panel *ProgressBar_fill(const ProgressBar *bar);
 
 fn ProgressBar_setValue(ProgressBar *bar, f32 value);
 f32 ProgressBar_value(const ProgressBar *bar);
+rf32 *ProgressBar_reactive(ProgressBar *bar);
+fn ProgressBar_bind(ProgressBar *bar, rf32 *target);
+bool ProgressBar_syncReactive(ProgressBar *bar);
 
 fn ProgressBar_setOrientation(ProgressBar *bar, ProgressOrientation orient);
 ProgressOrientation ProgressBar_orientation(const ProgressBar *bar);

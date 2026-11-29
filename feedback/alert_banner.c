@@ -16,7 +16,7 @@
 
 _Static_assert(offsetof(AlertBanner, base) == 0, "AlertBanner must embed Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * ============================================================================
@@ -693,7 +693,7 @@ fn AlertBanner_setVariant(AlertBanner *ab, AlertVariant variant)
     alertApplyTheme(ab);
 }
 
-fn AlertBanner_setTitle(AlertBanner *ab, string title)
+fn (AlertBanner_setTitle)(AlertBanner *ab, string title)
 {
     if (!ab)
         return;
@@ -706,7 +706,20 @@ fn AlertBanner_setTitle(AlertBanner *ab, string title)
     alertSyncLayout(ab, AlertBanner_widthField(ab));
 }
 
-fn AlertBanner_setMessage(AlertBanner *ab, string message)
+fn AlertBanner_setTitleArgs(AlertBanner *ab, const PrintArg *args, bytes count)
+{
+    if (!ab)
+        return;
+
+    Label *tl = AlertBanner_titleLabelField(ab);
+    if (tl) {
+        Label_setTextArgs(tl, args, count);
+        alertCopyBounded(AlertBanner_titleBufMut(ab), ALERT_BANNER_TITLE_CAP, Label_text(tl));
+    }
+    alertSyncLayout(ab, AlertBanner_widthField(ab));
+}
+
+fn (AlertBanner_setMessage)(AlertBanner *ab, string message)
 {
     if (!ab)
         return;
@@ -716,6 +729,19 @@ fn AlertBanner_setMessage(AlertBanner *ab, string message)
     if (ml)
         Label_setText(ml, AlertBanner_message(ab));
 
+    alertSyncLayout(ab, AlertBanner_widthField(ab));
+}
+
+fn AlertBanner_setMessageArgs(AlertBanner *ab, const PrintArg *args, bytes count)
+{
+    if (!ab)
+        return;
+
+    Label *ml = AlertBanner_msgLabelField(ab);
+    if (ml) {
+        Label_setTextArgs(ml, args, count);
+        alertCopyBounded(AlertBanner_messageBufMut(ab), ALERT_BANNER_MESSAGE_CAP, Label_text(ml));
+    }
     alertSyncLayout(ab, AlertBanner_widthField(ab));
 }
 

@@ -13,7 +13,7 @@
 
 _Static_assert(offsetof(Skeleton, base) == 0, "Skeleton must embed Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * ============================================================================

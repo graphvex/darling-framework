@@ -96,6 +96,9 @@ AlertVariant AlertBanner_variant(const AlertBanner *ab);
  * @param title new headline string
  */
 fn AlertBanner_setTitle(AlertBanner *ab, string title);
+fn AlertBanner_setTitleArgs(AlertBanner *ab, const PrintArg *args, bytes count);
+#define AlertBanner_setTitle(ab, ...) \
+    AlertBanner_setTitleArgs((ab), PRINT_ARGS(__VA_ARGS__), (bytes) PRINT_COUNT(__VA_ARGS__))
 
 /**
  * Returns the banner headline string.
@@ -110,6 +113,9 @@ string AlertBanner_title(const AlertBanner *ab);
  * @param message new message string
  */
 fn AlertBanner_setMessage(AlertBanner *ab, string message);
+fn AlertBanner_setMessageArgs(AlertBanner *ab, const PrintArg *args, bytes count);
+#define AlertBanner_setMessage(ab, ...) \
+    AlertBanner_setMessageArgs((ab), PRINT_ARGS(__VA_ARGS__), (bytes) PRINT_COUNT(__VA_ARGS__))
 
 /**
  * Returns the banner message string.

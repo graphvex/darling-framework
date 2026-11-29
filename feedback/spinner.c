@@ -11,7 +11,7 @@
 
 _Static_assert(offsetof(Spinner, base) == 0, "Spinner must embed Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * ============================================================================
