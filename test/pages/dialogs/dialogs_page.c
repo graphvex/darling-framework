@@ -147,6 +147,22 @@ static fn dlgSetWinModal(DialogsPage *p, Dialog *d)
 }
 
 ;;GETTER
+static ColorPicker *dlgGetColorPicker(const DialogsPage *p)
+{
+    if (!p)
+        return nullptr;
+
+    return (*p).colorPicker;
+}
+
+;;SETTER
+static fn dlgSetColorPicker(DialogsPage *p, ColorPicker *cp)
+{
+    if (p)
+        (*p).colorPicker = cp;
+}
+
+;;GETTER
 static AlertDialog *dlgGetAlert(const DialogsPage *p)
 {
     if (!p)
@@ -284,8 +300,8 @@ static fn onOpenInModal([[maybe_unused]] Button *b, any ud)
     }
 
     Dialog *d = dlgGetInModal(p);
-    if (d && Dialog_show(d, f))
-        dlgSetStatus(p, "Opened In-Frame Modal Dialog");
+    if (d && Frame_add(f, d))
+        dlgSetStatus(p, "Opened Native OS Modal Dialog via Frame_add");
 }
 
 static fn onOpenInNonModal([[maybe_unused]] Button *b, any ud)
@@ -298,8 +314,8 @@ static fn onOpenInNonModal([[maybe_unused]] Button *b, any ud)
     }
 
     Dialog *d = dlgGetInNonModal(p);
-    if (d && Dialog_show(d, f))
-        dlgSetStatus(p, "Opened In-Frame Non-Modal Dialog");
+    if (d && Frame_add(f, d))
+        dlgSetStatus(p, "Opened Native OS Non-Modal Dialog via Frame_add");
 }
 
 static fn onOpenWinModal([[maybe_unused]] Button *b, any ud)
@@ -312,8 +328,8 @@ static fn onOpenWinModal([[maybe_unused]] Button *b, any ud)
     }
 
     Dialog *d = dlgGetWinModal(p);
-    if (d && Dialog_show(d, f))
-        dlgSetStatus(p, "Opened External OS Window Modal Dialog");
+    if (d && Frame_add(f, d))
+        dlgSetStatus(p, "Opened Native OS Color Picker Dialog via Frame_add");
 }
 
 static fn onOpenAlert([[maybe_unused]] Button *b, any ud)
@@ -432,9 +448,9 @@ DialogsPage *DialogsPage_3(const DemoTheme *theme, f32 width, f32 height)
     Panel *hdr = Panel(innerW, 68.0f);
     if (hdr) {
         Panel_setBackground(hdr, ColorRGBA_pack(0u, 0u, 0u, 0u));
-        Label *t = Label("Dialogs -- In-Frame, Child Window & Presets",
+        Label *t = Label("Dialogs -- Native OS Child Frames (Frame_add)",
                          ColorRGBA_pack(240u, 246u, 255u, 255u));
-        Label *s = Label("Modal & non-modal OverlayRoot cards, external OS child Frame, AlertDialog, OptionDialog, InputDialog",
+        Label *s = Label("Every Dialog inherits Frame and opens as a real OS child NSWindow -- zero fake titlebar panels",
                          ColorRGBA_pack(146u, 174u, 214u, 255u));
         if (t) {
             Label_setFont(t, "Helvetica Neue", 28.0f, true);
@@ -451,10 +467,10 @@ DialogsPage *DialogsPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *roBar = Panel(innerW, 48.0f);
     if (roBar) {
-        Panel_setRadius(roBar, 10.0f);
+        Panel_setRadius(roBar, 5.0f);
         Panel_setBackground(roBar, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(roBar, ColorRGBA_pack(52u, 72u, 110u, 255u), 1.5f);
-        Label *ro = Label("Click any button below to present a dialog",
+        Label *ro = Label("Click any button below to open a native OS child Dialog window",
                           ColorRGBA_pack(94u, 234u, 212u, 255u));
         if (ro) {
             Label_setFont(ro, "Menlo", 15.0f, false);
@@ -465,36 +481,36 @@ DialogsPage *DialogsPage_3(const DemoTheme *theme, f32 width, f32 height)
         FlexPanel_add(flow, roBar);
     }
 
-    Dialog *dInModal = Dialog("In-Frame Modal Dialog", 380.0f, 190.0f);
+    Dialog *dInModal = Dialog("Modal OS Dialog", 380.0f, 160.0f);
     if (dInModal) {
-        Dialog_setMode(dInModal, DIALOG_MODE_IN_FRAME);
         Dialog_setModal(dInModal, true);
-        Dialog_setContent(dInModal, makeDlgBody("Modal Overlay Card", "Blocks background clicks until closed."));
+        Dialog_setContent(dInModal, makeDlgBody("Native OS Modal Window", "Blocks parent Frame input until closed."));
         Dialog_onClose(dInModal, onDlgClosed, page);
         dlgSetInModal(page, dInModal);
     }
 
-    Dialog *dInNonModal = Dialog("In-Frame Non-Modal", 380.0f, 190.0f);
+    Dialog *dInNonModal = Dialog("Non-Modal OS Dialog", 380.0f, 160.0f);
     if (dInNonModal) {
-        Dialog_setMode(dInNonModal, DIALOG_MODE_IN_FRAME);
         Dialog_setModal(dInNonModal, false);
-        Dialog_setContent(dInNonModal, makeDlgBody("Floating Non-Modal Card", "Drag titlebar or interact with page."));
+        Dialog_setContent(dInNonModal, makeDlgBody("Native OS Utility Window", "Parent Frame remains interactive."));
         Dialog_onClose(dInNonModal, onDlgClosed, page);
         dlgSetInNonModal(page, dInNonModal);
     }
 
-    Dialog *dWinModal = Dialog("External Child Window", 400.0f, 200.0f);
+    Dialog *dWinModal = Dialog("Color Picker", 300.0f, 250.0f);
     if (dWinModal) {
-        Dialog_setMode(dWinModal, DIALOG_MODE_WINDOW);
-        Dialog_setModal(dWinModal, true);
-        Dialog_setContent(dWinModal, makeDlgBody("OS Child Frame Dialog", "Attached via Window_attachChild."));
+        Dialog_setModal(dWinModal, false);
+        ColorPicker *picker = ColorPicker(300.0f, 250.0f);
+        if (picker) {
+            Dialog_setContent(dWinModal, picker);
+            dlgSetColorPicker(page, picker);
+        }
         Dialog_onClose(dWinModal, onDlgClosed, page);
         dlgSetWinModal(page, dWinModal);
     }
 
     AlertDialog *alert = AlertDialog("Confirm Action", "Apply workspace configuration changes?", "Apply");
     if (alert) {
-        AlertDialog_setMode(alert, DIALOG_MODE_IN_FRAME);
         AlertDialog_setModal(alert, true);
         AlertDialog_onConfirm(alert, onAlertConfirm, page);
         AlertDialog_onCancel(alert, onAlertCancel, page);
@@ -503,7 +519,6 @@ DialogsPage *DialogsPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     OptionDialog *opt = OptionDialog("Select Build Profile", "Choose target optimization profile:");
     if (opt) {
-        OptionDialog_setMode(opt, DIALOG_MODE_IN_FRAME);
         OptionDialog_setModal(opt, true);
         OptionDialog_addOption(opt, "Debug (Sanitizers)");
         OptionDialog_addOption(opt, "ReleaseFast (-O2)");
@@ -514,7 +529,6 @@ DialogsPage *DialogsPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     InputDialog *inp = InputDialog("Rename Module", "Enter new module identifier:", "darling_widget");
     if (inp) {
-        InputDialog_setMode(inp, DIALOG_MODE_IN_FRAME);
         InputDialog_setModal(inp, true);
         InputDialog_onSubmit(inp, onInputSubmitted, page);
         InputDialog_onCancel(inp, onInputCancelled, page);
@@ -523,18 +537,18 @@ DialogsPage *DialogsPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *gridCard = Panel(innerW, 280.0f);
     if (gridCard) {
-        Panel_setRadius(gridCard, 12.0f);
+        Panel_setRadius(gridCard, 6.0f);
         Panel_setBackground(gridCard, ColorRGBA_pack(18u, 25u, 40u, 255u));
         Panel_setBorder(gridCard, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
         FlexPanel *row1 = FlexPanel(FLEX_ROW, innerW - 36.0f, 52.0f);
         if (row1) {
-            Panel_setOffset(row1, 18.0f, 28.0f);
+            Panel_setLocation(row1, 18.0f, 28.0f);
             Panel_setBackground(row1, ColorRGBA_pack(0u, 0u, 0u, 0u));
             FlexPanel_setGap(row1, 16.0f);
-            Button *b0 = makeDlgBtn("In-Frame Modal Dialog", onOpenInModal, page);
-            Button *b1 = makeDlgBtn("In-Frame Non-Modal Dialog", onOpenInNonModal, page);
-            Button *b2 = makeDlgBtn("OS Window Modal Dialog", onOpenWinModal, page);
+            Button *b0 = makeDlgBtn("Modal OS Window Dialog", onOpenInModal, page);
+            Button *b1 = makeDlgBtn("Non-Modal OS Dialog", onOpenInNonModal, page);
+            Button *b2 = makeDlgBtn("Color Picker Dialog", onOpenWinModal, page);
             if (b0)
                 FlexPanel_add(row1, b0);
             if (b1)
@@ -546,7 +560,7 @@ DialogsPage *DialogsPage_3(const DemoTheme *theme, f32 width, f32 height)
 
         FlexPanel *row2 = FlexPanel(FLEX_ROW, innerW - 36.0f, 52.0f);
         if (row2) {
-            Panel_setOffset(row2, 18.0f, 110.0f);
+            Panel_setLocation(row2, 18.0f, 110.0f);
             Panel_setBackground(row2, ColorRGBA_pack(0u, 0u, 0u, 0u));
             FlexPanel_setGap(row2, 16.0f);
             Button *b3 = makeDlgBtn("AlertDialog", onOpenAlert, page);
@@ -576,6 +590,7 @@ fn DialogsPage_destroy(DialogsPage *page)
     Dialog_destroy(dlgGetInModal(page));
     Dialog_destroy(dlgGetInNonModal(page));
     Dialog_destroy(dlgGetWinModal(page));
+    ColorPicker_destroy(dlgGetColorPicker(page));
     AlertDialog_destroy(dlgGetAlert(page));
     OptionDialog_destroy(dlgGetOption(page));
     InputDialog_destroy(dlgGetInput(page));

@@ -126,8 +126,8 @@ static Panel *makeChamber(const DemoTheme *theme, f32 x, f32 y, string title, st
     if (!frame)
         return nullptr;
 
-    Panel_setOffset(frame, x, y);
-    Panel_setRadius(frame, 14.0f);
+    Panel_setLocation(frame, x, y);
+    Panel_setRadius(frame, 6.0f);
     Panel_setBackground(frame, ColorRGBA_pack(19u, 26u, 42u, 255u));
     Panel_setBorder(frame, ColorRGBA_pack(48u, 66u, 102u, 255u), 1.0f);
     Panel_setClipChildren(frame, false, false, false, false);
@@ -147,16 +147,16 @@ static Panel *makeChamber(const DemoTheme *theme, f32 x, f32 y, string title, st
 
     Panel *clipBox = Panel(260.0f, 130.0f);
     if (clipBox) {
-        Panel_setOffset(clipBox, 90.0f, 74.0f);
-        Panel_setRadius(clipBox, 10.0f);
+        Panel_setLocation(clipBox, 90.0f, 74.0f);
+        Panel_setRadius(clipBox, 5.0f);
         Panel_setBackground(clipBox, ColorRGBA_pack(11u, 15u, 24u, 255u));
         Panel_setBorder(clipBox, accent, 2.0f);
         Panel_setClipChildren(clipBox, cL, cR, cU, cD);
 
         Panel *child = Panel(210.0f, 96.0f);
         if (child) {
-            Panel_setOffset(child, 96.0f, 54.0f);
-            Panel_setRadius(child, 10.0f);
+            Panel_setLocation(child, 96.0f, 54.0f);
+            Panel_setRadius(child, 5.0f);
             Panel_setBackground(child, ColorRGBA_pack(34u, 52u, 88u, 255u));
             Panel_setBorder(child, ColorRGBA_pack(240u, 246u, 255u, 190u), 1.5f);
             Panel_setDraggable(child, true);
@@ -270,7 +270,7 @@ ClippingPage *ClippingPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *nestedSec = Panel(innerW, 250.0f);
     if (nestedSec) {
-        Panel_setRadius(nestedSec, 14.0f);
+        Panel_setRadius(nestedSec, 6.0f);
         Panel_setBackground(nestedSec, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(nestedSec, ColorRGBA_pack(167u, 139u, 250u, 255u), 1.5f);
 
@@ -291,8 +291,8 @@ ClippingPage *ClippingPage_3(const DemoTheme *theme, f32 width, f32 height)
 
         Panel *outer = Panel(320.0f, 146.0f);
         if (outer) {
-            Panel_setOffset(outer, 24.0f, 80.0f);
-            Panel_setRadius(outer, 10.0f);
+            Panel_setLocation(outer, 24.0f, 80.0f);
+            Panel_setRadius(outer, 5.0f);
             Panel_setBackground(outer, ColorRGBA_pack(12u, 16u, 28u, 255u));
             Panel_setBorder(outer, 0xA78BFAFFu, 2.0f);
             Panel_setClipChildren(outer, true, true, true, true);
@@ -300,7 +300,7 @@ ClippingPage *ClippingPage_3(const DemoTheme *theme, f32 width, f32 height)
 
             Panel *inner = Panel(280.0f, 106.0f);
             if (inner) {
-                Panel_setOffset(inner, 60.0f, 20.0f);
+                Panel_setLocation(inner, 60.0f, 20.0f);
                 Panel_setRadius(inner, 8.0f);
                 Panel_setBackground(inner, ColorRGBA_pack(24u, 32u, 54u, 255u));
                 Panel_setBorder(inner, 0x38BDF8FFu, 1.5f);
@@ -309,7 +309,7 @@ ClippingPage *ClippingPage_3(const DemoTheme *theme, f32 width, f32 height)
                 Button *btn = Button("Half-Clipped Button (Click Visible Left Half)", 320.0f, 48.0f);
                 if (btn) {
                     Button_setFont(btn, "Helvetica Neue", 16.0f, true);
-                    Panel_setOffset(btn, 40.0f, 28.0f);
+                    Panel_setLocation(btn, 40.0f, 28.0f);
                     Button_onClick(btn, onClippedBtnClick, page);
                     Panel_add(inner, btn);
                     clpSetBtn(page, btn);

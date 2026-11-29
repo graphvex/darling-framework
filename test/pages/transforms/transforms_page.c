@@ -461,13 +461,13 @@ TransformsPage *TransformsPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *sandboxWrap = Panel(innerW, 384.0f);
     if (sandboxWrap) {
-        Panel_setRadius(sandboxWrap, 14.0f);
+        Panel_setRadius(sandboxWrap, 6.0f);
         Panel_setBackground(sandboxWrap, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(sandboxWrap, ColorRGBA_pack(56u, 78u, 118u, 255u), 1.5f);
 
         FlexPanel *ctrlRow = FlexPanel(FLEX_ROW, innerW - 32.0f, 42.0f);
         if (ctrlRow) {
-            Panel_setOffset(ctrlRow, 16.0f, 12.0f);
+            Panel_setLocation(ctrlRow, 16.0f, 12.0f);
             Panel_setBackground(ctrlRow, ColorRGBA_pack(0u, 0u, 0u, 0u));
             FlexPanel_setGap(ctrlRow, 8.0f);
             FlexPanel_setAlign(ctrlRow, FLEX_CENTER);
@@ -504,7 +504,7 @@ TransformsPage *TransformsPage_3(const DemoTheme *theme, f32 width, f32 height)
 
         FlexPanel *ctrlRow2 = FlexPanel(FLEX_ROW, innerW - 32.0f, 42.0f);
         if (ctrlRow2) {
-            Panel_setOffset(ctrlRow2, 16.0f, 56.0f);
+            Panel_setLocation(ctrlRow2, 16.0f, 56.0f);
             Panel_setBackground(ctrlRow2, ColorRGBA_pack(0u, 0u, 0u, 0u));
             FlexPanel_setGap(ctrlRow2, 8.0f);
             FlexPanel_setAlign(ctrlRow2, FLEX_CENTER);
@@ -550,8 +550,8 @@ TransformsPage *TransformsPage_3(const DemoTheme *theme, f32 width, f32 height)
         if (stage) {
             Panel_setStickiness(stage, true, true, false, false);
             Panel_setPaddingEdges(stage, 0.0f, 16.0f, 0.0f, 16.0f);
-            Panel_setOffset(stage, 0.0f, 140.0f);
-            Panel_setRadius(stage, 12.0f);
+            Panel_setLocation(stage, 0.0f, 140.0f);
+            Panel_setRadius(stage, 6.0f);
             Panel_setBackground(stage, ColorRGBA_pack(11u, 15u, 24u, 255u));
             Panel_setBorder(stage, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
@@ -559,7 +559,7 @@ TransformsPage *TransformsPage_3(const DemoTheme *theme, f32 width, f32 height)
             if (card) {
                 Panel_setAnchor(card, PART_CENTER);
                 Panel_setPivot(card, PART_CENTER);
-                Panel_setRadius(card, 14.0f);
+                Panel_setRadius(card, 6.0f);
                 Panel_setBackground(card, ColorRGBA_pack(30u, 44u, 74u, 255u));
                 Panel_setBorder(card, ColorRGBA_pack(96u, 165u, 250u, 255u), 2.0f);
                 Panel_setShadow(card, 0.0f, 10.0f, 22.0f, ColorRGBA_pack(0u, 0u, 0u, 150u));
@@ -590,7 +590,7 @@ TransformsPage *TransformsPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *uiScaleBand = Panel(innerW, 410.0f);
     if (uiScaleBand) {
-        Panel_setRadius(uiScaleBand, 14.0f);
+        Panel_setRadius(uiScaleBand, 6.0f);
         Panel_setBackground(uiScaleBand, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(uiScaleBand, ColorRGBA_pack(56u, 78u, 118u, 255u), 1.0f);
 
@@ -612,9 +612,9 @@ TransformsPage *TransformsPage_3(const DemoTheme *theme, f32 width, f32 height)
             Panel *c = Panel(164.0f, 92.0f);
             if (!c)
                 continue;
-            Panel_setOffset(c, uPosX[i], uPosY[i]);
+            Panel_setLocation(c, uPosX[i], uPosY[i]);
             Panel_setUiScale(c, uVals[i]);
-            Panel_setRadius(c, 12.0f);
+            Panel_setRadius(c, 6.0f);
             Panel_setBackground(c, ColorRGBA_pack(26u, 36u, 58u, 255u));
             Panel_setBorder(c, uCols[i], 2.0f);
             Panel_setShadow(c, 0.0f, 6.0f, 14.0f, ColorRGBA_pack(0u, 0u, 0u, 110u));
@@ -636,11 +636,11 @@ TransformsPage *TransformsPage_3(const DemoTheme *theme, f32 width, f32 height)
 
         Panel *giantCard = Panel(220.0f, 100.0f);
         if (giantCard) {
-            Panel_setOffset(giantCard, 390.0f, 196.0f);
+            Panel_setLocation(giantCard, 390.0f, 196.0f);
             Panel_setUiScale(giantCard, 1.85f);
             Panel_setRotation(giantCard, -3.0f);
             Panel_setPivot(giantCard, PART_CENTER);
-            Panel_setRadius(giantCard, 16.0f);
+            Panel_setRadius(giantCard, 6.0f);
             Panel_setBackground(giantCard, ColorRGBA_pack(32u, 24u, 58u, 255u));
             Panel_setBorder(giantCard, 0xA78BFAFFu, 2.0f);
             Panel_setShadow(giantCard, 0.0f, 10.0f, 20.0f, ColorRGBA_pack(0u, 0u, 0u, 140u));
@@ -663,7 +663,7 @@ TransformsPage *TransformsPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *scaleBand = Panel(innerW, 380.0f);
     if (scaleBand) {
-        Panel_setRadius(scaleBand, 14.0f);
+        Panel_setRadius(scaleBand, 6.0f);
         Panel_setBackground(scaleBand, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(scaleBand, ColorRGBA_pack(56u, 78u, 118u, 255u), 1.0f);
 
@@ -686,9 +686,9 @@ TransformsPage *TransformsPage_3(const DemoTheme *theme, f32 width, f32 height)
             Panel *c = Panel(176.0f, 100.0f);
             if (!c)
                 continue;
-            Panel_setOffset(c, sPosX[i], sPosY[i]);
+            Panel_setLocation(c, sPosX[i], sPosY[i]);
             Panel_setScale(c, sxVals[i], syVals[i]);
-            Panel_setRadius(c, 12.0f);
+            Panel_setRadius(c, 6.0f);
             Panel_setBackground(c, ColorRGBA_pack(26u, 36u, 58u, 255u));
             Panel_setBorder(c, sCols[i], 2.0f);
 
@@ -709,8 +709,8 @@ TransformsPage *TransformsPage_3(const DemoTheme *theme, f32 width, f32 height)
 
         Panel *rotFan = Panel(410.0f, 160.0f);
         if (rotFan) {
-            Panel_setOffset(rotFan, 444.0f, 184.0f);
-            Panel_setRadius(rotFan, 12.0f);
+            Panel_setLocation(rotFan, 444.0f, 184.0f);
+            Panel_setRadius(rotFan, 6.0f);
             Panel_setBackground(rotFan, ColorRGBA_pack(12u, 16u, 26u, 255u));
             Panel_setBorder(rotFan, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
             static const f32 degs[3] = { -18.0f, 0.0f, 18.0f };
@@ -721,9 +721,9 @@ TransformsPage *TransformsPage_3(const DemoTheme *theme, f32 width, f32 height)
                     continue;
                 Panel_setAnchor(leaf, PART_CENTER);
                 Panel_setPivot(leaf, PART_CENTER);
-                Panel_setOffset(leaf, ((f32) i - 1.0f) * 116.0f, 0.0f);
+                Panel_setLocation(leaf, ((f32) i - 1.0f) * 116.0f, 0.0f);
                 Panel_setRotation(leaf, degs[i]);
-                Panel_setRadius(leaf, 10.0f);
+                Panel_setRadius(leaf, 5.0f);
                 Panel_setBackground(leaf, ColorRGBA_pack(28u, 40u, 66u, 255u));
                 Panel_setBorder(leaf, cols[i], 2.0f);
                 Label *rl = Label(i == 0u ? "-18 deg" : (i == 1u ? "0 deg" : "+18 deg"),
@@ -742,7 +742,7 @@ TransformsPage *TransformsPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *perspBand = Panel(innerW, 240.0f);
     if (perspBand) {
-        Panel_setRadius(perspBand, 14.0f);
+        Panel_setRadius(perspBand, 6.0f);
         Panel_setBackground(perspBand, ColorRGBA_pack(16u, 22u, 36u, 255u));
         Panel_setBorder(perspBand, ColorRGBA_pack(48u, 68u, 108u, 255u), 1.5f);
         Label *pTitle = Label("3D Perspective Warp Gallery (Panel_setRotation(p, rx, ry, rz) + perspective=900)",
@@ -767,11 +767,11 @@ TransformsPage *TransformsPage_3(const DemoTheme *theme, f32 width, f32 height)
             Panel *pc = Panel(cardW, 134.0f);
             if (!pc)
                 continue;
-            Panel_setOffset(pc, 20.0f + (f32) i * (cardW + 18.0f), 60.0f);
+            Panel_setLocation(pc, 20.0f + (f32) i * (cardW + 18.0f), 60.0f);
             Panel_setPivot(pc, PART_CENTER);
             Panel_setPerspective(pc, 900.0f);
             Panel_setRotation(pc, rxList[i], ryList[i], rzList[i]);
-            Panel_setRadius(pc, 12.0f);
+            Panel_setRadius(pc, 6.0f);
             Panel_setBackground(pc, ColorRGBA_pack(26u, 38u, 64u, 255u));
             Panel_setBorder(pc, pCols[i], 2.0f);
             Panel_setShadow(pc, 0.0f, 8.0f, 18.0f, ColorRGBA_pack(0u, 0u, 0u, 140u));

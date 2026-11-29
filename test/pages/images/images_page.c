@@ -352,7 +352,7 @@ ImagesPage *ImagesPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *fitSec = Panel(innerW, 716.0f);
     if (fitSec) {
-        Panel_setRadius(fitSec, 14.0f);
+        Panel_setRadius(fitSec, 6.0f);
         Panel_setBackground(fitSec, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(fitSec, ColorRGBA_pack(56u, 78u, 118u, 255u), 1.0f);
 
@@ -369,7 +369,7 @@ ImagesPage *ImagesPage_3(const DemoTheme *theme, f32 width, f32 height)
             Panel *fgPanel = GridPanel_panel(fg);
             Panel_setStickiness(fgPanel, true, true, false, false);
             Panel_setPaddingEdges(fgPanel, 0.0f, 18.0f, 0.0f, 18.0f);
-            Panel_setOffset(fgPanel, 0.0f, 48.0f);
+            Panel_setLocation(fgPanel, 0.0f, 48.0f);
             Panel_setBackground(fgPanel, ColorRGBA_pack(0u, 0u, 0u, 0u));
             GridPanel_setGap(fg, 14.0f, 14.0f);
 
@@ -394,7 +394,7 @@ ImagesPage *ImagesPage_3(const DemoTheme *theme, f32 width, f32 height)
                 if (!card)
                     continue;
 
-                Panel_setRadius(card, 12.0f);
+                Panel_setRadius(card, 6.0f);
                 Panel_setBackground(card, ColorRGBA_pack(12u, 16u, 28u, 255u));
                 Panel_setBorder(card, fitCols[i], 1.5f);
 
@@ -402,8 +402,8 @@ ImagesPage *ImagesPage_3(const DemoTheme *theme, f32 width, f32 height)
                 if (box) {
                     Panel_setStickiness(box, true, true, false, false);
                     Panel_setPaddingEdges(box, 0.0f, 12.0f, 0.0f, 12.0f);
-                    Panel_setOffset(box, 0.0f, 12.0f);
-                    Panel_setRadius(box, 10.0f);
+                    Panel_setLocation(box, 0.0f, 12.0f);
+                    Panel_setRadius(box, 5.0f);
                     Panel_setBackground(box, ColorRGBA_pack(8u, 12u, 20u, 255u));
                     if (GraphicsImage_isValid(&foxF)) {
                         Panel_addImageFitted(box, foxF, 0.0f, 0.0f, 0.0f, 0.0f,
@@ -427,7 +427,7 @@ ImagesPage *ImagesPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *sdfSec = Panel(innerW, 276.0f);
     if (sdfSec) {
-        Panel_setRadius(sdfSec, 14.0f);
+        Panel_setRadius(sdfSec, 6.0f);
         Panel_setBackground(sdfSec, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(sdfSec, ColorRGBA_pack(56u, 78u, 118u, 255u), 1.0f);
 
@@ -441,7 +441,7 @@ ImagesPage *ImagesPage_3(const DemoTheme *theme, f32 width, f32 height)
 
         Panel *avatar = Panel(176.0f, 176.0f);
         if (avatar) {
-            Panel_setOffset(avatar, 32.0f, 58.0f);
+            Panel_setLocation(avatar, 32.0f, 58.0f);
             Panel_setRadius(avatar, 999.0f);
             Panel_setBorder(avatar, 0x38BDF8FFu, 3.0f);
             Panel_setShadow(avatar, 0.0f, 10.0f, 22.0f, ColorRGBA_pack(0u, 0u, 0u, 160u));
@@ -455,7 +455,7 @@ ImagesPage *ImagesPage_3(const DemoTheme *theme, f32 width, f32 height)
 
         Panel *leaf = Panel(206.0f, 176.0f);
         if (leaf) {
-            Panel_setOffset(leaf, 242.0f, 58.0f);
+            Panel_setLocation(leaf, 242.0f, 58.0f);
             Panel_setCornerRadii(leaf, 64.0f, 8.0f, 64.0f, 8.0f);
             Panel_setBorder(leaf, 0x34D399FFu, 2.5f);
             Panel_setShadow(leaf, 0.0f, 10.0f, 22.0f, ColorRGBA_pack(0u, 0u, 0u, 160u));
@@ -469,7 +469,7 @@ ImagesPage *ImagesPage_3(const DemoTheme *theme, f32 width, f32 height)
 
         Panel *ghost = Panel(196.0f, 176.0f);
         if (ghost) {
-            Panel_setOffset(ghost, 480.0f, 58.0f);
+            Panel_setLocation(ghost, 480.0f, 58.0f);
             Panel_setRadius(ghost, 22.0f);
             Panel_setBackground(ghost, ColorRGBA_pack(12u, 18u, 32u, 255u));
             Panel_setBorder(ghost, 0xF472B6FFu, 2.0f);
@@ -489,7 +489,7 @@ ImagesPage *ImagesPage_3(const DemoTheme *theme, f32 width, f32 height)
 
         Panel *rotPhoto = Panel(200.0f, 162.0f);
         if (rotPhoto) {
-            Panel_setOffset(rotPhoto, 710.0f, 64.0f);
+            Panel_setLocation(rotPhoto, 710.0f, 64.0f);
             Panel_setPivot(rotPhoto, PART_CENTER);
             Panel_setRotation(rotPhoto, -6.0f);
             Panel_setRadius(rotPhoto, 18.0f);
@@ -507,7 +507,7 @@ ImagesPage *ImagesPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *scopeSec = Panel(innerW, 386.0f);
     if (scopeSec) {
-        Panel_setRadius(scopeSec, 14.0f);
+        Panel_setRadius(scopeSec, 6.0f);
         Panel_setBackground(scopeSec, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(scopeSec, ColorRGBA_pack(56u, 78u, 118u, 255u), 1.0f);
 
@@ -540,7 +540,7 @@ ImagesPage *ImagesPage_3(const DemoTheme *theme, f32 width, f32 height)
             Panel *cardPanel = CardPanel_panel(card);
             CardPanel_setAccent(card, accents[i]);
             CardPanel_setBodyImage(card, scopeImg, 8, 86);
-            Panel_setOffset(cardPanel, 20.0f + (f32) i * 302.0f, 52.0f);
+            Panel_setLocation(cardPanel, 20.0f + (f32) i * 302.0f, 52.0f);
             Panel_setDraggable(cardPanel, true);
             Panel_add(scopeSec, cardPanel);
             ImagesPage_setCard(page, i, card);
@@ -551,7 +551,7 @@ ImagesPage *ImagesPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *gifSec = Panel(innerW, 248.0f);
     if (gifSec) {
-        Panel_setRadius(gifSec, 14.0f);
+        Panel_setRadius(gifSec, 6.0f);
         Panel_setBackground(gifSec, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(gifSec, ColorRGBA_pack(56u, 78u, 118u, 255u), 1.0f);
 
@@ -569,8 +569,8 @@ ImagesPage *ImagesPage_3(const DemoTheme *theme, f32 width, f32 height)
 
         Panel *gifBox = Panel(220.0f, 148.0f);
         if (gifBox) {
-            Panel_setOffset(gifBox, 20.0f, 56.0f);
-            Panel_setRadius(gifBox, 12.0f);
+            Panel_setLocation(gifBox, 20.0f, 56.0f);
+            Panel_setRadius(gifBox, 6.0f);
             Panel_setBackground(gifBox, ColorRGBA_pack(10u, 14u, 24u, 255u));
             Panel_setBorder(gifBox, 0x34D399FFu, 2.0f);
             Panel_setShadow(gifBox, 0.0f, 10.0f, 22.0f, ColorRGBA_pack(0u, 0u, 0u, 155u));
@@ -584,7 +584,7 @@ ImagesPage *ImagesPage_3(const DemoTheme *theme, f32 width, f32 height)
 
         Panel *gifLeaf = Panel(200.0f, 148.0f);
         if (gifLeaf) {
-            Panel_setOffset(gifLeaf, 264.0f, 56.0f);
+            Panel_setLocation(gifLeaf, 264.0f, 56.0f);
             Panel_setCornerRadii(gifLeaf, 44.0f, 8.0f, 44.0f, 8.0f);
             Panel_setBackground(gifLeaf, ColorRGBA_pack(10u, 14u, 24u, 255u));
             Panel_setBorder(gifLeaf, 0x38BDF8FFu, 2.0f);

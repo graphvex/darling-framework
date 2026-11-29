@@ -57,7 +57,7 @@ static Panel *makeShadowBand(f32 w, f32 h, string title, u32 titleCol, u32 bgCol
     if (!sec)
         return nullptr;
 
-    Panel_setRadius(sec, 14.0f);
+    Panel_setRadius(sec, 6.0f);
     Panel_setBackground(sec, bgCol);
     Panel_setBorder(sec, ColorRGBA_pack(52u, 72u, 108u, 255u), 1.0f);
 
@@ -141,8 +141,8 @@ ShadowsPage *ShadowsPage_3(const DemoTheme *theme, f32 width, f32 height)
             Panel *c = Panel(156.0f, 126.0f);
             if (!c)
                 continue;
-            Panel_setOffset(c, 26.0f + (f32) i * 184.0f, 62.0f);
-            Panel_setRadius(c, 16.0f);
+            Panel_setLocation(c, 26.0f + (f32) i * 184.0f, 62.0f);
+            Panel_setRadius(c, 6.0f);
             Panel_setBackground(c, ColorRGBA_pack(255u, 255u, 255u, 255u));
             Panel_setBorder(c, ColorRGBA_pack(203u, 213u, 225u, 255u), 1.0f);
             Panel_setShadow(c, 0.0f, eOffY[i], eBlur[i], ColorRGBA_pack(15u, 23u, 42u, eAlpha[i]));
@@ -176,7 +176,7 @@ ShadowsPage *ShadowsPage_3(const DemoTheme *theme, f32 width, f32 height)
             Panel *c = Panel(190.0f, 124.0f);
             if (!c)
                 continue;
-            Panel_setOffset(c, 34.0f + (f32) i * 228.0f, 64.0f);
+            Panel_setLocation(c, 34.0f + (f32) i * 228.0f, 64.0f);
             Panel_setRadius(c, 18.0f);
             Panel_setBackground(c, ColorRGBA_pack(20u, 28u, 46u, 255u));
             Panel_setBorder(c, gCols[i], 2.0f);
@@ -213,13 +213,13 @@ ShadowsPage *ShadowsPage_3(const DemoTheme *theme, f32 width, f32 height)
             Panel *c = Panel(184.0f, 122.0f);
             if (!c)
                 continue;
-            Panel_setOffset(c, 42.0f + (f32) i * 226.0f, 70.0f);
+            Panel_setLocation(c, 42.0f + (f32) i * 226.0f, 70.0f);
             Panel_setPivot(c, PART_CENTER);
             Panel_setRotation(c, dRot[i]);
             if (i == 3u)
                 Panel_setCornerRadii(c, 48.0f, 6.0f, 48.0f, 6.0f);
             else
-                Panel_setRadius(c, 16.0f);
+                Panel_setRadius(c, 6.0f);
             Panel_setBackground(c, ColorRGBA_pack(36u, 50u, 80u, 255u));
             Panel_setBorder(c, ColorRGBA_pack(120u, 152u, 210u, 200u), 1.5f);
             Panel_setShadow(c, dOx[i], dOy[i], 24.0f, ColorRGBA_pack(0u, 0u, 0u, 210u));

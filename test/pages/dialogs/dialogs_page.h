@@ -2,9 +2,9 @@
 #define DARLING_TEST_PAGES_DIALOGS_PAGE_H
 
 /**
- * darling/test/pages/dialogs/dialogs_page.h -- showcase for In-Frame Modal,
- * In-Frame Non-Modal, External OS Window Modal Dialogs, AlertDialog,
- * OptionDialog, and InputDialog.
+ * darling/test/pages/dialogs/dialogs_page.h -- showcase for native OS child
+ * window Dialogs added via Frame_add(frame, dialog): Modal, Non-Modal,
+ * ColorPicker Dialog, AlertDialog, OptionDialog, and InputDialog.
  */
 
 #include "vex.h"
@@ -16,6 +16,7 @@
 #include "dialog/alert_dialog.h"
 #include "dialog/option_dialog.h"
 #include "dialog/input_dialog.h"
+#include "picker/color_picker.h"
 #include "button/button.h"
 #include "label/label.h"
 
@@ -26,10 +27,11 @@
  *
  * Panel *root               - scrollable root panel
  * FlexPanel *flow           - vertical page flow
- * Frame *frame              - borrowed host Frame for showing dialogs
- * Dialog *inFrameModal      - in-frame modal dialog instance
- * Dialog *inFrameNonModal   - in-frame non-modal dialog instance
- * Dialog *windowModal       - external OS child window modal dialog
+ * Frame *frame              - borrowed host Frame for adding child dialogs
+ * Dialog *inFrameModal      - native OS child window modal dialog
+ * Dialog *inFrameNonModal   - native OS child window non-modal dialog
+ * Dialog *windowModal       - native OS child window ColorPicker dialog
+ * ColorPicker *colorPicker  - owned ColorPicker hosted inside windowModal
  * AlertDialog *alertDlg     - confirmation alert dialog
  * OptionDialog *optionDlg   - multi-choice option dialog
  * InputDialog *inputDlg     - text prompt input dialog
@@ -43,6 +45,7 @@ typedef struct DialogsPage {
     Dialog *inFrameModal;
     Dialog *inFrameNonModal;
     Dialog *windowModal;
+    ColorPicker *colorPicker;
     AlertDialog *alertDlg;
     OptionDialog *optionDlg;
     InputDialog *inputDlg;

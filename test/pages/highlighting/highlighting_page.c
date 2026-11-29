@@ -169,7 +169,7 @@ HighlightingPage *HighlightingPage_3(const DemoTheme *theme, f32 width, f32 heig
 
     Panel *selectCard = Panel(innerW, 286.0f);
     if (selectCard) {
-        Panel_setRadius(selectCard, 12.0f);
+        Panel_setRadius(selectCard, 6.0f);
         Panel_setBackground(selectCard, ColorRGBA_pack(24u, 33u, 52u, 255u));
         Panel_setBorder(selectCard, 0x60A5FAFFu, 1.5f);
         Panel_onTextDrag(selectCard, onScopeTextDrag, page);
@@ -219,7 +219,7 @@ HighlightingPage *HighlightingPage_3(const DemoTheme *theme, f32 width, f32 heig
 
     Panel *featCard = Panel(innerW, 290.0f);
     if (featCard) {
-        Panel_setRadius(featCard, 12.0f);
+        Panel_setRadius(featCard, 6.0f);
         Panel_setBackground(featCard, ColorRGBA_pack(24u, 33u, 52u, 255u));
         Panel_setBorder(featCard, 0xFBBF24FFu, 1.5f);
 

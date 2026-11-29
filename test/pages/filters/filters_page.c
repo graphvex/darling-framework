@@ -491,13 +491,13 @@ FiltersPage *FiltersPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *lab = Panel(innerW, 398.0f);
     if (lab) {
-        Panel_setRadius(lab, 14.0f);
+        Panel_setRadius(lab, 6.0f);
         Panel_setBackground(lab, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(lab, ColorRGBA_pack(56u, 78u, 118u, 255u), 1.5f);
 
         FlexPanel *row1 = FlexPanel(FLEX_ROW, innerW - 32.0f, 40.0f);
         if (row1) {
-            Panel_setOffset(row1, 16.0f, 12.0f);
+            Panel_setLocation(row1, 16.0f, 12.0f);
             Panel_setBackground(row1, ColorRGBA_pack(0u, 0u, 0u, 0u));
             FlexPanel_setGap(row1, 8.0f);
             FlexPanel_setAlign(row1, FLEX_CENTER);
@@ -526,7 +526,7 @@ FiltersPage *FiltersPage_3(const DemoTheme *theme, f32 width, f32 height)
 
         FlexPanel *row2 = FlexPanel(FLEX_ROW, innerW - 32.0f, 38.0f);
         if (row2) {
-            Panel_setOffset(row2, 16.0f, 56.0f);
+            Panel_setLocation(row2, 16.0f, 56.0f);
             Panel_setBackground(row2, ColorRGBA_pack(0u, 0u, 0u, 0u));
             FlexPanel_setGap(row2, 8.0f);
             FlexPanel_setAlign(row2, FLEX_CENTER);
@@ -558,8 +558,8 @@ FiltersPage *FiltersPage_3(const DemoTheme *theme, f32 width, f32 height)
         if (backdropBox) {
             Panel_setStickiness(backdropBox, true, true, false, false);
             Panel_setPaddingEdges(backdropBox, 0.0f, 18.0f, 0.0f, 18.0f);
-            Panel_setOffset(backdropBox, 0.0f, 130.0f);
-            Panel_setRadius(backdropBox, 12.0f);
+            Panel_setLocation(backdropBox, 0.0f, 130.0f);
+            Panel_setRadius(backdropBox, 6.0f);
             Panel_setBackground(backdropBox, ColorRGBA_pack(12u, 16u, 28u, 255u));
             if (GraphicsImage_isValid(&forest)) {
                 Panel_addImageFitted(backdropBox, forest, 0.0f, 0.0f, 0.0f, 0.0f,
@@ -570,7 +570,7 @@ FiltersPage *FiltersPage_3(const DemoTheme *theme, f32 width, f32 height)
             if (target) {
                 Panel_setAnchor(target, PART_CENTER);
                 Panel_setPivot(target, PART_CENTER);
-                Panel_setRadius(target, 16.0f);
+                Panel_setRadius(target, 6.0f);
                 Panel_setBackgroundColor(target, 28u, 42u, 70u, 255u);
                 Panel_setBorderColor(target, 255u, 255u, 255u, 200u);
                 Panel_setBorderWidth(target, 2.0f);
@@ -578,8 +578,8 @@ FiltersPage *FiltersPage_3(const DemoTheme *theme, f32 width, f32 height)
 
                 Panel *innerChild = Panel(132.0f, 132.0f);
                 if (innerChild) {
-                    Panel_setOffset(innerChild, 18.0f, 22.0f);
-                    Panel_setRadius(innerChild, 12.0f);
+                    Panel_setLocation(innerChild, 18.0f, 22.0f);
+                    Panel_setRadius(innerChild, 6.0f);
                     Panel_setBackground(innerChild, ColorRGBA_pack(16u, 22u, 36u, 255u));
                     if (GraphicsImage_isValid(&fox)) {
                         Panel_addImageFitted(innerChild, fox, 0.0f, 0.0f, 132.0f, 132.0f,
@@ -627,7 +627,7 @@ FiltersPage *FiltersPage_3(const DemoTheme *theme, f32 width, f32 height)
             Panel *frame = Panel(226.0f, 256.0f);
             if (!frame)
                 continue;
-            Panel_setRadius(frame, 14.0f);
+            Panel_setRadius(frame, 6.0f);
             Panel_setBackground(frame, ColorRGBA_pack(19u, 26u, 42u, 255u));
             Panel_setBorder(frame, gCols[i], 1.5f);
 
@@ -635,8 +635,8 @@ FiltersPage *FiltersPage_3(const DemoTheme *theme, f32 width, f32 height)
             if (photoCard) {
                 Panel_setStickiness(photoCard, true, true, false, false);
                 Panel_setPaddingEdges(photoCard, 0.0f, 16.0f, 0.0f, 16.0f);
-                Panel_setOffset(photoCard, 0.0f, 14.0f);
-                Panel_setRadius(photoCard, 12.0f);
+                Panel_setLocation(photoCard, 0.0f, 14.0f);
+                Panel_setRadius(photoCard, 6.0f);
                 Panel_setBackground(photoCard, ColorRGBA_pack(14u, 20u, 32u, 255u));
                 if (GraphicsImage_isValid(&fox)) {
                     Panel_addImageFitted(photoCard, fox, 0.0f, 0.0f, 0.0f, 0.0f,

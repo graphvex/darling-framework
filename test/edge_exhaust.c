@@ -13,6 +13,7 @@
 #include "radio/radio_group.h"
 #include "label/label.h"
 #include "label/rich_label.h"
+#include "kit/badge.h"
 #include "feedback/progress_bar.h"
 #include "feedback/alert_banner.h"
 #include "feedback/spinner.h"
@@ -58,6 +59,7 @@
 #include "nio/darling_memory.h"
 #include "re/nio/mem.h"
 #include "re/primitive/vex-string.h"
+#include "re/reactive/reactive.h"
 #include "vexspoke/input/key.h"
 
 #include <math.h>
@@ -137,20 +139,20 @@ static bool edgeVerifyTransformCase(u8 locM, u8 scM, u8 uiM, u8 rzM, u8 rxyM, u8
     }
 
     Panel_setPivot(parent, PART_CENTER);
-    Panel_setOffset(parent, 120.0f, 100.0f);
-    Panel_setOffset(child, 20.0f, 15.0f);
-    Panel_setOffset(btn, 10.0f, 6.0f);
+    Panel_setLocation(parent, 120.0f, 100.0f);
+    Panel_setLocation(child, 20.0f, 15.0f);
+    Panel_setLocation(btn, 10.0f, 6.0f);
     Panel_add(root, parent);
     Panel_add(parent, child);
     Panel_add(child, btn);
 
     if (locM == 1u) {
         Panel_setAnchor(parent, PART_CENTER);
-        Panel_setOffset(parent, 20.0f, -15.0f);
+        Panel_setLocation(parent, 20.0f, -15.0f);
     } else if (locM == 2u) {
-        Panel_setOffset(parent, -40.0f, -30.0f);
+        Panel_setLocation(parent, -40.0f, -30.0f);
     } else if (locM == 3u) {
-        Panel_setOffset(parent, NAN, -INFINITY);
+        Panel_setLocation(parent, NAN, -INFINITY);
     }
 
     if (scM == 1u)
@@ -290,11 +292,11 @@ static bool edgeTestTransforms(Frame *frame, u64 seed)
         return false;
     }
     Panel_setPivot(card, PART_CENTER);
-    Panel_setOffset(card, 100.0f, 80.0f);
+    Panel_setLocation(card, 100.0f, 80.0f);
     Panel_setScale(card, 1.3f, 0.85f);
     Panel_setUiScale(card, 1.25f);
     Panel_setRotation(card, 18.0f, -12.0f, 20.0f);
-    Panel_setOffset(childBtn, 40.0f, 34.0f);
+    Panel_setLocation(childBtn, 40.0f, 34.0f);
     Panel_add(hitStage, card);
     Panel_add(card, childBtn);
     Frame_setContentPanel(frame, hitStage);
@@ -305,7 +307,90 @@ static bool edgeTestTransforms(Frame *frame, u64 seed)
     bool hitOk = projOk && Frame_handlePointer(frame, bx, by, true);
     (discard) Frame_handlePointer(frame, bx, by, false);
     Frame_removePanels(frame);
-    return hitOk;
+    if (!hitOk)
+        return false;
+
+    Panel *uRoot = Panel(800.0f, 600.0f);
+    Panel *uParent = Panel(200.0f, 120.0f);
+    Panel *uChild = Panel(80.0f, 40.0f);
+    Panel *uGrand = Panel(20.0f, 10.0f);
+    if (!uRoot || !uParent || !uChild || !uGrand) {
+        Panel_destroy(uRoot);
+        return false;
+    }
+    Panel_setUiScale(uParent, 2.0f);
+    Panel_setLocation(uChild, 10.0f, 5.0f);
+    Panel_setUiScale(uChild, 2.0f);
+    Panel_setLocation(uGrand, 5.0f, 4.0f);
+    Panel_setScale(uGrand, 1.5f, 1.5f);
+    Panel_add(uRoot, uParent);
+    Panel_add(uParent, uChild);
+    Panel_add(uChild, uGrand);
+    Panel_resolveLayout(uRoot, Rect_4(0.0f, 0.0f, 800.0f, 600.0f));
+
+    bool uOk = fabsf(Panel_width(uParent) - 200.0f) < 0.05f &&
+               fabsf(Panel_height(uParent) - 120.0f) < 0.05f &&
+               fabsf(Panel_inheritedUiScale(uParent) - 1.0f) < 0.01f &&
+               fabsf(Panel_effectiveUiScale(uParent) - 2.0f) < 0.01f &&
+               fabsf(Panel_inheritedUiScale(uChild) - 2.0f) < 0.01f &&
+               fabsf(Panel_effectiveUiScale(uChild) - 4.0f) < 0.01f &&
+               fabsf(Panel_width(uChild) - 160.0f) < 0.05f &&
+               fabsf(Panel_height(uChild) - 80.0f) < 0.05f &&
+               fabsf(Panel_initialWidth(uChild) - 80.0f) < 0.05f &&
+               fabsf(Panel_locationX(uChild) - 20.0f) < 0.05f &&
+               fabsf(Panel_initialLocationX(uChild) - 10.0f) < 0.05f &&
+               fabsf(Panel_inheritedUiScale(uGrand) - 4.0f) < 0.01f &&
+               fabsf(Panel_width(uGrand) - 80.0f) < 0.05f &&
+               fabsf(Panel_initialWidth(uGrand) - 20.0f) < 0.05f &&
+               fabsf(Panel_screenBounds(uGrand).width - 120.0f) < 0.1f;
+
+    Panel_setUiScale(uParent, 1.0f);
+    Panel_resolveLayout(uRoot, Rect_4(0.0f, 0.0f, 800.0f, 600.0f));
+    if (fabsf(Panel_width(uChild) - 80.0f) > 0.05f ||
+        fabsf(Panel_width(uGrand) - 40.0f) > 0.05f) {
+        uOk = false;
+    }
+    Panel_destroy(uRoot);
+    if (!uOk)
+        return false;
+
+    Panel *rStage = Panel(600.0f, 400.0f);
+    Panel *rBox = Panel(100.0f, 100.0f);
+    if (!rStage || !rBox) {
+        Panel_destroy(rStage);
+        return false;
+    }
+    Panel_setLocation(rBox, 100.0f, 100.0f);
+    Panel_setPivot(rBox, PART_CENTER);
+    Panel_setResizable(rBox, true);
+    Panel_setResizeAs(rBox, ELEMENT_RESIZE_SCALE);
+    Panel_add(rStage, rBox);
+    Frame_setContentPanel(frame, rStage);
+    Panel_resolveLayout(rStage, Frame_root(frame));
+    Rect r0 = Panel_resolvedRect(rBox);
+    (discard) Frame_handlePointer(frame, r0.x + r0.width - 4.0f, r0.y + r0.height - 4.0f, true);
+    (discard) Frame_handlePointer(frame, r0.x + r0.width + 21.0f, r0.y + r0.height + 21.0f, true);
+    (discard) Frame_handlePointer(frame, r0.x + r0.width + 21.0f, r0.y + r0.height + 21.0f, false);
+    bool rOk = fabsf(Panel_initialWidth(rBox) - 100.0f) < 0.05f &&
+               fabsf(Panel_scaleX(rBox) - 1.5f) < 0.05f &&
+               fabsf(Panel_scaleY(rBox) - 1.5f) < 0.05f &&
+               Panel_pivot(rBox) == PART_CENTER;
+
+    Panel_setScale(rBox, 1.0f, 1.0f);
+    Panel_setPivot(rBox, PART_BOTTOM_RIGHT);
+    Panel_resolveLayout(rStage, Frame_root(frame));
+    Rect r1 = Panel_resolvedRect(rBox);
+    (discard) Frame_handlePointer(frame, r1.x + r1.width - 4.0f, r1.y + r1.height - 4.0f, true);
+    (discard) Frame_handlePointer(frame, r1.x + r1.width + 46.0f, r1.y + r1.height + 46.0f, true);
+    (discard) Frame_handlePointer(frame, r1.x + r1.width + 46.0f, r1.y + r1.height + 46.0f, false);
+    if (Panel_pivot(rBox) != PART_TOP_LEFT ||
+        fabsf(Panel_initialWidth(rBox) - 100.0f) > 0.05f ||
+        fabsf(Panel_scaleX(rBox) - 1.5f) > 0.05f) {
+        rOk = false;
+    }
+
+    Frame_removePanels(frame);
+    return rOk;
 }
 
 static bool edgeTestControls(Frame *frame)
@@ -389,10 +474,26 @@ static bool edgeTestDataViews()
     CollapseListPanel_collapseAll(cp);
     CollapseListPanel_onResolveLayout(cp, Rect_4(0.0f, 0.0f, 300.0f, 240.0f));
 
+    ScrollPanel *defSp = ScrollPanel(200.0f, 120.0f);
+    if (!defSp || !ScrollPanel_content(defSp)) {
+        ScrollPanel_destroy(defSp);
+        ListPanel_destroy(lp);
+        CollapseListPanel_destroy(cp);
+        TablePanel_destroy(tp);
+        return false;
+    }
+    ScrollPanel_destroy(defSp);
+
     TablePanel_sortByColumn(tp, 0u, true);
     (discard) TablePanel_addColumn(tp, "Col", -50.0f, TABLE_ALIGN_LEFT, true);
     string row[1] = { "Val" };
-    (discard) TablePanel_addRow(tp, row, 1u);
+    i32 addedRow = TablePanel_addRow(tp, row, 1u);
+    if (addedRow != 0 || TablePanel_rowCount(tp) != 1u) {
+        ListPanel_destroy(lp);
+        CollapseListPanel_destroy(cp);
+        TablePanel_destroy(tp);
+        return false;
+    }
     TablePanel_setCellText(tp, 99u, 99u, "OOB");
     TablePanel_sortByColumn(tp, 0u, false);
     TablePanel_onResolveLayout(tp, Rect_4(0.0f, 0.0f, 400.0f, 240.0f));
@@ -1133,11 +1234,396 @@ static bool edgeTestMediaSceneGifFlavors(Frame *frame)
     return true;
 }
 
+static bool edgeTestCatSnprintSetText()
+{
+    string s = cat("hello", " ", "world");
+    if (!s || !string_equals(s, "hello world") || !string_isOwned(s)) {
+        string_free(s);
+        return false;
+    }
+    string_free(s);
+
+    string sIn = catIn(Darling_arena(), "a=", fmtFixed(1.25, 2), " h=", fmtHex(0xABu, 4), " p=", fmtPad0(7, 3));
+    if (!sIn || !string_equals(sIn, "a=1.25 h=0x00AB p=007")) {
+        string_free(sIn);
+        return false;
+    }
+    string_free(sIn);
+
+    utf8 buf[128];
+    bytes n = snprint(buf, sizeof(buf), "v=", 42, " ok=", true);
+    if (n != 12u || !string_equals((string) buf, "v=42 ok=true"))
+        return false;
+
+    string s100 = cat(
+        "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
+        "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
+        "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
+        "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
+        "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
+        "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
+        "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
+        "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
+        "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
+        "0", "1", "2", "3", "4", "5", "6", "7", "8", "9");
+    if (!s100 || string_length(s100) != 100u) {
+        string_free(s100);
+        return false;
+    }
+    string_free(s100);
+
+    Label *lbl = Label("init");
+    Button *btn = Button("init", 120.0f, 32.0f);
+    if (!lbl || !btn) {
+        Label_destroy(lbl);
+        Button_destroy(btn);
+        return false;
+    }
+
+    Label_setText(lbl, "scale=(", fmtFixed(1.05, 2), ", ", fmtFixed(0.50, 2), ")");
+    Button_setText(btn, "Count ", 7);
+    bool ok = string_equals(Label_text(lbl), "scale=(1.05, 0.50)") &&
+              string_equals(Label_text(Button_label(btn)), "Count 7");
+    Label_setText(lbl, "literal");
+    if (!string_equals(Label_text(lbl), "literal"))
+        ok = false;
+
+    Label_destroy(lbl);
+    Button_destroy(btn);
+    return ok;
+}
+
+static u32 s_edgeGoldChangeCalls = 0u;
+static u32 s_edgeGoldChangeLast = 0u;
+static u32 s_edgeGoldSetCalls = 0u;
+static u32 s_edgeGoldSetLast = 0u;
+
+static fn edgeOnGoldChanged(u32 value)
+{
+    s_edgeGoldChangeCalls = s_edgeGoldChangeCalls + 1u;
+    s_edgeGoldChangeLast = value;
+}
+
+static fn edgeOnGoldSet(u32 value)
+{
+    s_edgeGoldSetCalls = s_edgeGoldSetCalls + 1u;
+    s_edgeGoldSetLast = value;
+}
+
+static fn edgeImmediatePass([[maybe_unused]] Frame *frame, [[maybe_unused]] RectBatch *rectBatch,
+                            [[maybe_unused]] TextBatch *textBatch, [[maybe_unused]] Image *target,
+                            [[maybe_unused]] f32 scale, [[maybe_unused]] f32 dtSeconds, any ud)
+{
+    u32 *counter = (u32*) ud;
+    if (counter)
+        *counter = *counter + 1u;
+}
+
+static bool edgeTestReactiveAndImmediate(Frame *frame)
+{
+    struct EdgeWhatProbe {
+        ;;WHAT(u32) ru32 *gold;
+    };
+    struct EdgeWhatProbe probe;
+    memset(&probe, 0, sizeof(probe));
+
+    s_edgeGoldChangeCalls = 0u;
+    s_edgeGoldChangeLast = 0u;
+    s_edgeGoldSetCalls = 0u;
+    s_edgeGoldSetLast = 0u;
+
+    ru32 *gold = ru32(0u);
+    rf32 *hp = rf32_in(Darling_arena(), 12.5f);
+    rstring *tag = rstring("hero");
+    rvec3f *pos = rvec3f(vec3f_3(1.0f, 2.0f, 3.0f));
+    if (!gold || !hp || !tag || !pos) {
+        rfree(gold);
+        rfree(hp);
+        rfree(tag);
+        rfree(pos);
+        return false;
+    }
+    probe.gold = gold;
+
+    bool ok = rget(probe.gold) == 0u && fabsf(rget(hp) - 12.5f) < 1e-4f &&
+              string_equals(rget(tag), "hero") && fabsf(rget(pos).z - 3.0f) < 1e-4f;
+
+    if (ok && (!ronChange(gold, edgeOnGoldChanged) || !ronSet(gold, edgeOnGoldSet)))
+        ok = false;
+
+    if (ok) {
+        u64 v0 = rversion(gold);
+        bool ch1 = rset(gold, 5u);
+        if (!ch1 || rversion(gold) <= v0 || s_edgeGoldChangeCalls != 1u ||
+            s_edgeGoldChangeLast != 5u || s_edgeGoldSetCalls != 0u) {
+            ok = false;
+        }
+    }
+
+    if (ok) {
+        bool ch2 = rset(gold, 5u);
+        if (ch2 || s_edgeGoldChangeCalls != 1u ||
+            s_edgeGoldSetCalls != 1u || s_edgeGoldSetLast != 5u) {
+            ok = false;
+        }
+    }
+
+    if (ok) {
+        runhook(gold, edgeOnGoldChanged);
+        bool ch3 = rset(gold, 9u);
+        if (!ch3 || s_edgeGoldChangeCalls != 1u ||
+            s_edgeGoldSetCalls != 2u || s_edgeGoldSetLast != 9u) {
+            ok = false;
+        }
+    }
+
+    if (ok) {
+        utf8 sbuf[128];
+        (discard) snprint(sbuf, sizeof(sbuf), "g=", gold, " t=", tag);
+        if (!string_equals((string) sbuf, "g=9 t=hero"))
+            ok = false;
+    }
+
+    if (ok) {
+        Panel *host = Panel(320.0f, 200.0f);
+        Label *lbl = Label("");
+        Button *btn = Button("", 120.0f, 32.0f);
+        Badge *bdg = Badge("init");
+        Switch *sw = Switch("init");
+        Slider *sl = Slider(160.0f, 20.0f);
+        ProgressBar *pb = ProgressBar(160.0f, 16.0f);
+        if (!host || !lbl || !btn || !bdg || !sw || !sl || !pb) {
+            Label_destroy(lbl);
+            Button_destroy(btn);
+            Badge_destroy(bdg);
+            Switch_destroy(sw);
+            Slider_destroy(sl);
+            ProgressBar_destroy(pb);
+            Panel_destroy(host);
+            ok = false;
+        } else {
+            Label_setText(lbl, "Gold: ", gold);
+            Button_setText(btn, "G:", gold);
+            Badge_setText(bdg, "B:", gold);
+            Switch_setText(sw, "S:", gold);
+            Slider_setValue(sl, 0.25f);
+            rf32 *slVal = Slider_reactive(sl);
+            ProgressBar_bind(pb, slVal);
+            (discard) Panel_addLabel(host, lbl);
+            (discard) Panel_add(host, btn);
+            (discard) Panel_add(host, bdg);
+            (discard) Panel_add(host, sw);
+            (discard) Panel_add(host, sl);
+            (discard) Panel_add(host, pb);
+            if (!Frame_setContentPanel(frame, host)) {
+                Frame_removePanels(frame);
+                ok = false;
+            } else {
+                if (!string_equals(Label_text(lbl), "Gold: 9") ||
+                    !string_equals(Label_text(Button_label(btn)), "G:9") ||
+                    !string_equals(Badge_text(bdg), "B:9") ||
+                    !string_equals(Switch_text(sw), "S:9") ||
+                    fabsf(ProgressBar_value(pb) - 0.25f) > 1e-3f) {
+                    ok = false;
+                }
+                Slider_setValue(sl, 0.80f);
+                (discard) Frame_step(frame, 0.016f);
+                if (fabsf(ProgressBar_value(pb) - 0.80f) > 1e-3f)
+                    ok = false;
+
+                ProgressBar_setValue(pb, 0.40f);
+                (discard) Frame_step(frame, 0.016f);
+                if (fabsf(Slider_value(sl) - 0.40f) > 1e-3f)
+                    ok = false;
+
+                (discard) rset(gold, rget(gold) + 1u);
+                if (!string_equals(Label_text(lbl), "Gold: 10"))
+                    ok = false;
+
+                (discard) rset(gold, 42u);
+                if (!Frame_step(frame, 0.016f))
+                    ok = false;
+                if (!string_equals(Label_text(lbl), "Gold: 42") ||
+                    !string_equals(Label_text(Button_label(btn)), "G:42") ||
+                    !string_equals(Badge_text(bdg), "B:42") ||
+                    !string_equals(Switch_text(sw), "S:42")) {
+                    ok = false;
+                }
+
+                ru32 *ephemeral = ru32_in(Darling_arena(), 7u);
+                Label *tombLbl = Label("");
+                if (!ephemeral || !tombLbl) {
+                    Label_destroy(tombLbl);
+                    rfree(ephemeral);
+                    ok = false;
+                } else {
+                    Label_setText(tombLbl, "E:", ephemeral);
+                    rfree(ephemeral);
+                    if (Label_syncReactive(tombLbl) || Label_hasReactive(tombLbl))
+                        ok = false;
+                    Label_destroy(tombLbl);
+                }
+
+                u32 immCount = 0u;
+                Frame_setImmediatePass(frame, edgeImmediatePass, false, &immCount);
+                Frame_setWireframe(frame, true);
+                GraphicsImage outImg = GraphicsImage();
+                if (!Frame_isWireframe(frame) ||
+                    !Frame_renderInto(frame, 320u, 200u, &outImg) ||
+                    immCount != 1u) {
+                    ok = false;
+                }
+                Frame_setWireframe(frame, false);
+                Frame_setImmediatePass(frame, nullptr, false, nullptr);
+                Frame_removePanels(frame);
+            }
+        }
+    }
+
+    rfree(gold);
+    rfree(hp);
+    rfree(tag);
+    rfree(pos);
+    return ok;
+}
+
+static bool edgeTestLayeringOverrideComboAndNativeDialog(Frame *frame)
+{
+    Panel *root = Panel(400.0f, 300.0f);
+    Panel *midHighZ = Panel(120.0f, 80.0f);
+    Panel *topLowZ = Panel(120.0f, 80.0f);
+    if (!root || !midHighZ || !topLowZ) {
+        Panel_destroy(topLowZ);
+        Panel_destroy(midHighZ);
+        Panel_destroy(root);
+        return false;
+    }
+
+    Panel_setLocation(midHighZ, 40.0f, 40.0f);
+    Panel_setLayer(midHighZ, LAYER_MIDDLE);
+    Panel_setZ(midHighZ, 1000);
+
+    Panel_setLocation(topLowZ, 40.0f, 40.0f);
+    Panel_setLayer(topLowZ, LAYER_TOP1);
+    Panel_setZ(topLowZ, -300);
+
+    (discard) Panel_add(root, topLowZ);
+    (discard) Panel_add(root, midHighZ);
+    if (!Frame_setContentPanel(frame, root)) {
+        Frame_removePanels(frame);
+        return false;
+    }
+
+    (discard) Frame_handlePointer(frame, 80.0f, 70.0f, false);
+    bool layerOk = Panel_isHovered(topLowZ) && !Panel_isHovered(midHighZ);
+    Frame_removePanels(frame);
+    if (!layerOk)
+        return false;
+
+    ScrollPanel *sp = ScrollPanel(300.0f, 200.0f);
+    Panel *content = Panel(300.0f, 600.0f);
+    Panel *sliding = Panel(100.0f, 40.0f);
+    Panel *sticky = Panel(100.0f, 40.0f);
+    if (!sp || !content || !sliding || !sticky) {
+        Panel_destroy(sticky);
+        Panel_destroy(sliding);
+        Panel_destroy(content);
+        ScrollPanel_destroy(sp);
+        return false;
+    }
+    Panel_setLocation(sliding, 10.0f, 20.0f);
+    Panel_setLocation(sticky, 10.0f, 20.0f);
+    Panel_setOverridePlacement(sticky, true);
+    (discard) Panel_add(content, sliding);
+    (discard) Panel_add(content, sticky);
+    (discard) ScrollPanel_setContent(sp, content);
+    Panel_resolveLayout(ScrollPanel_panel(sp), Rect_4(0.0f, 0.0f, 300.0f, 200.0f));
+    f32 stickyY0 = Panel_resolvedRect(sticky).y;
+    ScrollPanel_setOffset(sp, 0.0f, 120.0f);
+    Panel_resolveLayout(ScrollPanel_panel(sp), Rect_4(0.0f, 0.0f, 300.0f, 200.0f));
+    bool overrideOk = fabsf(Panel_resolvedRect(sticky).y - stickyY0) < 0.5f &&
+                      fabsf(Panel_resolvedRect(sliding).y - (stickyY0 - 120.0f)) < 0.5f;
+    ScrollPanel_destroy(sp);
+    if (!overrideOk)
+        return false;
+
+    Panel *cbHost = Panel(400.0f, 300.0f);
+    Panel *behind = Panel(220.0f, 160.0f);
+    ComboBox *cb = ComboBox(180.0f, 34.0f);
+    if (!cbHost || !behind || !cb) {
+        ComboBox_destroy(cb);
+        Panel_destroy(behind);
+        Panel_destroy(cbHost);
+        return false;
+    }
+    Panel_setLocation(behind, 20.0f, 50.0f);
+    Panel_setLocation(cb, 20.0f, 12.0f);
+    (discard) ComboBox_addItem(cb, "First");
+    (discard) ComboBox_addItem(cb, "Second");
+    ComboBox_bindFrame(cb, frame);
+    (discard) Panel_add(cbHost, behind);
+    (discard) Panel_add(cbHost, cb);
+    if (!Frame_setContentPanel(frame, cbHost)) {
+        Frame_removePanels(frame);
+        return false;
+    }
+    Panel_resolveLayout(cbHost, Frame_root(frame));
+    ComboBox_open(cb);
+    (discard) Frame_handlePointer(frame, 60.0f, 70.0f, false);
+    bool comboHoverOk = !Panel_isHovered(behind);
+    (discard) Frame_handlePointer(frame, 60.0f, 70.0f, true);
+    (discard) Frame_handlePointer(frame, 60.0f, 70.0f, false);
+    bool comboSelectOk = comboHoverOk && !ComboBox_isOpen(cb) && ComboBox_selectedIndex(cb) == 0;
+    ComboBox_open(cb);
+    bool comboHideOk = ComboBox_isOpen(cb) && OverlayRoot_count(Frame_overlay(frame)) == 1u;
+    Panel_setVisible(cbHost, false);
+    (discard) Frame_step(frame, 0.016f);
+    if (ComboBox_isOpen(cb) || OverlayRoot_count(Frame_overlay(frame)) != 0u)
+        comboHideOk = false;
+    Panel_setVisible(cbHost, true);
+    Frame_removePanels(frame);
+    if (!comboSelectOk || !comboHideOk)
+        return false;
+
+    Dialog *dlg = Dialog("Native Modal", 320.0f, 180.0f);
+    Panel *dlgBody = Panel(320.0f, 180.0f);
+    if (!dlg || !dlgBody) {
+        Panel_destroy(dlgBody);
+        Dialog_destroy(dlg);
+        return false;
+    }
+    Dialog_setModal(dlg, true);
+    Dialog_setContent(dlg, dlgBody);
+    bool dlgOk = Frame_add(frame, dlg) &&
+                 Dialog_isOpen(dlg) &&
+                 Frame_hasModalDialog(frame) &&
+                 !Frame_handlePointer(frame, 20.0f, 20.0f, true) &&
+                 Frame_remove(frame, dlg) &&
+                 !Dialog_isOpen(dlg) &&
+                 !Frame_hasModalDialog(frame);
+    Dialog_destroy(dlg);
+    Panel_destroy(dlgBody);
+    return dlgOk;
+}
+
 bool EdgeExhaust_runAll(Frame *frame, u64 seed)
 {
     if (!frame)
         return false;
 
+    if (!edgeTestLayeringOverrideComboAndNativeDialog(frame)) {
+        fprint(stderr, "EdgeExhaust: FAIL edgeTestLayeringOverrideComboAndNativeDialog");
+        return false;
+    }
+
+    if (!edgeTestCatSnprintSetText()) {
+        fprint(stderr, "EdgeExhaust: FAIL edgeTestCatSnprintSetText");
+        return false;
+    }
+    if (!edgeTestReactiveAndImmediate(frame)) {
+        fprint(stderr, "EdgeExhaust: FAIL edgeTestReactiveAndImmediate");
+        return false;
+    }
     if (!edgeTestTransforms(frame, seed)) {
         fprint(stderr, "EdgeExhaust: FAIL edgeTestTransforms");
         return false;

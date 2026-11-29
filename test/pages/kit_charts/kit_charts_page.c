@@ -505,7 +505,7 @@ static Panel *buildThemeStripCard(ThemeMode mode, string title, f32 width)
     u32 err = Theme_colorOf(t, THEME_COLOR_DANGER);
     Theme_destroy(t);
 
-    Panel_setRadius(strip, 10.0f);
+    Panel_setRadius(strip, 5.0f);
     Panel_setBackground(strip, bg);
     Panel_setBorder(strip, border, 1.5f);
 
@@ -525,7 +525,7 @@ static Panel *buildThemeStripCard(ThemeMode mode, string title, f32 width)
 
     Pill *tag = Pill("Active Tokens", accent, accentFg);
     if (tag) {
-        Panel_setOffset(Pill_panel(tag), width - 114.0f, 12.0f);
+        Panel_setLocation(Pill_panel(tag), width - 114.0f, 12.0f);
         Panel_add(strip, tag);
     }
 
@@ -542,7 +542,7 @@ static Panel *buildThemeStripCard(ThemeMode mode, string title, f32 width)
         if (!sw)
             continue;
 
-        Panel_setOffset(sw, 14.0f + (f32) i * 32.0f, 60.0f);
+        Panel_setLocation(sw, 14.0f + (f32) i * 32.0f, 60.0f);
         Panel_setRadius(sw, 5.0f);
         Panel_setBackground(sw, roles[i]);
         Panel_setBorder(sw, border, 1.0f);
@@ -612,7 +612,7 @@ KitChartsPage *KitChartsPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *roBar = Panel(innerW, 46.0f);
     if (roBar) {
-        Panel_setRadius(roBar, 10.0f);
+        Panel_setRadius(roBar, 5.0f);
         Panel_setBackground(roBar, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(roBar, ColorRGBA_pack(52u, 72u, 110u, 255u), 1.5f);
         Label *ro = Label("Click Chips, Breadcrumbs, Pagination, RichLabel links/spoilers, or switch Plot modes below",
@@ -628,7 +628,7 @@ KitChartsPage *KitChartsPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *kitCard = Panel(innerW, 244.0f);
     if (kitCard) {
-        Panel_setRadius(kitCard, 12.0f);
+        Panel_setRadius(kitCard, 6.0f);
         Panel_setBackground(kitCard, ColorRGBA_pack(18u, 25u, 40u, 255u));
         Panel_setBorder(kitCard, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
@@ -645,7 +645,7 @@ KitChartsPage *KitChartsPage_3(const DemoTheme *theme, f32 width, f32 height)
         for (u32 i = 0u; i < 6u; i++) {
             Badge *b = Badge(badgeNames[i], badgeVars[i]);
             if (b) {
-                Panel_setOffset(Badge_panel(b), bx, 46.0f);
+                Panel_setLocation(Badge_panel(b), bx, 46.0f);
                 Panel_add(kitCard, b);
                 bx += Panel_width(Badge_panel(b)) + 10.0f;
             }
@@ -655,17 +655,17 @@ KitChartsPage *KitChartsPage_3(const DemoTheme *theme, f32 width, f32 height)
         Pill *p1 = Pill("Metal GPU", 0x164E3AFFu, 0x34D399FFu);
         Pill *p2 = Pill("Zero Leak", 0x3B1D5AFFu, 0xC084FCFFu);
         if (p0) {
-            Panel_setOffset(Pill_panel(p0), bx + 12.0f, 46.0f);
+            Panel_setLocation(Pill_panel(p0), bx + 12.0f, 46.0f);
             Panel_add(kitCard, p0);
             bx += Panel_width(Pill_panel(p0)) + 20.0f;
         }
         if (p1) {
-            Panel_setOffset(Pill_panel(p1), bx, 46.0f);
+            Panel_setLocation(Pill_panel(p1), bx, 46.0f);
             Panel_add(kitCard, p1);
             bx += Panel_width(Pill_panel(p1)) + 8.0f;
         }
         if (p2) {
-            Panel_setOffset(Pill_panel(p2), bx, 46.0f);
+            Panel_setLocation(Pill_panel(p2), bx, 46.0f);
             Panel_add(kitCard, p2);
         }
 
@@ -681,7 +681,7 @@ KitChartsPage *KitChartsPage_3(const DemoTheme *theme, f32 width, f32 height)
                     Chip_setSelected(c, true);
                 Chip_onClick(c, onChipClick, page);
                 Chip_onRemove(c, onChipRemove, page);
-                Panel_setOffset(Chip_panel(c), cx, 88.0f);
+                Panel_setLocation(Chip_panel(c), cx, 88.0f);
                 Panel_add(kitCard, c);
                 kcSetChip(page, i, c);
                 cx += Panel_width(Chip_panel(c)) + 10.0f;
@@ -690,7 +690,7 @@ KitChartsPage *KitChartsPage_3(const DemoTheme *theme, f32 width, f32 height)
 
         Button *restoreBtn = makeKcBtn("Restore Chips", 136.0f, onRestoreChips, page);
         if (restoreBtn) {
-            Panel_setOffset(restoreBtn, cx + 6.0f, 86.0f);
+            Panel_setLocation(restoreBtn, cx + 6.0f, 86.0f);
             Panel_add(kitCard, restoreBtn);
         }
 
@@ -698,7 +698,7 @@ KitChartsPage *KitChartsPage_3(const DemoTheme *theme, f32 width, f32 height)
         if (hSep) {
             Panel_setStickiness(Separator_panel(hSep), true, true, false, false);
             Panel_setPaddingEdges(Separator_panel(hSep), 0.0f, 18.0f, 0.0f, 18.0f);
-            Panel_setOffset(Separator_panel(hSep), 0.0f, 134.0f);
+            Panel_setLocation(Separator_panel(hSep), 0.0f, 134.0f);
             Panel_add(kitCard, hSep);
         }
 
@@ -716,14 +716,14 @@ KitChartsPage *KitChartsPage_3(const DemoTheme *theme, f32 width, f32 height)
                 Avatar_setStatus(av, avStat[i]);
                 if (i == 0u)
                     Avatar_setImage(av, DemoTheme_foxPortrait(theme));
-                Panel_setOffset(Avatar_panel(av), 18.0f + (f32) i * 62.0f, 158.0f);
+                Panel_setLocation(Avatar_panel(av), 18.0f + (f32) i * 62.0f, 158.0f);
                 Panel_add(kitCard, av);
             }
         }
 
         Separator *vSep = Separator(true, 56.0f);
         if (vSep) {
-            Panel_setOffset(Separator_panel(vSep), 282.0f, 154.0f);
+            Panel_setLocation(Separator_panel(vSep), 282.0f, 154.0f);
             Panel_add(kitCard, vSep);
         }
 
@@ -732,7 +732,7 @@ KitChartsPage *KitChartsPage_3(const DemoTheme *theme, f32 width, f32 height)
         for (u32 i = 0u; i < 6u; i++) {
             Kbd *k = Kbd(keys[i]);
             if (k) {
-                Panel_setOffset(Kbd_panel(k), kx, 168.0f);
+                Panel_setLocation(Kbd_panel(k), kx, 168.0f);
                 Panel_add(kitCard, k);
                 kx += Panel_width(Kbd_panel(k)) + 10.0f;
             }
@@ -773,7 +773,7 @@ KitChartsPage *KitChartsPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *navCard = Panel(innerW, 330.0f);
     if (navCard) {
-        Panel_setRadius(navCard, 12.0f);
+        Panel_setRadius(navCard, 6.0f);
         Panel_setBackground(navCard, ColorRGBA_pack(18u, 25u, 40u, 255u));
         Panel_setBorder(navCard, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
@@ -781,7 +781,7 @@ KitChartsPage *KitChartsPage_3(const DemoTheme *theme, f32 width, f32 height)
 
         Breadcrumb *bc = Breadcrumb(380.0f, 34.0f);
         if (bc) {
-            Panel_setOffset(Breadcrumb_panel(bc), 18.0f, 44.0f);
+            Panel_setLocation(Breadcrumb_panel(bc), 18.0f, 44.0f);
             populateBreadcrumb(page, bc);
             Panel_add(navCard, bc);
             kcSetBreadcrumb(page, bc);
@@ -789,7 +789,7 @@ KitChartsPage *KitChartsPage_3(const DemoTheme *theme, f32 width, f32 height)
 
         Button *bcReset = makeKcBtn("Reset Path", 112.0f, onResetBreadcrumb, page);
         if (bcReset) {
-            Panel_setOffset(bcReset, 408.0f, 44.0f);
+            Panel_setLocation(bcReset, 408.0f, 44.0f);
             Panel_add(navCard, bcReset);
         }
 
@@ -797,7 +797,7 @@ KitChartsPage *KitChartsPage_3(const DemoTheme *theme, f32 width, f32 height)
         if (pg) {
             Panel_setAnchor(Pagination_panel(pg), PART_TOP_RIGHT);
             Panel_setPivot(Pagination_panel(pg), PART_TOP_RIGHT);
-            Panel_setOffset(Pagination_panel(pg), -18.0f, 43.0f);
+            Panel_setLocation(Pagination_panel(pg), -18.0f, 43.0f);
             Pagination_setPage(pg, 4u);
             Pagination_onChange(pg, onPaginationChange, page);
             Panel_add(navCard, pg);
@@ -809,7 +809,7 @@ KitChartsPage *KitChartsPage_3(const DemoTheme *theme, f32 width, f32 height)
         if (navGrid) {
             Panel_setStickiness(navGrid, true, true, false, false);
             Panel_setPaddingEdges(navGrid, 0.0f, 18.0f, 0.0f, 18.0f);
-            Panel_setOffset(navGrid, 0.0f, 96.0f);
+            Panel_setLocation(navGrid, 0.0f, 96.0f);
             Panel_setBackground(navGrid, ColorRGBA_pack(0u, 0u, 0u, 0u));
             GridPanel_setGap(navGrid, 18.0f, 0.0f);
 
@@ -851,7 +851,7 @@ KitChartsPage *KitChartsPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *richCard = Panel(innerW, 140.0f);
     if (richCard) {
-        Panel_setRadius(richCard, 12.0f);
+        Panel_setRadius(richCard, 6.0f);
         Panel_setBackground(richCard, ColorRGBA_pack(18u, 25u, 40u, 255u));
         Panel_setBorder(richCard, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
@@ -862,7 +862,7 @@ KitChartsPage *KitChartsPage_3(const DemoTheme *theme, f32 width, f32 height)
         if (rl) {
             Panel_setStickiness(RichLabel_panel(rl), true, true, false, false);
             Panel_setPaddingEdges(RichLabel_panel(rl), 0.0f, 18.0f, 0.0f, 18.0f);
-            Panel_setOffset(RichLabel_panel(rl), 0.0f, 44.0f);
+            Panel_setLocation(RichLabel_panel(rl), 0.0f, 44.0f);
             RichLabel_setFontSize(rl, 14.5f);
             RichLabel_addSpan(rl, RICH_SPAN_BOLD, "Darling C23 ", nullptr, 0xF8FAFCFFu);
             RichLabel_addSpan(rl, RICH_SPAN_TEXT, "renders inline ", nullptr, 0xCBD5E1FFu);
@@ -886,7 +886,7 @@ KitChartsPage *KitChartsPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *gfxCard = Panel(innerW, 316.0f);
     if (gfxCard) {
-        Panel_setRadius(gfxCard, 12.0f);
+        Panel_setRadius(gfxCard, 6.0f);
         Panel_setBackground(gfxCard, ColorRGBA_pack(18u, 25u, 40u, 255u));
         Panel_setBorder(gfxCard, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
@@ -895,8 +895,8 @@ KitChartsPage *KitChartsPage_3(const DemoTheme *theme, f32 width, f32 height)
         Canvas *cv = Canvas(310.0f, 232.0f);
         if (cv) {
             Canvas_bindGraphics(cv, kcThemeGraphics(theme), kcThemeArena(theme));
-            Panel_setOffset(Canvas_panel(cv), 18.0f, 54.0f);
-            Panel_setRadius(Canvas_panel(cv), 10.0f);
+            Panel_setLocation(Canvas_panel(cv), 18.0f, 54.0f);
+            Panel_setRadius(Canvas_panel(cv), 5.0f);
             Panel_setBackground(Canvas_panel(cv), ColorRGBA_pack(12u, 17u, 28u, 255u));
             Panel_setBorder(Canvas_panel(cv), ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
@@ -918,7 +918,7 @@ KitChartsPage *KitChartsPage_3(const DemoTheme *theme, f32 width, f32 height)
         if (modeRow) {
             Panel_setStickiness(modeRow, true, true, false, false);
             Panel_setPaddingEdges(modeRow, 0.0f, 18.0f, 0.0f, plotX);
-            Panel_setOffset(modeRow, 0.0f, 12.0f);
+            Panel_setLocation(modeRow, 0.0f, 12.0f);
             Panel_setBackground(modeRow, ColorRGBA_pack(0u, 0u, 0u, 0u));
             FlexPanel_setGap(modeRow, 8.0f);
             Button *m0 = makeKcBtn("Line", 76.0f, onModeLine, page);
@@ -946,7 +946,7 @@ KitChartsPage *KitChartsPage_3(const DemoTheme *theme, f32 width, f32 height)
             Plot_addSeries(plot, "Layout", seriesB, 8u, 0x34D399FFu);
             Panel_setStickiness(Plot_panel(plot), true, true, false, false);
             Panel_setPaddingEdges(Plot_panel(plot), 0.0f, 18.0f, 0.0f, plotX);
-            Panel_setOffset(Plot_panel(plot), 0.0f, 54.0f);
+            Panel_setLocation(Plot_panel(plot), 0.0f, 54.0f);
             Panel_add(gfxCard, plot);
             kcSetPlot(page, plot);
         }
@@ -956,7 +956,7 @@ KitChartsPage *KitChartsPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *themeCard = Panel(innerW, 152.0f);
     if (themeCard) {
-        Panel_setRadius(themeCard, 12.0f);
+        Panel_setRadius(themeCard, 6.0f);
         Panel_setBackground(themeCard, ColorRGBA_pack(18u, 25u, 40u, 255u));
         Panel_setBorder(themeCard, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
@@ -966,7 +966,7 @@ KitChartsPage *KitChartsPage_3(const DemoTheme *theme, f32 width, f32 height)
         if (themeRow) {
             Panel_setStickiness(themeRow, true, true, false, false);
             Panel_setPaddingEdges(themeRow, 0.0f, 18.0f, 0.0f, 18.0f);
-            Panel_setOffset(themeRow, 0.0f, 44.0f);
+            Panel_setLocation(themeRow, 0.0f, 44.0f);
             Panel_setBackground(themeRow, ColorRGBA_pack(0u, 0u, 0u, 0u));
             GridPanel_setGap(themeRow, 14.0f, 0.0f);
             GridPanel_setRowHeight(themeRow, 96.0f);

@@ -212,7 +212,7 @@ static Panel *layMakePane(string title, string sub, u32 borderRGBA, u32 fillRGBA
     if (!p)
         return nullptr;
 
-    Panel_setRadius(p, 10.0f);
+    Panel_setRadius(p, 5.0f);
     Panel_setBackground(p, fillRGBA);
     Panel_setBorder(p, borderRGBA, 1.5f);
     Label *t = Label(title, ColorRGBA_pack(240u, 246u, 255u, 255u));
@@ -371,13 +371,13 @@ LayoutPage *LayoutPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *bar = Panel(innerW, 84.0f);
     if (bar) {
-        Panel_setRadius(bar, 12.0f);
+        Panel_setRadius(bar, 6.0f);
         Panel_setBackground(bar, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(bar, ColorRGBA_pack(56u, 74u, 110u, 255u), 1.5f);
 
         FlexPanel *btnRow = FlexPanel(FLEX_ROW, innerW - 24.0f, 38.0f);
         if (btnRow) {
-            Panel_setOffset(btnRow, 12.0f, 10.0f);
+            Panel_setLocation(btnRow, 12.0f, 10.0f);
             Panel_setBackground(btnRow, ColorRGBA_pack(0u, 0u, 0u, 0u));
             FlexPanel_setGap(btnRow, 8.0f);
             FlexPanel_setPadding(btnRow, 0.0f, 0.0f);
@@ -434,7 +434,7 @@ LayoutPage *LayoutPage_3(const DemoTheme *theme, f32 width, f32 height)
         LayoutPage_destroy(page);
         return nullptr;
     }
-    Panel_setRadius(studio, 14.0f);
+    Panel_setRadius(studio, 6.0f);
     Panel_setBackground(studio, ColorRGBA_pack(11u, 15u, 24u, 255u));
     Panel_setBorder(studio, ColorRGBA_pack(56u, 189u, 248u, 200u), 1.5f);
     SplitPanel_setPadding(studio, 12.0f, 12.0f);

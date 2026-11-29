@@ -272,7 +272,7 @@ RadiusPage *RadiusPage_3(const DemoTheme *theme, f32 width, f32 height)
 
         FlexPanel *row = FlexPanel(FLEX_ROW, innerW - 32.0f, 42.0f);
         if (row) {
-            Panel_setOffset(row, 16.0f, 14.0f);
+            Panel_setLocation(row, 16.0f, 14.0f);
             Panel_setBackground(row, ColorRGBA_pack(0u, 0u, 0u, 0u));
             FlexPanel_setGap(row, 8.0f);
             FlexPanel_setAlign(row, FLEX_CENTER);
@@ -305,7 +305,7 @@ RadiusPage *RadiusPage_3(const DemoTheme *theme, f32 width, f32 height)
         if (live) {
             Panel_setAnchor(live, PART_CENTER);
             Panel_setPivot(live, PART_CENTER);
-            Panel_setOffset(live, 0.0f, 36.0f);
+            Panel_setLocation(live, 0.0f, 36.0f);
             Panel_setBackground(live, ColorRGBA_pack(34u, 52u, 88u, 255u));
             Panel_setBorder(live, ColorRGBA_pack(56u, 189u, 248u, 255u), 3.0f);
             Panel_setShadow(live, 0.0f, 12.0f, 26.0f, ColorRGBA_pack(0u, 0u, 0u, 145u));
@@ -363,7 +363,7 @@ RadiusPage *RadiusPage_3(const DemoTheme *theme, f32 width, f32 height)
             if (shape) {
                 Panel_setAnchor(shape, PART_CENTER);
                 Panel_setPivot(shape, PART_CENTER);
-                Panel_setOffset(shape, 0.0f, -18.0f);
+                Panel_setLocation(shape, 0.0f, -18.0f);
                 Panel_setCornerRadii(shape, rTL[i], rTR[i], rBR[i], rBL[i]);
                 Panel_setBackground(shape, ColorRGBA_pack(30u, 44u, 72u, 255u));
                 Panel_setBorder(shape, cols[i], 2.5f);

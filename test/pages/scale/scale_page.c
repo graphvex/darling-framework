@@ -164,15 +164,6 @@ static fn sclSetVals(ScalePage *p, f32 sx, f32 sy, f32 uis, f32 rz)
     (*p).rotZ = rz;
 }
 
-;;GETTER
-static utf8 *sclGetBuf(ScalePage *p)
-{
-    if (!p)
-        return nullptr;
-
-    return (*p).readoutBuf;
-}
-
 static f32 clampScale(f32 v)
 {
     if (v < 0.50f)
@@ -201,12 +192,11 @@ static fn sclSync(ScalePage *page)
     }
 
     Label *ro = sclGetReadout(page);
-    utf8 *buf = sclGetBuf(page);
-    if (ro && buf) {
-        snprintf(buf, 160u,
-                 "scale=(%.2f, %.2f)  uiScale=%.2f  rotZ=%.0f deg",
-                 (d64) sx, (d64) sy, (d64) uis, (d64) rz);
-        Label_setText(ro, buf);
+    if (ro) {
+        Label_setText(ro,
+                      "scale=(", fmtFixed(sx, 2), ", ", fmtFixed(sy, 2),
+                      ")  uiScale=", fmtFixed(uis, 2),
+                      "  rotZ=", fmtFixed(rz, 0), " deg");
     }
 }
 
@@ -351,13 +341,13 @@ ScalePage *ScalePage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *lab = Panel(innerW, 340.0f);
     if (lab) {
-        Panel_setRadius(lab, 14.0f);
+        Panel_setRadius(lab, 6.0f);
         Panel_setBackground(lab, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(lab, ColorRGBA_pack(56u, 78u, 118u, 255u), 1.5f);
 
         FlexPanel *row = FlexPanel(FLEX_ROW, innerW - 32.0f, 40.0f);
         if (row) {
-            Panel_setOffset(row, 16.0f, 14.0f);
+            Panel_setLocation(row, 16.0f, 14.0f);
             Panel_setBackground(row, ColorRGBA_pack(0u, 0u, 0u, 0u));
             FlexPanel_setGap(row, 6.0f);
             FlexPanel_setAlign(row, FLEX_CENTER);
@@ -391,8 +381,8 @@ ScalePage *ScalePage_3(const DemoTheme *theme, f32 width, f32 height)
         if (combo) {
             Panel_setAnchor(combo, PART_CENTER);
             Panel_setPivot(combo, PART_CENTER);
-            Panel_setOffset(combo, 0.0f, 38.0f);
-            Panel_setRadius(combo, 12.0f);
+            Panel_setLocation(combo, 0.0f, 38.0f);
+            Panel_setRadius(combo, 6.0f);
             Panel_setBackground(combo, ColorRGBA_pack(30u, 58u, 96u, 255u));
             Panel_setBorder(combo, ColorRGBA_pack(56u, 189u, 248u, 255u), 2.0f);
             Panel_setShadow(combo, 0.0f, 12.0f, 24.0f, ColorRGBA_pack(0u, 0u, 0u, 150u));
@@ -415,7 +405,7 @@ ScalePage *ScalePage_3(const DemoTheme *theme, f32 width, f32 height)
             if (badge) {
                 Panel_setAnchor(badge, PART_TOP_RIGHT);
                 Panel_setPivot(badge, PART_TOP_RIGHT);
-                Panel_setOffset(badge, -14.0f, 14.0f);
+                Panel_setLocation(badge, -14.0f, 14.0f);
                 Panel_setRadius(badge, 99.0f);
                 Panel_setBackground(badge, ColorRGBA_pack(245u, 158u, 11u, 235u));
                 Label *bl = Label("SYNC", ColorRGBA_pack(20u, 14u, 6u, 255u));
@@ -429,7 +419,7 @@ ScalePage *ScalePage_3(const DemoTheme *theme, f32 width, f32 height)
 
             Button *cb = Button("Child Button", 150.0f, 34.0f);
             if (cb) {
-                Panel_setOffset(cb, 18.0f, 94.0f);
+                Panel_setLocation(cb, 18.0f, 94.0f);
                 Button_setFont(cb, "Menlo", 13.0f, true);
                 Button_onClick(cb, onChildScaleClick, page);
                 Panel_add(combo, cb);
@@ -455,7 +445,7 @@ ScalePage *ScalePage_3(const DemoTheme *theme, f32 width, f32 height)
             Panel *cell = Panel(220.0f, 190.0f);
             if (!cell)
                 continue;
-            Panel_setRadius(cell, 12.0f);
+            Panel_setRadius(cell, 6.0f);
             Panel_setBackground(cell, ColorRGBA_pack(19u, 26u, 42u, 255u));
             Panel_setBorder(cell, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
@@ -463,7 +453,7 @@ ScalePage *ScalePage_3(const DemoTheme *theme, f32 width, f32 height)
             if (card) {
                 Panel_setAnchor(card, PART_CENTER);
                 Panel_setPivot(card, PART_CENTER);
-                Panel_setOffset(card, 0.0f, -14.0f);
+                Panel_setLocation(card, 0.0f, -14.0f);
                 Panel_setRadius(card, 8.0f);
                 Panel_setBackground(card, ColorRGBA_pack(15u, 118u, 110u, 255u));
                 Panel_setBorder(card, ColorRGBA_pack(94u, 234u, 212u, 255u), 2.0f);
@@ -500,7 +490,7 @@ ScalePage *ScalePage_3(const DemoTheme *theme, f32 width, f32 height)
             Panel *cell = Panel(220.0f, 200.0f);
             if (!cell)
                 continue;
-            Panel_setRadius(cell, 12.0f);
+            Panel_setRadius(cell, 6.0f);
             Panel_setBackground(cell, ColorRGBA_pack(19u, 26u, 42u, 255u));
             Panel_setBorder(cell, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
@@ -508,8 +498,8 @@ ScalePage *ScalePage_3(const DemoTheme *theme, f32 width, f32 height)
             if (card) {
                 Panel_setAnchor(card, PART_CENTER);
                 Panel_setPivot(card, PART_CENTER);
-                Panel_setOffset(card, 0.0f, -14.0f);
-                Panel_setRadius(card, 10.0f);
+                Panel_setLocation(card, 0.0f, -14.0f);
+                Panel_setRadius(card, 5.0f);
                 Panel_setBackground(card, ColorRGBA_pack(109u, 40u, 217u, 235u));
                 Panel_setBorder(card, ColorRGBA_pack(216u, 180u, 254u, 255u), 2.0f);
                 Panel_setUiScale(card, uVals[i]);

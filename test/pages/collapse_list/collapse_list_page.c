@@ -228,13 +228,13 @@ CollapseListPage *CollapseListPage_3(const DemoTheme *theme, f32 width, f32 heig
 
     Panel *bar = Panel(innerW, 88.0f);
     if (bar) {
-        Panel_setRadius(bar, 12.0f);
+        Panel_setRadius(bar, 6.0f);
         Panel_setBackground(bar, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(bar, ColorRGBA_pack(52u, 72u, 110u, 255u), 1.5f);
 
         FlexPanel *row = FlexPanel(FLEX_ROW, innerW - 32.0f, 38.0f);
         if (row) {
-            Panel_setOffset(row, 16.0f, 10.0f);
+            Panel_setLocation(row, 16.0f, 10.0f);
             Panel_setBackground(row, ColorRGBA_pack(0u, 0u, 0u, 0u));
             FlexPanel_setGap(row, 10.0f);
             FlexPanel_setAlign(row, FLEX_CENTER);
@@ -259,7 +259,7 @@ CollapseListPage *CollapseListPage_3(const DemoTheme *theme, f32 width, f32 heig
 
     CollapseListPanel *tree = CollapseListPanel(innerW, 560.0f);
     if (tree) {
-        Panel_setRadius(tree, 12.0f);
+        Panel_setRadius(tree, 6.0f);
         Panel_setBackground(tree, ColorRGBA_pack(16u, 22u, 36u, 255u));
         Panel_setBorder(tree, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
         CollapseListPanel_setIndent(tree, 24.0f);

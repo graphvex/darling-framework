@@ -234,7 +234,7 @@ ComboBoxPage *ComboBoxPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *roBar = Panel(innerW, 48.0f);
     if (roBar) {
-        Panel_setRadius(roBar, 10.0f);
+        Panel_setRadius(roBar, 5.0f);
         Panel_setBackground(roBar, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(roBar, ColorRGBA_pack(52u, 72u, 110u, 255u), 1.5f);
         Label *ro = Label("Open any dropdown inside the clipped ScrollPanel below",
@@ -250,7 +250,7 @@ ComboBoxPage *ComboBoxPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     ScrollPanel *scroll = ScrollPanel(innerW, 380.0f);
     if (scroll) {
-        Panel_setRadius(scroll, 12.0f);
+        Panel_setRadius(scroll, 6.0f);
         Panel_setBackground(scroll, ColorRGBA_pack(16u, 22u, 36u, 255u));
         Panel_setBorder(scroll, ColorRGBA_pack(56u, 189u, 248u, 180u), 1.5f);
         ScrollPanel_setFitWidth(scroll, true);
@@ -274,7 +274,7 @@ ComboBoxPage *ComboBoxPage_3(const DemoTheme *theme, f32 width, f32 height)
             }
             ComboBox *boxA = ComboBox(320.0f, 38.0f);
             if (boxA) {
-                Panel_setOffset(boxA, 20.0f, 84.0f);
+                Panel_setLocation(boxA, 20.0f, 84.0f);
                 ComboBox_setPlaceholder(boxA, "Choose backend...");
                 ComboBox_addItem(boxA, "Metal (Apple Silicon)");
                 ComboBox_addItem(boxA, "Vulkan 1.3");
@@ -294,7 +294,7 @@ ComboBoxPage *ComboBoxPage_3(const DemoTheme *theme, f32 width, f32 height)
             }
             ComboBox *boxB = ComboBox(320.0f, 38.0f);
             if (boxB) {
-                Panel_setOffset(boxB, 20.0f, 190.0f);
+                Panel_setLocation(boxB, 20.0f, 190.0f);
                 ComboBox_setPlaceholder(boxB, "Choose font...");
                 ComboBox_addItem(boxB, "Helvetica Neue");
                 ComboBox_addItem(boxB, "Menlo Monospace");
@@ -313,7 +313,7 @@ ComboBoxPage *ComboBoxPage_3(const DemoTheme *theme, f32 width, f32 height)
             }
             ComboBox *boxC = ComboBox(320.0f, 38.0f);
             if (boxC) {
-                Panel_setOffset(boxC, 20.0f, 366.0f);
+                Panel_setLocation(boxC, 20.0f, 366.0f);
                 ComboBox_setPlaceholder(boxC, "Choose keystone...");
                 ComboBox_addItem(boxC, "SCROLL_KEYSTONE_INERTIA");
                 ComboBox_addItem(boxC, "SCROLL_KEYSTONE_STRETCH");

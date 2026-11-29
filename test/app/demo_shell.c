@@ -206,6 +206,14 @@ static fn DemoShell_setActive(DemoShell *s, u32 idx)
     if (s)
         (*s).activePage = idx;
 }
+;;GETTER
+static Frame *shellGetHostFrame(const DemoShell *s)
+{
+    if (!s)
+        return nullptr;
+
+    return (*s).hostFrame;
+}
 ;;SETTER
 static fn DemoShell_setHostFrame(DemoShell *s, Frame *f)
 {
@@ -742,6 +750,11 @@ static fn onOsMenuAction(u32 itemId, any ud)
         DemoShell_selectPage(shell, DEMO_PAGE_VIDEO);
     else if (itemId == 3009u)
         DemoShell_selectPage(shell, DEMO_PAGE_SCENE3D);
+    else if (itemId == 3010u) {
+        Frame *f = shellGetHostFrame(shell);
+        if (f)
+            Frame_setWireframe(f, !Frame_isWireframe(f));
+    }
     else if (itemId == 4001u)
         DemoShell_selectPage(shell, DEMO_PAGE_MENU_BAR);
     else if (itemId == 4002u)
@@ -780,12 +793,14 @@ static OsMenuBar *buildDemoOsMenuBar(DemoShell *shell)
         (discard) OsMenuBar_addItem(mb, mView, 3008u, "Video / Datamosh", "6", OS_MENU_MOD_CMD, onOsMenuAction, shell);
         (discard) OsMenuBar_addItem(mb, mView, 3009u, "3D / Meld", "7", OS_MENU_MOD_CMD, onOsMenuAction, shell);
         (discard) OsMenuBar_addSeparator(mb, mView);
+        (discard) OsMenuBar_addItem(mb, mView, 3010u, "Toggle Wireframe Overlay", "w", OS_MENU_MOD_CMD | OS_MENU_MOD_SHIFT, onOsMenuAction, shell);
+        (discard) OsMenuBar_addSeparator(mb, mView);
         (discard) OsMenuBar_addItem(mb, mView, 3005u, "Next Exhibit", "]", OS_MENU_MOD_CMD, onOsMenuAction, shell);
         (discard) OsMenuBar_addItem(mb, mView, 3006u, "Previous Exhibit", "[", OS_MENU_MOD_CMD, onOsMenuAction, shell);
     }
     if (mWin >= 0) {
         (discard) OsMenuBar_addItem(mb, mWin, 4001u, "Menu Bar & Status Item", "m", OS_MENU_MOD_CMD | OS_MENU_MOD_OPT, onOsMenuAction, shell);
-        (discard) OsMenuBar_addItem(mb, mWin, 4002u, "External Window Dialogs", "w", OS_MENU_MOD_CMD | OS_MENU_MOD_SHIFT, onOsMenuAction, shell);
+        (discard) OsMenuBar_addItem(mb, mWin, 4002u, "External Window Dialogs", "e", OS_MENU_MOD_CMD | OS_MENU_MOD_SHIFT, onOsMenuAction, shell);
     }
     if (mHelp >= 0)
         (discard) OsMenuBar_addItem(mb, mHelp, 5001u, "Reset to Location Exhibit", "0", OS_MENU_MOD_CMD, onOsMenuAction, shell);
@@ -889,7 +904,7 @@ DemoShell *DemoShell_1(Frame *frame)
 
     Panel_setStickiness(navList, true, true, false, false);
     Panel_setPaddingEdges(navList, 0.0f, 10.0f, 0.0f, 10.0f);
-    Panel_setOffset(navList, 0.0f, 84.0f);
+    Panel_setLocation(navList, 0.0f, 84.0f);
     Panel_setBackground(navList, ColorRGBA_pack(0u, 0u, 0u, 0u));
     FlexPanel_setPadding(navList, 4.0f, 4.0f);
     FlexPanel_setGap(navList, 6.0f);

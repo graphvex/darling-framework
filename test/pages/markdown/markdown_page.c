@@ -184,7 +184,7 @@ static string mdSampleForFlavor(MarkdownFlavor flavor)
         "### Sample C23 Constructor\n"
         "```c\n"
         "Panel *card = Panel(320.0f, 180.0f);\n"
-        "Panel_setRadius(card, 14.0f);\n"
+        "Panel_setRadius(card, 6.0f);\n"
         "Panel_setBackground(card, ColorRGBA_pack(19u, 26u, 42u, 255u));\n"
         "```\n\n"
         "### Layer Summary (Forgiving Pipe Table)\n"
@@ -309,14 +309,14 @@ MarkdownPage *MarkdownPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *flavorBar = Panel(innerW, 88.0f);
     if (flavorBar) {
-        Panel_setRadius(flavorBar, 12.0f);
+        Panel_setRadius(flavorBar, 6.0f);
         Panel_setBackground(flavorBar, ColorRGBA_pack(18u, 25u, 40u, 255u));
         Panel_setBorder(flavorBar, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.5f);
 
         FlexPanel *btnRow = FlexPanel(FLEX_ROW, innerW - 28.0f, 36.0f);
         if (btnRow) {
             Panel *rowPanel = FlexPanel_panel(btnRow);
-            Panel_setOffset(rowPanel, 14.0f, 10.0f);
+            Panel_setLocation(rowPanel, 14.0f, 10.0f);
             Panel_setBackground(rowPanel, ColorRGBA_pack(0u, 0u, 0u, 0u));
             FlexPanel_setGap(btnRow, 10.0f);
             FlexPanel_setAlign(btnRow, FLEX_CENTER);
@@ -350,7 +350,7 @@ MarkdownPage *MarkdownPage_3(const DemoTheme *theme, f32 width, f32 height)
     MarkdownPanel *mp = MarkdownPanel(innerW, 920.0f);
     if (mp) {
         Panel *mpPanel = MarkdownPanel_panel(mp);
-        Panel_setRadius(mpPanel, 12.0f);
+        Panel_setRadius(mpPanel, 6.0f);
         Panel_setBackground(mpPanel, ColorRGBA_pack(16u, 22u, 36u, 255u));
         Panel_setBorder(mpPanel, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
         MarkdownPanel_setFontFamily(mp, "Helvetica Neue");

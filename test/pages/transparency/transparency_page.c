@@ -211,7 +211,7 @@ static Panel *transMakeSection(const DemoTheme *theme, string heading, f32 w, f3
     Panel_setBackgroundColor(sec, 13u, 19u, 31u, 255u);
     Panel_setBorderColor(sec, 34u, 48u, 74u, 255u);
     Panel_setBorderWidth(sec, 1.5f);
-    Panel_setRadius(sec, 14.0f);
+    Panel_setRadius(sec, 6.0f);
     Panel_setStickiness(sec, true, true, false, false);
 
     TextAtlas *ba = transThemeBody(theme);
@@ -231,7 +231,7 @@ static Panel *transBuildBackdrop(f32 w, f32 h)
     if (!bg)
         return nullptr;
 
-    Panel_setRadius(bg, 10.0f);
+    Panel_setRadius(bg, 5.0f);
     Panel_setBackgroundColor(bg, 18u, 25u, 40u, 255u);
     Panel_setBorderColor(bg, 45u, 64u, 96u, 255u);
     Panel_setBorderWidth(bg, 1.0f);
@@ -328,7 +328,7 @@ TransparencyPage *TransparencyPage_3(const DemoTheme *theme, f32 width, f32 heig
         if (stripBg) {
             Panel_setStickiness(stripBg, true, true, false, false);
             Panel_setPaddingEdges(stripBg, 0.0f, 18.0f, 0.0f, 18.0f);
-            Panel_setOffset(stripBg, 0.0f, 46.0f);
+            Panel_setLocation(stripBg, 0.0f, 46.0f);
             Panel_add(sec1, stripBg);
 
             GridPanel *grid = GridPanel(6u, secW - 36.0f, 120.0f);
@@ -346,7 +346,7 @@ TransparencyPage *TransparencyPage_3(const DemoTheme *theme, f32 width, f32 heig
                         Panel_setBackgroundColor(tile, 15u, 23u, 42u, 255u);
                         Panel_setBorderColor(tile, 96u, 165u, 250u, 255u);
                         Panel_setBorderWidth(tile, 2.0f);
-                        Panel_setRadius(tile, 10.0f);
+                        Panel_setRadius(tile, 5.0f);
                         Panel_setOpacity(tile, levels[i]);
                         Label *lbl = ba
                             ? Label(ba, tags[i], ColorRGBA_pack(248u, 250u, 252u, 255u))
@@ -394,18 +394,18 @@ TransparencyPage *TransparencyPage_3(const DemoTheme *theme, f32 width, f32 heig
         if (backdrop) {
             Panel_setStickiness(backdrop, true, true, false, false);
             Panel_setPaddingEdges(backdrop, 0.0f, 18.0f, 0.0f, 18.0f);
-            Panel_setOffset(backdrop, 0.0f, 92.0f);
+            Panel_setLocation(backdrop, 0.0f, 92.0f);
             Panel_add(sec2, backdrop);
 
             Panel *subBox = Panel(secW - 76.0f, 134.0f);
             if (subBox) {
                 Panel_setStickiness(subBox, true, true, false, false);
                 Panel_setPaddingEdges(subBox, 0.0f, 20.0f, 0.0f, 20.0f);
-                Panel_setOffset(subBox, 0.0f, 16.0f);
+                Panel_setLocation(subBox, 0.0f, 16.0f);
                 Panel_setBackgroundColor(subBox, 17u, 24u, 39u, 255u);
                 Panel_setBorderColor(subBox, 56u, 189u, 248u, 255u);
                 Panel_setBorderWidth(subBox, 2.0f);
-                Panel_setRadius(subBox, 12.0f);
+                Panel_setRadius(subBox, 6.0f);
                 Panel_setBadge(subBox, secW - 102.0f, 20.0f, 7.0f,
                                ColorRGBA_pack(56u, 189u, 248u, 255u),
                                ColorRGBA_pack(255u, 255u, 255u, 180u));
@@ -428,7 +428,7 @@ TransparencyPage *TransparencyPage_3(const DemoTheme *theme, f32 width, f32 heig
                     Panel *imgBox = Panel(110.0f, 92.0f);
                     if (imgBox) {
                         Panel_setLocation(imgBox, 460.0f, 20.0f);
-                        Panel_setRadius(imgBox, 10.0f);
+                        Panel_setRadius(imgBox, 5.0f);
                         Panel_addImageFitted(imgBox, fox, 0, 0,
                                              110.0f, 92.0f, IMAGE_FIT_COVER, 1.0f, true);
                         Panel_add(subBox, imgBox);
@@ -448,7 +448,7 @@ TransparencyPage *TransparencyPage_3(const DemoTheme *theme, f32 width, f32 heig
         if (stackStage) {
             Panel_setStickiness(stackStage, true, true, false, false);
             Panel_setPaddingEdges(stackStage, 0.0f, 18.0f, 0.0f, 18.0f);
-            Panel_setOffset(stackStage, 0.0f, 48.0f);
+            Panel_setLocation(stackStage, 0.0f, 48.0f);
             Panel_add(sec3, stackStage);
 
             f32 alphas[4] = { 0.90f, 0.72f, 0.50f, 0.30f };
@@ -460,7 +460,7 @@ TransparencyPage *TransparencyPage_3(const DemoTheme *theme, f32 width, f32 heig
                     Panel_setBackgroundColor(layer, 15u, 23u, 42u, 230u);
                     Panel_setBorderColor(layer, 148u, 163u, 184u, 255u);
                     Panel_setBorderWidth(layer, 1.5f);
-                    Panel_setRadius(layer, 12.0f);
+                    Panel_setRadius(layer, 6.0f);
                     Panel_setOpacity(layer, alphas[i]);
                     Panel_setZ(layer, (i32) i + 1);
                     Label *tl = ba

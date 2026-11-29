@@ -516,13 +516,13 @@ TextPage *TextPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *playground = Panel(innerW, 258.0f);
     if (playground) {
-        Panel_setRadius(playground, 14.0f);
+        Panel_setRadius(playground, 6.0f);
         Panel_setBackground(playground, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(playground, ColorRGBA_pack(96u, 165u, 250u, 255u), 1.5f);
 
         FlexPanel *famRow = FlexPanel(FLEX_ROW, innerW - 32.0f, 38.0f);
         if (famRow) {
-            Panel_setOffset(famRow, 16.0f, 14.0f);
+            Panel_setLocation(famRow, 16.0f, 14.0f);
             Panel_setBackground(famRow, ColorRGBA_pack(0u, 0u, 0u, 0u));
             FlexPanel_setGap(famRow, 8.0f);
             for (u32 i = 0u; i < TEXT_FAMILY_COUNT; i++) {
@@ -539,7 +539,7 @@ TextPage *TextPage_3(const DemoTheme *theme, f32 width, f32 height)
 
         FlexPanel *sizeRow = FlexPanel(FLEX_ROW, innerW - 32.0f, 38.0f);
         if (sizeRow) {
-            Panel_setOffset(sizeRow, 16.0f, 58.0f);
+            Panel_setLocation(sizeRow, 16.0f, 58.0f);
             Panel_setBackground(sizeRow, ColorRGBA_pack(0u, 0u, 0u, 0u));
             FlexPanel_setGap(sizeRow, 8.0f);
             for (u32 i = 0u; i < TEXT_SIZE_COUNT; i++) {
@@ -581,13 +581,13 @@ TextPage *TextPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *wrapCard = Panel(innerW, 270.0f);
     if (wrapCard) {
-        Panel_setRadius(wrapCard, 14.0f);
+        Panel_setRadius(wrapCard, 6.0f);
         Panel_setBackground(wrapCard, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(wrapCard, ColorRGBA_pack(52u, 211u, 153u, 220u), 1.5f);
 
         FlexPanel *wrow = FlexPanel(FLEX_ROW, innerW - 32.0f, 38.0f);
         if (wrow) {
-            Panel_setOffset(wrow, 16.0f, 14.0f);
+            Panel_setLocation(wrow, 16.0f, 14.0f);
             Panel_setBackground(wrow, ColorRGBA_pack(0u, 0u, 0u, 0u));
             FlexPanel_setGap(wrow, 8.0f);
             static string wNames[3] = { "WRAP_WORD", "WRAP_CHAR", "WRAP_NONE" };
@@ -605,11 +605,11 @@ TextPage *TextPage_3(const DemoTheme *theme, f32 width, f32 height)
 
         Panel *wStage = Panel(460.0f, 186.0f);
         if (wStage) {
-            Panel_setOffset(wStage, 18.0f, 64.0f);
+            Panel_setLocation(wStage, 18.0f, 64.0f);
             Panel_setMinSize(wStage, 180.0f, 110.0f);
             Panel_setMaxSize(wStage, 920.0f, 196.0f);
             Panel_setResizable(wStage, true);
-            Panel_setRadius(wStage, 10.0f);
+            Panel_setRadius(wStage, 5.0f);
             Panel_setBackground(wStage, ColorRGBA_pack(11u, 15u, 24u, 255u));
             Panel_setBorder(wStage, 0x34D399FFu, 1.5f);
             Panel_setOnLayout(wStage, onWrapStageLayout, page);
@@ -635,7 +635,7 @@ TextPage *TextPage_3(const DemoTheme *theme, f32 width, f32 height)
     Panel *hlCard = Panel(innerW, 336.0f);
     if (hlCard) {
         TextPage_setHlCard(page, hlCard);
-        Panel_setRadius(hlCard, 14.0f);
+        Panel_setRadius(hlCard, 6.0f);
         Panel_setBackground(hlCard, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(hlCard, 0xFBBF24FFu, 1.5f);
         Panel_onTextDrag(hlCard, onTextScopeDrag, page);
@@ -676,7 +676,7 @@ TextPage *TextPage_3(const DemoTheme *theme, f32 width, f32 height)
 
         FlexPanel *clipRow = FlexPanel(FLEX_ROW, innerW - 40.0f, 36.0f);
         if (clipRow) {
-            Panel_setOffset(clipRow, 20.0f, 240.0f);
+            Panel_setLocation(clipRow, 20.0f, 240.0f);
             Panel_setBackground(clipRow, ColorRGBA_pack(0u, 0u, 0u, 0u));
             FlexPanel_setGap(clipRow, 10.0f);
             Button *cb1 = Button("Copy Selection", 140.0f, 32.0f);
@@ -719,7 +719,7 @@ TextPage *TextPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *decoCard = Panel(innerW, 204.0f);
     if (decoCard) {
-        Panel_setRadius(decoCard, 14.0f);
+        Panel_setRadius(decoCard, 6.0f);
         Panel_setBackground(decoCard, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(decoCard, 0xA78BFAFFu, 1.5f);
 
@@ -749,7 +749,7 @@ TextPage *TextPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *warpCard = Panel(innerW, 236.0f);
     if (warpCard) {
-        Panel_setRadius(warpCard, 14.0f);
+        Panel_setRadius(warpCard, 6.0f);
         Panel_setBackground(warpCard, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(warpCard, 0xF472B6FFu, 1.5f);
 
@@ -768,10 +768,10 @@ TextPage *TextPage_3(const DemoTheme *theme, f32 width, f32 height)
             Panel *rc = Panel(236.0f, 82.0f);
             if (!rc)
                 continue;
-            Panel_setOffset(rc, 48.0f + (f32) i * 296.0f, 84.0f);
+            Panel_setLocation(rc, 48.0f + (f32) i * 296.0f, 84.0f);
             Panel_setPivot(rc, PART_CENTER);
             Panel_setRotation(rc, wAngles[i]);
-            Panel_setRadius(rc, 12.0f);
+            Panel_setRadius(rc, 6.0f);
             Panel_setBackground(rc, ColorRGBA_pack(28u, 38u, 64u, 255u));
             Panel_setBorder(rc, wCols[i], 2.0f);
             Panel_setShadow(rc, 0.0f, 8.0f, 18.0f, ColorRGBA_pack(0u, 0u, 0u, 140u));

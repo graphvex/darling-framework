@@ -328,7 +328,7 @@ MenuBarPage *MenuBarPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *roBar = Panel(innerW, 48.0f);
     if (roBar) {
-        Panel_setRadius(roBar, 10.0f);
+        Panel_setRadius(roBar, 5.0f);
         Panel_setBackground(roBar, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(roBar, ColorRGBA_pack(52u, 72u, 110u, 255u), 1.5f);
         Label *ro = Label("Click File / Edit / View / Help above or toggle StatusBarItem below",
@@ -360,7 +360,7 @@ MenuBarPage *MenuBarPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *statusCard = Panel(innerW, 150.0f);
     if (statusCard) {
-        Panel_setRadius(statusCard, 12.0f);
+        Panel_setRadius(statusCard, 6.0f);
         Panel_setBackground(statusCard, ColorRGBA_pack(18u, 25u, 40u, 255u));
         Panel_setBorder(statusCard, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
@@ -374,7 +374,7 @@ MenuBarPage *MenuBarPage_3(const DemoTheme *theme, f32 width, f32 height)
 
         Button *toggleBtn = Button("Show macOS Menu Bar App", 280.0f, 42.0f);
         if (toggleBtn) {
-            Panel_setOffset(toggleBtn, 20.0f, 64.0f);
+            Panel_setLocation(toggleBtn, 20.0f, 64.0f);
             Button_setFont(toggleBtn, "Helvetica Neue", 15.0f, true);
             Button_onClick(toggleBtn, onToggleStatusBar, page);
             Panel_add(statusCard, toggleBtn);

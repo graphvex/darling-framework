@@ -374,7 +374,7 @@ CompositorPage *CompositorPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *glassStage = Panel(innerW, 380.0f);
     if (glassStage) {
-        Panel_setRadius(glassStage, 16.0f);
+        Panel_setRadius(glassStage, 6.0f);
         Panel_setBackground(glassStage, ColorRGBA_pack(16u, 24u, 40u, 255u));
         Panel_setBorder(glassStage, ColorRGBA_pack(62u, 88u, 134u, 255u), 1.5f);
         Panel_setClipChildren(glassStage, true, true, true, true);
@@ -392,7 +392,7 @@ CompositorPage *CompositorPage_3(const DemoTheme *theme, f32 width, f32 height)
             Panel *bar = Panel(56.0f, 18.0f);
             if (!bar)
                 continue;
-            Panel_setOffset(bar, 24.0f + (f32) i * 68.0f, 338.0f);
+            Panel_setLocation(bar, 24.0f + (f32) i * 68.0f, 338.0f);
             Panel_setRadius(bar, 9.0f);
             Panel_setBackground(bar, stripeCols[i]);
             Panel_add(glassStage, bar);
@@ -414,7 +414,7 @@ CompositorPage *CompositorPage_3(const DemoTheme *theme, f32 width, f32 height)
 
         Panel *glass = Panel(310.0f, 176.0f);
         if (glass) {
-            Panel_setOffset(glass, 52.0f, 118.0f);
+            Panel_setLocation(glass, 52.0f, 118.0f);
             Panel_setRadius(glass, 20.0f);
             Panel_setBackgroundColor(glass, 230u, 242u, 255u, 48u);
             Panel_setBorderColor(glass, 255u, 255u, 255u, 150u);
@@ -440,7 +440,7 @@ CompositorPage *CompositorPage_3(const DemoTheme *theme, f32 width, f32 height)
 
         Panel *prism = Panel(300.0f, 176.0f);
         if (prism) {
-            Panel_setOffset(prism, 430.0f, 134.0f);
+            Panel_setLocation(prism, 430.0f, 134.0f);
             Panel_setRadius(prism, 24.0f);
             Panel_setBackgroundColor(prism, 140u, 80u, 255u, 44u);
             Panel_setBorderColor(prism, 244u, 114u, 182u, 180u);
@@ -468,7 +468,7 @@ CompositorPage *CompositorPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *blendSec = Panel(innerW, 380.0f);
     if (blendSec) {
-        Panel_setRadius(blendSec, 14.0f);
+        Panel_setRadius(blendSec, 6.0f);
         Panel_setBackground(blendSec, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(blendSec, ColorRGBA_pack(56u, 78u, 118u, 255u), 1.5f);
 
@@ -476,7 +476,7 @@ CompositorPage *CompositorPage_3(const DemoTheme *theme, f32 width, f32 height)
         if (brow) {
             Panel_setStickiness(brow, true, true, false, false);
             Panel_setPaddingEdges(brow, 0.0f, 16.0f, 0.0f, 16.0f);
-            Panel_setOffset(brow, 0.0f, 14.0f);
+            Panel_setLocation(brow, 0.0f, 14.0f);
             Panel_setBackground(brow, ColorRGBA_pack(0u, 0u, 0u, 0u));
             FlexPanel_setGap(brow, 8.0f);
             FlexPanel_setAlign(brow, FLEX_CENTER);
@@ -516,8 +516,8 @@ CompositorPage *CompositorPage_3(const DemoTheme *theme, f32 width, f32 height)
         if (bStage) {
             Panel_setStickiness(bStage, true, true, false, false);
             Panel_setPaddingEdges(bStage, 0.0f, 18.0f, 0.0f, 18.0f);
-            Panel_setOffset(bStage, 0.0f, 88.0f);
-            Panel_setRadius(bStage, 12.0f);
+            Panel_setLocation(bStage, 0.0f, 88.0f);
+            Panel_setRadius(bStage, 6.0f);
             Panel_setBackground(bStage, ColorRGBA_pack(14u, 20u, 34u, 255u));
             Panel_setBorder(bStage, ColorRGBA_pack(48u, 66u, 102u, 255u), 1.0f);
 
@@ -534,15 +534,15 @@ CompositorPage *CompositorPage_3(const DemoTheme *theme, f32 width, f32 height)
                 Panel *sw = Panel(110.0f, 220.0f);
                 if (!sw)
                     continue;
-                Panel_setOffset(sw, 420.0f + (f32) i * 116.0f, 28.0f);
-                Panel_setRadius(sw, 10.0f);
+                Panel_setLocation(sw, 420.0f + (f32) i * 116.0f, 28.0f);
+                Panel_setRadius(sw, 5.0f);
                 Panel_setBackground(sw, swatches[i]);
                 Panel_add(bStage, sw);
             }
 
             Panel *overlay = Panel(320.0f, 160.0f);
             if (overlay) {
-                Panel_setOffset(overlay, 220.0f, 58.0f);
+                Panel_setLocation(overlay, 220.0f, 58.0f);
                 Panel_setRadius(overlay, 22.0f);
                 Panel_setBackgroundColor(overlay, 56u, 189u, 248u, 235u);
                 Panel_setBorderColor(overlay, 255u, 255u, 255u, 230u);
@@ -577,7 +577,7 @@ CompositorPage *CompositorPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *zSec = Panel(innerW, 320.0f);
     if (zSec) {
-        Panel_setRadius(zSec, 14.0f);
+        Panel_setRadius(zSec, 6.0f);
         Panel_setBackground(zSec, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(zSec, ColorRGBA_pack(56u, 78u, 118u, 255u), 1.5f);
 
@@ -585,7 +585,7 @@ CompositorPage *CompositorPage_3(const DemoTheme *theme, f32 width, f32 height)
         if (zrow) {
             Panel_setStickiness(zrow, true, true, false, false);
             Panel_setPaddingEdges(zrow, 0.0f, 16.0f, 0.0f, 16.0f);
-            Panel_setOffset(zrow, 0.0f, 14.0f);
+            Panel_setLocation(zrow, 0.0f, 14.0f);
             Panel_setBackground(zrow, ColorRGBA_pack(0u, 0u, 0u, 0u));
             FlexPanel_setGap(zrow, 8.0f);
             FlexPanel_setAlign(zrow, FLEX_CENTER);
@@ -613,8 +613,8 @@ CompositorPage *CompositorPage_3(const DemoTheme *theme, f32 width, f32 height)
         if (zStage) {
             Panel_setStickiness(zStage, true, true, false, false);
             Panel_setPaddingEdges(zStage, 0.0f, 18.0f, 0.0f, 18.0f);
-            Panel_setOffset(zStage, 0.0f, 88.0f);
-            Panel_setRadius(zStage, 12.0f);
+            Panel_setLocation(zStage, 0.0f, 88.0f);
+            Panel_setRadius(zStage, 6.0f);
             Panel_setBackground(zStage, ColorRGBA_pack(11u, 15u, 24u, 255u));
             Panel_setBorder(zStage, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
@@ -625,8 +625,8 @@ CompositorPage *CompositorPage_3(const DemoTheme *theme, f32 width, f32 height)
                 Panel *sc = Panel(260.0f, 132.0f);
                 if (!sc)
                     continue;
-                Panel_setOffset(sc, 44.0f + (f32) i * 116.0f, 20.0f + (f32) i * 24.0f);
-                Panel_setRadius(sc, 14.0f);
+                Panel_setLocation(sc, 44.0f + (f32) i * 116.0f, 20.0f + (f32) i * 24.0f);
+                Panel_setRadius(sc, 6.0f);
                 Panel_setBackground(sc, zFills[i]);
                 Panel_setBorder(sc, zBorders[i], 2.0f);
                 Panel_setShadow(sc, 0.0f, 10.0f, 22.0f, ColorRGBA_pack(0u, 0u, 0u, 160u));

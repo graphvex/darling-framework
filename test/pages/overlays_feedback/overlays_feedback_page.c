@@ -771,7 +771,7 @@ static Panel *makePopoverBody(OverlaysFeedbackPage *page)
     }
     Button *closeBtn = makeOvBtn("Close Popover", 136.0f, onPopoverCloseClick, page);
     if (closeBtn) {
-        Panel_setOffset(closeBtn, 16.0f, 102.0f);
+        Panel_setLocation(closeBtn, 16.0f, 102.0f);
         Panel_add(body, closeBtn);
     }
     return body;
@@ -801,7 +801,7 @@ static Panel *makeSheetBody(OverlaysFeedbackPage *page)
     }
     Button *dismiss = makeOvBtn("Dismiss Sheet", 150.0f, onSheetDismissBtn, page);
     if (dismiss) {
-        Panel_setOffset(dismiss, 18.0f, 112.0f);
+        Panel_setLocation(dismiss, 18.0f, 112.0f);
         Panel_add(body, dismiss);
     }
     return body;
@@ -869,7 +869,7 @@ OverlaysFeedbackPage *OverlaysFeedbackPage_3(const DemoTheme *theme, f32 width, 
 
     Panel *roBar = Panel(innerW, 46.0f);
     if (roBar) {
-        Panel_setRadius(roBar, 10.0f);
+        Panel_setRadius(roBar, 5.0f);
         Panel_setBackground(roBar, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(roBar, ColorRGBA_pack(52u, 72u, 110u, 255u), 1.5f);
         Label *ro = Label("Hover or click any overlay trigger, push toasts, slide sheets, or open the Cmd+K palette",
@@ -932,7 +932,7 @@ OverlaysFeedbackPage *OverlaysFeedbackPage_3(const DemoTheme *theme, f32 width, 
 
     Panel *ovCard = Panel(innerW, 250.0f);
     if (ovCard) {
-        Panel_setRadius(ovCard, 12.0f);
+        Panel_setRadius(ovCard, 6.0f);
         Panel_setBackground(ovCard, ColorRGBA_pack(18u, 25u, 40u, 255u));
         Panel_setBorder(ovCard, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
@@ -943,7 +943,7 @@ OverlaysFeedbackPage *OverlaysFeedbackPage_3(const DemoTheme *theme, f32 width, 
         if (row1) {
             Panel_setStickiness(row1, true, true, false, false);
             Panel_setPaddingEdges(row1, 0.0f, 18.0f, 0.0f, 18.0f);
-            Panel_setOffset(row1, 0.0f, 46.0f);
+            Panel_setLocation(row1, 0.0f, 46.0f);
             Panel_setBackground(row1, ColorRGBA_pack(0u, 0u, 0u, 0u));
             FlexPanel_setGap(row1, 12.0f);
 
@@ -967,8 +967,8 @@ OverlaysFeedbackPage *OverlaysFeedbackPage_3(const DemoTheme *theme, f32 width, 
 
         Panel *ctxZone = Panel(260.0f, 134.0f);
         if (ctxZone) {
-            Panel_setOffset(ctxZone, 18.0f, 100.0f);
-            Panel_setRadius(ctxZone, 10.0f);
+            Panel_setLocation(ctxZone, 18.0f, 100.0f);
+            Panel_setRadius(ctxZone, 5.0f);
             Panel_setBackground(ctxZone, ColorRGBA_pack(24u, 34u, 54u, 255u));
             Panel_setBorder(ctxZone, ColorRGBA_pack(72u, 110u, 168u, 255u), 1.5f);
             Label *czT = Label("Right-Click ContextMenu Zone", ColorRGBA_pack(236u, 243u, 255u, 255u));
@@ -994,7 +994,7 @@ OverlaysFeedbackPage *OverlaysFeedbackPage_3(const DemoTheme *theme, f32 width, 
         if (toastRow) {
             Panel_setStickiness(toastRow, true, true, false, false);
             Panel_setPaddingEdges(toastRow, 0.0f, 18.0f, 0.0f, 294.0f);
-            Panel_setOffset(toastRow, 0.0f, 102.0f);
+            Panel_setLocation(toastRow, 0.0f, 102.0f);
             Panel_setBackground(toastRow, ColorRGBA_pack(0u, 0u, 0u, 0u));
             FlexPanel_setGap(toastRow, 8.0f);
             Button *tInfo = makeOvBtn("Info Toast", 94.0f, onPushInfoToast, page);
@@ -1019,7 +1019,7 @@ OverlaysFeedbackPage *OverlaysFeedbackPage_3(const DemoTheme *theme, f32 width, 
         if (sheetRow) {
             Panel_setStickiness(sheetRow, true, true, false, false);
             Panel_setPaddingEdges(sheetRow, 0.0f, 18.0f, 0.0f, 294.0f);
-            Panel_setOffset(sheetRow, 0.0f, 164.0f);
+            Panel_setLocation(sheetRow, 0.0f, 164.0f);
             Panel_setBackground(sheetRow, ColorRGBA_pack(0u, 0u, 0u, 0u));
             FlexPanel_setGap(sheetRow, 10.0f);
             Button *sL = makeOvBtn("Left Sheet", 124.0f, onOpenLeftSheet, page);
@@ -1039,7 +1039,7 @@ OverlaysFeedbackPage *OverlaysFeedbackPage_3(const DemoTheme *theme, f32 width, 
 
     Panel *alertCard = Panel(innerW, 336.0f);
     if (alertCard) {
-        Panel_setRadius(alertCard, 12.0f);
+        Panel_setRadius(alertCard, 6.0f);
         Panel_setBackground(alertCard, ColorRGBA_pack(18u, 25u, 40u, 255u));
         Panel_setBorder(alertCard, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
@@ -1061,26 +1061,26 @@ OverlaysFeedbackPage *OverlaysFeedbackPage_3(const DemoTheme *theme, f32 width, 
             AlertBanner_onDismiss(ab0, onBannerDismiss, page);
             Panel_setStickiness(AlertBanner_panel(ab0), true, true, false, false);
             Panel_setPaddingEdges(AlertBanner_panel(ab0), 0.0f, 18.0f, 0.0f, 18.0f);
-            Panel_setOffset(AlertBanner_panel(ab0), 0.0f, 44.0f);
+            Panel_setLocation(AlertBanner_panel(ab0), 0.0f, 44.0f);
             Panel_add(alertCard, ab0);
         }
         if (ab1) {
             Panel_setStickiness(AlertBanner_panel(ab1), true, true, false, false);
             Panel_setPaddingEdges(AlertBanner_panel(ab1), 0.0f, 18.0f, 0.0f, 18.0f);
-            Panel_setOffset(AlertBanner_panel(ab1), 0.0f, 114.0f);
+            Panel_setLocation(AlertBanner_panel(ab1), 0.0f, 114.0f);
             Panel_add(alertCard, ab1);
         }
         if (ab2) {
             AlertBanner_setAction(ab2, "Retry", onBannerAction, page);
             Panel_setStickiness(AlertBanner_panel(ab2), true, true, false, false);
             Panel_setPaddingEdges(AlertBanner_panel(ab2), 0.0f, 18.0f, 0.0f, 18.0f);
-            Panel_setOffset(AlertBanner_panel(ab2), 0.0f, 184.0f);
+            Panel_setLocation(AlertBanner_panel(ab2), 0.0f, 184.0f);
             Panel_add(alertCard, ab2);
         }
         if (ab3) {
             Panel_setStickiness(AlertBanner_panel(ab3), true, true, false, false);
             Panel_setPaddingEdges(AlertBanner_panel(ab3), 0.0f, 18.0f, 0.0f, 18.0f);
-            Panel_setOffset(AlertBanner_panel(ab3), 0.0f, 254.0f);
+            Panel_setLocation(AlertBanner_panel(ab3), 0.0f, 254.0f);
             Panel_add(alertCard, ab3);
         }
 
@@ -1089,7 +1089,7 @@ OverlaysFeedbackPage *OverlaysFeedbackPage_3(const DemoTheme *theme, f32 width, 
 
     Panel *loadCard = Panel(innerW, 240.0f);
     if (loadCard) {
-        Panel_setRadius(loadCard, 12.0f);
+        Panel_setRadius(loadCard, 6.0f);
         Panel_setBackground(loadCard, ColorRGBA_pack(18u, 25u, 40u, 255u));
         Panel_setBorder(loadCard, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
@@ -1102,7 +1102,7 @@ OverlaysFeedbackPage *OverlaysFeedbackPage_3(const DemoTheme *theme, f32 width, 
             if (sp) {
                 Spinner_setColor(sp, spCols[i]);
                 Spinner_setSpeed(sp, 1.0f + (f32) i * 0.35f);
-                Panel_setOffset(Spinner_panel(sp), 28.0f + (f32) i * 62.0f, 72.0f - spSizes[i] * 0.5f);
+                Panel_setLocation(Spinner_panel(sp), 28.0f + (f32) i * 62.0f, 72.0f - spSizes[i] * 0.5f);
                 Panel_add(loadCard, sp);
                 ovSetSpinner(page, i, sp);
             }
@@ -1111,11 +1111,11 @@ OverlaysFeedbackPage *OverlaysFeedbackPage_3(const DemoTheme *theme, f32 width, 
         Button *togSp = makeOvBtn("Toggle Spinners", 160.0f, onToggleSpinners, page);
         Button *togSk = makeOvBtn("Toggle Shimmer", 160.0f, onToggleShimmer, page);
         if (togSp) {
-            Panel_setOffset(togSp, 24.0f, 126.0f);
+            Panel_setLocation(togSp, 24.0f, 126.0f);
             Panel_add(loadCard, togSp);
         }
         if (togSk) {
-            Panel_setOffset(togSk, 24.0f, 174.0f);
+            Panel_setLocation(togSk, 24.0f, 174.0f);
             Panel_add(loadCard, togSk);
         }
 
@@ -1128,15 +1128,15 @@ OverlaysFeedbackPage *OverlaysFeedbackPage_3(const DemoTheme *theme, f32 width, 
                 continue;
 
             f32 cx = skBaseX + (f32) c * (cardW + 16.0f);
-            Panel_setOffset(skCard, cx, 50.0f);
-            Panel_setRadius(skCard, 10.0f);
+            Panel_setLocation(skCard, cx, 50.0f);
+            Panel_setRadius(skCard, 5.0f);
             Panel_setBackground(skCard, ColorRGBA_pack(13u, 18u, 30u, 255u));
             Panel_setBorder(skCard, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
             Skeleton *av = Skeleton(44.0f);
             if (av) {
                 Skeleton_setCircle(av, true);
-                Panel_setOffset(Skeleton_panel(av), 16.0f, 16.0f);
+                Panel_setLocation(Skeleton_panel(av), 16.0f, 16.0f);
                 Panel_add(skCard, av);
                 ovSetSkeleton(page, skIdx, av);
             }
@@ -1146,19 +1146,19 @@ OverlaysFeedbackPage *OverlaysFeedbackPage_3(const DemoTheme *theme, f32 width, 
             Skeleton *h2 = Skeleton(cardW - 128.0f, 12.0f);
             Skeleton *b1 = Skeleton(cardW - 32.0f, 14.0f);
             if (h1) {
-                Panel_setOffset(Skeleton_panel(h1), 74.0f, 20.0f);
+                Panel_setLocation(Skeleton_panel(h1), 74.0f, 20.0f);
                 Panel_add(skCard, h1);
                 ovSetSkeleton(page, skIdx, h1);
             }
             skIdx += 1u;
             if (h2) {
-                Panel_setOffset(Skeleton_panel(h2), 74.0f, 44.0f);
+                Panel_setLocation(Skeleton_panel(h2), 74.0f, 44.0f);
                 Panel_add(skCard, h2);
                 ovSetSkeleton(page, skIdx, h2);
             }
             skIdx += 1u;
             if (b1) {
-                Panel_setOffset(Skeleton_panel(b1), 16.0f, 84.0f);
+                Panel_setLocation(Skeleton_panel(b1), 16.0f, 84.0f);
                 Panel_add(skCard, b1);
                 ovSetSkeleton(page, skIdx, b1);
             }
@@ -1166,7 +1166,7 @@ OverlaysFeedbackPage *OverlaysFeedbackPage_3(const DemoTheme *theme, f32 width, 
 
             Skeleton *b2 = Skeleton(cardW - 64.0f, 14.0f);
             if (b2) {
-                Panel_setOffset(Skeleton_panel(b2), 16.0f, 112.0f);
+                Panel_setLocation(Skeleton_panel(b2), 16.0f, 112.0f);
                 Panel_add(skCard, b2);
             }
 

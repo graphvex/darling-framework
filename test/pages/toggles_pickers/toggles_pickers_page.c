@@ -584,7 +584,7 @@ TogglesPickersPage *TogglesPickersPage_3(const DemoTheme *theme, f32 width, f32 
 
     Panel *roBar = Panel(innerW, 46.0f);
     if (roBar) {
-        Panel_setRadius(roBar, 10.0f);
+        Panel_setRadius(roBar, 5.0f);
         Panel_setBackground(roBar, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(roBar, ColorRGBA_pack(52u, 72u, 110u, 255u), 1.5f);
         Label *ro = Label("Toggle switches, drag the dual-thumb range or knob, pick colors/dates, or open a dialog",
@@ -600,7 +600,7 @@ TogglesPickersPage *TogglesPickersPage_3(const DemoTheme *theme, f32 width, f32 
 
     Panel *boolCard = Panel(innerW, 224.0f);
     if (boolCard) {
-        Panel_setRadius(boolCard, 12.0f);
+        Panel_setRadius(boolCard, 6.0f);
         Panel_setBackground(boolCard, ColorRGBA_pack(18u, 25u, 40u, 255u));
         Panel_setBorder(boolCard, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
@@ -610,19 +610,19 @@ TogglesPickersPage *TogglesPickersPage_3(const DemoTheme *theme, f32 width, f32 
         Checkbox *cb2 = Checkbox("Indeterminate Mixed");
         Checkbox *cb3 = Checkbox("Unchecked Option");
         if (cb1) {
-            Panel_setOffset(Checkbox_panel(cb1), 18.0f, 48.0f);
+            Panel_setLocation(Checkbox_panel(cb1), 18.0f, 48.0f);
             Checkbox_setState(cb1, CHECK_CHECKED);
             Checkbox_onChange(cb1, onCheckboxChange, page);
             Panel_add(boolCard, cb1);
         }
         if (cb2) {
-            Panel_setOffset(Checkbox_panel(cb2), 18.0f, 82.0f);
+            Panel_setLocation(Checkbox_panel(cb2), 18.0f, 82.0f);
             Checkbox_setState(cb2, CHECK_INDETERMINATE);
             Checkbox_onChange(cb2, onCheckboxChange, page);
             Panel_add(boolCard, cb2);
         }
         if (cb3) {
-            Panel_setOffset(Checkbox_panel(cb3), 18.0f, 116.0f);
+            Panel_setLocation(Checkbox_panel(cb3), 18.0f, 116.0f);
             Checkbox_setState(cb3, CHECK_UNCHECKED);
             Checkbox_onChange(cb3, onCheckboxChange, page);
             Panel_add(boolCard, cb3);
@@ -632,13 +632,13 @@ TogglesPickersPage *TogglesPickersPage_3(const DemoTheme *theme, f32 width, f32 
         Switch *sw1 = Switch("GPU Filtering");
         Switch *sw2 = Switch("Snap to Grid");
         if (sw1) {
-            Panel_setOffset(Switch_panel(sw1), 24.0f, 152.0f);
+            Panel_setLocation(Switch_panel(sw1), 24.0f, 152.0f);
             Switch_setOn(sw1, true);
             Switch_onChange(sw1, onSwitchChange, page);
             Panel_add(boolCard, sw1);
         }
         if (sw2) {
-            Panel_setOffset(Switch_panel(sw2), 210.0f, 152.0f);
+            Panel_setLocation(Switch_panel(sw2), 210.0f, 152.0f);
             Switch_setOn(sw2, false);
             Switch_onChange(sw2, onSwitchChange, page);
             Panel_add(boolCard, sw2);
@@ -652,7 +652,7 @@ TogglesPickersPage *TogglesPickersPage_3(const DemoTheme *theme, f32 width, f32 
         if (rg) {
             Panel_setStickiness(RadioGroup_panel(rg), true, true, false, false);
             Panel_setPaddingEdges(RadioGroup_panel(rg), 0.0f, 20.0f, 0.0f, rightColX);
-            Panel_setOffset(RadioGroup_panel(rg), 0.0f, 44.0f);
+            Panel_setLocation(RadioGroup_panel(rg), 0.0f, 44.0f);
             RadioGroup_addItem(rg, "Metal Backend (Apple Silicon)");
             RadioGroup_addItem(rg, "Vulkan 1.3 Cross-Platform");
             RadioGroup_addItem(rg, "Software Reference Raster");
@@ -666,7 +666,7 @@ TogglesPickersPage *TogglesPickersPage_3(const DemoTheme *theme, f32 width, f32 
         if (tg) {
             Panel_setStickiness(ToggleGroup_panel(tg), true, true, false, false);
             Panel_setPaddingEdges(ToggleGroup_panel(tg), 0.0f, 20.0f, 0.0f, rightColX);
-            Panel_setOffset(ToggleGroup_panel(tg), 0.0f, 170.0f);
+            Panel_setLocation(ToggleGroup_panel(tg), 0.0f, 170.0f);
             ToggleGroup_addOption(tg, "Day");
             ToggleGroup_addOption(tg, "Week");
             ToggleGroup_addOption(tg, "Month");
@@ -682,7 +682,7 @@ TogglesPickersPage *TogglesPickersPage_3(const DemoTheme *theme, f32 width, f32 
 
     Panel *dialCard = Panel(innerW, 212.0f);
     if (dialCard) {
-        Panel_setRadius(dialCard, 12.0f);
+        Panel_setRadius(dialCard, 6.0f);
         Panel_setBackground(dialCard, ColorRGBA_pack(18u, 25u, 40u, 255u));
         Panel_setBorder(dialCard, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
@@ -690,7 +690,7 @@ TogglesPickersPage *TogglesPickersPage_3(const DemoTheme *theme, f32 width, f32 
 
         RangeSlider *rs = RangeSlider(300.0f, 24.0f);
         if (rs) {
-            Panel_setOffset(RangeSlider_panel(rs), 18.0f, 54.0f);
+            Panel_setLocation(RangeSlider_panel(rs), 18.0f, 54.0f);
             RangeSlider_setRange(rs, 0.0f, 100.0f);
             RangeSlider_setValues(rs, 20.0f, 75.0f);
             RangeSlider_onChange(rs, onRangeChange, page);
@@ -700,7 +700,7 @@ TogglesPickersPage *TogglesPickersPage_3(const DemoTheme *theme, f32 width, f32 
 
         Knob *knob = Knob(88.0f);
         if (knob) {
-            Panel_setOffset(Knob_panel(knob), 110.0f, 100.0f);
+            Panel_setLocation(Knob_panel(knob), 110.0f, 100.0f);
             Knob_setRange(knob, 0.0f, 100.0f);
             Knob_setValue(knob, 64.0f);
             Knob_onChange(knob, onKnobChange, page);
@@ -717,7 +717,7 @@ TogglesPickersPage *TogglesPickersPage_3(const DemoTheme *theme, f32 width, f32 
         if (mini) {
             Panel_setStickiness(ScrollPanel_panel(mini), true, true, false, false);
             Panel_setPaddingEdges(ScrollPanel_panel(mini), 0.0f, 42.0f, 0.0f, scrollColX);
-            Panel_setOffset(ScrollPanel_panel(mini), 0.0f, 46.0f);
+            Panel_setLocation(ScrollPanel_panel(mini), 0.0f, 46.0f);
             Panel_setRadius(mini, 8.0f);
             Panel_setBackground(mini, ColorRGBA_pack(13u, 18u, 30u, 255u));
             Panel_setBorder(mini, ColorRGBA_pack(50u, 68u, 102u, 255u), 1.0f);
@@ -733,7 +733,7 @@ TogglesPickersPage *TogglesPickersPage_3(const DemoTheme *theme, f32 width, f32 
 
                     Panel_setStickiness(row, true, true, false, false);
                     Panel_setPaddingEdges(row, 0.0f, 8.0f, 0.0f, 8.0f);
-                    Panel_setOffset(row, 0.0f, 8.0f + (f32) i * 42.0f);
+                    Panel_setLocation(row, 0.0f, 8.0f + (f32) i * 42.0f);
                     Panel_setRadius(row, 6.0f);
                     Panel_setBackground(row, ColorRGBA_pack(24u, 34u, 54u, 255u));
                     utf8 txt[48];
@@ -753,7 +753,7 @@ TogglesPickersPage *TogglesPickersPage_3(const DemoTheme *theme, f32 width, f32 
         if (sb) {
             Panel_setAnchor(ScrollBar_panel(sb), PART_TOP_RIGHT);
             Panel_setPivot(ScrollBar_panel(sb), PART_TOP_RIGHT);
-            Panel_setOffset(ScrollBar_panel(sb), -20.0f, 46.0f);
+            Panel_setLocation(ScrollBar_panel(sb), -20.0f, 46.0f);
             ScrollBar_bindScrollPanel(sb, mini);
             ScrollBar_onChange(sb, onScrollBarChange, page);
             Panel_add(dialCard, sb);
@@ -765,7 +765,7 @@ TogglesPickersPage *TogglesPickersPage_3(const DemoTheme *theme, f32 width, f32 
 
     Panel *pickCard = Panel(innerW, 386.0f);
     if (pickCard) {
-        Panel_setRadius(pickCard, 12.0f);
+        Panel_setRadius(pickCard, 6.0f);
         Panel_setBackground(pickCard, ColorRGBA_pack(18u, 25u, 40u, 255u));
         Panel_setBorder(pickCard, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
@@ -773,7 +773,7 @@ TogglesPickersPage *TogglesPickersPage_3(const DemoTheme *theme, f32 width, f32 
 
         ColorPicker *cp = ColorPicker(350.0f, 276.0f);
         if (cp) {
-            Panel_setOffset(ColorPicker_panel(cp), 18.0f, 44.0f);
+            Panel_setLocation(ColorPicker_panel(cp), 18.0f, 44.0f);
             ColorPicker_setRGBA(cp, 0x38BDF8FFu);
             ColorPicker_onChange(cp, onColorPickerChange, page);
             Panel_add(pickCard, cp);
@@ -787,7 +787,7 @@ TogglesPickersPage *TogglesPickersPage_3(const DemoTheme *theme, f32 width, f32 
         for (u32 i = 0u; i < 6u; i++) {
             ColorSwatch *sw = ColorSwatch(presetColors[i], 32.0f);
             if (sw) {
-                Panel_setOffset(ColorSwatch_panel(sw), 18.0f + (f32) i * 42.0f, 334.0f);
+                Panel_setLocation(ColorSwatch_panel(sw), 18.0f + (f32) i * 42.0f, 334.0f);
                 if (i == 0u)
                     ColorSwatch_setSelected(sw, true);
                 ColorSwatch_onClick(sw, onSwatchClick, page);
@@ -802,7 +802,7 @@ TogglesPickersPage *TogglesPickersPage_3(const DemoTheme *theme, f32 width, f32 
         if (dp) {
             Panel_setStickiness(DatePicker_panel(dp), true, true, false, false);
             Panel_setPaddingEdges(DatePicker_panel(dp), 0.0f, 20.0f, 0.0f, dateX);
-            Panel_setOffset(DatePicker_panel(dp), 0.0f, 44.0f);
+            Panel_setLocation(DatePicker_panel(dp), 0.0f, 44.0f);
             DatePicker_setDate(dp, 2026, 11, 27);
             DatePicker_onChange(dp, onDateChange, page);
             Panel_add(pickCard, dp);
@@ -830,13 +830,13 @@ TogglesPickersPage *TogglesPickersPage_3(const DemoTheme *theme, f32 width, f32 
 
     Panel *dlgCard = Panel(innerW, 82.0f);
     if (dlgCard) {
-        Panel_setRadius(dlgCard, 12.0f);
+        Panel_setRadius(dlgCard, 6.0f);
         Panel_setBackground(dlgCard, ColorRGBA_pack(18u, 25u, 40u, 255u));
         Panel_setBorder(dlgCard, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
         FlexPanel *btnRow = FlexPanel(FLEX_ROW, innerW - 36.0f, 44.0f);
         if (btnRow) {
-            Panel_setOffset(btnRow, 18.0f, 19.0f);
+            Panel_setLocation(btnRow, 18.0f, 19.0f);
             Panel_setBackground(btnRow, ColorRGBA_pack(0u, 0u, 0u, 0u));
             FlexPanel_setGap(btnRow, 16.0f);
             FlexPanel_setAlign(btnRow, FLEX_CENTER);

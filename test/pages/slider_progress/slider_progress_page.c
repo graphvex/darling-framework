@@ -82,6 +82,15 @@ static fn spSetFlow(SliderProgressPage *p, FlexPanel *flow)
         (*p).flow = flow;
 }
 
+;;GETTER
+static Slider *spGetVolSlider(const SliderProgressPage *p)
+{
+    if (!p)
+        return nullptr;
+
+    return (*p).volSlider;
+}
+
 ;;SETTER
 static fn spSetVolSlider(SliderProgressPage *p, Slider *s)
 {
@@ -209,29 +218,29 @@ static fn onSliderMoved([[maybe_unused]] Slider *s, f32 value, any ud)
 static fn onStepDown([[maybe_unused]] Button *b, any ud)
 {
     SliderProgressPage *p = (SliderProgressPage*) ud;
-    f32 v = spGetDetValue(p) - 0.10f;
+    ProgressBar *bar = spGetDetBar(p);
+    f32 cur = bar ? ProgressBar_value(bar) : spGetDetValue(p);
+    f32 v = cur - 0.10f;
     if (v < 0.0f)
         v = 0.0f;
 
     spSetDetValue(p, v);
-    ProgressBar *bar = spGetDetBar(p);
     if (bar)
         ProgressBar_setValue(bar, v);
-    spSyncReadout(p, "Progress", v);
 }
 
 static fn onStepUp([[maybe_unused]] Button *b, any ud)
 {
     SliderProgressPage *p = (SliderProgressPage*) ud;
-    f32 v = spGetDetValue(p) + 0.10f;
+    ProgressBar *bar = spGetDetBar(p);
+    f32 cur = bar ? ProgressBar_value(bar) : spGetDetValue(p);
+    f32 v = cur + 0.10f;
     if (v > 1.0f)
         v = 1.0f;
 
     spSetDetValue(p, v);
-    ProgressBar *bar = spGetDetBar(p);
     if (bar)
         ProgressBar_setValue(bar, v);
-    spSyncReadout(p, "Progress", v);
 }
 
 static fn onToggleIndet([[maybe_unused]] Button *b, any ud)
@@ -318,7 +327,7 @@ SliderProgressPage *SliderProgressPage_3(const DemoTheme *theme, f32 width, f32 
 
     Panel *roBar = Panel(innerW, 44.0f);
     if (roBar) {
-        Panel_setRadius(roBar, 10.0f);
+        Panel_setRadius(roBar, 5.0f);
         Panel_setBackground(roBar, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(roBar, ColorRGBA_pack(52u, 72u, 110u, 255u), 1.5f);
         Label *ro = Label("", ColorRGBA_pack(94u, 234u, 212u, 255u));
@@ -333,7 +342,7 @@ SliderProgressPage *SliderProgressPage_3(const DemoTheme *theme, f32 width, f32 
 
     Panel *ccCard = Panel(innerW, 290.0f);
     if (ccCard) {
-        Panel_setRadius(ccCard, 12.0f);
+        Panel_setRadius(ccCard, 6.0f);
         Panel_setBackground(ccCard, ColorRGBA_pack(18u, 25u, 40u, 255u));
         Panel_setBorder(ccCard, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
@@ -347,8 +356,8 @@ SliderProgressPage *SliderProgressPage_3(const DemoTheme *theme, f32 width, f32 
 
         Slider *vol = Slider(76.0f, 200.0f);
         if (vol) {
-            Panel_setOffset(vol, 110.0f, 54.0f);
-            Panel_setRadius(vol, 22.0f);
+            Panel_setLocation(vol, 110.0f, 54.0f);
+            Panel_setRadius(vol, 10.0f);
             Panel_setClipsChildren(vol, true);
             Panel_setBackground(vol, ColorRGBA_pack(26u, 36u, 58u, 255u));
             Panel_setBorder(vol, ColorRGBA_pack(68u, 96u, 142u, 255u), 1.5f);
@@ -370,8 +379,8 @@ SliderProgressPage *SliderProgressPage_3(const DemoTheme *theme, f32 width, f32 
 
         Slider *bright = Slider(76.0f, 200.0f);
         if (bright) {
-            Panel_setOffset(bright, 290.0f, 54.0f);
-            Panel_setRadius(bright, 22.0f);
+            Panel_setLocation(bright, 290.0f, 54.0f);
+            Panel_setRadius(bright, 10.0f);
             Panel_setClipsChildren(bright, true);
             Panel_setBackground(bright, ColorRGBA_pack(26u, 36u, 58u, 255u));
             Panel_setBorder(bright, ColorRGBA_pack(68u, 96u, 142u, 255u), 1.5f);
@@ -395,7 +404,7 @@ SliderProgressPage *SliderProgressPage_3(const DemoTheme *theme, f32 width, f32 
 
     Panel *horizCard = Panel(innerW, 280.0f);
     if (horizCard) {
-        Panel_setRadius(horizCard, 12.0f);
+        Panel_setRadius(horizCard, 6.0f);
         Panel_setBackground(horizCard, ColorRGBA_pack(18u, 25u, 40u, 255u));
         Panel_setBorder(horizCard, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
@@ -426,23 +435,26 @@ SliderProgressPage *SliderProgressPage_3(const DemoTheme *theme, f32 width, f32 
             if (hs) {
                 Panel_setStickiness(hs, true, true, false, false);
                 Panel_setPaddingEdges(hs, 0.0f, 24.0f, 0.0f, 250.0f);
-                Panel_setOffset(hs, 0.0f, rowY + 6.0f);
-                Panel_setRadius(hs, 8.0f);
+                Panel_setLocation(hs, 0.0f, rowY + 6.0f);
+                Panel_setRadius(hs, 4.0f);
                 Slider_setValue(hs, 0.25f + (f32) i * 0.20f);
                 if (i == 0u) {
                     Slider_setShowHandle(hs, false);
                 } else if (i == 1u) {
+                    Slider_setShowHandle(hs, true);
                     Panel *h = Slider_handle(hs);
                     if (h)
                         Panel_setRadius(h, 2.0f);
                 } else if (i == 2u) {
+                    Slider_setShowHandle(hs, true);
                     Panel *h = Slider_handle(hs);
                     if (h)
-                        Panel_setRadius(h, 12.0f);
+                        Panel_setRadius(h, 9.0f);
                 } else {
-                    Panel *custom = Panel(28.0f, 28.0f);
+                    Slider_setShowHandle(hs, true);
+                    Panel *custom = Panel(24.0f, 24.0f);
                     if (custom) {
-                        Panel_setRadius(custom, 8.0f);
+                        Panel_setRadius(custom, 5.0f);
                         Panel_setBackground(custom, ColorRGBA_pack(244u, 114u, 182u, 255u));
                         Panel_setBorder(custom, ColorRGBA_pack(255u, 255u, 255u, 220u), 2.0f);
                         Slider_setHandle(hs, custom);
@@ -457,7 +469,7 @@ SliderProgressPage *SliderProgressPage_3(const DemoTheme *theme, f32 width, f32 
 
     Panel *progCard = Panel(innerW, 186.0f);
     if (progCard) {
-        Panel_setRadius(progCard, 12.0f);
+        Panel_setRadius(progCard, 6.0f);
         Panel_setBackground(progCard, ColorRGBA_pack(18u, 25u, 40u, 255u));
         Panel_setBorder(progCard, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
@@ -473,8 +485,8 @@ SliderProgressPage *SliderProgressPage_3(const DemoTheme *theme, f32 width, f32 
         if (det) {
             Panel_setStickiness(det, true, true, false, false);
             Panel_setPaddingEdges(det, 0.0f, 18.0f, 0.0f, 18.0f);
-            Panel_setOffset(det, 0.0f, 48.0f);
-            Panel_setRadius(det, 9.0f);
+            Panel_setLocation(det, 0.0f, 48.0f);
+            Panel_setRadius(det, 4.0f);
             ProgressBar_setValue(det, 0.65f);
             ProgressBar_setFillColor(det, 0x34D399FFu);
             Panel_add(progCard, det);
@@ -485,8 +497,8 @@ SliderProgressPage *SliderProgressPage_3(const DemoTheme *theme, f32 width, f32 
         if (indet) {
             Panel_setStickiness(indet, true, true, false, false);
             Panel_setPaddingEdges(indet, 0.0f, 18.0f, 0.0f, 18.0f);
-            Panel_setOffset(indet, 0.0f, 84.0f);
-            Panel_setRadius(indet, 9.0f);
+            Panel_setLocation(indet, 0.0f, 84.0f);
+            Panel_setRadius(indet, 4.0f);
             ProgressBar_setIndeterminate(indet, true);
             ProgressBar_setFillColor(indet, 0x60A5FAFFu);
             Panel_add(progCard, indet);
@@ -495,7 +507,7 @@ SliderProgressPage *SliderProgressPage_3(const DemoTheme *theme, f32 width, f32 
 
         FlexPanel *btnRow = FlexPanel(FLEX_ROW, innerW - 36.0f, 40.0f);
         if (btnRow) {
-            Panel_setOffset(btnRow, 18.0f, 124.0f);
+            Panel_setLocation(btnRow, 18.0f, 124.0f);
             Panel_setBackground(btnRow, ColorRGBA_pack(0u, 0u, 0u, 0u));
             FlexPanel_setGap(btnRow, 10.0f);
             Button *b0 = makeSpBtn("-10%", onStepDown, page);
@@ -512,7 +524,17 @@ SliderProgressPage *SliderProgressPage_3(const DemoTheme *theme, f32 width, f32 
         FlexPanel_add(flow, progCard);
     }
 
-    spSyncReadout(page, "Init", 0.72f);
+    Slider *vol = spGetVolSlider(page);
+    ProgressBar *det = spGetDetBar(page);
+    Label *ro = spGetReadout(page);
+    if (vol && det) {
+        rf32 *shared = Slider_reactive(vol);
+        ProgressBar_bind(det, shared);
+        if (ro)
+            Label_setText(ro, "Two-Way Reactive (Volume <-> Determinate): ", shared);
+    } else {
+        spSyncReadout(page, "Init", 0.72f);
+    }
     return page;
 }
 

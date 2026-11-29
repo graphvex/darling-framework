@@ -170,7 +170,7 @@ ScrollPage *ScrollPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *recSec = Panel(innerW, 430.0f);
     if (recSec) {
-        Panel_setRadius(recSec, 14.0f);
+        Panel_setRadius(recSec, 6.0f);
         Panel_setBackground(recSec, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(recSec, ColorRGBA_pack(96u, 165u, 250u, 255u), 1.5f);
 
@@ -193,8 +193,8 @@ ScrollPage *ScrollPage_3(const DemoTheme *theme, f32 width, f32 height)
         if (outerSp) {
             Panel_setStickiness(outerSp, true, true, false, false);
             Panel_setPaddingEdges(outerSp, 0.0f, 18.0f, 0.0f, 18.0f);
-            Panel_setOffset(outerSp, 0.0f, 68.0f);
-            Panel_setRadius(outerSp, 12.0f);
+            Panel_setLocation(outerSp, 0.0f, 68.0f);
+            Panel_setRadius(outerSp, 6.0f);
             Panel_setBackground(outerSp, ColorRGBA_pack(11u, 15u, 24u, 255u));
             Panel_setBorder(outerSp, ColorRGBA_pack(56u, 189u, 248u, 220u), 1.5f);
             ScrollPanel_setFitWidth(outerSp, true);
@@ -213,7 +213,7 @@ ScrollPage *ScrollPage_3(const DemoTheme *theme, f32 width, f32 height)
                     Panel *banner = Panel(innerW - 92.0f, 64.0f);
                     if (!banner)
                         continue;
-                    Panel_setRadius(banner, 10.0f);
+                    Panel_setRadius(banner, 5.0f);
                     Panel_setBackground(banner, ColorRGBA_pack(24u, 36u, 58u, 255u));
                     Panel_setBorder(banner, ColorRGBA_pack(56u, 189u, 248u, 150u), 1.0f);
                     Label *bl = Label(i == 0u ? "Outer Feed Header -- scroll down to reach the nested Inner ScrollPanel"
@@ -229,7 +229,7 @@ ScrollPage *ScrollPage_3(const DemoTheme *theme, f32 width, f32 height)
 
                 ScrollPanel *innerSp = ScrollPanel(innerW - 92.0f, 246.0f);
                 if (innerSp) {
-                    Panel_setRadius(innerSp, 12.0f);
+                    Panel_setRadius(innerSp, 6.0f);
                     Panel_setBackground(innerSp, ColorRGBA_pack(16u, 22u, 38u, 255u));
                     Panel_setBorder(innerSp, ColorRGBA_pack(244u, 114u, 182u, 255u), 2.0f);
                     ScrollPanel_setFitWidth(innerSp, true);
@@ -275,7 +275,7 @@ ScrollPage *ScrollPage_3(const DemoTheme *theme, f32 width, f32 height)
                     Panel *tail = Panel(innerW - 92.0f, 74.0f);
                     if (!tail)
                         continue;
-                    Panel_setRadius(tail, 10.0f);
+                    Panel_setRadius(tail, 5.0f);
                     Panel_setBackground(tail, ColorRGBA_pack(22u, 34u, 54u, 255u));
                     Panel_setBorder(tail, ColorRGBA_pack(52u, 211u, 153u, 150u), 1.0f);
                     Label *tl = Label(i == 35u ? "Outer Feed Footer -- reached via fresh edge handoff!"
@@ -302,7 +302,7 @@ ScrollPage *ScrollPage_3(const DemoTheme *theme, f32 width, f32 height)
 
         Panel *hCard = Panel(460.0f, 266.0f);
         if (hCard) {
-            Panel_setRadius(hCard, 14.0f);
+            Panel_setRadius(hCard, 6.0f);
             Panel_setBackground(hCard, ColorRGBA_pack(19u, 26u, 42u, 255u));
             Panel_setBorder(hCard, 0x34D399FFu, 1.5f);
             Label *hl = Label("2. Horizontal Strip (INERTIA Keystone)", 0x34D399FFu);
@@ -315,8 +315,8 @@ ScrollPage *ScrollPage_3(const DemoTheme *theme, f32 width, f32 height)
             if (hsp) {
                 Panel_setStickiness(hsp, true, true, false, false);
                 Panel_setPaddingEdges(hsp, 0.0f, 16.0f, 0.0f, 16.0f);
-                Panel_setOffset(hsp, 0.0f, 48.0f);
-                Panel_setRadius(hsp, 10.0f);
+                Panel_setLocation(hsp, 0.0f, 48.0f);
+                Panel_setRadius(hsp, 5.0f);
                 Panel_setBackground(hsp, ColorRGBA_pack(11u, 15u, 24u, 255u));
                 ScrollPanel_setKeystone(hsp, SCROLL_KEYSTONE_INERTIA);
                 ScrollPanel_setThumbColor(hsp, 0x34D399D0u);
@@ -329,7 +329,7 @@ ScrollPage *ScrollPage_3(const DemoTheme *theme, f32 width, f32 height)
                         Panel *tile = Panel(132.0f, 144.0f);
                         if (!tile)
                             continue;
-                        Panel_setRadius(tile, 12.0f);
+                        Panel_setRadius(tile, 6.0f);
                         Panel_setBackground(tile, ColorRGBA_pack(28u, 44u, 70u, 255u));
                         Panel_setBorder(tile, 0x34D399FFu, 1.5f);
                         Label *tl = Label("Tile", ColorRGBA_pack(240u, 246u, 255u, 255u));
@@ -349,7 +349,7 @@ ScrollPage *ScrollPage_3(const DemoTheme *theme, f32 width, f32 height)
 
         Panel *panCard = Panel(460.0f, 266.0f);
         if (panCard) {
-            Panel_setRadius(panCard, 14.0f);
+            Panel_setRadius(panCard, 6.0f);
             Panel_setBackground(panCard, ColorRGBA_pack(19u, 26u, 42u, 255u));
             Panel_setBorder(panCard, 0xFBBF24FFu, 1.5f);
             Label *pl = Label("3. 2D Pannable Canvas (STRETCH Elastic Bounce)", 0xFBBF24FFu);
@@ -362,8 +362,8 @@ ScrollPage *ScrollPage_3(const DemoTheme *theme, f32 width, f32 height)
             if (psp) {
                 Panel_setStickiness(psp, true, true, false, false);
                 Panel_setPaddingEdges(psp, 0.0f, 16.0f, 0.0f, 16.0f);
-                Panel_setOffset(psp, 0.0f, 48.0f);
-                Panel_setRadius(psp, 10.0f);
+                Panel_setLocation(psp, 0.0f, 48.0f);
+                Panel_setRadius(psp, 5.0f);
                 Panel_setBackground(psp, ColorRGBA_pack(11u, 15u, 24u, 255u));
                 ScrollPanel_setKeystone(psp, SCROLL_KEYSTONE_STRETCH);
                 ScrollPanel_setThumbThickness(psp, 12.0f);
@@ -379,7 +379,7 @@ ScrollPage *ScrollPage_3(const DemoTheme *theme, f32 width, f32 height)
                                 Panel_setLocation(marker, 24.0f + (f32) gx * 420.0f, 24.0f + (f32) gy * 350.0f);
                                 Panel_setBackground(marker, ColorRGBA_pack(24u, 34u, 56u, 255u));
                                 Panel_setBorder(marker, ColorRGBA_pack(251u, 191u, 36u, 110u), 1.0f);
-                                Panel_setRadius(marker, 10.0f);
+                                Panel_setRadius(marker, 5.0f);
                                 Panel_add(canvas, marker);
                             }
                         }
@@ -403,7 +403,7 @@ ScrollPage *ScrollPage_3(const DemoTheme *theme, f32 width, f32 height)
 
         Panel *blitCard = Panel(460.0f, 266.0f);
         if (blitCard) {
-            Panel_setRadius(blitCard, 14.0f);
+            Panel_setRadius(blitCard, 6.0f);
             Panel_setBackground(blitCard, ColorRGBA_pack(19u, 26u, 42u, 255u));
             Panel_setBorder(blitCard, 0xA78BFAFFu, 1.5f);
             Label *bl = Label("4. Pixel-Snapped BLIT Mode (Zero Subpixel Blur)", 0xA78BFAFFu);
@@ -416,8 +416,8 @@ ScrollPage *ScrollPage_3(const DemoTheme *theme, f32 width, f32 height)
             if (bsp) {
                 Panel_setStickiness(bsp, true, true, false, false);
                 Panel_setPaddingEdges(bsp, 0.0f, 16.0f, 0.0f, 16.0f);
-                Panel_setOffset(bsp, 0.0f, 48.0f);
-                Panel_setRadius(bsp, 10.0f);
+                Panel_setLocation(bsp, 0.0f, 48.0f);
+                Panel_setRadius(bsp, 5.0f);
                 Panel_setBackground(bsp, ColorRGBA_pack(11u, 15u, 24u, 255u));
                 ScrollPanel_setKeystone(bsp, SCROLL_KEYSTONE_BLIT);
                 ScrollPanel_setFitWidth(bsp, true);
@@ -451,7 +451,7 @@ ScrollPage *ScrollPage_3(const DemoTheme *theme, f32 width, f32 height)
 
         Panel *thumbCard = Panel(460.0f, 266.0f);
         if (thumbCard) {
-            Panel_setRadius(thumbCard, 14.0f);
+            Panel_setRadius(thumbCard, 6.0f);
             Panel_setBackground(thumbCard, ColorRGBA_pack(19u, 26u, 42u, 255u));
             Panel_setBorder(thumbCard, 0xF472B6FFu, 1.5f);
             Label *tl = Label("5. Custom Neon Pill Thumbs (14px thick, drag thumb)", 0xF472B6FFu);
@@ -464,8 +464,8 @@ ScrollPage *ScrollPage_3(const DemoTheme *theme, f32 width, f32 height)
             if (tsp) {
                 Panel_setStickiness(tsp, true, true, false, false);
                 Panel_setPaddingEdges(tsp, 0.0f, 16.0f, 0.0f, 16.0f);
-                Panel_setOffset(tsp, 0.0f, 48.0f);
-                Panel_setRadius(tsp, 10.0f);
+                Panel_setLocation(tsp, 0.0f, 48.0f);
+                Panel_setRadius(tsp, 5.0f);
                 Panel_setBackground(tsp, ColorRGBA_pack(11u, 15u, 24u, 255u));
                 ScrollPanel_setThumbThickness(tsp, 14.0f);
                 ScrollPanel_setThumbRadius(tsp, 7.0f);

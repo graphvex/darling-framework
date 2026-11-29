@@ -345,13 +345,13 @@ RotationPage *RotationPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *lab = Panel(innerW, 340.0f);
     if (lab) {
-        Panel_setRadius(lab, 14.0f);
+        Panel_setRadius(lab, 6.0f);
         Panel_setBackground(lab, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(lab, ColorRGBA_pack(56u, 78u, 118u, 255u), 1.5f);
 
         FlexPanel *row = FlexPanel(FLEX_ROW, innerW - 32.0f, 40.0f);
         if (row) {
-            Panel_setOffset(row, 16.0f, 14.0f);
+            Panel_setLocation(row, 16.0f, 14.0f);
             Panel_setBackground(row, ColorRGBA_pack(0u, 0u, 0u, 0u));
             FlexPanel_setGap(row, 8.0f);
             FlexPanel_setAlign(row, FLEX_CENTER);
@@ -384,8 +384,8 @@ RotationPage *RotationPage_3(const DemoTheme *theme, f32 width, f32 height)
         if (hero) {
             Panel_setAnchor(hero, PART_CENTER);
             Panel_setPivot(hero, PART_CENTER);
-            Panel_setOffset(hero, 0.0f, 38.0f);
-            Panel_setRadius(hero, 14.0f);
+            Panel_setLocation(hero, 0.0f, 38.0f);
+            Panel_setRadius(hero, 6.0f);
             Panel_setBackground(hero, ColorRGBA_pack(30u, 48u, 86u, 255u));
             Panel_setBorder(hero, ColorRGBA_pack(56u, 189u, 248u, 255u), 2.5f);
             Panel_setShadow(hero, 0.0f, 16.0f, 28.0f, ColorRGBA_pack(0u, 0u, 0u, 160u));
@@ -408,7 +408,7 @@ RotationPage *RotationPage_3(const DemoTheme *theme, f32 width, f32 height)
             if (badge) {
                 Panel_setAnchor(badge, PART_TOP_RIGHT);
                 Panel_setPivot(badge, PART_TOP_RIGHT);
-                Panel_setOffset(badge, -16.0f, 16.0f);
+                Panel_setLocation(badge, -16.0f, 16.0f);
                 Panel_setRadius(badge, 99.0f);
                 Panel_setBackground(badge, ColorRGBA_pack(16u, 185u, 129u, 235u));
                 Panel_setBorder(badge, ColorRGBA_pack(167u, 243u, 208u, 255u), 1.5f);
@@ -423,7 +423,7 @@ RotationPage *RotationPage_3(const DemoTheme *theme, f32 width, f32 height)
 
             Button *childBtn = Button("Nested Action (+12Z)", 190.0f, 38.0f);
             if (childBtn) {
-                Panel_setOffset(childBtn, 20.0f, 114.0f);
+                Panel_setLocation(childBtn, 20.0f, 114.0f);
                 Button_setFont(childBtn, "Menlo", 14.0f, true);
                 Button_onClick(childBtn, onNestedChildClick, page);
                 Panel_add(hero, childBtn);
@@ -449,7 +449,7 @@ RotationPage *RotationPage_3(const DemoTheme *theme, f32 width, f32 height)
             Panel *cell = Panel(220.0f, 190.0f);
             if (!cell)
                 continue;
-            Panel_setRadius(cell, 12.0f);
+            Panel_setRadius(cell, 6.0f);
             Panel_setBackground(cell, ColorRGBA_pack(19u, 26u, 42u, 255u));
             Panel_setBorder(cell, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
@@ -457,8 +457,8 @@ RotationPage *RotationPage_3(const DemoTheme *theme, f32 width, f32 height)
             if (card) {
                 Panel_setAnchor(card, PART_CENTER);
                 Panel_setPivot(card, PART_CENTER);
-                Panel_setOffset(card, 0.0f, -14.0f);
-                Panel_setRadius(card, 10.0f);
+                Panel_setLocation(card, 0.0f, -14.0f);
+                Panel_setRadius(card, 5.0f);
                 Panel_setBackground(card, ColorRGBA_pack(30u, 44u, 72u, 255u));
                 Panel_setBorder(card, cols[i], 2.5f);
                 Panel_setRotation(card, degs[i]);
@@ -497,7 +497,7 @@ RotationPage *RotationPage_3(const DemoTheme *theme, f32 width, f32 height)
             Panel *cell = Panel(220.0f, 200.0f);
             if (!cell)
                 continue;
-            Panel_setRadius(cell, 12.0f);
+            Panel_setRadius(cell, 6.0f);
             Panel_setBackground(cell, ColorRGBA_pack(19u, 26u, 42u, 255u));
             Panel_setBorder(cell, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
@@ -505,8 +505,8 @@ RotationPage *RotationPage_3(const DemoTheme *theme, f32 width, f32 height)
             if (card) {
                 Panel_setAnchor(card, PART_CENTER);
                 Panel_setPivot(card, PART_CENTER);
-                Panel_setOffset(card, 0.0f, -14.0f);
-                Panel_setRadius(card, 10.0f);
+                Panel_setLocation(card, 0.0f, -14.0f);
+                Panel_setRadius(card, 5.0f);
                 Panel_setBackground(card, ColorRGBA_pack(49u, 46u, 129u, 255u));
                 Panel_setBorder(card, ColorRGBA_pack(167u, 139u, 250u, 255u), 2.0f);
                 Panel_setPerspective(card, ps[i]);

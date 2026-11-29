@@ -234,7 +234,7 @@ WidgetsPage *WidgetsPage_3(const DemoTheme *theme, f32 width, f32 height)
             WidgetsPage_destroy(page);
             return nullptr;
         }
-        Panel_setRadius(row, 10.0f);
+        Panel_setRadius(row, 5.0f);
         Panel_setBackground(row, ColorRGBA_pack(24u, 34u, 56u, 255u));
         Panel_setBorder(row, rowColors[idx], 1.5f);
 

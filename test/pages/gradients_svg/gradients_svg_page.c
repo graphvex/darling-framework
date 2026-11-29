@@ -192,14 +192,14 @@ GradientsSvgPage *GradientsSvgPage_3(const DemoTheme *theme, f32 width, f32 heig
             Panel *cell = Panel(220.0f, 190.0f);
             if (!cell)
                 continue;
-            Panel_setRadius(cell, 12.0f);
+            Panel_setRadius(cell, 6.0f);
             Panel_setBackground(cell, ColorRGBA_pack(19u, 26u, 42u, 255u));
             Panel_setBorder(cell, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
             Panel *swatch = Panel(176.0f, 112.0f);
             if (swatch) {
                 Panel_setLocation(swatch, 22.0f, 18.0f);
-                Panel_setRadius(swatch, 10.0f);
+                Panel_setRadius(swatch, 5.0f);
                 Panel_setBackgroundGradient(swatch, grads[i]);
                 Panel_setBorder(swatch, ColorRGBA_pack(255u, 255u, 255u, 55u), 1.0f);
                 Panel_add(cell, swatch);
@@ -227,7 +227,7 @@ GradientsSvgPage *GradientsSvgPage_3(const DemoTheme *theme, f32 width, f32 heig
             Panel *cell = Panel(290.0f, 206.0f);
             if (!cell)
                 continue;
-            Panel_setRadius(cell, 12.0f);
+            Panel_setRadius(cell, 6.0f);
             Panel_setBackground(cell, ColorRGBA_pack(19u, 26u, 42u, 255u));
             Panel_setBorder(cell, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
@@ -332,7 +332,7 @@ GradientsSvgPage *GradientsSvgPage_3(const DemoTheme *theme, f32 width, f32 heig
             Panel *cell = Panel(290.0f, 206.0f);
             if (!cell)
                 continue;
-            Panel_setRadius(cell, 12.0f);
+            Panel_setRadius(cell, 6.0f);
             Panel_setBackground(cell, ColorRGBA_pack(19u, 26u, 42u, 255u));
             Panel_setBorder(cell, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 

@@ -167,7 +167,7 @@ AnchoringPage *AnchoringPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *stageHost = Panel(innerW, 470.0f);
     if (stageHost) {
-        Panel_setRadius(stageHost, 14.0f);
+        Panel_setRadius(stageHost, 6.0f);
         Panel_setBackground(stageHost, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(stageHost, ColorRGBA_pack(56u, 78u, 118u, 255u), 1.0f);
 
@@ -184,11 +184,11 @@ AnchoringPage *AnchoringPage_3(const DemoTheme *theme, f32 width, f32 height)
             AnchoringPage_destroy(page);
             return nullptr;
         }
-        Panel_setOffset(stage, 18.0f, 44.0f);
+        Panel_setLocation(stage, 18.0f, 44.0f);
         Panel_setMinSize(stage, 440.0f, 220.0f);
         Panel_setMaxSize(stage, 940.0f, 412.0f);
         Panel_setResizable(stage, true);
-        Panel_setRadius(stage, 14.0f);
+        Panel_setRadius(stage, 6.0f);
         Panel_setBackground(stage, ColorRGBA_pack(11u, 15u, 24u, 255u));
         Panel_setBorder(stage, ColorRGBA_pack(96u, 165u, 250u, 220u), 2.0f);
         Panel_setMarginEdges(stage, 14.0f, 14.0f, 14.0f, 14.0f);
@@ -203,7 +203,7 @@ AnchoringPage *AnchoringPage_3(const DemoTheme *theme, f32 width, f32 height)
             Panel_setPaddingEdges(stickyH, 0.0f, 148.0f, 0.0f, 148.0f);
             Panel_setAnchor(stickyH, PART_TOP);
             Panel_setPivot(stickyH, PART_TOP);
-            Panel_setOffset(stickyH, 0.0f, 66.0f);
+            Panel_setLocation(stickyH, 0.0f, 66.0f);
             Panel_setRadius(stickyH, 3.0f);
             Panel_setBackground(stickyH, ColorRGBA_pack(56u, 189u, 248u, 130u));
             Panel_add(stage, stickyH);
@@ -215,7 +215,7 @@ AnchoringPage *AnchoringPage_3(const DemoTheme *theme, f32 width, f32 height)
             Panel_setPaddingEdges(stickyV, 68.0f, 0.0f, 68.0f, 0.0f);
             Panel_setAnchor(stickyV, PART_LEFT);
             Panel_setPivot(stickyV, PART_LEFT);
-            Panel_setOffset(stickyV, 148.0f, 0.0f);
+            Panel_setLocation(stickyV, 148.0f, 0.0f);
             Panel_setRadius(stickyV, 3.0f);
             Panel_setBackground(stickyV, ColorRGBA_pack(52u, 211u, 153u, 130u));
             Panel_add(stage, stickyV);
@@ -246,8 +246,8 @@ AnchoringPage *AnchoringPage_3(const DemoTheme *theme, f32 width, f32 height)
             Panel_setAnchor(box, anchors[i]);
             Panel_setPivot(box, anchors[i]);
             if (i == 8u)
-                Panel_setOffset(box, -18.0f, -18.0f);
-            Panel_setRadius(box, 10.0f);
+                Panel_setLocation(box, -18.0f, -18.0f);
+            Panel_setRadius(box, 5.0f);
             Panel_setBackground(box, ColorRGBA_pack(24u, 34u, 56u, 255u));
             Panel_setBorder(box, tints[i], 1.5f);
             Panel_setHoverStyle(box, ColorRGBA_pack(255u, 255u, 255u, 220u), 2.0f, -2.0f);
@@ -269,7 +269,7 @@ AnchoringPage *AnchoringPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *puckCard = Panel(innerW, 250.0f);
     if (puckCard) {
-        Panel_setRadius(puckCard, 14.0f);
+        Panel_setRadius(puckCard, 6.0f);
         Panel_setBackground(puckCard, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(puckCard, ColorRGBA_pack(52u, 211u, 153u, 180u), 1.0f);
 
@@ -285,8 +285,8 @@ AnchoringPage *AnchoringPage_3(const DemoTheme *theme, f32 width, f32 height)
         if (arenaBox) {
             Panel_setStickiness(arenaBox, true, true, false, false);
             Panel_setPaddingEdges(arenaBox, 0.0f, 18.0f, 0.0f, 18.0f);
-            Panel_setOffset(arenaBox, 0.0f, 48.0f);
-            Panel_setRadius(arenaBox, 12.0f);
+            Panel_setLocation(arenaBox, 0.0f, 48.0f);
+            Panel_setRadius(arenaBox, 6.0f);
             Panel_setBackground(arenaBox, ColorRGBA_pack(11u, 15u, 24u, 255u));
             Panel_setBorder(arenaBox, ColorRGBA_pack(56u, 78u, 118u, 255u), 1.5f);
             Panel_setMarginEdges(arenaBox, 16.0f, 16.0f, 16.0f, 16.0f);

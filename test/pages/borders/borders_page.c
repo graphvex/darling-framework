@@ -58,7 +58,7 @@ static Panel *makeSectionCard(f32 w, f32 h, string title, u32 titleColor)
     if (!sec)
         return nullptr;
 
-    Panel_setRadius(sec, 14.0f);
+    Panel_setRadius(sec, 6.0f);
     Panel_setBackground(sec, ColorRGBA_pack(19u, 26u, 42u, 255u));
     Panel_setBorder(sec, ColorRGBA_pack(48u, 66u, 102u, 255u), 1.0f);
 
@@ -134,7 +134,7 @@ BordersPage *BordersPage_3(const DemoTheme *theme, f32 width, f32 height)
         if (g) {
             Panel_setStickiness(g, true, true, false, false);
             Panel_setPaddingEdges(g, 0.0f, 18.0f, 0.0f, 18.0f);
-            Panel_setOffset(g, 0.0f, 48.0f);
+            Panel_setLocation(g, 0.0f, 48.0f);
             Panel_setBackground(g, ColorRGBA_pack(0u, 0u, 0u, 0u));
             GridPanel_setGap(g, 12.0f, 12.0f);
 
@@ -147,7 +147,7 @@ BordersPage *BordersPage_3(const DemoTheme *theme, f32 width, f32 height)
                 Panel *c = Panel(120.0f, 128.0f);
                 if (!c)
                     continue;
-                Panel_setRadius(c, 14.0f);
+                Panel_setRadius(c, 6.0f);
                 Panel_setBackground(c, ColorRGBA_pack(24u, 34u, 56u, 255u));
                 Panel_setBorder(c, cols[i], widths[i]);
                 Panel_setHoverStyle(c, ColorRGBA_pack(255u, 255u, 255u, 235u), widths[i] + 2.0f, -3.0f);
@@ -170,7 +170,7 @@ BordersPage *BordersPage_3(const DemoTheme *theme, f32 width, f32 height)
         if (g) {
             Panel_setStickiness(g, true, true, false, false);
             Panel_setPaddingEdges(g, 0.0f, 18.0f, 0.0f, 18.0f);
-            Panel_setOffset(g, 0.0f, 48.0f);
+            Panel_setLocation(g, 0.0f, 48.0f);
             Panel_setBackground(g, ColorRGBA_pack(0u, 0u, 0u, 0u));
             GridPanel_setGap(g, 14.0f, 14.0f);
 
@@ -217,7 +217,7 @@ BordersPage *BordersPage_3(const DemoTheme *theme, f32 width, f32 height)
         if (g) {
             Panel_setStickiness(g, true, true, false, false);
             Panel_setPaddingEdges(g, 0.0f, 18.0f, 0.0f, 18.0f);
-            Panel_setOffset(g, 0.0f, 48.0f);
+            Panel_setLocation(g, 0.0f, 48.0f);
             Panel_setBackground(g, ColorRGBA_pack(0u, 0u, 0u, 0u));
             GridPanel_setGap(g, 14.0f, 14.0f);
 
@@ -227,7 +227,7 @@ BordersPage *BordersPage_3(const DemoTheme *theme, f32 width, f32 height)
                 Panel *c = Panel(200.0f, 150.0f);
                 if (!c)
                     continue;
-                Panel_setRadius(c, 16.0f);
+                Panel_setRadius(c, 6.0f);
                 Panel_setBackground(c, ColorRGBA_pack(30u, 44u, 74u, 255u));
                 Panel_setBorderColor(c, 129u, 140u, 248u, aVals[i]);
                 Panel_setBorderWidth(c, 6.0f);

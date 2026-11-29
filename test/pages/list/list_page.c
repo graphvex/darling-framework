@@ -279,7 +279,7 @@ static Panel *makeWrapChip(string title, u32 accent, f32 width)
     if (!chip)
         return nullptr;
 
-    Panel_setRadius(chip, 10.0f);
+    Panel_setRadius(chip, 5.0f);
     Panel_setBackground(chip, ColorRGBA_pack(26u, 36u, 58u, 255u));
     Panel_setBorder(chip, accent, 1.5f);
     Label *lbl = Label(title, ColorRGBA_pack(234u, 242u, 255u, 255u));
@@ -352,13 +352,13 @@ ListPage *ListPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *bar = Panel(innerW, 88.0f);
     if (bar) {
-        Panel_setRadius(bar, 12.0f);
+        Panel_setRadius(bar, 6.0f);
         Panel_setBackground(bar, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(bar, ColorRGBA_pack(52u, 72u, 110u, 255u), 1.5f);
 
         FlexPanel *row = FlexPanel(FLEX_ROW, innerW - 32.0f, 38.0f);
         if (row) {
-            Panel_setOffset(row, 16.0f, 10.0f);
+            Panel_setLocation(row, 16.0f, 10.0f);
             Panel_setBackground(row, ColorRGBA_pack(0u, 0u, 0u, 0u));
             FlexPanel_setGap(row, 10.0f);
             FlexPanel_setAlign(row, FLEX_CENTER);
@@ -386,7 +386,7 @@ ListPage *ListPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *vertCard = Panel(innerW, 250.0f);
     if (vertCard) {
-        Panel_setRadius(vertCard, 12.0f);
+        Panel_setRadius(vertCard, 6.0f);
         Panel_setBackground(vertCard, ColorRGBA_pack(18u, 25u, 40u, 255u));
         Panel_setBorder(vertCard, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
@@ -401,7 +401,7 @@ ListPage *ListPage_3(const DemoTheme *theme, f32 width, f32 height)
         if (vl) {
             Panel_setStickiness(vl, true, true, false, false);
             Panel_setPaddingEdges(vl, 0.0f, 16.0f, 0.0f, 16.0f);
-            Panel_setOffset(vl, 0.0f, 40.0f);
+            Panel_setLocation(vl, 0.0f, 40.0f);
             Panel_setBackground(vl, ColorRGBA_pack(13u, 18u, 30u, 255u));
             Panel_setRadius(vl, 8.0f);
             ListPanel_setOrientation(vl, LIST_VERTICAL);
@@ -420,7 +420,7 @@ ListPage *ListPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *horizCard = Panel(innerW, 134.0f);
     if (horizCard) {
-        Panel_setRadius(horizCard, 12.0f);
+        Panel_setRadius(horizCard, 6.0f);
         Panel_setBackground(horizCard, ColorRGBA_pack(18u, 25u, 40u, 255u));
         Panel_setBorder(horizCard, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
@@ -435,7 +435,7 @@ ListPage *ListPage_3(const DemoTheme *theme, f32 width, f32 height)
         if (hl) {
             Panel_setStickiness(hl, true, true, false, false);
             Panel_setPaddingEdges(hl, 0.0f, 16.0f, 0.0f, 16.0f);
-            Panel_setOffset(hl, 0.0f, 40.0f);
+            Panel_setLocation(hl, 0.0f, 40.0f);
             Panel_setBackground(hl, ColorRGBA_pack(13u, 18u, 30u, 255u));
             Panel_setRadius(hl, 8.0f);
             ListPanel_setOrientation(hl, LIST_HORIZONTAL);
@@ -455,7 +455,7 @@ ListPage *ListPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *wrapCard = Panel(innerW, 224.0f);
     if (wrapCard) {
-        Panel_setRadius(wrapCard, 12.0f);
+        Panel_setRadius(wrapCard, 6.0f);
         Panel_setBackground(wrapCard, ColorRGBA_pack(18u, 25u, 40u, 255u));
         Panel_setBorder(wrapCard, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
@@ -470,7 +470,7 @@ ListPage *ListPage_3(const DemoTheme *theme, f32 width, f32 height)
         if (wl) {
             Panel_setStickiness(wl, true, true, false, false);
             Panel_setPaddingEdges(wl, 0.0f, 16.0f, 0.0f, 16.0f);
-            Panel_setOffset(wl, 0.0f, 40.0f);
+            Panel_setLocation(wl, 0.0f, 40.0f);
             Panel_setBackground(wl, ColorRGBA_pack(13u, 18u, 30u, 255u));
             Panel_setRadius(wl, 8.0f);
             ListPanel_setOrientation(wl, LIST_WRAP);

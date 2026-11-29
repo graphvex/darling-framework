@@ -12,7 +12,7 @@
  * DEFINITION: LocationPage
  * ============================================================================
  * Interactive DarlingDemo exhibit showcasing Panel (x, y) coordinates,
- * Panel_setLocation vs Panel_setOffset, and Min/Max location bounds clamping
+ * Panel_setLocation vs Panel_setLocation, and Min/Max location bounds clamping
  * with a live coordinate and resolvedRect readout.
  * ============================================================================
  */
@@ -350,7 +350,7 @@ LocationPage *LocationPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *lab = Panel(innerW, 330.0f);
     if (lab) {
-        Panel_setRadius(lab, 14.0f);
+        Panel_setRadius(lab, 6.0f);
         Panel_setBackground(lab, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(lab, ColorRGBA_pack(56u, 78u, 118u, 255u), 1.5f);
 
@@ -358,7 +358,7 @@ LocationPage *LocationPage_3(const DemoTheme *theme, f32 width, f32 height)
         if (row) {
             Panel_setStickiness(row, true, true, false, false);
             Panel_setPaddingEdges(row, 0.0f, 16.0f, 0.0f, 16.0f);
-            Panel_setOffset(row, 0.0f, 14.0f);
+            Panel_setLocation(row, 0.0f, 14.0f);
             Panel_setBackground(row, ColorRGBA_pack(0u, 0u, 0u, 0u));
             FlexPanel_setGap(row, 8.0f);
             FlexPanel_setAlign(row, FLEX_CENTER);
@@ -389,8 +389,8 @@ LocationPage *LocationPage_3(const DemoTheme *theme, f32 width, f32 height)
         if (stage) {
             Panel_setStickiness(stage, true, true, false, false);
             Panel_setPaddingEdges(stage, 0.0f, 16.0f, 0.0f, 16.0f);
-            Panel_setOffset(stage, 0.0f, 90.0f);
-            Panel_setRadius(stage, 10.0f);
+            Panel_setLocation(stage, 0.0f, 90.0f);
+            Panel_setRadius(stage, 5.0f);
             Panel_setBackground(stage, ColorRGBA_pack(12u, 18u, 30u, 255u));
             Panel_setBorder(stage, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
             Panel_setClipsChildren(stage, true);
@@ -413,7 +413,7 @@ LocationPage *LocationPage_3(const DemoTheme *theme, f32 width, f32 height)
 
             Panel *target = Panel(180.0f, 80.0f);
             if (target) {
-                Panel_setRadius(target, 10.0f);
+                Panel_setRadius(target, 5.0f);
                 Panel_setBackground(target, ColorRGBA_pack(37u, 99u, 235u, 235u));
                 Panel_setBorder(target, ColorRGBA_pack(147u, 197u, 253u, 255u), 2.0f);
                 Panel_setShadow(target, 0.0f, 8.0f, 18.0f, ColorRGBA_pack(0u, 0u, 0u, 140u));
@@ -446,7 +446,7 @@ LocationPage *LocationPage_3(const DemoTheme *theme, f32 width, f32 height)
 
         Panel *absCard = Panel(280.0f, 220.0f);
         if (absCard) {
-            Panel_setRadius(absCard, 12.0f);
+            Panel_setRadius(absCard, 6.0f);
             Panel_setBackground(absCard, ColorRGBA_pack(19u, 26u, 42u, 255u));
             Panel_setBorder(absCard, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
@@ -500,11 +500,11 @@ LocationPage *LocationPage_3(const DemoTheme *theme, f32 width, f32 height)
 
         Panel *offCard = Panel(280.0f, 220.0f);
         if (offCard) {
-            Panel_setRadius(offCard, 12.0f);
+            Panel_setRadius(offCard, 6.0f);
             Panel_setBackground(offCard, ColorRGBA_pack(19u, 26u, 42u, 255u));
             Panel_setBorder(offCard, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
-            Label *ot = Label("Anchor + Panel_setOffset", ColorRGBA_pack(236u, 243u, 255u, 255u));
+            Label *ot = Label("Anchor + Panel_setLocation", ColorRGBA_pack(236u, 243u, 255u, 255u));
             if (ot) {
                 Label_setFont(ot, "Menlo", 15.0f, true);
                 Label_setOffset(ot, 16.0f, 14.0f);
@@ -522,7 +522,7 @@ LocationPage *LocationPage_3(const DemoTheme *theme, f32 width, f32 height)
                 if (c0) {
                     Panel_setAnchor(c0, PART_CENTER);
                     Panel_setPivot(c0, PART_CENTER);
-                    Panel_setOffset(c0, -34.0f, -24.0f);
+                    Panel_setLocation(c0, -34.0f, -24.0f);
                     Panel_setRadius(c0, 6.0f);
                     Panel_setBackground(c0, ColorRGBA_pack(109u, 40u, 217u, 230u));
                     Panel_setBorder(c0, ColorRGBA_pack(196u, 181u, 253u, 255u), 1.5f);
@@ -539,7 +539,7 @@ LocationPage *LocationPage_3(const DemoTheme *theme, f32 width, f32 height)
                 if (c1) {
                     Panel_setAnchor(c1, PART_CENTER);
                     Panel_setPivot(c1, PART_CENTER);
-                    Panel_setOffset(c1, 34.0f, 26.0f);
+                    Panel_setLocation(c1, 34.0f, 26.0f);
                     Panel_setRadius(c1, 6.0f);
                     Panel_setBackground(c1, ColorRGBA_pack(190u, 24u, 93u, 230u));
                     Panel_setBorder(c1, ColorRGBA_pack(249u, 168u, 212u, 255u), 1.5f);
@@ -558,7 +558,7 @@ LocationPage *LocationPage_3(const DemoTheme *theme, f32 width, f32 height)
 
         Panel *clampCard = Panel(280.0f, 220.0f);
         if (clampCard) {
-            Panel_setRadius(clampCard, 12.0f);
+            Panel_setRadius(clampCard, 6.0f);
             Panel_setBackground(clampCard, ColorRGBA_pack(19u, 26u, 42u, 255u));
             Panel_setBorder(clampCard, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 

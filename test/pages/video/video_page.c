@@ -650,7 +650,7 @@ VideoPage *VideoPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *stageCard = Panel(innerW, playerH + 16.0f);
     if (stageCard) {
-        Panel_setRadius(stageCard, 12.0f);
+        Panel_setRadius(stageCard, 6.0f);
         Panel_setBackground(stageCard, ColorRGBA_pack(8u, 11u, 18u, 255u));
         Panel_setBorder(stageCard, ColorRGBA_pack(48u, 68u, 104u, 255u), 1.0f);
 
@@ -659,7 +659,7 @@ VideoPage *VideoPage_3(const DemoTheme *theme, f32 width, f32 height)
             Panel *vpPanel = VideoPanel_panel(vp);
             Panel_setStickiness(vpPanel, true, true, false, false);
             Panel_setPaddingEdges(vpPanel, 0.0f, 8.0f, 0.0f, 8.0f);
-            Panel_setOffset(vpPanel, 0.0f, 8.0f);
+            Panel_setLocation(vpPanel, 0.0f, 8.0f);
             VideoPanel_bindGraphics(vp, videoThemeGraphics(theme), videoThemeArena(theme));
             (discard) VideoPanel_openSynthetic(vp, 320u, 180u, 30u, 180u);
             VideoPanel_setLoop(vp, true);
@@ -672,7 +672,7 @@ VideoPage *VideoPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *ctrlCard = Panel(innerW, 214.0f);
     if (ctrlCard) {
-        Panel_setRadius(ctrlCard, 12.0f);
+        Panel_setRadius(ctrlCard, 6.0f);
         Panel_setBackground(ctrlCard, ColorRGBA_pack(18u, 25u, 40u, 255u));
         Panel_setBorder(ctrlCard, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.5f);
 
@@ -688,7 +688,7 @@ VideoPage *VideoPage_3(const DemoTheme *theme, f32 width, f32 height)
             Panel *seekPanel = Slider_panel(seek);
             Panel_setStickiness(seekPanel, true, true, false, false);
             Panel_setPaddingEdges(seekPanel, 0.0f, 16.0f, 0.0f, 82.0f);
-            Panel_setOffset(seekPanel, 0.0f, 16.0f);
+            Panel_setLocation(seekPanel, 0.0f, 16.0f);
             Panel_setRadius(seekPanel, 9.0f);
             Slider_setRange(seek, 0.0f, 1.0f);
             Slider_setShowHandle(seek, true);
@@ -705,7 +705,7 @@ VideoPage *VideoPage_3(const DemoTheme *theme, f32 width, f32 height)
         FlexPanel *row1 = FlexPanel(FLEX_ROW, innerW - 32.0f, 36.0f);
         if (row1) {
             Panel *rowPanel = FlexPanel_panel(row1);
-            Panel_setOffset(rowPanel, 16.0f, 48.0f);
+            Panel_setLocation(rowPanel, 16.0f, 48.0f);
             Panel_setBackground(rowPanel, ColorRGBA_pack(0u, 0u, 0u, 0u));
             FlexPanel_setGap(row1, 10.0f);
             FlexPanel_setAlign(row1, FLEX_CENTER);
@@ -739,7 +739,7 @@ VideoPage *VideoPage_3(const DemoTheme *theme, f32 width, f32 height)
         FlexPanel *row2 = FlexPanel(FLEX_ROW, innerW - 32.0f, 36.0f);
         if (row2) {
             Panel *row2Panel = FlexPanel_panel(row2);
-            Panel_setOffset(row2Panel, 16.0f, 92.0f);
+            Panel_setLocation(row2Panel, 16.0f, 92.0f);
             Panel_setBackground(row2Panel, ColorRGBA_pack(0u, 0u, 0u, 0u));
             FlexPanel_setGap(row2, 10.0f);
             FlexPanel_setAlign(row2, FLEX_CENTER);

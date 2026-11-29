@@ -315,8 +315,8 @@ static fn eventsUpdateDrag(EventsPage *page)
     if (!ds || !dc || !buf)
         return;
 
-    f32 ox = Panel_offsetX(dc);
-    f32 oy = Panel_offsetY(dc);
+    f32 ox = Panel_locationX(dc);
+    f32 oy = Panel_locationY(dc);
     snprintf(buf, 96u,
              "Card Offset: (%.0f, %.0f)  -- drag anywhere inside this arena",
              (d64) ox, (d64) oy);
@@ -363,7 +363,7 @@ static fn onResetClicks([[maybe_unused]] Button *btn, any ud)
     eventsUpdateHold(page);
     CardPanel *dc = eventsGetDragCard(page);
     if (dc) {
-        Panel_setOffset(dc, 28.0f, 56.0f);
+        Panel_setLocation(dc, 28.0f, 56.0f);
         eventsUpdateDrag(page);
     }
 }
@@ -462,7 +462,7 @@ EventsPage *EventsPage_3(const DemoTheme *theme, f32 width, f32 height)
     if (topRow) {
         Panel_setStickiness(topRow, true, true, false, false);
         Panel_setPaddingEdges(topRow, 0.0f, 24.0f, 0.0f, 24.0f);
-        Panel_setOffset(topRow, 0.0f, 92.0f);
+        Panel_setLocation(topRow, 0.0f, 92.0f);
         GridPanel_setGap(topRow, 14.0f, 0.0f);
         GridPanel_setRowHeight(topRow, 180.0f);
         Panel_add(root, topRow);
@@ -472,7 +472,7 @@ EventsPage *EventsPage_3(const DemoTheme *theme, f32 width, f32 height)
             Panel_setBackgroundColor(hoverPad, 18u, 25u, 40u, 255u);
             Panel_setBorderColor(hoverPad, 59u, 130u, 246u, 255u);
             Panel_setBorderWidth(hoverPad, 1.5f);
-            Panel_setRadius(hoverPad, 12.0f);
+            Panel_setRadius(hoverPad, 6.0f);
             Panel_onHover(hoverPad, onHoverPad, page);
 
             Label *hl = ba
@@ -501,7 +501,7 @@ EventsPage *EventsPage_3(const DemoTheme *theme, f32 width, f32 height)
             Panel_setBackgroundColor(clickCard, 18u, 25u, 40u, 255u);
             Panel_setBorderColor(clickCard, 52u, 211u, 153u, 255u);
             Panel_setBorderWidth(clickCard, 1.5f);
-            Panel_setRadius(clickCard, 12.0f);
+            Panel_setRadius(clickCard, 6.0f);
 
             Label *cs = ba
                 ? Label(ba, "Clicks: 0", ColorRGBA_pack(226u, 232u, 240u, 255u))
@@ -557,7 +557,7 @@ EventsPage *EventsPage_3(const DemoTheme *theme, f32 width, f32 height)
             Panel_setBackgroundColor(holdPad, 18u, 25u, 40u, 255u);
             Panel_setBorderColor(holdPad, 139u, 92u, 246u, 255u);
             Panel_setBorderWidth(holdPad, 1.5f);
-            Panel_setRadius(holdPad, 12.0f);
+            Panel_setRadius(holdPad, 6.0f);
             Panel_onPress(holdPad, onHoldPress, page);
             Panel_onRelease(holdPad, onHoldRelease, page);
             Panel_onTick(holdPad, onHoldTick, page);
@@ -588,11 +588,11 @@ EventsPage *EventsPage_3(const DemoTheme *theme, f32 width, f32 height)
     if (arena) {
         Panel_setStickiness(arena, true, true, true, true);
         Panel_setPaddingEdges(arena, 298.0f, 24.0f, 24.0f, 24.0f);
-        Panel_setOffset(arena, 0.0f, 0.0f);
+        Panel_setLocation(arena, 0.0f, 0.0f);
         Panel_setBackgroundColor(arena, 11u, 16u, 26u, 255u);
         Panel_setBorderColor(arena, 45u, 64u, 96u, 255u);
         Panel_setBorderWidth(arena, 1.5f);
-        Panel_setRadius(arena, 14.0f);
+        Panel_setRadius(arena, 6.0f);
         Panel_setClipsChildren(arena, true);
 
         Label *arenaTitle = ba

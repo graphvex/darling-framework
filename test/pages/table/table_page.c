@@ -187,7 +187,7 @@ TablePage *TablePage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *bar = Panel(innerW, 48.0f);
     if (bar) {
-        Panel_setRadius(bar, 10.0f);
+        Panel_setRadius(bar, 5.0f);
         Panel_setBackground(bar, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(bar, ColorRGBA_pack(52u, 72u, 110u, 255u), 1.5f);
         Label *ro = Label("Click any column header to sort or any row to select",
@@ -203,7 +203,7 @@ TablePage *TablePage_3(const DemoTheme *theme, f32 width, f32 height)
 
     TablePanel *table = TablePanel(innerW, 560.0f);
     if (table) {
-        Panel_setRadius(table, 12.0f);
+        Panel_setRadius(table, 6.0f);
         Panel_setBackground(table, ColorRGBA_pack(16u, 22u, 36u, 255u));
         Panel_setBorder(table, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
         TablePanel_setHeaderHeight(table, 40.0f);

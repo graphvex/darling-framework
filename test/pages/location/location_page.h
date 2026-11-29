@@ -3,7 +3,7 @@
 
 /**
  * darling/test/pages/location/location_page.h -- showcase for Panel (x, y)
- * positioning, Panel_setLocation vs Panel_setOffset, and Min/Max location
+ * positioning, Panel_setLocation vs Panel_setLocation, and Min/Max location
  * clamping with interactive coordinate controls.
  */
 

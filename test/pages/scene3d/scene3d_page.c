@@ -350,14 +350,14 @@ Scene3dPage *Scene3dPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *toolbar = Panel(innerW, 56.0f);
     if (toolbar) {
-        Panel_setRadius(toolbar, 12.0f);
+        Panel_setRadius(toolbar, 6.0f);
         Panel_setBackground(toolbar, ColorRGBA_pack(18u, 25u, 40u, 255u));
         Panel_setBorder(toolbar, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.5f);
 
         FlexPanel *row = FlexPanel(FLEX_ROW, innerW - 32.0f, 36.0f);
         if (row) {
             Panel *rowPanel = FlexPanel_panel(row);
-            Panel_setOffset(rowPanel, 16.0f, 10.0f);
+            Panel_setLocation(rowPanel, 16.0f, 10.0f);
             Panel_setBackground(rowPanel, ColorRGBA_pack(0u, 0u, 0u, 0u));
             FlexPanel_setGap(row, 10.0f);
             FlexPanel_setAlign(row, FLEX_CENTER);
@@ -394,7 +394,7 @@ Scene3dPage *Scene3dPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *roBar = Panel(innerW, 48.0f);
     if (roBar) {
-        Panel_setRadius(roBar, 10.0f);
+        Panel_setRadius(roBar, 5.0f);
         Panel_setBackground(roBar, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(roBar, ColorRGBA_pack(52u, 72u, 110u, 255u), 1.5f);
         Label *ro = Label("", ColorRGBA_pack(94u, 234u, 212u, 255u));

@@ -320,7 +320,7 @@ PanelsPage *PanelsPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *nestCard = Panel(innerW, 330.0f);
     if (nestCard) {
-        Panel_setRadius(nestCard, 14.0f);
+        Panel_setRadius(nestCard, 6.0f);
         Panel_setBackground(nestCard, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(nestCard, ColorRGBA_pack(56u, 78u, 118u, 255u), 1.5f);
 
@@ -349,11 +349,11 @@ PanelsPage *PanelsPage_3(const DemoTheme *theme, f32 width, f32 height)
             if (!lvl)
                 break;
             if (i == 0u)
-                Panel_setOffset(lvl, 18.0f, 44.0f);
+                Panel_setLocation(lvl, 18.0f, 44.0f);
             else
-                Panel_setOffset(lvl, 22.0f, 34.0f);
+                Panel_setLocation(lvl, 22.0f, 34.0f);
 
-            Panel_setRadius(lvl, 10.0f);
+            Panel_setRadius(lvl, 5.0f);
             Panel_setBackground(lvl, levelBgs[i]);
             Panel_setBorder(lvl, levelBds[i], 1.5f);
 
@@ -375,13 +375,13 @@ PanelsPage *PanelsPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *zLab = Panel(innerW, 270.0f);
     if (zLab) {
-        Panel_setRadius(zLab, 14.0f);
+        Panel_setRadius(zLab, 6.0f);
         Panel_setBackground(zLab, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(zLab, ColorRGBA_pack(56u, 78u, 118u, 255u), 1.5f);
 
         FlexPanel *row = FlexPanel(FLEX_ROW, innerW - 32.0f, 38.0f);
         if (row) {
-            Panel_setOffset(row, 16.0f, 14.0f);
+            Panel_setLocation(row, 16.0f, 14.0f);
             Panel_setBackground(row, ColorRGBA_pack(0u, 0u, 0u, 0u));
             FlexPanel_setGap(row, 8.0f);
             FlexPanel_setAlign(row, FLEX_CENTER);
@@ -411,8 +411,8 @@ PanelsPage *PanelsPage_3(const DemoTheme *theme, f32 width, f32 height)
         if (stage) {
             Panel_setStickiness(stage, true, true, false, false);
             Panel_setPaddingEdges(stage, 0.0f, 16.0f, 0.0f, 16.0f);
-            Panel_setOffset(stage, 0.0f, 88.0f);
-            Panel_setRadius(stage, 10.0f);
+            Panel_setLocation(stage, 0.0f, 88.0f);
+            Panel_setRadius(stage, 5.0f);
             Panel_setBackground(stage, ColorRGBA_pack(12u, 18u, 30u, 255u));
             Panel_setBorder(stage, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
@@ -421,7 +421,7 @@ PanelsPage *PanelsPage_3(const DemoTheme *theme, f32 width, f32 height)
             Panel *cc = Panel(200.0f, 96.0f);
             if (ca && cb && cc) {
                 Panel_setLocation(ca, 80.0f, 18.0f);
-                Panel_setRadius(ca, 10.0f);
+                Panel_setRadius(ca, 5.0f);
                 Panel_setBackground(ca, ColorRGBA_pack(37u, 99u, 235u, 240u));
                 Panel_setBorder(ca, ColorRGBA_pack(147u, 197u, 253u, 255u), 2.0f);
                 Label *la = Label("Sibling A", ColorRGBA_pack(248u, 250u, 252u, 255u));
@@ -432,7 +432,7 @@ PanelsPage *PanelsPage_3(const DemoTheme *theme, f32 width, f32 height)
                 }
 
                 Panel_setLocation(cb, 190.0f, 36.0f);
-                Panel_setRadius(cb, 10.0f);
+                Panel_setRadius(cb, 5.0f);
                 Panel_setBackground(cb, ColorRGBA_pack(16u, 185u, 129u, 240u));
                 Panel_setBorder(cb, ColorRGBA_pack(167u, 243u, 208u, 255u), 2.0f);
                 Label *lb = Label("Sibling B", ColorRGBA_pack(248u, 250u, 252u, 255u));
@@ -443,7 +443,7 @@ PanelsPage *PanelsPage_3(const DemoTheme *theme, f32 width, f32 height)
                 }
 
                 Panel_setLocation(cc, 300.0f, 54.0f);
-                Panel_setRadius(cc, 10.0f);
+                Panel_setRadius(cc, 5.0f);
                 Panel_setBackground(cc, ColorRGBA_pack(217u, 70u, 239u, 240u));
                 Panel_setBorder(cc, ColorRGBA_pack(245u, 208u, 254u, 255u), 2.0f);
                 Label *lc = Label("Sibling C", ColorRGBA_pack(248u, 250u, 252u, 255u));
@@ -472,7 +472,7 @@ PanelsPage *PanelsPage_3(const DemoTheme *theme, f32 width, f32 height)
 
         Panel *padCard = Panel(440.0f, 220.0f);
         if (padCard) {
-            Panel_setRadius(padCard, 12.0f);
+            Panel_setRadius(padCard, 6.0f);
             Panel_setBackground(padCard, ColorRGBA_pack(19u, 26u, 42u, 255u));
             Panel_setBorder(padCard, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
@@ -486,7 +486,7 @@ PanelsPage *PanelsPage_3(const DemoTheme *theme, f32 width, f32 height)
             Panel *outer = Panel(400.0f, 152.0f);
             if (outer) {
                 Panel_setStickiness(outer, true, true, false, false);
-                Panel_setOffset(outer, 0.0f, 30.0f);
+                Panel_setLocation(outer, 0.0f, 30.0f);
                 Panel_setRadius(outer, 8.0f);
                 Panel_setBackground(outer, ColorRGBA_pack(30u, 41u, 59u, 255u));
                 Panel_setBorder(outer, ColorRGBA_pack(96u, 165u, 250u, 200u), 1.5f);
@@ -514,7 +514,7 @@ PanelsPage *PanelsPage_3(const DemoTheme *theme, f32 width, f32 height)
 
         Panel *alphaCard = Panel(440.0f, 220.0f);
         if (alphaCard) {
-            Panel_setRadius(alphaCard, 12.0f);
+            Panel_setRadius(alphaCard, 6.0f);
             Panel_setBackground(alphaCard, ColorRGBA_pack(19u, 26u, 42u, 255u));
             Panel_setBorder(alphaCard, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
@@ -529,7 +529,7 @@ PanelsPage *PanelsPage_3(const DemoTheme *theme, f32 width, f32 height)
             if (base) {
                 Panel_setStickiness(base, true, true, false, false);
                 Panel_setPaddingEdges(base, 0.0f, 16.0f, 0.0f, 16.0f);
-                Panel_setOffset(base, 0.0f, 48.0f);
+                Panel_setLocation(base, 0.0f, 48.0f);
                 Panel_setRadius(base, 8.0f);
                 Panel_setBackground(base, ColorRGBA_pack(12u, 18u, 30u, 255u));
                 Panel_setBorder(base, ColorRGBA_pack(51u, 65u, 85u, 255u), 1.0f);

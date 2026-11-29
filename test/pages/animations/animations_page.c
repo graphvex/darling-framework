@@ -387,7 +387,7 @@ static bool syncFromSnapshots(AnimationsPage *page)
         Anim *a = apGetLaneAnim(page, i);
         Panel *puck = apGetPuck(page, i);
         if (a && puck) {
-            Panel_setOffset(puck, Anim_value(a), 5.0f);
+            Panel_setLocation(puck, Anim_value(a), 5.0f);
             if (Anim_isRunning(a))
                 anyActive = true;
         }
@@ -398,7 +398,7 @@ static bool syncFromSnapshots(AnimationsPage *page)
     Anim *sp = apGetSpringScale(page);
     if (tr && card) {
         TrackSnapshot ts = Track_readSnapshot(tr);
-        Panel_setOffset(card, snapVal(&ts), 112.0f);
+        Panel_setLocation(card, snapVal(&ts), 112.0f);
         Panel_setBackground(card, snapColor(&ts));
         if (snapState(&ts) == ANIM_STATE_RUNNING)
             anyActive = true;
@@ -708,7 +708,7 @@ static Button *makeAnimBtn(string label, f32 x, f32 y, f32 w, ButtonClickFn cb, 
     if (!b)
         return nullptr;
 
-    Panel_setOffset(b, x, y);
+    Panel_setLocation(b, x, y);
     Button_setFont(b, "Menlo", 13.0f, true);
     Button_onClick(b, cb, ud);
     return b;
@@ -791,7 +791,7 @@ AnimationsPage *AnimationsPage_3(const DemoTheme *theme, f32 width, f32 height)
     if (hdr) {
         Panel_setStickiness(hdr, true, true, false, false);
         Panel_setPaddingEdges(hdr, 0.0f, padX, 0.0f, padX);
-        Panel_setOffset(hdr, 0.0f, 18.0f);
+        Panel_setLocation(hdr, 0.0f, 18.0f);
         Panel_setBackground(hdr, ColorRGBA_pack(0u, 0u, 0u, 0u));
         Label *t = Label("Animations & Physics (ramon + ElementMove)", ColorRGBA_pack(240u, 246u, 255u, 255u));
         Label *s = Label("7x3 Curves, Keyframe Track, 2D World + Gravity + Bounds, TimeCache backtrack on SimLoop",
@@ -813,8 +813,8 @@ AnimationsPage *AnimationsPage_3(const DemoTheme *theme, f32 width, f32 height)
     if (raceCard) {
         Panel_setStickiness(raceCard, true, true, false, false);
         Panel_setPaddingEdges(raceCard, 0.0f, padX, 0.0f, padX);
-        Panel_setOffset(raceCard, 0.0f, 96.0f);
-        Panel_setRadius(raceCard, 14.0f);
+        Panel_setLocation(raceCard, 0.0f, 96.0f);
+        Panel_setRadius(raceCard, 6.0f);
         Panel_setBackground(raceCard, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(raceCard, ColorRGBA_pack(56u, 78u, 118u, 255u), 1.5f);
 
@@ -879,15 +879,15 @@ AnimationsPage *AnimationsPage_3(const DemoTheme *theme, f32 width, f32 height)
 
             Panel_setStickiness(rail, true, true, false, false);
             Panel_setPaddingEdges(rail, 0.0f, 24.0f, 0.0f, railX);
-            Panel_setOffset(rail, 0.0f, rowY);
+            Panel_setLocation(rail, 0.0f, rowY);
             Panel_setRadius(rail, 17.0f);
             Panel_setBackground(rail, ColorRGBA_pack(12u, 17u, 28u, 255u));
             Panel_setBorder(rail, ColorRGBA_pack(40u, 54u, 82u, 255u), 1.0f);
 
             Panel *puck = Panel(puckW, 24.0f);
             if (puck) {
-                Panel_setOffset(puck, startX, 5.0f);
-                Panel_setRadius(puck, 12.0f);
+                Panel_setLocation(puck, startX, 5.0f);
+                Panel_setRadius(puck, 6.0f);
                 Panel_setBackground(puck, laneColors[i]);
                 Panel_add(rail, puck);
                 apSetPuck(page, i, puck);
@@ -910,8 +910,8 @@ AnimationsPage *AnimationsPage_3(const DemoTheme *theme, f32 width, f32 height)
     if (trackStage) {
         Panel_setStickiness(trackStage, true, true, false, false);
         Panel_setPaddingEdges(trackStage, 0.0f, padX, 0.0f, padX);
-        Panel_setOffset(trackStage, 0.0f, 536.0f);
-        Panel_setRadius(trackStage, 14.0f);
+        Panel_setLocation(trackStage, 0.0f, 536.0f);
+        Panel_setRadius(trackStage, 6.0f);
         Panel_setBackground(trackStage, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(trackStage, ColorRGBA_pack(56u, 78u, 118u, 255u), 1.5f);
 
@@ -952,9 +952,9 @@ AnimationsPage *AnimationsPage_3(const DemoTheme *theme, f32 width, f32 height)
                 cardEndX = cardStartX + 120.0f;
             f32 cardMidX = cardStartX + (cardEndX - cardStartX) * 0.55f;
 
-            Panel_setOffset(card, cardStartX, 112.0f);
+            Panel_setLocation(card, cardStartX, 112.0f);
             Panel_setPivot(card, PART_CENTER);
-            Panel_setRadius(card, 14.0f);
+            Panel_setRadius(card, 6.0f);
             Panel_setBackground(card, 0x1E3A8AFFu);
             Panel_setBorder(card, ColorRGBA_pack(96u, 165u, 250u, 255u), 2.0f);
             Panel_setShadow(card, 0.0f, 12.0f, 22.0f, ColorRGBA_pack(0u, 0u, 0u, 150u));
@@ -1002,8 +1002,8 @@ AnimationsPage *AnimationsPage_3(const DemoTheme *theme, f32 width, f32 height)
     if (physCard) {
         Panel_setStickiness(physCard, true, true, false, false);
         Panel_setPaddingEdges(physCard, 0.0f, padX, 0.0f, padX);
-        Panel_setOffset(physCard, 0.0f, 852.0f);
-        Panel_setRadius(physCard, 14.0f);
+        Panel_setLocation(physCard, 0.0f, 852.0f);
+        Panel_setRadius(physCard, 6.0f);
         Panel_setBackground(physCard, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(physCard, ColorRGBA_pack(56u, 78u, 118u, 255u), 1.5f);
 
@@ -1042,9 +1042,9 @@ AnimationsPage *AnimationsPage_3(const DemoTheme *theme, f32 width, f32 height)
         if (arena) {
             Panel_setStickiness(arena, true, true, false, false);
             Panel_setPaddingEdges(arena, 0.0f, 18.0f, 0.0f, 18.0f);
-            Panel_setOffset(arena, 0.0f, 110.0f);
+            Panel_setLocation(arena, 0.0f, 110.0f);
             Panel_setOnLayout(arena, onPhysArenaLayout, page);
-            Panel_setRadius(arena, 10.0f);
+            Panel_setRadius(arena, 5.0f);
             Panel_setBackground(arena, ColorRGBA_pack(12u, 17u, 28u, 255u));
             Panel_setBorder(arena, ColorRGBA_pack(40u, 54u, 82u, 255u), 1.0f);
 
@@ -1092,8 +1092,8 @@ AnimationsPage *AnimationsPage_3(const DemoTheme *theme, f32 width, f32 height)
 
         Panel *glidePill = Panel(220.0f, 54.0f);
         if (glidePill) {
-            Panel_setOffset(glidePill, 24.0f, 240.0f);
-            Panel_setRadius(glidePill, 12.0f);
+            Panel_setLocation(glidePill, 24.0f, 240.0f);
+            Panel_setRadius(glidePill, 6.0f);
             Panel_setBackground(glidePill, 0x3B82F6FFu);
             Panel_setBorder(glidePill, ColorRGBA_pack(191u, 219u, 254u, 255u), 1.5f);
 

@@ -557,7 +557,7 @@ TextInputsPage *TextInputsPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *roBar = Panel(innerW, 46.0f);
     if (roBar) {
-        Panel_setRadius(roBar, 10.0f);
+        Panel_setRadius(roBar, 5.0f);
         Panel_setBackground(roBar, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(roBar, ColorRGBA_pack(52u, 72u, 110u, 255u), 1.5f);
         Label *ro = Label("Click any input control to type, step, toggle password visibility, or edit C23 code",
@@ -573,7 +573,7 @@ TextInputsPage *TextInputsPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *formCard = Panel(innerW, 278.0f);
     if (formCard) {
-        Panel_setRadius(formCard, 12.0f);
+        Panel_setRadius(formCard, 6.0f);
         Panel_setBackground(formCard, ColorRGBA_pack(18u, 25u, 40u, 255u));
         Panel_setBorder(formCard, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
@@ -582,7 +582,7 @@ TextInputsPage *TextInputsPage_3(const DemoTheme *theme, f32 width, f32 height)
         if (formGrid) {
             Panel_setStickiness(formGrid, true, true, false, false);
             Panel_setPaddingEdges(formGrid, 0.0f, 18.0f, 0.0f, 18.0f);
-            Panel_setOffset(formGrid, 0.0f, 14.0f);
+            Panel_setLocation(formGrid, 0.0f, 14.0f);
             Panel_setBackground(formGrid, ColorRGBA_pack(0u, 0u, 0u, 0u));
             GridPanel_setGap(formGrid, 20.0f, 0.0f);
 
@@ -594,7 +594,7 @@ TextInputsPage *TextInputsPage_3(const DemoTheme *theme, f32 width, f32 height)
                 TextField *tf = TextField(colW, 38.0f);
                 if (tf) {
                     Panel_setStickiness(TextField_panel(tf), true, true, false, false);
-                    Panel_setOffset(TextField_panel(tf), 0.0f, 24.0f);
+                    Panel_setLocation(TextField_panel(tf), 0.0f, 24.0f);
                     TextField_setPlaceholder(tf, "Enter module identifier...");
                     TextField_setText(tf, "darling_widget");
                     TextField_onChange(tf, onTextFieldChange, page);
@@ -607,7 +607,7 @@ TextInputsPage *TextInputsPage_3(const DemoTheme *theme, f32 width, f32 height)
                 PasswordField *pf = PasswordField(colW, 38.0f);
                 if (pf) {
                     Panel_setStickiness(PasswordField_panel(pf), true, true, false, false);
-                    Panel_setOffset(PasswordField_panel(pf), 0.0f, 102.0f);
+                    Panel_setLocation(PasswordField_panel(pf), 0.0f, 102.0f);
                     PasswordField_setPlaceholder(pf, "Enter API token...");
                     PasswordField_setText(pf, "vex-c23-token");
                     PasswordField_onChange(pf, onPasswordChange, page);
@@ -620,7 +620,7 @@ TextInputsPage *TextInputsPage_3(const DemoTheme *theme, f32 width, f32 height)
                 SearchField *sf = SearchField(colW, 38.0f);
                 if (sf) {
                     Panel_setStickiness(SearchField_panel(sf), true, true, false, false);
-                    Panel_setOffset(SearchField_panel(sf), 0.0f, 180.0f);
+                    Panel_setLocation(SearchField_panel(sf), 0.0f, 180.0f);
                     SearchField_setPlaceholder(sf, "Search widgets, colors, glyphs...");
                     SearchField_onChange(sf, onSearchChange, page);
                     SearchField_onSearch(sf, onSearchSubmit, page);
@@ -639,7 +639,7 @@ TextInputsPage *TextInputsPage_3(const DemoTheme *theme, f32 width, f32 height)
                 InputOTP *otp = InputOTP(6u, colW, 46.0f);
                 if (otp) {
                     Panel_setStickiness(InputOTP_panel(otp), true, true, false, false);
-                    Panel_setOffset(InputOTP_panel(otp), 0.0f, 24.0f);
+                    Panel_setLocation(InputOTP_panel(otp), 0.0f, 24.0f);
                     InputOTP_setValue(otp, "420918");
                     InputOTP_onChange(otp, onOtpChange, page);
                     InputOTP_onComplete(otp, onOtpComplete, page);
@@ -650,7 +650,7 @@ TextInputsPage *TextInputsPage_3(const DemoTheme *theme, f32 width, f32 height)
                 addFieldCaption(rightCol, "NumberInput (Clamped Numeric Stepper)", 0.0f, 88.0f);
                 NumberInput *ni = NumberInput(220.0f, 38.0f);
                 if (ni) {
-                    Panel_setOffset(NumberInput_panel(ni), 0.0f, 112.0f);
+                    Panel_setLocation(NumberInput_panel(ni), 0.0f, 112.0f);
                     NumberInput_setRange(ni, 0.0f, 128.0f);
                     NumberInput_setStep(ni, 4.0f);
                     NumberInput_setPrecision(ni, 1u);
@@ -663,7 +663,7 @@ TextInputsPage *TextInputsPage_3(const DemoTheme *theme, f32 width, f32 height)
                 FlexPanel *actRow = FlexPanel(FLEX_ROW, colW, 36.0f);
                 if (actRow) {
                     Panel_setStickiness(actRow, true, true, false, false);
-                    Panel_setOffset(actRow, 0.0f, 180.0f);
+                    Panel_setLocation(actRow, 0.0f, 180.0f);
                     Panel_setBackground(actRow, ColorRGBA_pack(0u, 0u, 0u, 0u));
                     FlexPanel_setGap(actRow, 10.0f);
                     Button *bErr = makeInputActionBtn("Toggle Error", onToggleErrors, page);
@@ -689,7 +689,7 @@ TextInputsPage *TextInputsPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *multiCard = Panel(innerW, 194.0f);
     if (multiCard) {
-        Panel_setRadius(multiCard, 12.0f);
+        Panel_setRadius(multiCard, 6.0f);
         Panel_setBackground(multiCard, ColorRGBA_pack(18u, 25u, 40u, 255u));
         Panel_setBorder(multiCard, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
@@ -698,7 +698,7 @@ TextInputsPage *TextInputsPage_3(const DemoTheme *theme, f32 width, f32 height)
         if (ta) {
             Panel_setStickiness(TextArea_panel(ta), true, true, false, false);
             Panel_setPaddingEdges(TextArea_panel(ta), 0.0f, 18.0f, 0.0f, 18.0f);
-            Panel_setOffset(TextArea_panel(ta), 0.0f, 40.0f);
+            Panel_setLocation(TextArea_panel(ta), 0.0f, 40.0f);
             TextArea_setPlaceholder(ta, "Write multi-line documentation or notes...");
             TextArea_setText(ta,
                              "Darling TextInput backs both TextField and TextArea.\n"
@@ -714,7 +714,7 @@ TextInputsPage *TextInputsPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     Panel *codeCard = Panel(innerW, 286.0f);
     if (codeCard) {
-        Panel_setRadius(codeCard, 12.0f);
+        Panel_setRadius(codeCard, 6.0f);
         Panel_setBackground(codeCard, ColorRGBA_pack(18u, 25u, 40u, 255u));
         Panel_setBorder(codeCard, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
@@ -723,7 +723,7 @@ TextInputsPage *TextInputsPage_3(const DemoTheme *theme, f32 width, f32 height)
         if (resetBtn) {
             Panel_setAnchor(resetBtn, PART_TOP_RIGHT);
             Panel_setPivot(resetBtn, PART_TOP_RIGHT);
-            Panel_setOffset(resetBtn, -18.0f, 8.0f);
+            Panel_setLocation(resetBtn, -18.0f, 8.0f);
             Panel_add(codeCard, resetBtn);
         }
 
@@ -731,7 +731,7 @@ TextInputsPage *TextInputsPage_3(const DemoTheme *theme, f32 width, f32 height)
         if (cf) {
             Panel_setStickiness(CodeField_panel(cf), true, true, false, false);
             Panel_setPaddingEdges(CodeField_panel(cf), 0.0f, 18.0f, 0.0f, 18.0f);
-            Panel_setOffset(CodeField_panel(cf), 0.0f, 46.0f);
+            Panel_setLocation(CodeField_panel(cf), 0.0f, 46.0f);
             CodeField_setLanguage(cf, "C23");
             CodeField_setText(cf, kCodeSample);
             CodeField_onChange(cf, onCodeChange, page);
