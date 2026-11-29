@@ -18,7 +18,7 @@
 
 _Static_assert(offsetof(ComboBox, base) == 0, "ComboBox must inherit Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * Dropdown ComboBox widget inheriting Panel at offset 0. Renders a trigger
@@ -503,8 +503,8 @@ static fn comboRebuildPopup(ComboBox *box, f32 popupW)
         if (!row)
             continue;
 
-        (Panel_setOffset)(row, 4.0f, COMBO_POPUP_PAD_Y + (f32) i * COMBO_ROW_HEIGHT);
-        (Panel_setRadius)(row, 6.0f);
+        (Panel_setLocation)(row, 4.0f, COMBO_POPUP_PAD_Y + (f32) i * COMBO_ROW_HEIGHT);
+        (Panel_setRadius)(row, 4.0f);
         if ((i32) i == sel)
             (Panel_setBackground)(row, ColorRGBA_pack(44u, 68u, 108u, 255u));
         else
@@ -577,12 +577,12 @@ static ComboBox *ComboBox_init(f32 width, f32 height)
 
     (Panel_setBackground)(p, ColorRGBA_pack(28u, 36u, 54u, 255u));
     (Panel_setBorder)(p, ColorRGBA_pack(72u, 92u, 130u, 255u), 1.5f);
-    (Panel_setRadius)(p, 8.0f);
+    (Panel_setRadius)(p, 5.0f);
     (Panel_setHoverStyle)(p, ColorRGBA_pack(120u, 178u, 255u, 255u), 1.5f, 0.0f);
 
     (Panel_setBackground)(popup, ColorRGBA_pack(22u, 29u, 44u, 255u));
     (Panel_setBorder)(popup, ColorRGBA_pack(72u, 92u, 130u, 255u), 1.5f);
-    (Panel_setRadius)(popup, 8.0f);
+    (Panel_setRadius)(popup, 5.0f);
     (Panel_setShadow)(popup, 0.0f, 6.0f, 16.0f, ColorRGBA_pack(0u, 0u, 0u, 130u));
     (Panel_setClipsChildren)(popup, true);
 
@@ -797,10 +797,12 @@ fn ComboBox_open(ComboBox *box)
     if (y + popupH > root.height && bounds.y - popupH - COMBO_POPUP_GAP >= 0.0f)
         y = bounds.y - popupH - COMBO_POPUP_GAP;
 
-    (Panel_setOffset)(popup, x, y);
+    (Panel_setLocation)(popup, x, y);
+    (Panel_setLayer)(popup, LAYER_TOP4);
     if (!OverlayRoot_pushRaw(ov, popup, true, true, 0u, comboBoxOnOverlayDismiss, box))
         return;
 
+    OverlayRoot_setEntryOwner(ov, popup, p);
     ComboBox_setOpenField(box, true);
     comboSyncDisplay(box);
 }
