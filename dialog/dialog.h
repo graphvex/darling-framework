@@ -14,15 +14,16 @@
 /**
  * Presentation mode for a Dialog.
  *
- * DIALOG_MODE_IN_FRAME - floating draggable card mounted on Frame's OverlayRoot
- * DIALOG_MODE_WINDOW   - external OS child Frame attached via Window_attachChild
+ * DIALOG_MODE_WINDOW   - native OS child Frame/NSWindow attached via Window_attachChild (default)
+ * DIALOG_MODE_IN_FRAME - compatibility alias mapped to native OS child Frame/NSWindow
  */
 typedef enum DialogMode {
-    DIALOG_MODE_IN_FRAME = 0,
-    DIALOG_MODE_WINDOW   = 1
+    DIALOG_MODE_WINDOW   = 0,
+    DIALOG_MODE_IN_FRAME = 1
 } DialogMode;
 
 ;;CLASSNAME("Dialog")
+;;INHERITS(Frame)
 
 typedef struct Dialog Dialog;
 typedef fn (*DialogCloseFn)(Dialog *dialog, any userdata);
@@ -32,6 +33,7 @@ Dialog *Dialog_3(string title, f32 width, f32 height);
 #define Dialog(...) CONSTRUCTOR_DISPATCH(Dialog, __VA_ARGS__)
 fn Dialog_destroy(Dialog *d);
 
+Frame *Dialog_frame(const Dialog *d);
 fn Dialog_setMode(Dialog *d, DialogMode mode);
 DialogMode Dialog_mode(const Dialog *d);
 

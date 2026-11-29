@@ -1,6 +1,7 @@
 #ifndef DARLING_DIALOG_DIALOG_INTERNAL_H
 #define DARLING_DIALOG_DIALOG_INTERNAL_H
 
+#include "frame/frame_internal.h"
 #include "dialog/dialog.h"
 #include "dialog/alert_dialog.h"
 #include "dialog/option_dialog.h"
@@ -15,30 +16,26 @@
 #define DIALOG_INPUT_CAP       256u
 #define DIALOG_DEFAULT_WIDTH   420.0f
 #define DIALOG_DEFAULT_HEIGHT  240.0f
-#define DIALOG_TITLEBAR_HEIGHT  38.0f
 
 /**
- * Internal storage for Dialog.
+ * Internal storage for Dialog inheriting Frame at offset 0:
+ * Image > GraphicsBackingImage > Surface > CompositeSurface > Frame > Dialog.
  *
- * DialogMode mode        - presentation mode (in-frame overlay or child window)
- * bool modal             - true to block parent input when open
- * bool open              - true while dialog is currently mounted/visible
+ * Frame base             - embedded native OS Frame at offset 0
+ * DialogMode mode        - presentation mode (always native OS child window)
+ * bool modal             - true to block parent Frame input while open
+ * bool open              - true while dialog is currently shown
  * bool closing           - re-entrancy guard during teardown
  * f32 width              - requested dialog width in logical pixels
  * f32 height             - requested dialog height in logical pixels
- * utf8 title[]           - NUL-terminated title text
- * Panel *content         - borrowed user content Panel
+ * utf8 title[]           - NUL-terminated native window title text
+ * Panel *content         - borrowed user content Panel (detached on close)
  * Frame *parentFrame     - borrowed parent Frame while open
- * Panel *card            - owned in-frame floating card Panel
- * Panel *titleBar        - owned title bar Panel inside card
- * Label *titleLabel      - owned title Label inside titleBar
- * Button *closeButton    - owned close X Button inside titleBar
- * Panel *bodySlot        - owned body container Panel inside card
- * Frame *childFrame      - owned external child Frame in window mode
  * DialogCloseFn onClose  - optional close callback
  * any userdata           - caller context passed to onClose
  */
 struct Dialog {
+    INHERITS(Frame) Frame base;
     DialogMode mode;
     bool modal;
     bool open;
@@ -48,15 +45,11 @@ struct Dialog {
     utf8 title[DIALOG_TITLE_CAP];
     Panel *content;
     Frame *parentFrame;
-    Panel *card;
-    Panel *titleBar;
-    Label *titleLabel;
-    Button *closeButton;
-    Panel *bodySlot;
-    Frame *childFrame;
     DialogCloseFn onClose;
     any userdata;
 };
+
+_Static_assert(offsetof(Dialog, base) == 0, "Dialog must inherit Frame at offset 0");
 
 /**
  * Internal storage for AlertDialog.

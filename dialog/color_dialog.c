@@ -246,7 +246,7 @@ static ColorDialog *ColorDialog_init(string title, u32 initialRGBA)
         return nullptr;
 
     memset(cd, 0, sizeof(ColorDialog));
-    f32 bodyH = COLOR_DIALOG_HEIGHT - DIALOG_TITLEBAR_HEIGHT;
+    f32 bodyH = COLOR_DIALOG_HEIGHT;
     Dialog *d = Dialog(title ? title : "Choose Color", COLOR_DIALOG_WIDTH, COLOR_DIALOG_HEIGHT);
     FlexPanel *root = FlexPanel(FLEX_COLUMN, COLOR_DIALOG_WIDTH, bodyH);
     ColorPicker *picker = ColorPicker(COLOR_DIALOG_WIDTH - 24.0f, 282.0f);
