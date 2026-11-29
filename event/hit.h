@@ -28,10 +28,12 @@
  * bool clipRight - clip right edge of rect
  * bool clipUp    - clip top edge of rect
  * bool clipDown  - clip bottom edge of rect
- * bool visible   - hidden nodes never hit
- * i32 z          - higher = on top among siblings
- * bool hasInvH   - true when invH holds a screen-to-resolvedRect inverse homography
- * f32 invH[9]    - inverse 3x3 homography mapping screen coords to resolvedRect
+ * bool visible     - hidden nodes (and their descendants) never hit
+ * bool pointerNone - node ignores hits itself while visible descendants still hit
+ * i32 layer        - 9-band stacking layer (evaluated strictly before z)
+ * i32 z            - higher = on top among siblings in the same layer
+ * bool hasInvH     - true when invH holds a screen-to-resolvedRect inverse homography
+ * f32 invH[9]      - inverse 3x3 homography mapping screen coords to resolvedRect
  * CornerRadius clipRadius - rounded-corner clip radii when clipping descendants
  * f32 hitSlopLeft/Top/Right/Bottom - interactive hit-test expansion insets
  */
@@ -45,6 +47,8 @@ typedef struct HitNode {
     bool clipUp;
     bool clipDown;
     bool visible;
+    bool pointerNone;
+    i32 layer;
     i32 z;
     bool hasInvH;
     f32 invH[9];
@@ -77,6 +81,8 @@ HitNode HitNode_3(i32 id, i32 parent, Rect rect);
 fn HitNode_setClip(HitNode *node, bool clip);
 fn HitNode_setClipEdges(HitNode *node, bool left, bool right, bool up, bool down);
 fn HitNode_setVisible(HitNode *node, bool visible);
+fn HitNode_setPointerNone(HitNode *node, bool pointerNone);
+fn HitNode_setLayer(HitNode *node, i32 layer);
 fn HitNode_setZ(HitNode *node, i32 z);
 fn HitNode_setClipRadius(HitNode *node, CornerRadius radius);
 fn HitNode_setHitSlop(HitNode *node, f32 left, f32 top, f32 right, f32 bottom);

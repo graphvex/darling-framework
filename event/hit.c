@@ -105,6 +105,10 @@ static bool nodeIsAbove(const HitNode *n, i32 count, i32 a, i32 b) {
     i32 minLen = lenA < lenB ? lenA : lenB;
     for (i32 k = 0; k < minLen; k++) {
         if (chainA[k] != chainB[k]) {
+            i32 la = n[chainA[k]].layer;
+            i32 lb = n[chainB[k]].layer;
+            if (la != lb)
+                return la > lb;
             i32 za = n[chainA[k]].z;
             i32 zb = n[chainB[k]].z;
             if (za != zb)
@@ -272,7 +276,7 @@ bool Hit_resolve(const HitNode *nodes, i32 count, f32 winX, f32 winY, Hit *out) 
     f32 bestLx = winX;
     f32 bestLy = winY;
     for (i32 i = 0; i < count; i++) {
-        if (!nodes[i].visible)
+        if (!nodes[i].visible || nodes[i].pointerNone)
             continue;
         f32 ox, oy;
         node_origin(nodes, count, i, &ox, &oy);
@@ -365,6 +369,20 @@ fn HitNode_setVisible(HitNode *node, bool visible)
 {
     if (node)
         (*node).visible = visible;
+}
+
+;;SETTER
+fn HitNode_setPointerNone(HitNode *node, bool pointerNone)
+{
+    if (node)
+        (*node).pointerNone = pointerNone;
+}
+
+;;SETTER
+fn HitNode_setLayer(HitNode *node, i32 layer)
+{
+    if (node)
+        (*node).layer = layer;
 }
 
 ;;SETTER
