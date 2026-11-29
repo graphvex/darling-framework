@@ -27,7 +27,7 @@
 
 _Static_assert(offsetof(TextInput, base) == 0, "TextInput must inherit Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * ============================================================================
@@ -928,7 +928,7 @@ static fn tiSyncDisplayAndLayout(TextInput *ti, f32 panelW, f32 panelH)
     if (viewH < 4.0f)
         viewH = 4.0f;
 
-    (Panel_setOffset)(vp, xMin, padY);
+    (Panel_setLocation)(vp, xMin, padY);
     (Panel_setSize)(vp, viewW, viewH);
 
     f32 cx = 0.0f;
@@ -966,7 +966,7 @@ static fn tiSyncDisplayAndLayout(TextInput *ti, f32 panelW, f32 panelH)
     Panel *p = tiBaseMut(ti);
     bool showCaret = Panel_isFocused(p) && !tiReadOnlyField(ti) && tiCaretBlinkOnField(ti);
     (Panel_setSize)(caret, TEXT_INPUT_CARET_W, lh);
-    (Panel_setOffset)(caret, cx - sx, cy - sy);
+    (Panel_setLocation)(caret, cx - sx, cy - sy);
     (Panel_setVisible)(caret, showCaret);
     tiSyncVisualBorders(ti);
 }
@@ -1279,8 +1279,8 @@ static u32 tiHitByteFromLocal(const TextInput *ti, f32 localX, f32 localY)
     if (!ti || !vp || !lbl)
         return 0u;
 
-    f32 vpX = (Panel_offsetX)(vp);
-    f32 vpY = (Panel_offsetY)(vp);
+    f32 vpX = (Panel_locationX)(vp);
+    f32 vpY = (Panel_locationY)(vp);
     f32 lblX = localX - vpX + tiScrollXField(ti);
     f32 lblY = localY - vpY + tiScrollYField(ti);
     i32 dispIdx = Label_hitIndex(lbl, lblX, lblY);

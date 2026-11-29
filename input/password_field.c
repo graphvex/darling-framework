@@ -15,7 +15,7 @@
 
 _Static_assert(offsetof(PasswordField, base) == 0, "PasswordField must inherit TextInput at offset 0");
 
-;;INHERITS("TextInput")
+;;INHERITS(TextInput)
 ;;DEFINITION
 /**
  * ============================================================================
@@ -183,7 +183,7 @@ static fn pfSyncButtonLayout(PasswordField *pf, f32 width, f32 height)
     if (by < 2.0f)
         by = 2.0f;
 
-    (Panel_setOffset)(bp, bx, by);
+    (Panel_setLocation)(bp, bx, by);
     TextInput_setContentInsets(pfBaseMut(pf), 0.0f, bw + PF_BTN_PAD_R);
 }
 

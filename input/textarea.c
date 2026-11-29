@@ -6,7 +6,7 @@
 #define TEXT_AREA_DEFAULT_W 320.0f
 #define TEXT_AREA_DEFAULT_H 120.0f
 
-;;INHERITS("TextInput")
+;;INHERITS(TextInput)
 ;;DEFINITION
 /**
  * ============================================================================

@@ -13,7 +13,7 @@
 
 _Static_assert(offsetof(RangeSlider, base) == 0, "RangeSlider must inherit ProgressBar at offset 0");
 
-;;INHERITS("ProgressBar")
+;;INHERITS(ProgressBar)
 ;;DEFINITION
 /**
  * Dual-thumb RangeSlider widget inheriting ProgressBar at offset 0. Owns
@@ -313,7 +313,7 @@ static fn rangeSliderSyncGeometry(RangeSlider *rs, f32 width, f32 height)
         if (fw < 0.0f)
             fw = 0.0f;
 
-        (Panel_setOffset)(fill, fx, 0.0f);
+        (Panel_setLocation)(fill, fx, 0.0f);
         (Panel_setSize)(fill, fw, h);
     }
 
@@ -325,7 +325,7 @@ static fn rangeSliderSyncGeometry(RangeSlider *rs, f32 width, f32 height)
         if (travel < 0.0f)
             travel = 0.0f;
 
-        (Panel_setOffset)(loH, loN * travel, (h - hh) * 0.5f);
+        (Panel_setLocation)(loH, loN * travel, (h - hh) * 0.5f);
     }
 
     Panel *hiH = RangeSlider_highHandleField(rs);
@@ -336,7 +336,7 @@ static fn rangeSliderSyncGeometry(RangeSlider *rs, f32 width, f32 height)
         if (travel < 0.0f)
             travel = 0.0f;
 
-        (Panel_setOffset)(hiH, hiN * travel, (h - hh) * 0.5f);
+        (Panel_setLocation)(hiH, hiN * travel, (h - hh) * 0.5f);
     }
 }
 

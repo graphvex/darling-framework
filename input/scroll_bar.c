@@ -14,7 +14,7 @@
 
 _Static_assert(offsetof(ScrollBar, base) == 0, "ScrollBar must inherit Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * Interactive ScrollBar widget inheriting Panel at offset 0. Owns a rounded
@@ -333,7 +333,7 @@ static fn scrollBarSyncThumb(ScrollBar *sb, f32 trackW, f32 trackH)
             th = 4.0f;
 
         Panel_setSize(thumb, thumbLen, th);
-        Panel_setOffset(thumb, thumbPos, SCROLLBAR_INSET);
+        Panel_setLocation(thumb, thumbPos, SCROLLBAR_INSET);
         Panel_setRadius(thumb, th * 0.5f);
         return;
     }
@@ -343,7 +343,7 @@ static fn scrollBarSyncThumb(ScrollBar *sb, f32 trackW, f32 trackH)
         tw = 4.0f;
 
     Panel_setSize(thumb, tw, thumbLen);
-    Panel_setOffset(thumb, SCROLLBAR_INSET, thumbPos);
+    Panel_setLocation(thumb, SCROLLBAR_INSET, thumbPos);
     Panel_setRadius(thumb, tw * 0.5f);
 }
 

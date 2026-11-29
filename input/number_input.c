@@ -21,7 +21,7 @@
 
 _Static_assert(offsetof(NumberInput, base) == 0, "NumberInput must inherit Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * ============================================================================
@@ -267,11 +267,11 @@ static fn niSyncLayout(NumberInput *ni, f32 width, f32 height)
     Button *inc = niIncBtnField(ni);
     if (dec) {
         Button_setSize(dec, btnW, btnH);
-        (Panel_setOffset)(Button_panel(dec), 4.0f, by);
+        (Panel_setLocation)(Button_panel(dec), 4.0f, by);
     }
     if (inc) {
         Button_setSize(inc, btnW, btnH);
-        (Panel_setOffset)(Button_panel(inc), w - btnW - 4.0f, by);
+        (Panel_setLocation)(Button_panel(inc), w - btnW - 4.0f, by);
     }
 
     Label *lbl = niValueLabelField(ni);
@@ -288,9 +288,13 @@ static fn niSyncCurrentLayout(NumberInput *ni)
     if (!p)
         return;
 
+    f32 childUis = (Panel_effectiveUiScale)(p);
+    if (childUis < 0.05f)
+        childUis = 1.0f;
+
     Rect r = (Panel_resolvedRect)(p);
-    f32 w = r.width > 0.0f ? r.width : (Panel_width)(p);
-    f32 h = r.height > 0.0f ? r.height : (Panel_height)(p);
+    f32 w = r.width > 0.0f ? r.width / childUis : (Panel_initialWidth)(p);
+    f32 h = r.height > 0.0f ? r.height / childUis : (Panel_initialHeight)(p);
     niSyncLayout(ni, w, h);
 }
 
@@ -404,9 +408,13 @@ static fn niOnFocus(Panel *panel, bool focused, [[maybe_unused]] any ud)
     (Panel_setBorder)(panel, border, bw);
 }
 
-static fn niLayoutHook([[maybe_unused]] Panel *panel, Rect resolvedRect, any ud)
+static fn niLayoutHook(Panel *panel, Rect resolvedRect, any ud)
 {
-    niSyncLayout((NumberInput*) ud, resolvedRect.width, resolvedRect.height);
+    f32 childUis = panel ? (Panel_effectiveUiScale)(panel) : 1.0f;
+    if (childUis < 0.05f)
+        childUis = 1.0f;
+
+    niSyncLayout((NumberInput*) ud, resolvedRect.width / childUis, resolvedRect.height / childUis);
 }
 
 static fn niCleanupHook([[maybe_unused]] Panel *panel, [[maybe_unused]] any ud)

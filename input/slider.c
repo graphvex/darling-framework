@@ -1,6 +1,7 @@
 /** darling/input/slider.c -- interactive Slider inheriting ProgressBar. */
 
 #include "vex.h"
+#include "re/reactive/reactive.h"
 #include "input/slider_internal.h"
 #include "nio/darling_memory.h"
 
@@ -14,7 +15,7 @@
 
 _Static_assert(offsetof(Slider, base) == 0, "Slider must inherit ProgressBar at offset 0");
 
-;;INHERITS("ProgressBar")
+;;INHERITS(ProgressBar)
 ;;DEFINITION
 /**
  * Interactive range-selection Slider widget inheriting ProgressBar at offset 0.
@@ -262,6 +263,74 @@ static fn Slider_setOnChangeFields(Slider *s, SliderChangeFn cb, any ud)
     (*s).onChangeUd = ud;
 }
 
+;;GETTER
+static rf32 *Slider_boundField(const Slider *s)
+{
+    if (!s)
+        return nullptr;
+
+    return (*s).boundValue;
+}
+
+;;GETTER
+static u64 Slider_boundVerField(const Slider *s)
+{
+    if (!s)
+        return 0u;
+
+    return (*s).boundVersion;
+}
+
+;;GETTER
+static bool Slider_ownsBoundField(const Slider *s)
+{
+    if (!s)
+        return false;
+
+    return (*s).ownsBound;
+}
+
+;;SETTER
+static fn Slider_setBoundFields(Slider *s, rf32 *target, u64 ver, bool owns)
+{
+    if (!s)
+        return;
+
+    (*s).boundValue = target;
+    (*s).boundVersion = ver;
+    (*s).ownsBound = owns;
+}
+
+;;SETTER
+static fn Slider_setBoundVerField(Slider *s, u64 ver)
+{
+    if (!s)
+        return;
+
+    (*s).boundVersion = ver;
+}
+
+static bool sliderBoundAlive(const rf32 *r)
+{
+    if (!r || Memory_isFreed((any) r))
+        return false;
+
+    const RCell *cell = (const RCell*) r;
+    return (RCell_flags(cell) & REACTIVE_FLAG_FREED) == 0u;
+}
+
+static fn sliderReleaseBound(Slider *s)
+{
+    if (!s)
+        return;
+
+    rf32 *prev = Slider_boundField(s);
+    bool owns = Slider_ownsBoundField(s);
+    Slider_setBoundFields(s, nullptr, 0u, false);
+    if (owns && prev && sliderBoundAlive(prev))
+        rfree(prev);
+}
+
 /**
  * Positions the handle Panel along the active track axis from normalized value.
  * @param s      target Slider
@@ -288,7 +357,7 @@ static fn sliderSyncHandle(Slider *s, f32 width, f32 height)
 
         f32 hx = (w - hw) * 0.5f;
         f32 hy = (1.0f - norm) * travel;
-        (Panel_setOffset)(handle, hx, hy);
+        (Panel_setLocation)(handle, hx, hy);
         return;
     }
 
@@ -298,7 +367,7 @@ static fn sliderSyncHandle(Slider *s, f32 width, f32 height)
 
     f32 hx = norm * travel;
     f32 hy = (h - hh) * 0.5f;
-    (Panel_setOffset)(handle, hx, hy);
+    (Panel_setLocation)(handle, hx, hy);
 }
 
 /**
@@ -370,6 +439,16 @@ static fn sliderApplyValue(Slider *s, f32 val, bool fireChange)
     Slider_setValueField(s, next);
     ProgressBar_setValue(Slider_baseMut(s), norm);
     sliderSyncHandleCurrent(s);
+
+    rf32 *bound = Slider_boundField(s);
+    if (bound) {
+        if (!sliderBoundAlive(bound)) {
+            Slider_setBoundFields(s, nullptr, 0u, false);
+        } else {
+            rset(bound, next);
+            Slider_setBoundVerField(s, RCell_version((const RCell*) bound));
+        }
+    }
 
     if (fireChange && fabsf(next - prev) > 1e-6f) {
         SliderChangeFn cb = Slider_onChangeFnField(s);
@@ -582,6 +661,7 @@ fn Slider_destroy(Slider *s)
     if (!s)
         return;
 
+    sliderReleaseBound(s);
     Panel *p = Slider_panel(s);
     if (!(Panel_parent)(p) && !(Panel_isOwnedByFrame)(p))
         Panel_destroy(p);
@@ -637,6 +717,78 @@ fn Slider_setValue(Slider *s, f32 val)
 f32 Slider_value(const Slider *s)
 {
     return Slider_valueField(s);
+}
+
+rf32 *Slider_reactive(Slider *s)
+{
+    if (!s)
+        return nullptr;
+
+    rf32 *bound = Slider_boundField(s);
+    if (bound && sliderBoundAlive(bound))
+        return bound;
+
+    rf32 *created = rf32_in(Darling_arena(), Slider_valueField(s));
+    if (!created)
+        return nullptr;
+
+    Slider_setBoundFields(s, created, RCell_version((const RCell*) created), true);
+    return created;
+}
+
+fn Slider_bind(Slider *s, rf32 *target)
+{
+    if (!s)
+        return;
+
+    if (Slider_boundField(s) == target)
+        return;
+
+    sliderReleaseBound(s);
+    if (!target || !sliderBoundAlive(target))
+        return;
+
+    Slider_setBoundFields(s, target, RCell_version((const RCell*) target), false);
+    f32 v = rget(target);
+    f32 next = sliderClampAndSnap(s, v);
+    f32 minV = Slider_minField(s);
+    f32 maxV = Slider_maxField(s);
+    f32 span = maxV - minV;
+    f32 norm = span > 0.0f ? (next - minV) / span : 0.0f;
+    Slider_setValueField(s, next);
+    ProgressBar_setValue(Slider_baseMut(s), norm);
+    sliderSyncHandleCurrent(s);
+}
+
+bool Slider_syncReactive(Slider *s)
+{
+    if (!s)
+        return false;
+
+    rf32 *bound = Slider_boundField(s);
+    if (!bound)
+        return false;
+
+    if (!sliderBoundAlive(bound)) {
+        Slider_setBoundFields(s, nullptr, 0u, false);
+        return false;
+    }
+
+    u64 ver = RCell_version((const RCell*) bound);
+    if (ver == Slider_boundVerField(s))
+        return false;
+
+    Slider_setBoundVerField(s, ver);
+    f32 v = rget(bound);
+    f32 next = sliderClampAndSnap(s, v);
+    f32 minV = Slider_minField(s);
+    f32 maxV = Slider_maxField(s);
+    f32 span = maxV - minV;
+    f32 norm = span > 0.0f ? (next - minV) / span : 0.0f;
+    Slider_setValueField(s, next);
+    ProgressBar_setValue(Slider_baseMut(s), norm);
+    sliderSyncHandleCurrent(s);
+    return true;
 }
 
 f32 Slider_min(const Slider *s)

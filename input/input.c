@@ -6,7 +6,7 @@
 #define TEXT_FIELD_DEFAULT_W 260.0f
 #define TEXT_FIELD_DEFAULT_H 38.0f
 
-;;INHERITS("TextInput")
+;;INHERITS(TextInput)
 ;;DEFINITION
 /**
  * ============================================================================

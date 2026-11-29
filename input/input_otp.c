@@ -19,7 +19,7 @@
 
 _Static_assert(offsetof(InputOTP, base) == 0, "InputOTP must inherit Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * ============================================================================
@@ -272,7 +272,7 @@ static fn otpSyncSlotsLayoutAndVisual(InputOTP *otp, f32 width, f32 height)
             continue;
 
         f32 x = (f32) i * (boxW + OTP_SLOT_GAP);
-        (Panel_setOffset)(box, x, 0.0f);
+        (Panel_setLocation)(box, x, 0.0f);
         (Panel_setSize)(box, boxW, boxH);
 
         bool isAct = focused && (i == active);

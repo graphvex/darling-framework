@@ -17,7 +17,7 @@
 
 _Static_assert(offsetof(Knob, base) == 0, "Knob must inherit Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * Rotary dial Knob widget inheriting Panel at offset 0. Renders a circular
@@ -231,7 +231,7 @@ static fn knobSyncVisuals(Knob *k, f32 width, f32 height)
 
         Panel_setSize(pip, pipSize, pipSize);
         Panel_setRadius(pip, pipSize * 0.5f);
-        Panel_setOffset(pip, px, py);
+        Panel_setLocation(pip, px, py);
     }
 
     if (lbl) {

@@ -17,7 +17,7 @@
 
 _Static_assert(offsetof(SearchField, base) == 0, "SearchField must inherit TextInput at offset 0");
 
-;;INHERITS("TextInput")
+;;INHERITS(TextInput)
 ;;DEFINITION
 /**
  * ============================================================================
@@ -202,7 +202,7 @@ static fn sfSyncChromeLayout(SearchField *sf, f32 width, f32 height)
         if (bx < 2.0f)
             bx = 2.0f;
 
-        (Panel_setOffset)(bp, bx, (h - sz) * 0.5f);
+        (Panel_setLocation)(bp, bx, (h - sz) * 0.5f);
         rightInset = sz + SF_CLEAR_PAD_R;
     }
 
@@ -242,13 +242,17 @@ static fn sfOnClearClick([[maybe_unused]] Button *btn, any ud)
     SearchField_clear((SearchField*) ud);
 }
 
-static fn sfLayoutHook([[maybe_unused]] Panel *panel, Rect resolvedRect, any ud)
+static fn sfLayoutHook(Panel *panel, Rect resolvedRect, any ud)
 {
     SearchField *sf = (SearchField*) ud;
     if (!sf)
         return;
 
-    sfSyncChromeLayout(sf, resolvedRect.width, resolvedRect.height);
+    f32 childUis = panel ? Panel_effectiveUiScale(panel) : 1.0f;
+    if (childUis < 0.05f)
+        childUis = 1.0f;
+
+    sfSyncChromeLayout(sf, resolvedRect.width / childUis, resolvedRect.height / childUis);
     TextInput_onResolveLayout(sfBaseMut(sf), resolvedRect);
 }
 

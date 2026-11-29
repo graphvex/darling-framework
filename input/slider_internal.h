@@ -25,6 +25,9 @@
  * f32 dragScreenY          - last pointer screen Y during active drag
  * SliderChangeFn onChangeCb - optional value change callback
  * any onChangeUd           - caller context forwarded to onChangeCb
+ * rf32 *boundValue         - optional owned or external reactive f32 binding
+ * u64 boundVersion         - last observed version of boundValue
+ * bool ownsBound           - true when Slider allocated boundValue
  */
 struct Slider {
     ProgressBar base;
@@ -39,6 +42,9 @@ struct Slider {
     f32 dragScreenY;
     SliderChangeFn onChangeCb;
     any onChangeUd;
+    rf32 *boundValue;
+    u64 boundVersion;
+    bool ownsBound;
 };
 
 #endif
