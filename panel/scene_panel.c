@@ -17,7 +17,7 @@ _Static_assert(offsetof(ScenePanel, base) == 0, "ScenePanel must inherit Panel a
 #define SCENE_PANEL_MIN_DIM   2u
 #define SCENE_PANEL_PI        3.1415926535f
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * ============================================================================

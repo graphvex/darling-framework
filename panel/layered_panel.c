@@ -11,7 +11,7 @@
 
 _Static_assert(offsetof(LayeredPanel, base) == 0, "LayeredPanel must inherit Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * Overlapping z-ordered container inheriting Panel at offset 0. Child Panels

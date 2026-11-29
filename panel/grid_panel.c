@@ -9,7 +9,7 @@
 
 _Static_assert(offsetof(GridPanel, base) == 0, "GridPanel must inherit Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * Uniform multi-column 2D grid layout container inheriting Panel at offset 0.
@@ -169,12 +169,10 @@ static fn GridPanel_setRowHeightField(GridPanel *g, f32 rh)
  */
 fn GridPanel_onResolveLayout(GridPanel *grid, Rect resolvedRect)
 {
+    (discard) resolvedRect;
     Panel *base = GridPanel_baseMut(grid);
     if (!grid || !base)
         return;
-
-    if (resolvedRect.width > 0.0f && resolvedRect.height > 0.0f)
-        Panel_setSize(base, resolvedRect.width, resolvedRect.height);
 
     GridPanel_layout(grid);
 }
@@ -314,12 +312,13 @@ fn GridPanel_layout(GridPanel *grid)
     if (count <= 0)
         return;
 
+    f32 childUis = Panel_effectiveUiScale(host);
     u32 cols = GridPanel_columnsField(grid);
     u32 rows = ((u32) count + cols - 1u) / cols;
-    f32 px = GridPanel_padXField(grid);
-    f32 py = GridPanel_padYField(grid);
-    f32 gx = GridPanel_gapXField(grid);
-    f32 gy = GridPanel_gapYField(grid);
+    f32 px = GridPanel_padXField(grid) * childUis;
+    f32 py = GridPanel_padYField(grid) * childUis;
+    f32 gx = GridPanel_gapXField(grid) * childUis;
+    f32 gy = GridPanel_gapYField(grid) * childUis;
 
     f32 innerW = Panel_width(host) - px * 2.0f;
     f32 innerH = Panel_height(host) - py * 2.0f;
@@ -328,7 +327,7 @@ fn GridPanel_layout(GridPanel *grid)
     if (cellW < 0.0f)
         cellW = 0.0f;
 
-    f32 fixedRh = GridPanel_rowHeightField(grid);
+    f32 fixedRh = GridPanel_rowHeightField(grid) * childUis;
     f32 cellH = fixedRh;
     if (cellH <= 0.0f) {
         f32 totalGapY = rows > 1u ? gy * (f32) (rows - 1u) : 0.0f;
@@ -345,7 +344,7 @@ fn GridPanel_layout(GridPanel *grid)
         Panel_setSticky(child, 0u);
         Panel_setAnchor(child, PART_TOP_LEFT);
         Panel_setPivot(child, PART_TOP_LEFT);
-        Panel_setOffset(child, px + (f32) col * (cellW + gx), py + (f32) row * (cellH + gy));
-        Panel_setSize(child, cellW, cellH);
+        Panel_setLayoutLocation(child, px + (f32) col * (cellW + gx), py + (f32) row * (cellH + gy));
+        Panel_setLayoutSize(child, cellW, cellH);
     }
 }

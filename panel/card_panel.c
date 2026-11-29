@@ -9,7 +9,7 @@
 
 _Static_assert(offsetof(CardPanel, base) == 0, "CardPanel must inherit Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * Elevated CardPanel widget inheriting Panel at offset 0 with title and
@@ -137,13 +137,21 @@ fn CardPanel_onResolveLayout(CardPanel *card, Rect resolvedRect)
         return;
 
     Panel *p = CardPanel_baseMut(card);
+    f32 ownUis = Panel_inheritedUiScale(p);
+    if (ownUis < 0.05f)
+        ownUis = 1.0f;
+
+    f32 childUis = Panel_effectiveUiScale(p);
+    if (childUis < 0.05f)
+        childUis = 1.0f;
+
     u32 accent = CardPanel_accentField(card);
-    Panel_setBadge(p, resolvedRect.width - 22.0f, 20.0f, 6.0f,
+    Panel_setBadge(p, resolvedRect.width / ownUis - 22.0f, 20.0f, 6.0f,
                    accent, ColorRGBA_pack(255u, 255u, 255u, 90u));
 
     Label *tl = CardPanel_titleField(card);
     Label *sl = CardPanel_subField(card);
-    f32 textMaxW = resolvedRect.width - 42.0f;
+    f32 textMaxW = resolvedRect.width / childUis - 42.0f;
     if (textMaxW < 60.0f)
         textMaxW = 60.0f;
     if (tl) {
@@ -263,7 +271,7 @@ fn CardPanel_setAccent(CardPanel *card, u32 accentRGBA)
     Panel_setHoverStyle(p, accentRGBA, 2.0f, -2.0f);
 }
 
-fn CardPanel_setTitle(CardPanel *card, string title)
+fn (CardPanel_setTitle)(CardPanel *card, string title)
 {
     if (!card)
         return;
@@ -275,12 +283,32 @@ fn CardPanel_setTitle(CardPanel *card, string title)
         Label_setOffset(sl, 16.0f, 10.0f + Label_height(tl) + 4.0f);
 }
 
-fn CardPanel_setSubtitle(CardPanel *card, string subtitle)
+fn CardPanel_setTitleArgs(CardPanel *card, const PrintArg *args, bytes count)
+{
+    if (!card)
+        return;
+
+    Label *tl = CardPanel_titleField(card);
+    Label *sl = CardPanel_subField(card);
+    Label_setTextArgs(tl, args, count);
+    if (tl && sl)
+        Label_setOffset(sl, 16.0f, 10.0f + Label_height(tl) + 4.0f);
+}
+
+fn (CardPanel_setSubtitle)(CardPanel *card, string subtitle)
 {
     if (!card)
         return;
 
     Label_setText(CardPanel_subField(card), subtitle);
+}
+
+fn CardPanel_setSubtitleArgs(CardPanel *card, const PrintArg *args, bytes count)
+{
+    if (!card)
+        return;
+
+    Label_setTextArgs(CardPanel_subField(card), args, count);
 }
 
 fn CardPanel_setSubtitleVisible(CardPanel *card, bool visible)

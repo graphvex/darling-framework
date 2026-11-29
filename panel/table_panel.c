@@ -19,7 +19,7 @@
 
 _Static_assert(offsetof(TablePanel, base) == 0, "TablePanel must inherit Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * ============================================================================

@@ -14,7 +14,7 @@
 
 _Static_assert(offsetof(SectionPanel, base) == 0, "SectionPanel must inherit Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * ============================================================================
@@ -325,7 +325,7 @@ static fn secSyncLayout(SectionPanel *s, f32 w)
 
     (Panel_setSize)(base, useW, totalH);
     (Panel_setSize)(hdr, useW, hdrH);
-    (Panel_setOffset)(hdr, 0.0f, 0.0f);
+    (Panel_setLocation)(hdr, 0.0f, 0.0f);
 
     if (chev) {
         Label_setText(chev, exp ? "v" : ">");
@@ -342,12 +342,12 @@ static fn secSyncLayout(SectionPanel *s, f32 w)
 
     f32 bodyH = expH > hdrH ? expH - hdrH : 0.0f;
     (Panel_setVisible)(body, exp);
-    (Panel_setOffset)(body, 0.0f, hdrH);
+    (Panel_setLocation)(body, 0.0f, hdrH);
     (Panel_setSize)(body, useW, bodyH);
 
     Panel *content = Section_contentField(s);
     if (content) {
-        (Panel_setOffset)(content, 0.0f, 0.0f);
+        (Panel_setLocation)(content, 0.0f, 0.0f);
         (Panel_setSize)(content, useW, bodyH);
     }
 }

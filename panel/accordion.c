@@ -16,7 +16,7 @@
 
 _Static_assert(offsetof(Accordion, base) == 0, "Accordion must inherit Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * ============================================================================
@@ -367,7 +367,7 @@ static fn accSyncLayout(Accordion *acc, f32 w)
         bool exp = Sec_expandedField(s);
 
         if (hdr) {
-            (Panel_setOffset)(hdr, 0.0f, curY);
+            (Panel_setLocation)(hdr, 0.0f, curY);
             (Panel_setSize)(hdr, useW, ACC_HEADER_HEIGHT);
             (Panel_setBackground)(hdr, Theme_color(THEME_COLOR_SURFACE));
             (Panel_setBorder)(hdr, Theme_color(THEME_COLOR_BORDER), 1.0f);
@@ -390,12 +390,12 @@ static fn accSyncLayout(Accordion *acc, f32 w)
             f32 ch = Sec_contentHField(s);
             (Panel_setVisible)(wrap, exp);
             if (exp) {
-                (Panel_setOffset)(wrap, 0.0f, curY);
+                (Panel_setLocation)(wrap, 0.0f, curY);
                 (Panel_setSize)(wrap, useW, ch);
                 (Panel_setBackground)(wrap, Theme_color(THEME_COLOR_SURFACE_ALT));
                 (Panel_setBorder)(wrap, Theme_color(THEME_COLOR_BORDER), 1.0f);
                 if (content) {
-                    (Panel_setOffset)(content, 0.0f, 0.0f);
+                    (Panel_setLocation)(content, 0.0f, 0.0f);
                     (Panel_setSize)(content, useW, ch);
                 }
                 curY += ch;

@@ -312,24 +312,94 @@ static fn Panel_setTagField(Panel *p, string v)
 ;;GETTER
 static f32 Panel_widthField(const Panel *p)
 {
-    return p ? (*p).width : 0.0f;
+    if (!p)
+        return 0.0f;
+
+    return (*p).width;
 }
 ;;GETTER
 static f32 Panel_heightField(const Panel *p)
 {
-    return p ? (*p).height : 0.0f;
+    if (!p)
+        return 0.0f;
+
+    return (*p).height;
 }
 ;;SETTER
-static fn Panel_setSizeFields(Panel *p, f32 w, f32 h) {
-    if (p) {
-        (*p).width = w;
-        (*p).height = h;
-    }
+static fn Panel_setSizeFields(Panel *p, f32 w, f32 h)
+{
+    if (!p)
+        return;
+
+    (*p).width = w;
+    (*p).height = h;
+}
+;;GETTER
+static f32 Panel_currentWidthField(const Panel *p)
+{
+    if (!p)
+        return 0.0f;
+
+    return (*p).currentWidth;
+}
+;;GETTER
+static f32 Panel_currentHeightField(const Panel *p)
+{
+    if (!p)
+        return 0.0f;
+
+    return (*p).currentHeight;
+}
+;;SETTER
+static fn Panel_setCurrentSizeFields(Panel *p, f32 w, f32 h)
+{
+    if (!p)
+        return;
+
+    (*p).currentWidth = w;
+    (*p).currentHeight = h;
+}
+;;GETTER
+static bool Panel_hasLayoutSizeField(const Panel *p)
+{
+    if (!p)
+        return false;
+
+    return (*p).hasLayoutSize;
+}
+;;GETTER
+static f32 Panel_layoutWidthField(const Panel *p)
+{
+    if (!p)
+        return 0.0f;
+
+    return (*p).layoutWidth;
+}
+;;GETTER
+static f32 Panel_layoutHeightField(const Panel *p)
+{
+    if (!p)
+        return 0.0f;
+
+    return (*p).layoutHeight;
+}
+;;SETTER
+static fn Panel_setLayoutSizeFields(Panel *p, f32 w, f32 h, bool active)
+{
+    if (!p)
+        return;
+
+    (*p).layoutWidth = w;
+    (*p).layoutHeight = h;
+    (*p).hasLayoutSize = active;
 }
 ;;GETTER
 static f32 Panel_aspectRatioField(const Panel *p)
 {
-    return p ? (*p).aspectRatio : 1.0f;
+    if (!p)
+        return 1.0f;
+
+    return (*p).aspectRatio;
 }
 ;;SETTER
 static fn Panel_setAspectRatioField(Panel *p, f32 r)
@@ -338,21 +408,88 @@ static fn Panel_setAspectRatioField(Panel *p, f32 r)
         (*p).aspectRatio = r;
 }
 ;;GETTER
-static f32 Panel_offsetXField(const Panel *p)
+static f32 Panel_locationXField(const Panel *p)
 {
-    return p ? (*p).offsetX : 0.0f;
+    if (!p)
+        return 0.0f;
+
+    return (*p).locationX;
 }
 ;;GETTER
-static f32 Panel_offsetYField(const Panel *p)
+static f32 Panel_locationYField(const Panel *p)
 {
-    return p ? (*p).offsetY : 0.0f;
+    if (!p)
+        return 0.0f;
+
+    return (*p).locationY;
 }
 ;;SETTER
-static fn Panel_setOffsetFields(Panel *p, f32 x, f32 y) {
-    if (p) {
-        (*p).offsetX = x;
-        (*p).offsetY = y;
-    }
+static fn Panel_setLocationFields(Panel *p, f32 x, f32 y)
+{
+    if (!p)
+        return;
+
+    (*p).locationX = x;
+    (*p).locationY = y;
+}
+;;GETTER
+static f32 Panel_currentLocationXField(const Panel *p)
+{
+    if (!p)
+        return 0.0f;
+
+    return (*p).currentLocationX;
+}
+;;GETTER
+static f32 Panel_currentLocationYField(const Panel *p)
+{
+    if (!p)
+        return 0.0f;
+
+    return (*p).currentLocationY;
+}
+;;SETTER
+static fn Panel_setCurrentLocationFields(Panel *p, f32 x, f32 y)
+{
+    if (!p)
+        return;
+
+    (*p).currentLocationX = x;
+    (*p).currentLocationY = y;
+}
+;;GETTER
+static bool Panel_hasLayoutLocationField(const Panel *p)
+{
+    if (!p)
+        return false;
+
+    return (*p).hasLayoutLocation;
+}
+;;GETTER
+static f32 Panel_layoutLocationXField(const Panel *p)
+{
+    if (!p)
+        return 0.0f;
+
+    return (*p).layoutLocationX;
+}
+;;GETTER
+static f32 Panel_layoutLocationYField(const Panel *p)
+{
+    if (!p)
+        return 0.0f;
+
+    return (*p).layoutLocationY;
+}
+;;SETTER
+static fn Panel_setLayoutLocationFields(Panel *p, f32 x, f32 y, bool active)
+{
+    if (!p)
+        return;
+
+    (*p).layoutLocationX = x;
+    (*p).layoutLocationY = y;
+    (*p).hasLayoutLocation = active;
 }
 ;;GETTER
 static f32 Panel_minLocXField(const Panel *p)
@@ -754,13 +891,30 @@ static fn Panel_setFocusedField(Panel *p, bool v)
 ;;GETTER
 static bool Panel_resizableField(const Panel *p)
 {
-    return p ? (*p).resizable : false;
+    if (!p)
+        return false;
+
+    return (*p).resizable;
 }
 ;;SETTER
 static fn Panel_setResizableField(Panel *p, bool v)
 {
     if (p)
         (*p).resizable = v;
+}
+;;GETTER
+static ElementResizeMode Panel_resizeAsField(const Panel *p)
+{
+    if (!p)
+        return ELEMENT_RESIZE_SIZE;
+
+    return (*p).resizeAs;
+}
+;;SETTER
+static fn Panel_setResizeAsField(Panel *p, ElementResizeMode mode)
+{
+    if (p)
+        (*p).resizeAs = mode;
 }
 ;;GETTER
 static bool Panel_lockedField(const Panel *p)
@@ -1264,13 +1418,34 @@ static fn Panel_setBgGradientField(Panel *p, Gradient grad, bool enabled)
     (*p).hasBackgroundGradient = enabled;
 }
 ;;GETTER
+static f32 Panel_inheritedUiScaleField(const Panel *p)
+{
+    if (!p)
+        return 1.0f;
+
+    f32 s = (*p).inheritedUiScale;
+    if (!isfinite(s) || s < 0.05f)
+        return 1.0f;
+
+    return s;
+}
+;;SETTER
+static fn Panel_setInheritedUiScaleField(Panel *p, f32 s)
+{
+    if (p)
+        (*p).inheritedUiScale = s;
+}
+;;GETTER
 static f32 Panel_resolvedUiScaleField(const Panel *p)
 {
     if (!p)
         return 1.0f;
 
     f32 s = (*p).resolvedUiScale;
-    return (isfinite(s) && s >= 0.05f) ? s : 1.0f;
+    if (!isfinite(s) || s < 0.05f)
+        return 1.0f;
+
+    return s;
 }
 ;;SETTER
 static fn Panel_setResolvedUiScaleField(Panel *p, f32 s)
@@ -1411,6 +1586,27 @@ static fn Panel_setHitSlopField(Panel *p, PanelInsets hs)
         (*p).hitSlop = hs;
 }
 ;;GETTER
+static PanelLayer Panel_layerField(const Panel *p)
+{
+    if (!p)
+        return LAYER_MIDDLE;
+
+    return (*p).layer;
+}
+;;SETTER
+static fn Panel_setLayerField(Panel *p, PanelLayer layer)
+{
+    if (!p)
+        return;
+
+    PanelLayer clamped = layer;
+    if (clamped < LAYER_BOTTOM4)
+        clamped = LAYER_BOTTOM4;
+    if (clamped > LAYER_TOP4)
+        clamped = LAYER_TOP4;
+    (*p).layer = clamped;
+}
+;;GETTER
 static i32 Panel_zIndexField(const Panel *p)
 {
     return p ? (*p).zIndex : 0;
@@ -1420,6 +1616,20 @@ static fn Panel_setZIndexField(Panel *p, i32 z)
 {
     if (p)
         (*p).zIndex = z;
+}
+;;GETTER
+static bool Panel_overridePlacementField(const Panel *p)
+{
+    if (!p)
+        return false;
+
+    return (*p).overridePlacement;
+}
+;;SETTER
+static fn Panel_setOverridePlacementField(Panel *p, bool v)
+{
+    if (p)
+        (*p).overridePlacement = v;
 }
 ;;SETTER
 static fn Panel_setCornerRadiusField(Panel *p, CornerRadius r)
@@ -1634,6 +1844,7 @@ bool Panel_initBase(Panel *p, f32 width, f32 height, PanelHandler handler)
     memset(p, 0, sizeof(Panel));
     Panel_setHandlerField(p, handler);
     Panel_setSizeFields(p, width, height);
+    Panel_setCurrentSizeFields(p, width, height);
     if (width > 0.0f && height > 0.0f)
         Panel_setAspectRatioField(p, width / height);
     else
@@ -1641,9 +1852,11 @@ bool Panel_initBase(Panel *p, f32 width, f32 height, PanelHandler handler)
 
     Panel_setScaleFields(p, 1.0f, 1.0f);
     Panel_setUiScaleField(p, 1.0f);
+    Panel_setInheritedUiScaleField(p, 1.0f);
     Panel_setResolvedUiScaleField(p, 1.0f);
     Panel_setMinUiScaleField(p, 0.05f);
     Panel_setMaxUiScaleField(p, 16.0f);
+    Panel_setResizeAsField(p, ELEMENT_RESIZE_SIZE);
     f32 id3[9] = { 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f };
     Panel_setWorldTransformFields(p, mat4f_identity(), id3, id3, false, true);
     Panel_setMinRotationField(p, -360000.0f);
@@ -1771,7 +1984,11 @@ bool Panel_remove(Panel *parent, Panel *child)
     if (!parent || !child || !Panel_isContent(parent))
         return false;
 
-    return ContentPanel_removePanel((ContentPanel*) parent, child);
+    bool removed = ContentPanel_removePanel((ContentPanel*) parent, child);
+    if (removed)
+        Panel_clearLayoutOverrides(child);
+
+    return removed;
 }
 
 fn Panel_clearChildren(Panel *parent)
@@ -1813,7 +2030,8 @@ Panel *Panel_parent(const Panel *panel)
 
 /** ---------------------------------------------------------------- Setters & Queries */
 
-static fn panelApplyClampedLocation(Panel *panel, f32 x, f32 y) {
+static fn panelApplyClampedLocation(Panel *panel, f32 x, f32 y)
+{
     if (!panel || Panel_lockLocationField(panel))
         return;
 
@@ -1835,37 +2053,112 @@ static fn panelApplyClampedLocation(Panel *panel, f32 x, f32 y) {
         if (y > Panel_maxLocYField(panel))
             y = Panel_maxLocYField(panel);
     }
-    Panel_setOffsetFields(panel, x, y);
+    f32 ownUis = Panel_inheritedUiScaleField(panel);
+    Panel_setLocationFields(panel, x, y);
+    Panel_setLayoutLocationFields(panel, 0.0f, 0.0f, false);
+    Panel_setCurrentLocationFields(panel, x * ownUis, y * ownUis);
 }
 
-fn Panel_setSize(Panel *panel, f32 width, f32 height) {
+/**
+ * Assigns a container-computed layout size without mutating authored initial size.
+ * @param panel  target child Panel
+ * @param width  resolved current width in Frame units
+ * @param height resolved current height in Frame units
+ */
+fn Panel_setLayoutSize(Panel *panel, f32 width, f32 height)
+{
+    if (!panel)
+        return;
+
+    f32 ownUis = Panel_inheritedUiScaleField(panel);
+    f32 w = panelClampVal(width, Panel_minWidthField(panel) * ownUis, Panel_maxWidthField(panel) * ownUis);
+    f32 h = panelClampVal(height, Panel_minHeightField(panel) * ownUis, Panel_maxHeightField(panel) * ownUis);
+    Panel_setLayoutSizeFields(panel, w, h, true);
+    Panel_setCurrentSizeFields(panel, w, h);
+}
+
+/**
+ * Assigns a container-computed layout offset without mutating authored initial location.
+ * @param panel target child Panel
+ * @param x     resolved parent-relative X in Frame units
+ * @param y     resolved parent-relative Y in Frame units
+ */
+fn Panel_setLayoutLocation(Panel *panel, f32 x, f32 y)
+{
+    if (!panel)
+        return;
+
+    if (!isfinite(x))
+        x = 0.0f;
+
+    if (!isfinite(y))
+        y = 0.0f;
+
+    Panel_setLayoutLocationFields(panel, x, y, true);
+    Panel_setCurrentLocationFields(panel, x, y);
+}
+
+/**
+ * Clears any parent-container layout overrides so the Panel reverts to its authored initial metrics.
+ * @param panel target Panel
+ */
+fn Panel_clearLayoutOverrides(Panel *panel)
+{
+    if (!panel)
+        return;
+
+    f32 ownUis = Panel_inheritedUiScaleField(panel);
+    Panel_setLayoutSizeFields(panel, 0.0f, 0.0f, false);
+    Panel_setLayoutLocationFields(panel, 0.0f, 0.0f, false);
+    Panel_setCurrentSizeFields(panel, Panel_widthField(panel) * ownUis, Panel_heightField(panel) * ownUis);
+    Panel_setCurrentLocationFields(panel, Panel_locationXField(panel) * ownUis, Panel_locationYField(panel) * ownUis);
+}
+
+fn Panel_setSize(Panel *panel, f32 width, f32 height)
+{
     if (!panel || Panel_lockSizeField(panel))
         return;
+
     f32 w = panelClampVal(width, Panel_minWidthField(panel), Panel_maxWidthField(panel));
     f32 h = panelClampVal(height, Panel_minHeightField(panel), Panel_maxHeightField(panel));
+    f32 ownUis = Panel_inheritedUiScaleField(panel);
     Panel_setSizeFields(panel, w, h);
+    Panel_setLayoutSizeFields(panel, 0.0f, 0.0f, false);
+    Panel_setCurrentSizeFields(panel, w * ownUis, h * ownUis);
     if (w > 0.0f && h > 0.0f)
         Panel_setAspectRatioField(panel, w / h);
 }
 
-fn Panel_setWidth(Panel *panel, f32 width) {
+fn Panel_setWidth(Panel *panel, f32 width)
+{
     if (!panel || Panel_lockSizeField(panel))
         return;
+
     f32 w = panelClampVal(width, Panel_minWidthField(panel), Panel_maxWidthField(panel));
     f32 h = Panel_heightField(panel);
     if (Panel_lockAspectRatioField(panel) && Panel_aspectRatioField(panel) > 0.0f)
         h = panelClampVal(w / Panel_aspectRatioField(panel), Panel_minHeightField(panel), Panel_maxHeightField(panel));
+
+    f32 ownUis = Panel_inheritedUiScaleField(panel);
     Panel_setSizeFields(panel, w, h);
+    Panel_setLayoutSizeFields(panel, 0.0f, 0.0f, false);
+    Panel_setCurrentSizeFields(panel, w * ownUis, h * ownUis);
 }
 
-fn Panel_setHeight(Panel *panel, f32 height) {
+fn Panel_setHeight(Panel *panel, f32 height)
+{
     if (!panel || Panel_lockSizeField(panel))
         return;
+
     f32 h = panelClampVal(height, Panel_minHeightField(panel), Panel_maxHeightField(panel));
     f32 w = Panel_widthField(panel);
     if (Panel_lockAspectRatioField(panel) && Panel_aspectRatioField(panel) > 0.0f)
         w = panelClampVal(h * Panel_aspectRatioField(panel), Panel_minWidthField(panel), Panel_maxWidthField(panel));
+
+    f32 ownUis = Panel_inheritedUiScaleField(panel);
     Panel_setSizeFields(panel, w, h);
+    Panel_setLayoutSizeFields(panel, 0.0f, 0.0f, false);
+    Panel_setCurrentSizeFields(panel, w * ownUis, h * ownUis);
 }
 
 fn Panel_setMinSize(Panel *panel, f32 minWidth, f32 minHeight) {
@@ -1903,32 +2196,28 @@ fn Panel_setLocation(Panel *panel, f32 x, f32 y)
 }
 fn Panel_setLocationX(Panel *panel, f32 x)
 {
-    panelApplyClampedLocation(panel, x, Panel_offsetYField(panel));
+    panelApplyClampedLocation(panel, x, Panel_locationYField(panel));
 }
 fn Panel_setLocationY(Panel *panel, f32 y)
 {
-    panelApplyClampedLocation(panel, Panel_offsetXField(panel), y);
-}
-fn Panel_setOffset(Panel *panel, f32 x, f32 y)
-{
-    panelApplyClampedLocation(panel, x, y);
+    panelApplyClampedLocation(panel, Panel_locationXField(panel), y);
 }
 fn Panel_moveBy(Panel *panel, f32 dx, f32 dy) {
     if (!panel)
         return;
-    panelApplyClampedLocation(panel, Panel_offsetXField(panel) + dx, Panel_offsetYField(panel) + dy);
+    panelApplyClampedLocation(panel, Panel_locationXField(panel) + dx, Panel_locationYField(panel) + dy);
 }
 fn Panel_setMinLocation(Panel *panel, f32 minX, f32 minY) {
     if (!panel)
         return;
     Panel_setMinLocFields(panel, minX, minY, true);
-    panelApplyClampedLocation(panel, Panel_offsetXField(panel), Panel_offsetYField(panel));
+    panelApplyClampedLocation(panel, Panel_locationXField(panel), Panel_locationYField(panel));
 }
 fn Panel_setMaxLocation(Panel *panel, f32 maxX, f32 maxY) {
     if (!panel)
         return;
     Panel_setMaxLocFields(panel, maxX, maxY, true);
-    panelApplyClampedLocation(panel, Panel_offsetXField(panel), Panel_offsetYField(panel));
+    panelApplyClampedLocation(panel, Panel_locationXField(panel), Panel_locationYField(panel));
 }
 fn Panel_clearLocationBounds(Panel *panel) {
     if (!panel)
@@ -1999,17 +2288,23 @@ fn Panel_setMaxScale(Panel *panel, f32 maxScaleX, f32 maxScaleY) {
     Panel_setMaxScaleFields(panel, maxScaleX, maxScaleY);
     (Panel_setScale)(panel, Panel_scaleXField(panel), Panel_scaleYField(panel));
 }
-fn (Panel_setUiScale)(Panel *panel, f32 uiScale) {
+fn (Panel_setUiScale)(Panel *panel, f32 uiScale)
+{
     if (!panel || Panel_lockScaleField(panel))
         return;
+
     f32 lo = Panel_minUiScaleField(panel);
     if (lo < 0.05f)
         lo = 0.05f;
+
     f32 hi = Panel_maxUiScaleField(panel);
     if (hi <= 0.0f || hi > 16.0f)
         hi = 16.0f;
+
     f32 s = isfinite(uiScale) ? panelClampVal(uiScale, lo, hi) : 1.0f;
     Panel_setUiScaleField(panel, s);
+    f32 eff = panelClampVal(Panel_inheritedUiScaleField(panel) * s, 0.05f, 16.0f);
+    Panel_setResolvedUiScaleField(panel, eff);
 }
 fn Panel_setMinUiScale(Panel *panel, f32 minUiScale) {
     if (!panel)
@@ -2098,16 +2393,22 @@ fn Panel_setPaddingEdges(Panel *panel, f32 top, f32 right, f32 bottom, f32 left)
  * @param panel  target Panel
  * @param zIndex desired signed stacking index
  */
+fn Panel_setLayer(Panel *panel, PanelLayer layer)
+{
+    Panel_setLayerField(panel, layer);
+}
+
 fn Panel_setZ(Panel *panel, i32 zIndex) {
     if (!panel)
         return;
+    PanelLayer myLayer = Panel_layerField(panel);
     Panel *parent = Panel_parentField(panel);
     if (parent) {
         i32 n = Panel_childCount(parent);
         bool collision = false;
         for (i32 i = 0; i < n; i++) {
             Panel *sib = Panel_child(parent, i);
-            if (sib && sib != panel && Panel_zIndexField(sib) == zIndex) {
+            if (sib && sib != panel && Panel_layerField(sib) == myLayer && Panel_zIndexField(sib) == zIndex) {
                 collision = true;
                 break;
             }
@@ -2115,7 +2416,7 @@ fn Panel_setZ(Panel *panel, i32 zIndex) {
         if (collision) {
             for (i32 i = 0; i < n; i++) {
                 Panel *sib = Panel_child(parent, i);
-                if (sib && sib != panel && Panel_zIndexField(sib) <= zIndex)
+                if (sib && sib != panel && Panel_layerField(sib) == myLayer && Panel_zIndexField(sib) <= zIndex)
                     Panel_setZIndexField(sib, Panel_zIndexField(sib) - 1);
             }
         }
@@ -2130,6 +2431,10 @@ fn Panel_setZIndex(Panel *panel, i32 zIndex)
 fn Panel_setFillParent(Panel *panel, bool fill)
 {
     Panel_setFillParentField(panel, fill);
+}
+fn Panel_setOverridePlacement(Panel *panel, bool overridePlacement)
+{
+    Panel_setOverridePlacementField(panel, overridePlacement);
 }
 fn Panel_setOnLayout(Panel *panel, PanelLayoutFn cb, any userdata)
 {
@@ -2343,6 +2648,13 @@ fn Panel_setFocused(Panel *panel, bool focused)
 fn Panel_setResizable(Panel *panel, bool resizable)
 {
     Panel_setResizableField(panel, resizable);
+}
+fn Panel_setResizeAs(Panel *panel, ElementResizeMode mode)
+{
+    if (mode != ELEMENT_RESIZE_SIZE && mode != ELEMENT_RESIZE_SCALE)
+        return;
+
+    Panel_setResizeAsField(panel, mode);
 }
 fn Panel_setHitSlop(Panel *panel, f32 top, f32 right, f32 bottom, f32 left)
 {
@@ -2676,9 +2988,17 @@ bool Panel_dispatchContextMenu(Panel *panel, f32 x, f32 y)
 
 f32 Panel_width(const Panel *panel)
 {
-    return Panel_widthField(panel);
+    return Panel_currentWidthField(panel);
 }
 f32 Panel_height(const Panel *panel)
+{
+    return Panel_currentHeightField(panel);
+}
+f32 Panel_initialWidth(const Panel *panel)
+{
+    return Panel_widthField(panel);
+}
+f32 Panel_initialHeight(const Panel *panel)
 {
     return Panel_heightField(panel);
 }
@@ -2700,19 +3020,19 @@ f32 Panel_maxHeight(const Panel *panel)
 }
 f32 Panel_locationX(const Panel *panel)
 {
-    return Panel_offsetXField(panel);
+    return Panel_currentLocationXField(panel);
 }
 f32 Panel_locationY(const Panel *panel)
 {
-    return Panel_offsetYField(panel);
+    return Panel_currentLocationYField(panel);
 }
-f32 Panel_offsetX(const Panel *panel)
+f32 Panel_initialLocationX(const Panel *panel)
 {
-    return Panel_offsetXField(panel);
+    return Panel_locationXField(panel);
 }
-f32 Panel_offsetY(const Panel *panel)
+f32 Panel_initialLocationY(const Panel *panel)
 {
-    return Panel_offsetYField(panel);
+    return Panel_locationYField(panel);
 }
 f32 Panel_minLocationX(const Panel *panel)
 {
@@ -2874,6 +3194,10 @@ bool Panel_isStickyDown(const Panel *panel)
 {
     return (Panel_stickyField(panel) & STICKY_BOTTOM) != 0u;
 }
+PanelLayer Panel_layer(const Panel *panel)
+{
+    return Panel_layerField(panel);
+}
 i32 Panel_z(const Panel *panel)
 {
     return Panel_zIndexField(panel);
@@ -2881,6 +3205,10 @@ i32 Panel_z(const Panel *panel)
 i32 Panel_zIndex(const Panel *panel)
 {
     return Panel_zIndexField(panel);
+}
+bool Panel_overridePlacement(const Panel *panel)
+{
+    return Panel_overridePlacementField(panel);
 }
 f32 Panel_opacity(const Panel *panel)
 {
@@ -2966,6 +3294,10 @@ bool Panel_isResizable(const Panel *panel)
 {
     return Panel_resizableField(panel);
 }
+ElementResizeMode Panel_resizeAs(const Panel *panel)
+{
+    return Panel_resizeAsField(panel);
+}
 bool Panel_isLocked(const Panel *panel)
 {
     return Panel_lockedField(panel);
@@ -3017,6 +3349,11 @@ fn Panel_setOwnedByFrame(Panel *panel, bool owned)
 Rect Panel_resolvedRect(const Panel *panel)
 {
     return Panel_resolvedRectField(panel);
+}
+
+f32 Panel_inheritedUiScale(const Panel *panel)
+{
+    return Panel_inheritedUiScaleField(panel);
 }
 
 f32 Panel_effectiveUiScale(const Panel *panel)
@@ -3318,40 +3655,70 @@ static fn panelExtractHomography(const mat4f *w, bool has3D, f32 ox, f32 oy, f32
 static fn panelResolveLayoutTree(Panel *panel, Rect parentRect, f32 parentUiScale,
                                  const mat4f *parentWorldMat, bool parentHasTransform,
                                  bool parentHas3D, f32 perspOx, f32 perspOy, f32 activePersp,
+                                 bool hasScrollViewport, Rect scrollViewportRect,
                                  u32 postSyncDepth)
 {
     if (!panel)
         return;
 
+    if (Panel_overridePlacementField(panel) && hasScrollViewport)
+        parentRect = scrollViewportRect;
+
+    f32 ownUis = panelClampVal(parentUiScale, 0.05f, 16.0f);
+    f32 localUis = Panel_uiScaleField(panel);
+    f32 childUis = panelClampVal(ownUis * localUis, 0.05f, 16.0f);
+    Panel_setInheritedUiScaleField(panel, ownUis);
+    Panel_setResolvedUiScaleField(panel, childUis);
+
     if (Panel_visibilityField(panel) == PANEL_COLLAPSED) {
         f32 id3[9] = { 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f };
         Panel_setResolvedRectField(panel, Rect_4(parentRect.x, parentRect.y, 0.0f, 0.0f));
-        Panel_setResolvedUiScaleField(panel, parentUiScale);
+        Panel_setCurrentSizeFields(panel, 0.0f, 0.0f);
+        Panel_setCurrentLocationFields(panel, 0.0f, 0.0f);
         Panel_setWorldTransformFields(panel, *parentWorldMat, id3, id3, parentHasTransform, true);
         return;
     }
 
     PanelInsets pad = Panel_paddingField(panel);
-    if (Panel_fillParentField(panel)) {
-        f32 fw = parentRect.width - pad.left - pad.right;
-        f32 fh = parentRect.height - pad.top - pad.bottom;
-        Panel_setSizeFields(panel, fw > 0.0f ? fw : 0.0f, fh > 0.0f ? fh : 0.0f);
-        Panel_setOffsetFields(panel, 0.0f, 0.0f);
-    }
+    f32 padL = pad.left * ownUis;
+    f32 padR = pad.right * ownUis;
+    f32 padT = pad.top * ownUis;
+    f32 padB = pad.bottom * ownUis;
 
     u32 st = Panel_stickyField(panel);
-    f32 w = Panel_widthField(panel);
-    f32 h = Panel_heightField(panel);
+    f32 w = Panel_widthField(panel) * ownUis;
+    f32 h = Panel_heightField(panel) * ownUis;
+    f32 ox = Panel_locationXField(panel) * ownUis;
+    f32 oy = Panel_locationYField(panel) * ownUis;
+
+    if (Panel_hasLayoutSizeField(panel)) {
+        w = Panel_layoutWidthField(panel);
+        h = Panel_layoutHeightField(panel);
+    } else if (Panel_fillParentField(panel)) {
+        f32 fw = parentRect.width - padL - padR;
+        f32 fh = parentRect.height - padT - padB;
+        w = fw > 0.0f ? fw : 0.0f;
+        h = fh > 0.0f ? fh : 0.0f;
+    }
+
+    if (Panel_hasLayoutLocationField(panel)) {
+        ox = Panel_layoutLocationXField(panel);
+        oy = Panel_layoutLocationYField(panel);
+    } else if (Panel_fillParentField(panel)) {
+        ox = 0.0f;
+        oy = 0.0f;
+    }
+
     if ((st & STICKY_HORIZONTAL) == STICKY_HORIZONTAL) {
-        f32 sw = parentRect.width - pad.left - pad.right;
+        f32 sw = parentRect.width - padL - padR;
         w = sw > 0.0f ? sw : 0.0f;
     }
     if ((st & STICKY_VERTICAL) == STICKY_VERTICAL) {
-        f32 sh = parentRect.height - pad.top - pad.bottom;
+        f32 sh = parentRect.height - padT - padB;
         h = sh > 0.0f ? sh : 0.0f;
     }
-    w = panelClampVal(w, Panel_minWidthField(panel), Panel_maxWidthField(panel));
-    h = panelClampVal(h, Panel_minHeightField(panel), Panel_maxHeightField(panel));
+    w = panelClampVal(w, Panel_minWidthField(panel) * ownUis, Panel_maxWidthField(panel) * ownUis);
+    h = panelClampVal(h, Panel_minHeightField(panel) * ownUis, Panel_maxHeightField(panel) * ownUis);
 
     PanelAnchor refAnchor = Panel_anchorField(panel);
     if (refAnchor == PART_TOP_LEFT && Panel_originField(panel) != PART_TOP_LEFT)
@@ -3361,39 +3728,34 @@ static fn panelResolveLayoutTree(Panel *panel, Rect parentRect, f32 parentUiScal
     f32 ay = parentRect.y + parentRect.height * anchorFactorY(refAnchor);
     f32 px = w * anchorFactorX(Panel_pivotField(panel));
     f32 py = h * anchorFactorY(Panel_pivotField(panel));
-    f32 liftY = Panel_pressedField(panel) ? Panel_pressLiftField(panel)
-              : (Panel_hoveredField(panel) ? Panel_hoverLiftField(panel) : 0.0f);
+    f32 rawLift = Panel_pressedField(panel) ? Panel_pressLiftField(panel)
+                : (Panel_hoveredField(panel) ? Panel_hoverLiftField(panel) : 0.0f);
+    f32 liftY = rawLift * ownUis;
 
-    f32 rx = ax - px + Panel_offsetXField(panel) + pad.left;
-    f32 ry = ay - py + Panel_offsetYField(panel) + pad.top + liftY;
+    f32 rx = ax - px + ox + padL;
+    f32 ry = ay - py + oy + padT + liftY;
     if ((st & STICKY_HORIZONTAL) == STICKY_HORIZONTAL) {
-        rx = parentRect.x + pad.left;
+        rx = parentRect.x + padL;
     } else if ((st & STICKY_LEFT) != 0u) {
-        rx = parentRect.x + pad.left + Panel_offsetXField(panel);
+        rx = parentRect.x + padL + ox;
     } else if ((st & STICKY_RIGHT) != 0u) {
-        rx = parentRect.x + parentRect.width - pad.right - w + Panel_offsetXField(panel);
+        rx = parentRect.x + parentRect.width - padR - w + ox;
     }
     if ((st & STICKY_VERTICAL) == STICKY_VERTICAL) {
-        ry = parentRect.y + pad.top + liftY;
+        ry = parentRect.y + padT + liftY;
     } else if ((st & STICKY_TOP) != 0u) {
-        ry = parentRect.y + pad.top + Panel_offsetYField(panel) + liftY;
+        ry = parentRect.y + padT + oy + liftY;
     } else if ((st & STICKY_BOTTOM) != 0u) {
-        ry = parentRect.y + parentRect.height - pad.bottom - h + Panel_offsetYField(panel) + liftY;
+        ry = parentRect.y + parentRect.height - padB - h + oy + liftY;
     }
 
     Rect r = Rect_4(rx, ry, w, h);
     Panel_setResolvedRectField(panel, r);
+    Panel_setCurrentSizeFields(panel, w, h);
+    Panel_setCurrentLocationFields(panel, rx - parentRect.x, ry - parentRect.y);
 
-    f32 localUis = Panel_uiScaleField(panel);
-    f32 effUis = parentUiScale * localUis;
-    if (effUis < 0.05f)
-        effUis = 0.05f;
-    if (effUis > 16.0f)
-        effUis = 16.0f;
-    Panel_setResolvedUiScaleField(panel, effUis);
-
-    f32 sx = Panel_scaleXField(panel) * localUis;
-    f32 sy = Panel_scaleYField(panel) * localUis;
+    f32 sx = Panel_scaleXField(panel);
+    f32 sy = Panel_scaleYField(panel);
     f32 degToRad = 3.1415926535f / 180.0f;
     f32 rxRad = Panel_rotationXField(panel) * degToRad;
     f32 ryRad = Panel_rotationYField(panel) * degToRad;
@@ -3425,28 +3787,28 @@ static fn panelResolveLayoutTree(Panel *panel, Rect parentRect, f32 parentUiScal
     }
     Panel_setWorldTransformFields(panel, worldMat, wh, ih, hasWt, invOk);
     PanelInsets hs = Panel_hitSlopField(panel);
-    Panel_setHitRectField(panel, Rect_4(r.x - hs.left, r.y - hs.top,
-                                        r.width + hs.left + hs.right,
-                                        r.height + hs.top + hs.bottom));
+    Panel_setHitRectField(panel, Rect_4(r.x - hs.left * ownUis, r.y - hs.top * ownUis,
+                                        r.width + (hs.left + hs.right) * ownUis,
+                                        r.height + (hs.top + hs.bottom) * ownUis));
     Rect visualRect = hasWt ? Panel_screenBounds(panel) : r;
     f32 vPadX = 0.0f;
     f32 vPadY = 0.0f;
     if (Panel_shadowBlurField(panel) > 0.0f) {
-        f32 shBlur = (Panel_shadowBlurField(panel) + 4.0f) * effUis * 1.5f;
-        vPadX = shBlur + fabsf(Panel_shadowOffX(panel) * effUis);
-        vPadY = shBlur + fabsf(Panel_shadowOffY(panel) * effUis);
+        f32 shBlur = (Panel_shadowBlurField(panel) + 4.0f) * ownUis * 1.5f;
+        vPadX = shBlur + fabsf(Panel_shadowOffX(panel) * ownUis);
+        vPadY = shBlur + fabsf(Panel_shadowOffY(panel) * ownUis);
     }
     const ElementFilter *ef = Panel_elementFilterField(panel);
     f32 efBlur = ElementFilter_blurRadiusField(ef);
     if (efBlur > 0.0f) {
-        f32 fb = ceilf(efBlur * effUis) + 4.0f;
+        f32 fb = ceilf(efBlur * ownUis) + 4.0f;
         if (fb > vPadX)
             vPadX = fb;
         if (fb > vPadY)
             vPadY = fb;
     }
     if (Panel_hasBadgeField(panel)) {
-        f32 br = Panel_badgeRadiusField(panel) * effUis + 2.0f * effUis;
+        f32 br = Panel_badgeRadiusField(panel) * ownUis + 2.0f * ownUis;
         if (br > vPadX)
             vPadX = br;
         if (br > vPadY)
@@ -3520,14 +3882,25 @@ static fn panelResolveLayoutTree(Panel *panel, Rect parentRect, f32 parentUiScal
         layoutCb(panel, r, Panel_onLayoutData(panel));
 
     PanelInsets mar = Panel_marginField(panel);
-    f32 cw = r.width - mar.left - mar.right;
-    f32 ch = r.height - mar.top - mar.bottom;
-    Rect childRect = Rect_4(r.x + mar.left, r.y + mar.top,
+    f32 mL = mar.left * childUis;
+    f32 mR = mar.right * childUis;
+    f32 mT = mar.top * childUis;
+    f32 mB = mar.bottom * childUis;
+    f32 cw = r.width - mL - mR;
+    f32 ch = r.height - mT - mB;
+    Rect childRect = Rect_4(r.x + mL, r.y + mT,
                             cw > 0.0f ? cw : 0.0f, ch > 0.0f ? ch : 0.0f);
+    bool nextHasScroll = hasScrollViewport;
+    Rect nextScrollRect = scrollViewportRect;
+    if (Panel_kind(panel) == PANEL_KIND_SCROLL) {
+        nextHasScroll = true;
+        nextScrollRect = r;
+    }
     i32 n = Panel_childCount(panel);
     for (i32 i = 0; i < n; i++) {
-        panelResolveLayoutTree(Panel_child(panel, i), childRect, effUis,
-                               &worldMat, hasWt, use3D, useOx, useOy, usePersp, postSyncDepth);
+        panelResolveLayoutTree(Panel_child(panel, i), childRect, childUis,
+                               &worldMat, hasWt, use3D, useOx, useOy, usePersp,
+                               nextHasScroll, nextScrollRect, postSyncDepth);
     }
 
     if (postSyncDepth > 0u) {
@@ -3541,9 +3914,9 @@ static fn panelResolveLayoutTree(Panel *panel, Rect parentRect, f32 parentUiScal
         if (needsResync) {
             i32 n2 = Panel_childCount(panel);
             for (i32 i = 0; i < n2; i++) {
-                panelResolveLayoutTree(Panel_child(panel, i), childRect, effUis,
+                panelResolveLayoutTree(Panel_child(panel, i), childRect, childUis,
                                        &worldMat, hasWt, use3D, useOx, useOy, usePersp,
-                                       postSyncDepth - 1u);
+                                       nextHasScroll, nextScrollRect, postSyncDepth - 1u);
             }
         }
     }
@@ -3555,7 +3928,8 @@ fn Panel_resolveLayout(Panel *panel, Rect parentRect)
         return;
 
     mat4f id = mat4f_identity();
-    panelResolveLayoutTree(panel, parentRect, 1.0f, &id, false, false, 0.0f, 0.0f, 900.0f, 2u);
+    panelResolveLayoutTree(panel, parentRect, 1.0f, &id, false, false, 0.0f, 0.0f, 900.0f,
+                           false, Rect_0(), 2u);
 }
 
 ;;GETTER
@@ -3593,15 +3967,22 @@ static bool panelRenderChildrenSorted(const Panel *panel, RectBatch *batch, Text
                                       f32 baseScale, f32 shiftX, f32 shiftY, f32 inheritedOpacity)
 {
     i32 n = Panel_childCount(panel);
-    if (n > 1 && n <= 64) {
-        i32 order[64];
+    if (n > 1 && n <= 128) {
+        i32 order[128];
         for (i32 i = 0; i < n; i++)
             order[i] = i;
         for (i32 i = 1; i < n; i++) {
             i32 key = order[i];
-            i32 keyZ = Panel_zIndexField(Panel_child(panel, key));
+            Panel *keyP = Panel_child(panel, key);
+            i32 keyL = (i32) Panel_layerField(keyP);
+            i32 keyZ = Panel_zIndexField(keyP);
             i32 j = i - 1;
-            while (j >= 0 && Panel_zIndexField(Panel_child(panel, order[j])) > keyZ) {
+            while (j >= 0) {
+                Panel *curP = Panel_child(panel, order[j]);
+                i32 curL = (i32) Panel_layerField(curP);
+                i32 curZ = Panel_zIndexField(curP);
+                if (curL < keyL || (curL == keyL && curZ <= keyZ))
+                    break;
                 order[j + 1] = order[j];
                 j = j - 1;
             }
@@ -3625,6 +4006,41 @@ static bool panelRenderChildrenSorted(const Panel *panel, RectBatch *batch, Text
         }
     }
     return true;
+}
+
+static bool panelHomographyEquals(const f32 a[9], const f32 b[9])
+{
+    for (u32 i = 0u; i < 9u; i++) {
+        if (fabsf(a[i] - b[i]) > 1e-4f)
+            return false;
+    }
+    return true;
+}
+
+static CornerRadius panelCombineClipRadii(Rect a, CornerRadius ra, Rect b, CornerRadius rb, Rect inter)
+{
+    f32 eps = 0.5f;
+    f32 aR = a.x + a.width;
+    f32 aB = a.y + a.height;
+    f32 bR = b.x + b.width;
+    f32 bB = b.y + b.height;
+    f32 iR = inter.x + inter.width;
+    f32 iB = inter.y + inter.height;
+
+    f32 tlA = (fabsf(inter.x - a.x) <= eps && fabsf(inter.y - a.y) <= eps) ? ra.topLeft : 0.0f;
+    f32 tlB = (fabsf(inter.x - b.x) <= eps && fabsf(inter.y - b.y) <= eps) ? rb.topLeft : 0.0f;
+    f32 trA = (fabsf(iR - aR) <= eps && fabsf(inter.y - a.y) <= eps) ? ra.topRight : 0.0f;
+    f32 trB = (fabsf(iR - bR) <= eps && fabsf(inter.y - b.y) <= eps) ? rb.topRight : 0.0f;
+    f32 brA = (fabsf(iR - aR) <= eps && fabsf(iB - aB) <= eps) ? ra.bottomRight : 0.0f;
+    f32 brB = (fabsf(iR - bR) <= eps && fabsf(iB - bB) <= eps) ? rb.bottomRight : 0.0f;
+    f32 blA = (fabsf(inter.x - a.x) <= eps && fabsf(iB - aB) <= eps) ? ra.bottomLeft : 0.0f;
+    f32 blB = (fabsf(inter.x - b.x) <= eps && fabsf(iB - bB) <= eps) ? rb.bottomLeft : 0.0f;
+
+    return CornerRadius_4(
+        tlA > tlB ? tlA : tlB,
+        trA > trB ? trA : trB,
+        brA > brB ? brA : brB,
+        blA > blB ? blA : blB);
 }
 
 static fn panelMakePixelHomography(const Panel *panel, f32 baseScale, f32 shiftX, f32 shiftY,
@@ -3661,8 +4077,10 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
         return true;
 
     f32 baseScale = scale > 0.0f ? scale : 1.0f;
-    f32 effUis = Panel_resolvedUiScaleField(panel);
-    f32 s = baseScale * effUis;
+    f32 ownUis = Panel_inheritedUiScaleField(panel);
+    f32 childUis = Panel_resolvedUiScaleField(panel);
+    f32 ownScale = baseScale * ownUis;
+    f32 s = baseScale * childUis;
     bool hasWt = Panel_hasWorldTransformField(panel);
     if (hasWt && !Panel_homographyInvertibleField(panel))
         return true;
@@ -3671,7 +4089,7 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
     f32 hLbl[9];
     if (hasWt) {
         panelMakePixelHomography(panel, baseScale, shiftX, shiftY, 1.0f, hPx);
-        panelMakePixelHomography(panel, baseScale, shiftX, shiftY, effUis, hLbl);
+        panelMakePixelHomography(panel, baseScale, shiftX, shiftY, 1.0f, hLbl);
     }
 
     Rect sr = hasWt
@@ -3687,7 +4105,7 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
     bool cU = Panel_clipUpField(panel);
     bool cD = Panel_clipDownField(panel);
     bool anyClip = cL || cR || cU || cD;
-    f32 geomScale = hasWt ? baseScale : s;
+    f32 geomScale = ownScale;
     bool selfCulled = false;
     if (hasClip) {
         f32 padOut = Panel_shadowBlurField(panel) > 0.0f
@@ -3698,7 +4116,7 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
         f32 padX = padOut + shOffX;
         f32 padY = padOut + shOffY;
         if (Panel_hasBadgeField(panel)) {
-            f32 br = Panel_badgeRadiusField(panel) * s + 2.0f * s;
+            f32 br = Panel_badgeRadiusField(panel) * geomScale + 2.0f * geomScale;
             if (br > padX)
                 padX = br;
             if (br > padY)
@@ -3718,8 +4136,8 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
             }
         }
     }
-    f32 lblBaseX = hasWt ? r.x : (r.x * baseScale + shiftX) / s;
-    f32 lblBaseY = hasWt ? r.y : (r.y * baseScale + shiftY) / s;
+    f32 lblBaseX = hasWt ? (r.x / childUis) : (r.x * baseScale + shiftX) / s;
+    f32 lblBaseY = hasWt ? (r.y / childUis) : (r.y * baseScale + shiftY) / s;
     CornerRadius cr = Panel_radiusField(panel);
     cr.topLeft *= geomScale;
     cr.topRight *= geomScale;
@@ -3738,16 +4156,16 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
             return false;
 
         if (backdropF) {
-            CompositorFilterParams bp = panelFilterToParams(backdropF, s);
+            CompositorFilterParams bp = panelFilterToParams(backdropF, geomScale);
             if (!Compositor_applyBackdropFilter(g, frameArena, dstGi, sbPx, cr, clip, bp))
                 return false;
         }
 
-        CompositorFilterParams ep = panelFilterToParams(elemF, s);
+        CompositorFilterParams ep = panelFilterToParams(elemF, geomScale);
         f32 padF = ceilf(ep.blurRadius) + 4.0f;
-        f32 shBlur = Panel_shadowBlurField(panel) * s;
-        f32 shOffX = fabsf(Panel_shadowOffX(panel) * s);
-        f32 shOffY = fabsf(Panel_shadowOffY(panel) * s);
+        f32 shBlur = Panel_shadowBlurField(panel) * geomScale;
+        f32 shOffX = fabsf(Panel_shadowOffX(panel) * geomScale);
+        f32 shOffY = fabsf(Panel_shadowOffY(panel) * geomScale);
         f32 shPad = ceilf(shBlur * 1.5f + (shOffX > shOffY ? shOffX : shOffY));
         if (shPad > padF)
             padF = shPad;
@@ -3897,12 +4315,39 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
     if (cL && cR && cU && cD) {
         bool hasSelfRadii = cr.topLeft > 0.0f || cr.topRight > 0.0f ||
                             cr.bottomRight > 0.0f || cr.bottomLeft > 0.0f;
+        bool parentMatrix = (roundedClip.flags & COLLAGE_CLIP_MATRIX) != 0u;
+        bool parentRounded = (roundedClip.flags & COLLAGE_CLIP_ROUNDED) != 0u;
         if (hasWt) {
             f32 invHPx[9];
-            if (panelInvertH3(hPx, invHPx))
-                innerRoundedClip = CollageClip_oriented(sr, cr, invHPx);
+            if (panelInvertH3(hPx, invHPx)) {
+                if (parentMatrix) {
+                    if (panelHomographyEquals(roundedClip.invH, invHPx)) {
+                        Rect inter = Rect_intersect(roundedClip.bounds, sr);
+                        if (inter.width <= 0.0f || inter.height <= 0.0f) {
+                            innerEmpty = true;
+                        } else {
+                            CornerRadius interCr = panelCombineClipRadii(
+                                roundedClip.bounds, roundedClip.radius, sr, cr, inter);
+                            innerRoundedClip = CollageClip_oriented(inter, interCr, invHPx);
+                        }
+                    }
+                } else {
+                    innerRoundedClip = CollageClip_oriented(sr, cr, invHPx);
+                }
+            }
         } else if (hasSelfRadii) {
-            innerRoundedClip = CollageClip_rounded(sbPx, cr);
+            if (parentRounded && !parentMatrix) {
+                Rect inter = Rect_intersect(roundedClip.bounds, sbPx);
+                if (inter.width <= 0.0f || inter.height <= 0.0f) {
+                    innerEmpty = true;
+                } else {
+                    CornerRadius interCr = panelCombineClipRadii(
+                        roundedClip.bounds, roundedClip.radius, sbPx, cr, inter);
+                    innerRoundedClip = CollageClip_rounded(inter, interCr);
+                }
+            } else if (!parentMatrix) {
+                innerRoundedClip = CollageClip_rounded(sbPx, cr);
+            }
         }
     }
 
@@ -3931,8 +4376,8 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
                                         (i32) (innerClip.x + innerClip.width),
                                         (i32) (innerClip.y + innerClip.height));
                 }
-                i32 dx = (i32) (sr.x + (f32) slot.offsetX * geomScale);
-                i32 dy = (i32) (sr.y + (f32) slot.offsetY * geomScale);
+                i32 dx = (i32) (sr.x + (f32) slot.offsetX * s);
+                i32 dy = (i32) (sr.y + (f32) slot.offsetY * s);
                 bool ok = Graphics_copyTo(g, dstGi, dx, dy, srcImg);
                 if (hasInnerClip)
                     Graphics_resetScissor(g);
@@ -3940,13 +4385,13 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
                     return false;
             } else {
                 f32 imgW = slot.width > 0.0f
-                    ? slot.width * geomScale
+                    ? slot.width * s
                     : (slot.fit == IMAGE_FIT_NATIVE ? (f32) Image_width(srcImg) : sr.width);
                 f32 imgH = slot.height > 0.0f
-                    ? slot.height * geomScale
+                    ? slot.height * s
                     : (slot.fit == IMAGE_FIT_NATIVE ? (f32) Image_height(srcImg) : sr.height);
-                Rect imgRect = Rect_4(sr.x + (f32) slot.offsetX * geomScale,
-                                      sr.y + (f32) slot.offsetY * geomScale,
+                Rect imgRect = Rect_4(sr.x + (f32) slot.offsetX * s,
+                                      sr.y + (f32) slot.offsetY * s,
                                       imgW, imgH);
                 CornerRadius imgCr = slot.clipRadius ? cr : CornerRadius_0();
                 bool imgOk = Compositor_drawImageClipped(g, frameArena, target, srcImg, imgRect, imgCr,
@@ -4082,7 +4527,10 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
         }
     }
 
-    bool showGrip = Panel_resizableField(panel) && !Panel_lockSizeField(panel);
+    bool resizeBlocked = Panel_resizeAsField(panel) == ELEMENT_RESIZE_SCALE
+        ? Panel_lockScaleField(panel)
+        : Panel_lockSizeField(panel);
+    bool showGrip = Panel_resizableField(panel) && !resizeBlocked;
     bool needTopPass = !selfCulled && (hasBorder || Panel_hasBadgeField(panel) || showGrip);
     if (needTopPass) {
         RectBatch_reset(batch);
@@ -4145,6 +4593,129 @@ bool Panel_renderScaled(const Panel *panel, RectBatch *batch, TextBatch *textBat
 bool Panel_render(const Panel *panel, RectBatch *batch, TextBatch *textBatch,
                   Graphics *g, ImageArena *arena, Image *target, Rect clip) {
     return Panel_renderScaled(panel, batch, textBatch, g, arena, arena, target, clip, 1.0f);
+}
+
+/**
+ * Renders wireframe debug outlines for panel and its visible subtree:
+ * cyan for resolved layout bounds, lime for expanded hitRect bounds, amber
+ * for each Label bounding box, and magenta for each individual glyph stamp.
+ * @param panel      root Panel of the subtree
+ * @param batch      reusable RectBatch
+ * @param g          active Graphics context
+ * @param assetArena ImageArena for resolving Label TextAtlases
+ * @param frameArena per-frame ImageArena for batch rendering
+ * @param target     destination Image
+ * @param clip       clip rectangle in target pixels
+ * @param scale      backing pixel scale
+ * @return true on success
+ */
+bool Panel_renderWireframeScaled(const Panel *panel, RectBatch *batch, Graphics *g,
+                                 ImageArena *assetArena, ImageArena *frameArena,
+                                 Image *target, Rect clip, f32 scale)
+{
+    if (!panel || !batch || !g || !target || !Panel_isVisible(panel))
+        return true;
+
+    Rect r = Panel_resolvedRectField(panel);
+    if (r.width <= 0.0f || r.height <= 0.0f)
+        return true;
+
+    f32 baseScale = scale > 0.0f ? scale : 1.0f;
+    f32 childUis = Panel_resolvedUiScaleField(panel);
+    f32 s = baseScale * childUis;
+    bool hasWt = Panel_hasWorldTransformField(panel);
+    if (hasWt && !Panel_homographyInvertibleField(panel))
+        return true;
+
+    f32 hPx[9];
+    if (hasWt)
+        panelMakePixelHomography(panel, baseScale, 0.0f, 0.0f, 1.0f, hPx);
+
+    Rect sr = Rect_4(r.x * baseScale, r.y * baseScale, r.width * baseScale, r.height * baseScale);
+    Rect hr = Panel_hitRectField(panel);
+    Rect hsr = Rect_4(hr.x * baseScale, hr.y * baseScale, hr.width * baseScale, hr.height * baseScale);
+    CornerRadius flat = CornerRadius(0.0f);
+    f32 stroke = baseScale > 1.0f ? baseScale : 1.0f;
+
+    RectBatch_reset(batch);
+    RectBatch_setClip(batch, CollageClip_0());
+    u32 layoutColor = ColorRGBA_pack(56u, 189u, 248u, 200u);
+    bool pushed = hasWt
+        ? RectBatch_pushRectMatrix(batch, sr, flat, 0u, nullptr, layoutColor,
+                                   stroke, stroke, stroke, stroke, hPx, clip)
+        : RectBatch_pushRect(batch, sr, flat, 0u, layoutColor, stroke, clip);
+    if (!pushed)
+        return false;
+
+    bool hitDiffers = fabsf(hr.x - r.x) > 0.25f || fabsf(hr.y - r.y) > 0.25f ||
+                      fabsf(hr.width - r.width) > 0.25f || fabsf(hr.height - r.height) > 0.25f;
+    if (hitDiffers && hsr.width > 0.0f && hsr.height > 0.0f) {
+        u32 hitColor = ColorRGBA_pack(74u, 222u, 128u, 220u);
+        bool hOk = hasWt
+            ? RectBatch_pushRectMatrix(batch, hsr, flat, 0u, nullptr, hitColor,
+                                       stroke, stroke, stroke, stroke, hPx, clip)
+            : RectBatch_pushRect(batch, hsr, flat, 0u, hitColor, stroke, clip);
+        if (!hOk)
+            return false;
+    }
+
+    if (RectBatch_count(batch) > 0u && !RectBatch_render(batch, g, frameArena, target))
+        return false;
+
+    f32 lblBaseX = hasWt ? (r.x / childUis) : (r.x * baseScale) / s;
+    f32 lblBaseY = hasWt ? (r.y / childUis) : (r.y * baseScale) / s;
+    u32 labelCount = Panel_labelCountField(panel);
+    for (u32 i = 0u; i < labelCount; i++) {
+        Label *lbl = Panel_labelAt(panel, i);
+        if (!lbl || !Label_isVisible(lbl))
+            continue;
+
+        const TextAtlas *atlas = Label_resolveAtlas(lbl, g, assetArena, s);
+        RectBatch_reset(batch);
+        RectBatch_setClip(batch, CollageClip_0());
+        if (!Label_pushWireframe(lbl, batch, atlas, lblBaseX, lblBaseY, s,
+                                 hasWt ? hPx : nullptr, clip)) {
+            return false;
+        }
+        if (RectBatch_count(batch) > 0u && !RectBatch_render(batch, g, frameArena, target))
+            return false;
+    }
+
+    Rect childClip = clip;
+    bool cL = Panel_clipLeftField(panel);
+    bool cR = Panel_clipRightField(panel);
+    bool cU = Panel_clipUpField(panel);
+    bool cD = Panel_clipDownField(panel);
+    if (cL || cR || cU || cD) {
+        Rect sb = hasWt ? Panel_screenBounds(panel) : r;
+        Rect sbPx = Rect_4(sb.x * baseScale, sb.y * baseScale, sb.width * baseScale, sb.height * baseScale);
+        bool hasClip = clip.width > 0.0f && clip.height > 0.0f;
+        f32 x0 = hasClip ? clip.x : 0.0f;
+        f32 y0 = hasClip ? clip.y : 0.0f;
+        f32 x1 = hasClip ? (clip.x + clip.width) : (f32) Image_width(target);
+        f32 y1 = hasClip ? (clip.y + clip.height) : (f32) Image_height(target);
+        if (cL && sbPx.x > x0)
+            x0 = sbPx.x;
+        if (cU && sbPx.y > y0)
+            y0 = sbPx.y;
+        if (cR && (sbPx.x + sbPx.width) < x1)
+            x1 = sbPx.x + sbPx.width;
+        if (cD && (sbPx.y + sbPx.height) < y1)
+            y1 = sbPx.y + sbPx.height;
+        childClip = Rect_4(x0, y0, x1 > x0 ? x1 - x0 : 0.0f, y1 > y0 ? y1 - y0 : 0.0f);
+        if (childClip.width <= 0.0f || childClip.height <= 0.0f)
+            return true;
+    }
+
+    i32 n = Panel_childCount(panel);
+    for (i32 i = 0; i < n; i++) {
+        if (!Panel_renderWireframeScaled(Panel_child(panel, i), batch, g, assetArena, frameArena,
+                                         target, childClip, baseScale)) {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 /** ---------------------------------------------------------------- Decoupled Event Dispatch */
@@ -4275,4 +4846,43 @@ bool Panel_tickTree(Panel *panel, f32 dtSeconds) {
     }
 
     return active;
+}
+
+/**
+ * Recursively synchronizes reactive-bound Labels across the panel subtree.
+ * Re-syncs Button auto-sizing and caption centering when a Button's caption
+ * updates from a reactive variable.
+ * @param panel root Panel of the subtree
+ * @return true if any Label in the subtree updated
+ */
+bool Panel_syncReactiveTree(Panel *panel)
+{
+    if (!panel)
+        return false;
+
+    bool changed = false;
+    u32 lc = Panel_labelCountField(panel);
+    for (u32 i = 0u; i < lc; i++) {
+        if (Label_syncReactive(Panel_labelAt(panel, i)))
+            changed = true;
+    }
+
+    if (changed && Panel_kind(panel) == PANEL_KIND_BUTTON)
+        Button_syncReactiveLayout((Button*) panel);
+
+    if (Panel_kind(panel) == PANEL_KIND_SLIDER) {
+        if (Slider_syncReactive((Slider*) panel))
+            changed = true;
+    } else if (Panel_kind(panel) == PANEL_KIND_PROGRESS_BAR) {
+        if (ProgressBar_syncReactive((ProgressBar*) panel))
+            changed = true;
+    }
+
+    i32 n = Panel_childCount(panel);
+    for (i32 i = 0; i < n; i++) {
+        if (Panel_syncReactiveTree(Panel_child(panel, i)))
+            changed = true;
+    }
+
+    return changed;
 }

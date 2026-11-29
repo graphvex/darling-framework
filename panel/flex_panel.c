@@ -9,7 +9,7 @@
 
 _Static_assert(offsetof(FlexPanel, base) == 0, "FlexPanel must inherit Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * Row or column flex layout container inheriting Panel at offset 0 with gap,
@@ -155,12 +155,10 @@ static fn FlexPanel_setPadFields(FlexPanel *f, f32 px, f32 py)
  */
 fn FlexPanel_onResolveLayout(FlexPanel *flex, Rect resolvedRect)
 {
+    (discard) resolvedRect;
     Panel *base = FlexPanel_baseMut(flex);
     if (!flex || !base)
         return;
-
-    if (resolvedRect.width > 0.0f && resolvedRect.height > 0.0f)
-        Panel_setSize(base, resolvedRect.width, resolvedRect.height);
 
     FlexPanel_layout(flex);
 }
@@ -267,9 +265,10 @@ fn FlexPanel_layout(FlexPanel *flex)
     if (!flex || !p)
         return;
 
-    f32 padX = FlexPanel_padXField(flex);
-    f32 padY = FlexPanel_padYField(flex);
-    f32 gap = FlexPanel_gapField(flex);
+    f32 childUis = Panel_effectiveUiScale(p);
+    f32 padX = FlexPanel_padXField(flex) * childUis;
+    f32 padY = FlexPanel_padYField(flex) * childUis;
+    f32 gap = FlexPanel_gapField(flex) * childUis;
     FlexDirection dir = FlexPanel_dirField(flex);
     FlexAlign align = FlexPanel_alignField(flex);
     f32 innerW = Panel_width(p) - padX * 2.0f;
@@ -287,8 +286,8 @@ fn FlexPanel_layout(FlexPanel *flex)
         if (!child || !Panel_isVisible(child))
             continue;
 
-        f32 cw = Panel_width(child);
-        f32 ch = Panel_height(child);
+        f32 cw = Panel_initialWidth(child) * childUis;
+        f32 ch = Panel_initialHeight(child) * childUis;
         Panel_setFillParent(child, false);
         Panel_setSticky(child, 0u);
         Panel_setAnchor(child, PART_TOP_LEFT);
@@ -296,26 +295,30 @@ fn FlexPanel_layout(FlexPanel *flex)
         if (dir == FLEX_ROW) {
             f32 cy = padY;
             if (align == FLEX_STRETCH && innerH > 0.0f) {
-                Panel_setSize(child, cw, innerH);
+                Panel_setLayoutSize(child, cw, innerH);
                 ch = Panel_height(child);
-            } else if (align == FLEX_CENTER && innerH > ch) {
-                cy = padY + (innerH - ch) * 0.5f;
-            } else if (align == FLEX_END && innerH > ch) {
-                cy = padY + (innerH - ch);
+            } else {
+                Panel_setLayoutSize(child, cw, ch);
+                if (align == FLEX_CENTER && innerH > ch)
+                    cy = padY + (innerH - ch) * 0.5f;
+                else if (align == FLEX_END && innerH > ch)
+                    cy = padY + (innerH - ch);
             }
-            Panel_setOffset(child, cursor, cy);
+            Panel_setLayoutLocation(child, cursor, cy);
             cursor += cw + gap;
         } else {
             f32 cx = padX;
             if (align == FLEX_STRETCH && innerW > 0.0f) {
-                Panel_setSize(child, innerW, ch);
+                Panel_setLayoutSize(child, innerW, ch);
                 cw = Panel_width(child);
-            } else if (align == FLEX_CENTER && innerW > cw) {
-                cx = padX + (innerW - cw) * 0.5f;
-            } else if (align == FLEX_END && innerW > cw) {
-                cx = padX + (innerW - cw);
+            } else {
+                Panel_setLayoutSize(child, cw, ch);
+                if (align == FLEX_CENTER && innerW > cw)
+                    cx = padX + (innerW - cw) * 0.5f;
+                else if (align == FLEX_END && innerW > cw)
+                    cx = padX + (innerW - cw);
             }
-            Panel_setOffset(child, cx, cursor);
+            Panel_setLayoutLocation(child, cx, cursor);
             cursor += ch + gap;
         }
     }
@@ -340,9 +343,10 @@ fn FlexPanel_contentExtent(const FlexPanel *flex, f32 *outW, f32 *outH)
     if (!flex || !p)
         return;
 
-    f32 padX = FlexPanel_padXField(flex);
-    f32 padY = FlexPanel_padYField(flex);
-    f32 gap = FlexPanel_gapField(flex);
+    f32 childUis = Panel_effectiveUiScale(p);
+    f32 padX = FlexPanel_padXField(flex) * childUis;
+    f32 padY = FlexPanel_padYField(flex) * childUis;
+    f32 gap = FlexPanel_gapField(flex) * childUis;
     FlexDirection dir = FlexPanel_dirField(flex);
     f32 mainSpan = 0.0f;
     f32 crossMax = 0.0f;
@@ -391,9 +395,10 @@ bool FlexPanel_onPostResolveLayout(FlexPanel *flex)
     if (!flex || !p)
         return false;
 
-    f32 padX = FlexPanel_padXField(flex);
-    f32 padY = FlexPanel_padYField(flex);
-    f32 gap = FlexPanel_gapField(flex);
+    f32 childUis = Panel_effectiveUiScale(p);
+    f32 padX = FlexPanel_padXField(flex) * childUis;
+    f32 padY = FlexPanel_padYField(flex) * childUis;
+    f32 gap = FlexPanel_gapField(flex) * childUis;
     FlexDirection dir = FlexPanel_dirField(flex);
     f32 cursor = dir == FLEX_ROW ? padX : padY;
     bool drifted = false;
@@ -404,7 +409,7 @@ bool FlexPanel_onPostResolveLayout(FlexPanel *flex)
             continue;
 
         f32 expected = cursor;
-        f32 actual = dir == FLEX_ROW ? Panel_offsetX(child) : Panel_offsetY(child);
+        f32 actual = dir == FLEX_ROW ? Panel_locationX(child) : Panel_locationY(child);
         if (actual < expected - 0.5f || actual > expected + 0.5f)
             drifted = true;
 

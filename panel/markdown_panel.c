@@ -22,7 +22,7 @@ _Static_assert(offsetof(MarkdownPanel, base) == 0, "MarkdownPanel must inherit P
 #define MD_INIT_TEXT_CAP  32u
 #define MD_INIT_TASK_CAP  8u
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * ============================================================================

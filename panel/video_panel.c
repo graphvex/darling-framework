@@ -15,7 +15,7 @@ _Static_assert(offsetof(VideoPanel, base) == 0, "VideoPanel must inherit Panel a
 #define VIDEO_PANEL_DEFAULT_H 360.0f
 #define VIDEO_PANEL_BAR_H     46.0f
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * ============================================================================
@@ -453,11 +453,11 @@ static fn videoPanelLayoutHook(Panel *panel, Rect resolvedRect, any ud)
         } else {
             Panel_setVisible(bar, true);
             Panel_setSize(bar, resolvedRect.width, barH);
-            Panel_setOffset(bar, 0.0f, resolvedRect.height - barH);
+            Panel_setLocation(bar, 0.0f, resolvedRect.height - barH);
 
             Button *btn = VideoPanel_playBtnField(vp);
             if (btn)
-                Panel_setOffset(Button_panel(btn), 10.0f, (barH - 28.0f) * 0.5f);
+                Panel_setLocation(Button_panel(btn), 10.0f, (barH - 28.0f) * 0.5f);
 
             Label *tl = VideoPanel_timeLabelField(vp);
             Label *il = VideoPanel_infoLabelField(vp);
@@ -478,7 +478,7 @@ static fn videoPanelLayoutHook(Panel *panel, Rect resolvedRect, any ud)
                 }
                 if (trackW > 12.0f) {
                     Panel_setVisible(track, true);
-                    Panel_setOffset(track, trackX, (barH - 8.0f) * 0.5f);
+                    Panel_setLocation(track, trackX, (barH - 8.0f) * 0.5f);
                     Panel_setSize(track, trackW, 8.0f);
                     Panel_setSize(fill, trackW * VideoPanel_progress(vp), 8.0f);
                 } else {
@@ -548,7 +548,7 @@ static bool videoPanelBuildControls(VideoPanel *vp, f32 width, f32 height)
     if (!bar)
         return false;
 
-    Panel_setOffset(bar, 0.0f, height > barH ? (height - barH) : 0.0f);
+    Panel_setLocation(bar, 0.0f, height > barH ? (height - barH) : 0.0f);
     Panel_setBackground(bar, ColorRGBA_pack(12u, 16u, 25u, 240u));
     Panel_setBorder(bar, ColorRGBA_pack(45u, 60u, 88u, 255u), 1.0f);
     Panel_setRadius(bar, 0.0f);
@@ -558,7 +558,7 @@ static bool videoPanelBuildControls(VideoPanel *vp, f32 width, f32 height)
         Panel_destroy(bar);
         return false;
     }
-    Panel_setOffset(Button_panel(playBtn), 10.0f, (barH - 28.0f) * 0.5f);
+    Panel_setLocation(Button_panel(playBtn), 10.0f, (barH - 28.0f) * 0.5f);
     Button_setFont(playBtn, "Helvetica Neue", 12.0f, true);
     Button_setColors(playBtn,
                      ColorRGBA_pack(30u, 58u, 96u, 255u),
@@ -591,7 +591,7 @@ static bool videoPanelBuildControls(VideoPanel *vp, f32 width, f32 height)
         return false;
     }
 
-    Panel_setOffset(track, 248.0f, (barH - 8.0f) * 0.5f);
+    Panel_setLocation(track, 248.0f, (barH - 8.0f) * 0.5f);
     Panel_setRadius(track, 4.0f);
     Panel_setBackground(track, ColorRGBA_pack(30u, 41u, 59u, 255u));
     Panel_setRadius(fill, 4.0f);

@@ -8,12 +8,10 @@
 #include "panel/panel_element.h"
 #include "nio/darling_memory.h"
 
-#include <string.h>
-
 _Static_assert(offsetof(LeafPanel, base) == 0, "LeafPanel must inherit Panel at offset 0");
 _Static_assert(offsetof(ContentPanel, base) == 0, "ContentPanel must inherit Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * ============================================================================

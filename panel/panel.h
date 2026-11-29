@@ -63,6 +63,38 @@ typedef enum PanelPointerEvents {
     PANEL_POINTER_NONE = 1,
 } PanelPointerEvents;
 
+;;CLASSNAME("PanelLayer")
+
+/**
+ * Explicit 9-band stacking layer evaluated strictly before per-layer zIndex.
+ * Every Panel defaults to LAYER_MIDDLE. A higher layer always renders and
+ * hit-tests above a lower layer regardless of zIndex.
+ */
+typedef enum PanelLayer {
+    LAYER_BOTTOM4 = -4,
+    LAYER_BOTTOM3 = -3,
+    LAYER_BOTTOM2 = -2,
+    LAYER_BOTTOM1 = -1,
+    LAYER_MIDDLE  = 0,
+    LAYER_TOP1    = 1,
+    LAYER_TOP2    = 2,
+    LAYER_TOP3    = 3,
+    LAYER_TOP4    = 4
+} PanelLayer;
+
+;;CLASSNAME("ElementResizeMode")
+
+/**
+ * Controls how interactive edge/corner resizing mutates a Panel.
+ *
+ * ELEMENT_RESIZE_SIZE  - mutates authored initialWidth and initialHeight (default)
+ * ELEMENT_RESIZE_SCALE - mutates scaleX and scaleY while preserving initial dimensions
+ */
+typedef enum ElementResizeMode {
+    ELEMENT_RESIZE_SIZE  = 0,
+    ELEMENT_RESIZE_SCALE = 1
+} ElementResizeMode;
+
 ;;CLASSNAME("PanelBlendMode")
 
 /**
@@ -1083,7 +1115,6 @@ fn Panel_setOwnedByFrame(Panel *panel, bool owned);
 fn Panel_setLocation(Panel *panel, f32 x, f32 y);
 fn Panel_setLocationX(Panel *panel, f32 x);
 fn Panel_setLocationY(Panel *panel, f32 y);
-fn Panel_setOffset(Panel *panel, f32 x, f32 y);
 fn Panel_moveBy(Panel *panel, f32 dx, f32 dy);
 fn Panel_setMinLocation(Panel *panel, f32 minX, f32 minY);
 fn Panel_setMaxLocation(Panel *panel, f32 maxX, f32 maxY);
@@ -1108,9 +1139,11 @@ fn Panel_setMargin(Panel *panel, PanelInsets margin);
 fn Panel_setMarginEdges(Panel *panel, f32 top, f32 right, f32 bottom, f32 left);
 fn Panel_setPadding(Panel *panel, PanelInsets padding);
 fn Panel_setPaddingEdges(Panel *panel, f32 top, f32 right, f32 bottom, f32 left);
+fn Panel_setLayer(Panel *panel, PanelLayer layer);
 fn Panel_setZ(Panel *panel, i32 zIndex);
 fn Panel_setZIndex(Panel *panel, i32 zIndex);
 fn Panel_setFillParent(Panel *panel, bool fill);
+fn Panel_setOverridePlacement(Panel *panel, bool overridePlacement);
 fn Panel_setOnLayout(Panel *panel, PanelLayoutFn cb, any userdata);
 
 /** Transforms (Scale, UI Scale, Rotation) & Min/Max clamps */
@@ -1173,6 +1206,7 @@ fn Panel_setEnabled(Panel *panel, bool enabled);
 fn Panel_setFocusable(Panel *panel, bool focusable);
 fn Panel_setFocused(Panel *panel, bool focused);
 fn Panel_setResizable(Panel *panel, bool resizable);
+fn Panel_setResizeAs(Panel *panel, ElementResizeMode mode);
 fn Panel_setHitSlop(Panel *panel, f32 top, f32 right, f32 bottom, f32 left);
 fn Panel_setLocked(Panel *panel, bool locked);
 fn Panel_setLockLocation(Panel *panel, bool locked);
@@ -1226,14 +1260,16 @@ bool Panel_dispatchContextMenu(Panel *panel, f32 x, f32 y);
 /** Queries (null-safe) */
 f32 Panel_width(const Panel *panel);
 f32 Panel_height(const Panel *panel);
+f32 Panel_initialWidth(const Panel *panel);
+f32 Panel_initialHeight(const Panel *panel);
 f32 Panel_minWidth(const Panel *panel);
 f32 Panel_minHeight(const Panel *panel);
 f32 Panel_maxWidth(const Panel *panel);
 f32 Panel_maxHeight(const Panel *panel);
 f32 Panel_locationX(const Panel *panel);
 f32 Panel_locationY(const Panel *panel);
-f32 Panel_offsetX(const Panel *panel);
-f32 Panel_offsetY(const Panel *panel);
+f32 Panel_initialLocationX(const Panel *panel);
+f32 Panel_initialLocationY(const Panel *panel);
 f32 Panel_minLocationX(const Panel *panel);
 f32 Panel_minLocationY(const Panel *panel);
 f32 Panel_maxLocationX(const Panel *panel);
@@ -1274,8 +1310,10 @@ bool Panel_isStickyLeft(const Panel *panel);
 bool Panel_isStickyRight(const Panel *panel);
 bool Panel_isStickyUp(const Panel *panel);
 bool Panel_isStickyDown(const Panel *panel);
+PanelLayer Panel_layer(const Panel *panel);
 i32 Panel_z(const Panel *panel);
 i32 Panel_zIndex(const Panel *panel);
+bool Panel_overridePlacement(const Panel *panel);
 f32 Panel_opacity(const Panel *panel);
 f32 Panel_minOpacity(const Panel *panel);
 f32 Panel_maxOpacity(const Panel *panel);
@@ -1296,6 +1334,7 @@ bool Panel_isEnabled(const Panel *panel);
 bool Panel_isFocusable(const Panel *panel);
 bool Panel_isFocused(const Panel *panel);
 bool Panel_isResizable(const Panel *panel);
+ElementResizeMode Panel_resizeAs(const Panel *panel);
 bool Panel_isLocked(const Panel *panel);
 bool Panel_isLocationLocked(const Panel *panel);
 bool Panel_isSizeLocked(const Panel *panel);
@@ -1307,6 +1346,7 @@ bool Panel_isPressed(const Panel *panel);
 bool Panel_isDraggable(const Panel *panel);
 bool Panel_fillsParent(const Panel *panel);
 Rect Panel_resolvedRect(const Panel *panel);
+f32 Panel_inheritedUiScale(const Panel *panel);
 f32 Panel_effectiveUiScale(const Panel *panel);
 Rect Panel_screenBounds(const Panel *panel);
 Rect Panel_renderBounds(const Panel *panel);
@@ -1328,6 +1368,9 @@ bool Panel_renderScaled(const Panel *panel, RectBatch *batch, TextBatch *textBat
                         Image *target, Rect clip, f32 scale);
 bool Panel_render(const Panel *panel, RectBatch *batch, TextBatch *textBatch,
                   Graphics *g, ImageArena *arena, Image *target, Rect clip);
+bool Panel_renderWireframeScaled(const Panel *panel, RectBatch *batch, Graphics *g,
+                                 ImageArena *assetArena, ImageArena *frameArena,
+                                 Image *target, Rect clip, f32 scale);
 
 /** Event firing hooks called by darling/frame pointer dispatcher. */
 fn Panel_fireHover(Panel *panel, bool hovered);
@@ -1339,6 +1382,7 @@ bool Panel_fireScrollAt(Panel *panel, f32 dx, f32 dy, u64 nowMs);
 fn Panel_resetScrollLatches(Panel *panel);
 fn Panel_fireTextDrag(Panel *panel, const TextDragEvent *event);
 bool Panel_tickTree(Panel *panel, f32 dtSeconds);
+bool Panel_syncReactiveTree(Panel *panel);
 
 /**
  * Polymorphic extends-Panel C23 _Generic dispatch: every Panel_* setter and
@@ -1352,7 +1396,6 @@ bool Panel_tickTree(Panel *panel, f32 dtSeconds);
 #define Panel_setLocation(p, x, y) (Panel_setLocation)(Panel_as(p), (x), (y))
 #define Panel_setLocationX(p, x) (Panel_setLocationX)(Panel_as(p), (x))
 #define Panel_setLocationY(p, y) (Panel_setLocationY)(Panel_as(p), (y))
-#define Panel_setOffset(p, x, y) (Panel_setOffset)(Panel_as(p), (x), (y))
 #define Panel_setMinLocation(p, x, y) (Panel_setMinLocation)(Panel_as(p), (x), (y))
 #define Panel_setMaxLocation(p, x, y) (Panel_setMaxLocation)(Panel_as(p), (x), (y))
 #define Panel_setSize(p, w, h) (Panel_setSize)(Panel_as(p), (w), (h))
@@ -1372,9 +1415,11 @@ bool Panel_tickTree(Panel *panel, f32 dtSeconds);
 #define Panel_setMarginEdges(p, t, r, b, l) (Panel_setMarginEdges)(Panel_as(p), (t), (r), (b), (l))
 #define Panel_setPadding(p, pd) (Panel_setPadding)(Panel_as(p), (pd))
 #define Panel_setPaddingEdges(p, t, r, b, l) (Panel_setPaddingEdges)(Panel_as(p), (t), (r), (b), (l))
+#define Panel_setLayer(p, l) (Panel_setLayer)(Panel_as(p), (l))
 #define Panel_setZ(p, z) (Panel_setZ)(Panel_as(p), (z))
 #define Panel_setZIndex(p, z) (Panel_setZIndex)(Panel_as(p), (z))
 #define Panel_setFillParent(p, f) (Panel_setFillParent)(Panel_as(p), (f))
+#define Panel_setOverridePlacement(p, o) (Panel_setOverridePlacement)(Panel_as(p), (o))
 #define Panel_setScale(p, sx, sy) (Panel_setScale)(Panel_as(p), (sx), (sy))
 #define Panel_setScaleX(p, sx) (Panel_setScaleX)(Panel_as(p), (sx))
 #define Panel_setScaleY(p, sy) (Panel_setScaleY)(Panel_as(p), (sy))
@@ -1433,6 +1478,7 @@ bool Panel_tickTree(Panel *panel, f32 dtSeconds);
 #define Panel_setLockScale(p, l) (Panel_setLockScale)(Panel_as(p), (l))
 #define Panel_setLockAspectRatio(p, l) (Panel_setLockAspectRatio)(Panel_as(p), (l))
 #define Panel_setResizable(p, r) (Panel_setResizable)(Panel_as(p), (r))
+#define Panel_setResizeAs(p, m) (Panel_setResizeAs)(Panel_as(p), (m))
 #define Panel_setHitSlop(p, t, r, b, l) (Panel_setHitSlop)(Panel_as(p), (t), (r), (b), (l))
 #define Panel_setTag(p, t) (Panel_setTag)(Panel_as(p), (t))
 #define Panel_onHover(p, cb, ud) (Panel_onHover)(Panel_as(p), (cb), (ud))
@@ -1450,11 +1496,18 @@ bool Panel_tickTree(Panel *panel, f32 dtSeconds);
 #define Panel_setOnContextMenu(p, cb, ud) (Panel_setOnContextMenu)(Panel_as(p), (cb), (ud))
 #define Panel_width(p) (Panel_width)(Panel_as(p))
 #define Panel_height(p) (Panel_height)(Panel_as(p))
-#define Panel_offsetX(p) (Panel_offsetX)(Panel_as(p))
-#define Panel_offsetY(p) (Panel_offsetY)(Panel_as(p))
+#define Panel_initialWidth(p) (Panel_initialWidth)(Panel_as(p))
+#define Panel_initialHeight(p) (Panel_initialHeight)(Panel_as(p))
 #define Panel_locationX(p) (Panel_locationX)(Panel_as(p))
 #define Panel_locationY(p) (Panel_locationY)(Panel_as(p))
+#define Panel_initialLocationX(p) (Panel_initialLocationX)(Panel_as(p))
+#define Panel_initialLocationY(p) (Panel_initialLocationY)(Panel_as(p))
+#define Panel_resizeAs(p) (Panel_resizeAs)(Panel_as(p))
+#define Panel_inheritedUiScale(p) (Panel_inheritedUiScale)(Panel_as(p))
+#define Panel_effectiveUiScale(p) (Panel_effectiveUiScale)(Panel_as(p))
 #define Panel_parent(p) (Panel_parent)(Panel_as(p))
+#define Panel_layer(p) (Panel_layer)(Panel_as(p))
+#define Panel_overridePlacement(p) (Panel_overridePlacement)(Panel_as(p))
 #define Panel_isVisible(p) (Panel_isVisible)(Panel_as(p))
 #define Panel_resolvedRect(p) (Panel_resolvedRect)(Panel_as(p))
 #endif

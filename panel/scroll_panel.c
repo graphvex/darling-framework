@@ -21,7 +21,7 @@
 
 _Static_assert(offsetof(ScrollPanel, base) == 0, "ScrollPanel must inherit Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * Clipped viewport ScrollPanel inheriting Panel at offset 0. Supports bounded
@@ -429,7 +429,7 @@ static fn scrollSyncThumbs(ScrollPanel *s) {
             f32 tx = inset + travel * t;
             f32 ty = vh - thick - inset;
             Panel_setSize(hThumb, thumbW, thick);
-            Panel_setOffset(hThumb, tx, ty);
+            Panel_setLocation(hThumb, tx, ty);
             Panel_setRadius(hThumb, rad);
             Panel_setBackground(hThumb, color);
         }
@@ -452,7 +452,7 @@ static fn scrollSyncThumbs(ScrollPanel *s) {
             f32 tx = vw - thick - inset;
             f32 ty = inset + travel * t;
             Panel_setSize(vThumb, thick, thumbH);
-            Panel_setOffset(vThumb, tx, ty);
+            Panel_setLocation(vThumb, tx, ty);
             Panel_setRadius(vThumb, rad);
             Panel_setBackground(vThumb, color);
         }
@@ -475,7 +475,7 @@ static fn scrollApplyToPanels(ScrollPanel *s) {
     Panel *host = ScrollPanel_contentHostField(s);
     if (host) {
         Panel_setSize(host, vw, vh);
-        Panel_setOffset(host, 0.0f, 0.0f);
+        Panel_setLocation(host, 0.0f, 0.0f);
         Panel_setClipsChildren(host, true);
     }
     Panel *content = ScrollPanel_contentField(s);
@@ -488,7 +488,7 @@ static fn scrollApplyToPanels(ScrollPanel *s) {
         }
         Panel_setAnchor(content, PART_TOP_LEFT);
         Panel_setPivot(content, PART_TOP_LEFT);
-        Panel_setOffset(content, -ox, -oy);
+        Panel_setLocation(content, -ox, -oy);
     }
     scrollSyncThumbs(s);
 }
@@ -756,23 +756,29 @@ static ScrollPanel *ScrollPanel_init(f32 viewW, f32 viewH)
     }
 
     Panel *host = Panel(viewW, viewH);
+    Panel *defaultContent = Panel(viewW, viewH);
     Panel *hThumb = Panel(SCROLL_MIN_THUMB_LENGTH, SCROLL_DEFAULT_THUMB_THICKNESS);
     Panel *vThumb = Panel(SCROLL_DEFAULT_THUMB_THICKNESS, SCROLL_MIN_THUMB_LENGTH);
-    if (!host || !hThumb || !vThumb) {
+    if (!host || !defaultContent || !hThumb || !vThumb) {
         Panel_destroy(vThumb);
         Panel_destroy(hThumb);
+        Panel_destroy(defaultContent);
         Panel_destroy(host);
         Panel_destroy(vp);
         return nullptr;
     }
 
     Panel_setClipsChildren(vp, true);
-    Panel_setRadius(vp, 12.0f);
+    Panel_setRadius(vp, 6.0f);
     Panel_setBackground(vp, ColorRGBA_pack(16u, 21u, 33u, 255u));
     Panel_setBorder(vp, ColorRGBA_pack(56u, 72u, 104u, 255u), 1.5f);
 
     Panel_setBackground(host, ColorRGBA_pack(0u, 0u, 0u, 0u));
     Panel_setClipsChildren(host, true);
+
+    Panel_setBackground(defaultContent, ColorRGBA_pack(0u, 0u, 0u, 0u));
+    Panel_setRadius(defaultContent, 0.0f);
+    Panel_setClipsChildren(defaultContent, false);
 
     Panel_setVisible(hThumb, false);
     Panel_setDraggable(hThumb, true);
@@ -782,12 +788,16 @@ static ScrollPanel *ScrollPanel_init(f32 viewW, f32 viewH)
     Panel_setDraggable(vThumb, true);
     Panel_onDrag(vThumb, scrollOnVThumbDrag, s);
 
-    if (!Panel_add(vp, host) || !Panel_add(vp, hThumb) || !Panel_add(vp, vThumb)) {
+    if (!Panel_add(host, defaultContent) || !Panel_add(vp, host) ||
+        !Panel_add(vp, hThumb) || !Panel_add(vp, vThumb)) {
         Panel_destroy(vp);
         return nullptr;
     }
 
     ScrollPanel_setContentHostField(s, host);
+    ScrollPanel_setContentField(s, defaultContent);
+    ScrollPanel_setContentSizeFields(s, viewW, viewH);
+    ScrollPanel_setMinContentFields(s, viewW, viewH);
     ScrollPanel_setHThumbField(s, hThumb);
     ScrollPanel_setVThumbField(s, vThumb);
     ScrollPanel_setViewFields(s, viewW, viewH);

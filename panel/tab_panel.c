@@ -9,7 +9,7 @@
 
 _Static_assert(offsetof(TabPanel, base) == 0, "TabPanel must inherit Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * Responsive tabbed view switcher inheriting Panel at offset 0. Composes a
@@ -271,7 +271,11 @@ fn TabPanel_layout(TabPanel *tabs)
     Panel *root = TabPanel_baseMut(tabs);
     f32 w = Panel_width(root);
     f32 h = Panel_height(root);
-    f32 barH = TabPanel_barHeightField(tabs);
+    f32 childUis = Panel_effectiveUiScale(root);
+    if (childUis < 0.05f)
+        childUis = 1.0f;
+
+    f32 barH = TabPanel_barHeightField(tabs) * childUis;
     FlexPanel *bar = TabPanel_barField(tabs);
     if (bar && w > 0.0f) {
         Panel *barP = FlexPanel_panel(bar);
@@ -279,11 +283,11 @@ fn TabPanel_layout(TabPanel *tabs)
         Panel_setSticky(barP, 0u);
         Panel_setAnchor(barP, PART_TOP_LEFT);
         Panel_setPivot(barP, PART_TOP_LEFT);
-        Panel_setOffset(barP, 0.0f, 0.0f);
-        Panel_setSize(barP, w, barH);
+        Panel_setLayoutLocation(barP, 0.0f, 0.0f);
+        Panel_setLayoutSize(barP, w, barH);
     }
 
-    f32 pageY = barH + 4.0f;
+    f32 pageY = barH + 4.0f * childUis;
     f32 pageH = h > pageY ? (h - pageY) : 0.0f;
     u32 n = TabPanel_countField(tabs);
     for (u32 i = 0u; i < n; i++) {
@@ -295,9 +299,9 @@ fn TabPanel_layout(TabPanel *tabs)
         Panel_setSticky(page, 0u);
         Panel_setAnchor(page, PART_TOP_LEFT);
         Panel_setPivot(page, PART_TOP_LEFT);
-        Panel_setOffset(page, 0.0f, pageY);
+        Panel_setLayoutLocation(page, 0.0f, pageY);
         if (w > 0.0f && pageH > 0.0f)
-            Panel_setSize(page, w, pageH);
+            Panel_setLayoutSize(page, w, pageH);
     }
 }
 
@@ -306,14 +310,10 @@ fn TabPanel_layout(TabPanel *tabs)
  * @param tabs         target TabPanel
  * @param resolvedRect resolved rectangle of the TabPanel
  */
-fn TabPanel_onResolveLayout(TabPanel *tabs, Rect resolvedRect)
+fn TabPanel_onResolveLayout(TabPanel *tabs, [[maybe_unused]] Rect resolvedRect)
 {
     if (!tabs)
         return;
-
-    Panel *p = TabPanel_baseMut(tabs);
-    if (resolvedRect.width > 0.0f && resolvedRect.height > 0.0f)
-        Panel_setSize(p, resolvedRect.width, resolvedRect.height);
 
     TabPanel_layout(tabs);
 }
@@ -344,7 +344,7 @@ TabPanel *TabPanel_4(const TextAtlas *tabAtlas, f32 width, f32 height, f32 tabBa
     FlexPanel_setAlign(bar, FLEX_CENTER);
     Panel_setAnchor(FlexPanel_panel(bar), PART_TOP_LEFT);
     Panel_setPivot(FlexPanel_panel(bar), PART_TOP_LEFT);
-    Panel_setOffset(FlexPanel_panel(bar), 0.0f, 0.0f);
+    Panel_setLocation(FlexPanel_panel(bar), 0.0f, 0.0f);
     if (!Panel_add(root, FlexPanel_panel(bar))) {
         FlexPanel_destroy(bar);
         Panel_destroy(root);
@@ -405,7 +405,7 @@ bool TabPanel_addTab(TabPanel *tabs, string title, f32 tabWidth, Panel *page)
 
     Panel_setAnchor(page, PART_TOP_LEFT);
     Panel_setPivot(page, PART_TOP_LEFT);
-    Panel_setOffset(page, 0.0f, TabPanel_barHeightField(tabs) + 4.0f);
+    Panel_setLocation(page, 0.0f, TabPanel_barHeightField(tabs) + 4.0f);
 
     if (!FlexPanel_add(TabPanel_barField(tabs), Button_panel(btn)) ||
         !Panel_add(TabPanel_baseMut(tabs), page)) {

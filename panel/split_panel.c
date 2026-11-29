@@ -13,7 +13,7 @@
 
 _Static_assert(offsetof(SplitPanel, base) == 0, "SplitPanel must inherit ContentPanel at offset 0");
 
-;;INHERITS("ContentPanel")
+;;INHERITS(ContentPanel)
 ;;DEFINITION
 /**
  * ============================================================================
@@ -466,26 +466,28 @@ static fn SplitDivider_setActive(SplitDivider *d, bool active)
 
 static f32 splitPaneMinLimit(const SplitPanel *sp, u32 idx)
 {
-    f32 lo = SplitPanel_minPaneField(sp);
+    f32 childUis = Panel_effectiveUiScale(SplitPanel_panel(sp));
+    f32 lo = SplitPanel_minPaneField(sp) * childUis;
     const Panel *p = SplitPanel_paneField(sp, idx);
     if (!p)
         return lo;
 
-    f32 pMin = SplitPanel_orientationField(sp) == SPLIT_ROW
+    f32 pMin = (SplitPanel_orientationField(sp) == SPLIT_ROW
         ? Panel_minWidth(p)
-        : Panel_minHeight(p);
+        : Panel_minHeight(p)) * childUis;
     return pMin > lo ? pMin : lo;
 }
 
 static f32 splitPaneMaxLimit(const SplitPanel *sp, u32 idx, f32 totalPrimary)
 {
+    f32 childUis = Panel_effectiveUiScale(SplitPanel_panel(sp));
     const Panel *p = SplitPanel_paneField(sp, idx);
     if (!p)
         return totalPrimary;
 
-    f32 pMax = SplitPanel_orientationField(sp) == SPLIT_ROW
+    f32 pMax = (SplitPanel_orientationField(sp) == SPLIT_ROW
         ? Panel_maxWidth(p)
-        : Panel_maxHeight(p);
+        : Panel_maxHeight(p)) * childUis;
     if (pMax > 0.0f && pMax < totalPrimary)
         return pMax;
 
@@ -498,12 +500,13 @@ static fn splitSolveAxisSizes(const SplitPanel *sp, f32 totalPrimary, f32 outSiz
     if (n == 0u)
         return;
 
+    f32 childUis = Panel_effectiveUiScale(SplitPanel_panel(sp));
     f32 anchoredSum = 0.0f;
     f32 flexWeightSum = 0.0f;
     u32 flexCount = 0u;
     for (u32 i = 0u; i < n; i++) {
         if (SplitPanel_anchoredField(sp, i)) {
-            f32 fsz = SplitPanel_fixedSizeField(sp, i);
+            f32 fsz = SplitPanel_fixedSizeField(sp, i) * childUis;
             outSizes[i] = fsz;
             anchoredSum += fsz;
         } else {
@@ -557,8 +560,9 @@ static fn splitOnDividerDrag([[maybe_unused]] Panel *panel, f32 dx, f32 dy, any 
         return;
     }
 
-    f32 padPrimary = ori == SPLIT_ROW ? SplitPanel_padXField(sp) : SplitPanel_padYField(sp);
-    f32 gap = SplitPanel_gapField(sp);
+    f32 childUis = Panel_effectiveUiScale(host);
+    f32 padPrimary = (ori == SPLIT_ROW ? SplitPanel_padXField(sp) : SplitPanel_padYField(sp)) * childUis;
+    f32 gap = SplitPanel_gapField(sp) * childUis;
     f32 totalGap = gap * (f32) (n - 1u);
     f32 totalPrimary = (ori == SPLIT_ROW ? hostW : hostH) - padPrimary * 2.0f - totalGap;
     if (totalPrimary <= 0.0f)
@@ -645,7 +649,7 @@ static fn splitOnDividerDrag([[maybe_unused]] Panel *panel, f32 dx, f32 dy, any 
     f32 flexSum = 0.0f;
     for (u32 i = 0u; i < n; i++) {
         if (SplitPanel_anchoredField(sp, i)) {
-            SplitPanel_setFixedSizeField(sp, i, cur[i]);
+            SplitPanel_setFixedSizeField(sp, i, cur[i] / childUis);
         } else {
             flexSum += cur[i];
         }
@@ -694,8 +698,8 @@ static fn splitPlaceDivider(SplitPanel *sp, u32 divIdx, f32 x, f32 y, f32 w, f32
     SplitDivider_setBinding(div, sp, handle, divIdx, true);
     Panel_setAnchor(handle, PART_TOP_LEFT);
     Panel_setPivot(handle, PART_TOP_LEFT);
-    Panel_setOffset(handle, x, y);
-    Panel_setSize(handle, w, h);
+    Panel_setLayoutLocation(handle, x, y);
+    Panel_setLayoutSize(handle, w, h);
     Panel_setRadius(handle, 0.0f);
     Panel_setBackground(handle, SplitPanel_dividerColorField(sp));
     Panel_setHoverStyle(handle, SplitPanel_dividerHoverField(sp), 1.5f, 0.0f);
@@ -713,8 +717,9 @@ static fn splitApplyLayoutRect(SplitPanel *sp, f32 hostW, f32 hostH)
     if (n == 0u)
         return;
 
-    f32 px = SplitPanel_padXField(sp);
-    f32 py = SplitPanel_padYField(sp);
+    f32 childUis = Panel_effectiveUiScale(SplitPanel_panelMut(sp));
+    f32 px = SplitPanel_padXField(sp) * childUis;
+    f32 py = SplitPanel_padYField(sp) * childUis;
     f32 innerW = hostW - px * 2.0f;
     f32 innerH = hostH - py * 2.0f;
     if (innerW < 0.0f)
@@ -723,7 +728,7 @@ static fn splitApplyLayoutRect(SplitPanel *sp, f32 hostW, f32 hostH)
         innerH = 0.0f;
 
     SplitOrientation ori = SplitPanel_orientationField(sp);
-    f32 gap = SplitPanel_gapField(sp);
+    f32 gap = SplitPanel_gapField(sp) * childUis;
     f32 totalGap = n > 1u ? gap * (f32) (n - 1u) : 0.0f;
     f32 totalPrimary = (ori == SPLIT_ROW ? innerW : innerH) - totalGap;
     if (totalPrimary < 0.0f)
@@ -732,9 +737,8 @@ static fn splitApplyLayoutRect(SplitPanel *sp, f32 hostW, f32 hostH)
     f32 sizes[SPLIT_PANEL_MAX_PANES];
     splitSolveAxisSizes(sp, totalPrimary, sizes);
 
-    f32 barThick = gap > SplitPanel_dividerThicknessField(sp)
-        ? gap
-        : SplitPanel_dividerThicknessField(sp);
+    f32 scaledDivThick = SplitPanel_dividerThicknessField(sp) * childUis;
+    f32 barThick = gap > scaledDivThick ? gap : scaledDivThick;
     f32 cursor = ori == SPLIT_ROW ? px : py;
     for (u32 i = 0u; i < n; i++) {
         Panel *pane = SplitPanel_paneField(sp, i);
@@ -744,11 +748,11 @@ static fn splitApplyLayoutRect(SplitPanel *sp, f32 hostW, f32 hostH)
             Panel_setAnchor(pane, PART_TOP_LEFT);
             Panel_setPivot(pane, PART_TOP_LEFT);
             if (ori == SPLIT_ROW) {
-                Panel_setOffset(pane, cursor, py);
-                Panel_setSize(pane, sizes[i], innerH);
+                Panel_setLayoutLocation(pane, cursor, py);
+                Panel_setLayoutSize(pane, sizes[i], innerH);
             } else {
-                Panel_setOffset(pane, px, cursor);
-                Panel_setSize(pane, innerW, sizes[i]);
+                Panel_setLayoutLocation(pane, px, cursor);
+                Panel_setLayoutSize(pane, innerW, sizes[i]);
             }
         }
         if (i + 1u < n) {
