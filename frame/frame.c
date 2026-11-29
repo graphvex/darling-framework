@@ -28,7 +28,7 @@
 
 _Static_assert(offsetof(Frame, base) == 0, "Frame must inherit CompositeSurface at offset 0");
 
-;;INHERITS("CompositeSurface")
+;;INHERITS(CompositeSurface)
 ;;DEFINITION
 /**
  * Top-level darling window frame inheriting CompositeSurface at offset 0.
@@ -174,6 +174,88 @@ static fn Frame_setLastHotPollUsField(Frame *f, u64 us)
         return;
 
     (*f).lastHotPollUs = us;
+}
+;;GETTER
+static u64 Frame_lastReactiveEpochField(const Frame *f)
+{
+    if (!f)
+        return 0u;
+
+    return (*f).lastReactiveEpoch;
+}
+;;SETTER
+static fn Frame_setLastReactiveEpochField(Frame *f, u64 epoch)
+{
+    if (!f)
+        return;
+
+    (*f).lastReactiveEpoch = epoch;
+}
+;;GETTER
+static f32 Frame_lastStepDtField(const Frame *f)
+{
+    if (!f)
+        return 0.0f;
+
+    return (*f).lastStepDt;
+}
+;;SETTER
+static fn Frame_setLastStepDtField(Frame *f, f32 dt)
+{
+    if (!f)
+        return;
+
+    (*f).lastStepDt = dt;
+}
+;;GETTER
+static FrameImmediateFn Frame_immediateCbField(const Frame *f)
+{
+    if (!f)
+        return nullptr;
+
+    return (*f).immediateCb;
+}
+;;GETTER
+static any Frame_immediateUdField(const Frame *f)
+{
+    if (!f)
+        return nullptr;
+
+    return (*f).immediateUd;
+}
+;;GETTER
+static bool Frame_immediateContinuousField(const Frame *f)
+{
+    if (!f)
+        return false;
+
+    return (*f).immediateContinuous;
+}
+;;SETTER
+static fn Frame_setImmediateFields(Frame *f, FrameImmediateFn cb, bool continuous, any ud)
+{
+    if (!f)
+        return;
+
+    (*f).immediateCb = cb;
+    (*f).immediateContinuous = continuous;
+    (*f).immediateUd = ud;
+}
+;;GETTER
+static bool Frame_wireframeField(const Frame *f)
+{
+    if (!f)
+        return false;
+
+    return (*f).wireframe;
+}
+;;SETTER
+static fn Frame_setWireframeField(Frame *f, bool enabled)
+{
+    if (!f)
+        return;
+
+    (*f).wireframe = enabled;
 }
 ;;GETTER
 static ImagePool *Frame_poolField(const Frame *f)
@@ -570,12 +652,60 @@ static fn Frame_setLastPresentMs(Frame *f, u64 ms)
 
 /** ---------------------------------------------------------------- Lifecycle */
 
-static Frame *frameAlloc(string title, i32 widthPx, i32 heightPx) {
-    Frame *f = (Frame*) MemoryArena_alloc(Darling_arena(), 0, sizeof(Frame));
+;;GETTER
+static bool Frame_childModalField(const Frame *f)
+{
+    return f ? (*f).childModal : false;
+}
+;;SETTER
+static fn Frame_setChildModalField(Frame *f, bool modal)
+{
+    if (f)
+        (*f).childModal = modal;
+}
+;;GETTER
+static FrameChildClosedFn Frame_onChildClosedField(const Frame *f)
+{
+    return f ? (*f).onChildClosed : nullptr;
+}
+;;GETTER
+static any Frame_onChildClosedUdField(const Frame *f)
+{
+    return f ? (*f).onChildClosedUd : nullptr;
+}
+;;SETTER
+static fn Frame_setOnChildClosedFields(Frame *f, FrameChildClosedFn cb, any ud)
+{
     if (!f)
-        return nullptr;
-    memset(f, 0, sizeof(Frame));
+        return;
+    (*f).onChildClosed = cb;
+    (*f).onChildClosedUd = ud;
+}
+;;GETTER
+static MouseHandler *Frame_childScrollHandlerPtr(Frame *f)
+{
+    return f ? &(*f).childScrollHandler : nullptr;
+}
+;;GETTER
+static KeyHandler *Frame_childKeyHandlerPtr(Frame *f)
+{
+    return f ? &(*f).childKeyHandler : nullptr;
+}
+;;SETTER
+static fn Frame_initChildHandlers(Frame *f, MouseHandler sh, KeyHandler kh)
+{
+    if (!f)
+        return;
+    (*f).childScrollHandler = sh;
+    (*f).childKeyHandler = kh;
+}
 
+bool Frame_initInPlace(Frame *f, string title, i32 widthPx, i32 heightPx)
+{
+    if (!f)
+        return false;
+
+    memset(f, 0, sizeof(Frame));
     i32 w = widthPx > 0 ? widthPx : 800;
     i32 h = heightPx > 0 ? heightPx : 600;
     ImagePool *pool = ImagePool(FRAME_DEFAULT_POOL_BYTES);
@@ -589,8 +719,7 @@ static Frame *frameAlloc(string title, i32 widthPx, i32 heightPx) {
         ImageArena_destroy(frameArena0);
         ImageArena_destroy(assetArena);
         ImagePool_destroy(pool);
-        MemoryArena_free(Darling_arena(), f);
-        return nullptr;
+        return false;
     }
 
     if (!CompositeSurface_initInPlace(Frame_compositeSurface(f), g, assetArena, nullptr,
@@ -600,8 +729,7 @@ static Frame *frameAlloc(string title, i32 widthPx, i32 heightPx) {
         ImageArena_destroy(frameArena0);
         ImageArena_destroy(assetArena);
         ImagePool_destroy(pool);
-        MemoryArena_free(Darling_arena(), f);
-        return nullptr;
+        return false;
     }
 
     Frame_setTitleField(f, title ? title : "darling");
@@ -617,7 +745,21 @@ static Frame *frameAlloc(string title, i32 widthPx, i32 heightPx) {
     Clock clk = Clock();
     Frame_setClockField(f, clk);
     Frame_setLastTickMs(f, Clock_virtualTimeMillis(Frame_clockPtr(f)));
+    Frame_setLastReactiveEpochField(f, RCell_epoch());
     Label_bindFontContext(g, assetArena);
+    return true;
+}
+
+static Frame *frameAlloc(string title, i32 widthPx, i32 heightPx)
+{
+    Frame *f = (Frame*) MemoryArena_alloc(Darling_arena(), 0, sizeof(Frame));
+    if (!f)
+        return nullptr;
+
+    if (!Frame_initInPlace(f, title, widthPx, heightPx)) {
+        MemoryArena_free(Darling_arena(), f);
+        return nullptr;
+    }
     return f;
 }
 
@@ -652,10 +794,11 @@ static fn Frame_setOverlayField(Frame *frame, OverlayRoot *ov)
         (*frame).overlayRoot = ov;
 }
 
-;;DECONSTRUCT
-fn Frame_destroy(Frame *frame) {
+fn Frame_deinitInPlace(Frame *frame)
+{
     if (!frame)
         return;
+
     Window *win = Frame_windowField(frame);
     if (win) {
         Window_setResizeRenderHook(win, nullptr, nullptr);
@@ -666,9 +809,13 @@ fn Frame_destroy(Frame *frame) {
     i32 n = Frame_panelCountField(frame);
     Panel **panels = Frame_panelsField(frame);
     for (i32 i = 0; i < n; i++)
-       Panel_destroy(panels[i]);
-    if (panels)
+        Panel_destroy(panels[i]);
+    if (panels) {
         MemoryArena_free(Darling_arena(), panels);
+        Frame_setPanelsField(frame, nullptr);
+    }
+    Frame_setPanelCountField(frame, 0);
+    Frame_setPanelCapField(frame, 0);
     OverlayRoot *ov = Frame_overlayField(frame);
     if (ov) {
         OverlayRoot_destroy(ov);
@@ -677,10 +824,24 @@ fn Frame_destroy(Frame *frame) {
     Label_unbindFontContext(Frame_graphicsField(frame), Frame_assetArenaField(frame));
     CompositeSurface_deinit(Frame_compositeSurface(frame));
     Graphics_destroy(Frame_graphicsField(frame));
-    for (u32 i = 0u; i < FRAME_BUFFER_COUNT; i++)
+    for (u32 i = 0u; i < FRAME_BUFFER_COUNT; i++) {
         ImageArena_destroy(Frame_frameArenaAt(frame, i));
+        Frame_setFrameArenaAt(frame, i, nullptr);
+    }
     ImageArena_destroy(Frame_assetArenaField(frame));
     ImagePool_destroy(Frame_poolField(frame));
+    Frame_setGraphicsField(frame, nullptr);
+    Frame_setAssetArenaField(frame, nullptr);
+    Frame_setPoolField(frame, nullptr);
+}
+
+;;DECONSTRUCT
+fn Frame_destroy(Frame *frame)
+{
+    if (!frame)
+        return;
+
+    Frame_deinitInPlace(frame);
     MemoryArena_free(Darling_arena(), frame);
 }
 
@@ -1070,6 +1231,35 @@ fn Frame_unregisterChildFrame(Frame *parent, Frame *child)
     }
 }
 
+fn Frame_setChildModal(Frame *child, bool modal)
+{
+    Frame_setChildModalField(child, modal);
+}
+
+bool Frame_isChildModal(const Frame *child)
+{
+    return Frame_childModalField(child);
+}
+
+fn Frame_setChildClosedHook(Frame *child, FrameChildClosedFn cb, any userdata)
+{
+    Frame_setOnChildClosedFields(child, cb, userdata);
+}
+
+bool Frame_hasModalDialog(const Frame *frame)
+{
+    if (!frame)
+        return false;
+
+    u32 count = Frame_childFrameCountField(frame);
+    for (u32 i = 0u; i < count; i++) {
+        Frame *cf = Frame_childFrameAt(frame, i);
+        if (cf && Frame_childModalField(cf))
+            return true;
+    }
+    return false;
+}
+
 fn Frame_invalidate(Frame *frame) {
     if (frame)
         CompositeSurface_markDirty(Frame_compositeSurface(frame));
@@ -1085,9 +1275,11 @@ static fn frameResolveAllLayouts(Frame *frame, f32 width, f32 height) {
         Panel_resolveLayout(panels[i], root);
     OverlayRoot *ov = Frame_overlayField(frame);
     if (ov) {
+        if (OverlayRoot_count(ov) > 0u && OverlayRoot_pruneHiddenOwners(ov, panels, n))
+            Frame_invalidate(frame);
         Panel *ovPanel = OverlayRoot_panel(ov);
         (Panel_setSize)(ovPanel, width, height);
-        (Panel_setOffset)(ovPanel, 0.0f, 0.0f);
+        (Panel_setLocation)(ovPanel, 0.0f, 0.0f);
         Panel_resolveLayout(ovPanel, root);
     }
 }
@@ -1104,14 +1296,15 @@ static fn frameCollectHitNodes(Panel *panel, i32 parentIdx, i32 z,
         local = Rect_4(r.x - pr.x, r.y - pr.y, r.width, r.height);
     }
     i32 effectiveZ = Panel_zIndex(panel) != 0 ? Panel_zIndex(panel) : z;
-    bool hitVisible = Panel_isVisible(panel) &&
-                      Panel_pointerEvents(panel) == PANEL_POINTER_AUTO &&
-                      Panel_homographyInvertible(panel);
+    bool hitVisible = Panel_isVisible(panel) && Panel_homographyInvertible(panel);
+    bool pointerNone = Panel_pointerEvents(panel) == PANEL_POINTER_NONE;
     HitNode node = HitNode(idx, parentIdx, local);
     HitNode_setClip(&node, Panel_clipsChildren(panel));
     HitNode_setClipEdges(&node, Panel_isClipLeft(panel), Panel_isClipRight(panel),
                          Panel_isClipUp(panel), Panel_isClipDown(panel));
     HitNode_setVisible(&node, hitVisible);
+    HitNode_setPointerNone(&node, pointerNone);
+    HitNode_setLayer(&node, (i32) Panel_layer(panel));
     HitNode_setZ(&node, effectiveZ);
     HitNode_setClipRadius(&node, Panel_cornerRadius(panel));
     PanelInsets hs = Panel_hitSlop(panel);
@@ -1470,12 +1663,35 @@ static bool frameApplyMultiClickSelection(Panel *scope, f32 x, f32 y, u32 streak
     return false;
 }
 
+static PanelAnchor frameFlipPivotForResizeEdges(PanelAnchor piv, u32 edges)
+{
+    if (piv == PART_CENTER)
+        return PART_CENTER;
+
+    i32 col = (i32) piv % 3;
+    i32 row = (i32) piv / 3;
+    if ((edges & 1u) != 0u && col == 2)
+        col = 0;
+
+    if ((edges & 2u) != 0u && row == 2)
+        row = 0;
+
+    return (PanelAnchor) (row * 3 + col);
+}
+
 static u32 frameHitResizeEdges(const Panel *panel, f32 x, f32 y)
 {
-    if (!panel || !Panel_isResizable(panel) || Panel_isSizeLocked(panel))
+    if (!panel || !Panel_isResizable(panel))
         return 0u;
 
-    Rect r = Panel_resolvedRect(panel);
+    ElementResizeMode mode = Panel_resizeAs(panel);
+    if (mode == ELEMENT_RESIZE_SCALE && Panel_isScaleLocked(panel))
+        return 0u;
+
+    if (mode == ELEMENT_RESIZE_SIZE && Panel_isSizeLocked(panel))
+        return 0u;
+
+    Rect r = Panel_hasTransform(panel) ? Panel_screenBounds(panel) : Panel_resolvedRect(panel);
     bool inX = x >= r.x && x <= r.x + r.width + 4.0f;
     bool inY = y >= r.y && y <= r.y + r.height + 4.0f;
     if (!inX || !inY)
@@ -1515,7 +1731,7 @@ static fn frameResetAllScrollLatches(Frame *frame)
 }
 
 bool Frame_handlePointer(Frame *frame, f32 x, f32 y, bool down) {
-    if (!frame)
+    if (!frame || Frame_hasModalDialog(frame))
         return false;
     bool hadPtr = Frame_hasPointer(frame);
     f32 prevX = Frame_lastMouseX(frame);
@@ -1537,17 +1753,54 @@ bool Frame_handlePointer(Frame *frame, f32 x, f32 y, bool down) {
         f32 dy = y - prevY;
         if (dx != 0.0f || dy != 0.0f) {
             u32 edges = Frame_resizeEdgesField(frame);
-            f32 nw = Panel_width(resizing);
-            f32 nh = Panel_height(resizing);
-            if ((edges & 1u) != 0u)
-                nw += dx;
-            if ((edges & 2u) != 0u)
-                nh += dy;
-            if (nw < 40.0f)
-                nw = 40.0f;
-            if (nh < 40.0f)
-                nh = 40.0f;
-            Panel_setSize(resizing, nw, nh);
+            if (Panel_resizeAs(resizing) == ELEMENT_RESIZE_SCALE) {
+                PanelAnchor piv = Panel_pivot(resizing);
+                f32 multX = 1.0f;
+                f32 multY = 1.0f;
+                if (piv == PART_CENTER) {
+                    multX = 2.0f;
+                    multY = 2.0f;
+                } else {
+                    PanelAnchor nextPiv = frameFlipPivotForResizeEdges(piv, edges);
+                    if (nextPiv != piv)
+                        Panel_setPivot(resizing, nextPiv);
+                }
+                f32 baseW = Panel_width(resizing);
+                f32 baseH = Panel_height(resizing);
+                f32 sx = Panel_scaleX(resizing);
+                f32 sy = Panel_scaleY(resizing);
+                if ((edges & 1u) != 0u && baseW > 1e-3f)
+                    sx += (dx * multX) / baseW;
+                if ((edges & 2u) != 0u && baseH > 1e-3f)
+                    sy += (dy * multY) / baseH;
+                if (sx < 0.1f)
+                    sx = 0.1f;
+                if (sy < 0.1f)
+                    sy = 0.1f;
+                if (Panel_isAspectRatioLocked(resizing)) {
+                    f32 u = ((edges & 1u) != 0u && (edges & 2u) != 0u)
+                        ? (fabsf(dx) >= fabsf(dy) ? sx : sy)
+                        : ((edges & 1u) != 0u ? sx : sy);
+                    sx = u;
+                    sy = u;
+                }
+                Panel_setScale(resizing, sx, sy);
+            } else {
+                f32 ownUis = Panel_inheritedUiScale(resizing);
+                if (ownUis <= 0.0f)
+                    ownUis = 1.0f;
+                f32 nw = Panel_initialWidth(resizing);
+                f32 nh = Panel_initialHeight(resizing);
+                if ((edges & 1u) != 0u)
+                    nw += dx / ownUis;
+                if ((edges & 2u) != 0u)
+                    nh += dy / ownUis;
+                if (nw < 40.0f)
+                    nw = 40.0f;
+                if (nh < 40.0f)
+                    nh = 40.0f;
+                Panel_setSize(resizing, nw, nh);
+            }
             frameResolveAllLayouts(frame, root.width, root.height);
             changed = true;
         }
@@ -1567,7 +1820,10 @@ bool Frame_handlePointer(Frame *frame, f32 x, f32 y, bool down) {
         f32 dx = x - prevX;
         f32 dy = y - prevY;
         if (dx != 0.0f || dy != 0.0f) {
-            Panel_moveBy(pressed, dx, dy);
+            f32 ownUis = Panel_inheritedUiScale(pressed);
+            if (ownUis <= 0.0f)
+                ownUis = 1.0f;
+            Panel_moveBy(pressed, dx / ownUis, dy / ownUis);
             Panel_fireDrag(pressed, dx, dy);
             frameResolveAllLayouts(frame, root.width, root.height);
             changed = true;
@@ -1736,7 +1992,7 @@ bool Frame_handlePointer(Frame *frame, f32 x, f32 y, bool down) {
 
 bool Frame_handleScrollAt(Frame *frame, f32 x, f32 y, f32 dx, f32 dy, u64 nowMs)
 {
-    if (!frame || (dx == 0.0f && dy == 0.0f))
+    if (!frame || Frame_hasModalDialog(frame) || (dx == 0.0f && dy == 0.0f))
         return false;
 
     Rect root = Frame_root(frame);
@@ -1813,16 +2069,88 @@ bool Frame_handleScroll(Frame *frame, f32 x, f32 y, f32 dx, f32 dy)
 /** ---------------------------------------------------------------- Rendering & Run Loop */
 
 /**
+ * Registers an immediate-mode forward draw callback invoked on the Frame's
+ * target Image right after the retained/reactive panel tree and focus ring.
+ * @param frame      target Frame
+ * @param cb         immediate-mode callback (nullptr disables)
+ * @param continuous true to drive continuous redraws (e.g. HUD / 3D / telemetry)
+ * @param userdata   caller context forwarded to cb
+ */
+fn Frame_setImmediatePass(Frame *frame, FrameImmediateFn cb, bool continuous, any userdata)
+{
+    if (!frame)
+        return;
+
+    Frame_setImmediateFields(frame, cb, continuous, userdata);
+    Frame_invalidate(frame);
+}
+
+/**
+ * Enables or disables the wireframe debug overlay (Panel bounds, hitRects,
+ * Label bounding boxes, and per-character glyph stamp boxes).
+ * @param frame   target Frame
+ * @param enabled true to render wireframe debug outlines on top of the scene
+ */
+fn Frame_setWireframe(Frame *frame, bool enabled)
+{
+    if (!frame)
+        return;
+
+    Frame_setWireframeField(frame, enabled);
+    Frame_invalidate(frame);
+}
+
+bool Frame_isWireframe(const Frame *frame)
+{
+    return Frame_wireframeField(frame);
+}
+
+/**
+ * Synchronizes all reactive-bound Labels across the Frame's panel tree and
+ * overlay whenever the global atomic RCell_epoch() has advanced.
+ * @param frame target Frame
+ * @return true if any reactive Label updated and invalidated the Frame
+ */
+bool Frame_syncReactives(Frame *frame)
+{
+    if (!frame)
+        return false;
+
+    u64 ep = RCell_epoch();
+    if (ep == Frame_lastReactiveEpochField(frame))
+        return false;
+
+    Frame_setLastReactiveEpochField(frame, ep);
+    bool changed = false;
+    i32 n = Frame_panelCountField(frame);
+    Panel **panels = Frame_panelsField(frame);
+    for (i32 i = 0; i < n; i++) {
+        if (Panel_syncReactiveTree(panels[i]))
+            changed = true;
+    }
+    OverlayRoot *ov = Frame_overlayField(frame);
+    if (ov && Panel_syncReactiveTree(OverlayRoot_panel(ov)))
+        changed = true;
+
+    if (changed)
+        Frame_invalidate(frame);
+
+    return changed;
+}
+
+/**
  * Advances all Panel_onTick callbacks (such as ScrollPanel inertia and stretch
- * spring-back) across the frame's panel tree by dtSeconds.
+ * spring-back) and reactive label sync across the frame's panel tree by dtSeconds.
  * @param frame     target Frame
  * @param dtSeconds elapsed clock seconds (> 0)
- * @return true if any panel animated and invalidated the frame
+ * @return true if any panel animated or immediate continuous pass demanded redraw
  */
 bool Frame_step(Frame *frame, f32 dtSeconds) {
     if (!frame || !isfinite(dtSeconds) || dtSeconds <= 0.0f)
         return false;
-    bool active = false;
+
+    Frame_setLastStepDtField(frame, dtSeconds);
+    bool active = Frame_syncReactives(frame);
     i32 n = Frame_panelCountField(frame);
     Panel **panels = Frame_panelsField(frame);
     for (i32 i = 0; i < n; i++) {
@@ -1830,7 +2158,11 @@ bool Frame_step(Frame *frame, f32 dtSeconds) {
             active = true;
     }
     OverlayRoot *ov = Frame_overlayField(frame);
+    if (ov && OverlayRoot_count(ov) > 0u && OverlayRoot_pruneHiddenOwners(ov, panels, n))
+        active = true;
     if (ov && Panel_tickTree(OverlayRoot_panel(ov), dtSeconds))
+        active = true;
+    if (Frame_immediateCbField(frame) != nullptr && Frame_immediateContinuousField(frame))
         active = true;
     if (active)
         Frame_invalidate(frame);
@@ -1841,6 +2173,7 @@ bool Frame_renderInto(Frame *frame, u32 width, u32 height, GraphicsImage *outIma
     if (!frame || !outImage || width == 0u || height == 0u)
         return false;
 
+    (discard) Frame_syncReactives(frame);
     f32 s = Frame_scale(frame);
     frameResolveAllLayouts(frame, (f32) width / s, (f32) height / s);
 
@@ -1878,6 +2211,22 @@ bool Frame_renderInto(Frame *frame, u32 width, u32 height, GraphicsImage *outIma
             if (!RectBatch_render(batch, g, arena, boardImg))
                 return false;
         }
+    }
+
+    if (Frame_wireframeField(frame)) {
+        for (i32 i = 0; i < n; i++) {
+            if (!Panel_renderWireframeScaled(panels[i], batch, g, assetArena, arena, boardImg, noClip, s))
+                return false;
+        }
+        if (ov && OverlayRoot_count(ov) > 0u) {
+            if (!Panel_renderWireframeScaled(OverlayRoot_panel(ov), batch, g, assetArena, arena, boardImg, noClip, s))
+                return false;
+        }
+    }
+
+    FrameImmediateFn immCb = Frame_immediateCbField(frame);
+    if (immCb) {
+        immCb(frame, batch, textBatch, boardImg, s, Frame_lastStepDtField(frame), Frame_immediateUdField(frame));
     }
 
     if (!Graphics_submit(g))
@@ -1921,6 +2270,7 @@ static fn frameEnsureSurfaceBounds(Frame *frame, Window *win, u32 w, u32 h,
 }
 
 static bool frameRenderDirect(Frame *frame, Window *win, u32 w, u32 h, bool sync) {
+    (discard) Frame_syncReactives(frame);
     f32 s = Frame_scale(frame);
     frameResolveAllLayouts(frame, (f32) w / s, (f32) h / s);
 
@@ -1960,6 +2310,22 @@ static bool frameRenderDirect(Frame *frame, Window *win, u32 w, u32 h, bool sync
             if (!RectBatch_render(batch, g, arena, board))
                 return false;
         }
+    }
+
+    if (Frame_wireframeField(frame)) {
+        for (i32 i = 0; i < n; i++) {
+            if (!Panel_renderWireframeScaled(panels[i], batch, g, assetArena, arena, board, noClip, s))
+                return false;
+        }
+        if (ov && OverlayRoot_count(ov) > 0u) {
+            if (!Panel_renderWireframeScaled(OverlayRoot_panel(ov), batch, g, assetArena, arena, board, noClip, s))
+                return false;
+        }
+    }
+
+    FrameImmediateFn immCb = Frame_immediateCbField(frame);
+    if (immCb) {
+        immCb(frame, batch, textBatch, board, s, Frame_lastStepDtField(frame), Frame_immediateUdField(frame));
     }
 
     return Frame_present(frame, sync);
@@ -2046,7 +2412,7 @@ static fn frameOnWindowResize(any userdata) {
     (discard) Frame_step(frame, dt > 0.0f ? dt : 0.0001f);
 
     bool forceFinal = !live && Frame_wasLiveResizing(frame);
-    if (frameRenderWindowIfNeeded(frame, forceFinal, true))
+    if (frameRenderWindowIfNeeded(frame, forceFinal, live || forceFinal))
         Frame_setLastPresentMs(frame, nowMs);
 }
 
@@ -2056,14 +2422,8 @@ static fn frameOnOcclusionChanged(any self, [[maybe_unused]] Window *win, bool v
     if (!frame)
         return;
 
-    if (!visible) {
-        Surface_setPurgeable(Frame_surface(frame), true);
-        for (u32 i = 0u; i < FRAME_BUFFER_COUNT; i++)
-            ImageArena_trim(Frame_frameArenaAt(frame, i));
-    } else {
-        Surface_setPurgeable(Frame_surface(frame), false);
+    if (visible)
         Frame_invalidate(frame);
-    }
 }
 
 /**
@@ -2301,7 +2661,7 @@ bool Frame_focusNext(Frame *frame, bool reverse)
 
 bool Frame_handleRightClick(Frame *frame, f32 x, f32 y)
 {
-    if (!frame)
+    if (!frame || Frame_hasModalDialog(frame))
         return false;
 
     Rect root = Frame_root(frame);
@@ -2354,8 +2714,15 @@ bool Frame_handleRightClick(Frame *frame, f32 x, f32 y)
 
 bool Frame_handleKey(Frame *frame, i32 keyCode, u32 modifiers, bool isRepeat)
 {
-    if (!frame)
+    if (!frame || Frame_hasModalDialog(frame))
         return false;
+
+    if (!isRepeat && keyCode == KEY_W &&
+        (modifiers & (PANEL_KEY_MOD_CMD | PANEL_KEY_MOD_CTRL)) != 0u &&
+        (modifiers & PANEL_KEY_MOD_SHIFT) != 0u) {
+        Frame_setWireframe(frame, !Frame_wireframeField(frame));
+        return true;
+    }
 
     OverlayRoot *ov = Frame_overlayField(frame);
     if (keyCode == KEY_ESCAPE && ov && OverlayRoot_count(ov) > 0u) {
@@ -2397,7 +2764,7 @@ bool Frame_handleKey(Frame *frame, i32 keyCode, u32 modifiers, bool isRepeat)
 
 bool Frame_handleChar(Frame *frame, u32 codepoint)
 {
-    if (!frame)
+    if (!frame || Frame_hasModalDialog(frame))
         return false;
 
     Panel *foc = frameValidatedFocus(frame);
@@ -2451,6 +2818,85 @@ static fn frameOnCharTyped(any self, u32 codepoint) {
     (discard) Frame_handleChar(frame, codepoint);
 }
 
+bool Frame_openChildWindow(Frame *child, Frame *parent, bool modal)
+{
+    if (!child || !parent || child == parent)
+        return false;
+
+    Frame_setChildModalField(child, modal);
+    if (!Frame_registerChildFrame(parent, child))
+        return false;
+
+    Window *pWin = Frame_windowField(parent);
+    if (!pWin)
+        return true;
+
+    Window *cWin = Frame_windowField(child);
+    if (!cWin) {
+        cWin = Window(Frame_titleField(child), Frame_initW(child), Frame_initH(child));
+        if (!cWin) {
+            Frame_unregisterChildFrame(parent, child);
+            return false;
+        }
+        Frame_setWindowField(child, cWin);
+        frameApplyWindowScaleSize(child);
+        Window_center(cWin);
+        Surface_attach(Frame_surface(child), Window_contentView(cWin));
+        Frame_setLastSizeState(child, 0u, 0u, false);
+        Window_setResizeRenderHook(cWin, frameOnWindowResize, child);
+        WindowEvent *lc = Window_getLifecycle(cWin);
+        if (lc) {
+            WindowEvent_setSelf(lc, child);
+            WindowEvent_setOnOcclusionChanged(lc, frameOnOcclusionChanged);
+        }
+        MouseHandler sh;
+        memset(&sh, 0, sizeof(MouseHandler));
+        sh.self = child;
+        sh.onMouseScroll = frameOnMouseScroll;
+        KeyHandler kh;
+        memset(&kh, 0, sizeof(KeyHandler));
+        kh.self = child;
+        kh.onKeyDown = frameOnKeyDown;
+        kh.onKeyRepeat = frameOnKeyRepeat;
+        kh.onCharTyped = frameOnCharTyped;
+        Frame_initChildHandlers(child, sh, kh);
+        Window_addMouseAdapter(cWin, Frame_childScrollHandlerPtr(child));
+        Window_addKeyAdapter(cWin, Frame_childKeyHandlerPtr(child));
+    }
+
+    Window_attachChild(pWin, cWin);
+    if (modal)
+        Window_setKeyEnabled(pWin, false);
+    Window_show(cWin);
+    (discard) frameRenderWindowIfNeeded(child, true, false);
+    return true;
+}
+
+fn Frame_closeChildWindow(Frame *child, Frame *parent)
+{
+    if (!child)
+        return;
+
+    Window *cWin = Frame_windowField(child);
+    Window *pWin = parent ? Frame_windowField(parent) : nullptr;
+    if (parent)
+        Frame_unregisterChildFrame(parent, child);
+
+    if (cWin) {
+        if (pWin)
+            Window_detachChild(pWin, cWin);
+        (discard) Window_removeKeyAdapter(cWin, Frame_childKeyHandlerPtr(child));
+        (discard) Window_removeMouseAdapter(cWin, Frame_childScrollHandlerPtr(child));
+        Window_setResizeRenderHook(cWin, nullptr, nullptr);
+        Surface_detach(Frame_surface(child));
+        Window_destroy(cWin);
+        Frame_setWindowField(child, nullptr);
+    }
+
+    if (pWin && parent && !Frame_hasModalDialog(parent))
+        Window_setKeyEnabled(pWin, true);
+}
+
 bool Frame_run(Frame *frame) {
     if (!frame)
         return false;
@@ -2498,7 +2944,9 @@ bool Frame_run(Frame *frame) {
     while (!Window_shouldClose(win)) {
         Clock_tick(clk);
         u64 loopUs = NanoTime_now() / 1000ULL;
-        bool hasDemand = animating || consecutiveMisses > 0u ||
+        bool reactiveDirty = RCell_epoch() != Frame_lastReactiveEpochField(frame);
+        bool immContinuous = Frame_immediateCbField(frame) != nullptr && Frame_immediateContinuousField(frame);
+        bool hasDemand = animating || consecutiveMisses > 0u || reactiveDirty || immContinuous ||
                          CompositeSurface_needsComposite(Frame_compositeSurface(frame));
         bool hasHot = Frame_hotField(frame) != nullptr && Frame_hotPollField(frame) != nullptr;
         i32 waitMs = 0;
@@ -2556,7 +3004,9 @@ bool Frame_run(Frame *frame) {
         }
 
         bool wasContinuous = animating;
-        bool shouldStep = dtUs > 0u || animating ||
+        bool reactiveStep = RCell_epoch() != Frame_lastReactiveEpochField(frame);
+        bool immStep = Frame_immediateCbField(frame) != nullptr && Frame_immediateContinuousField(frame);
+        bool shouldStep = dtUs > 0u || animating || reactiveStep || immStep ||
                           CompositeSurface_needsComposite(Frame_compositeSurface(frame));
         animating = shouldStep ? Frame_step(frame, dt > 0.0f ? dt : 0.0001f) : false;
 
@@ -2592,7 +3042,12 @@ bool Frame_run(Frame *frame) {
                 continue;
             Window *cwin = Frame_windowField(cf);
             if (!cwin || Window_shouldClose(cwin)) {
-                Frame_unregisterChildFrame(frame, cf);
+                FrameChildClosedFn closeCb = Frame_onChildClosedField(cf);
+                any closeUd = Frame_onChildClosedUdField(cf);
+                if (closeCb)
+                    closeCb(cf, closeUd);
+                else
+                    Frame_closeChildWindow(cf, frame);
                 if (ci > 0u)
                     ci = ci - 1u;
                 continue;
@@ -2603,8 +3058,13 @@ bool Frame_run(Frame *frame) {
                 f32 cmx = (f32) Mouse_x() / cs;
                 f32 cmy = (f32) Mouse_y() / cs;
                 (discard) Frame_handlePointer(cf, cmx, cmy, Mouse_isDown(MOUSE_LEFT));
+                bool crDown = Mouse_isDown(MOUSE_RIGHT);
+                if (crDown && !Frame_lastRightMouseDown(cf))
+                    (discard) Frame_handleRightClick(cf, cmx, cmy);
+                Frame_setLastRightMouseDown(cf, crDown);
             } else {
                 (discard) Frame_handlePointer(cf, -1.0f, -1.0f, false);
+                Frame_setLastRightMouseDown(cf, false);
             }
             if (dt > 0.0f)
                 (discard) Frame_step(cf, dt);

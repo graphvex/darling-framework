@@ -3,9 +3,13 @@
 
 #include "vex.h"
 #include "frame/frame.h"
+#include "input/mouse.h"
+#include "input/key.h"
 
 #define FRAME_BUFFER_COUNT     2u
 #define FRAME_MAX_CHILD_FRAMES 16u
+
+typedef fn (*FrameChildClosedFn)(Frame *child, any userdata);
 
 /**
  * darling/frame/frame_internal.h -- private Frame struct definition and
@@ -57,6 +61,11 @@
  * FrameHotReloadFn onHotReloadCb - callback fired after a hot swap lands
  * any onHotReloadUd             - hot-reload callback userdata
  * u64 lastHotPollUs             - monotonic microsecond timestamp of last hot poll
+ * u64 lastReactiveEpoch         - last observed global Reactive_epoch() value
+ * f32 lastStepDt                - last Frame_step dtSeconds forwarded to immediate pass
+ * FrameImmediateFn immediateCb  - optional immediate-mode draw pass after retained tree
+ * any immediateUd               - immediate-mode callback userdata
+ * bool immediateContinuous      - true when immediate pass demands continuous redraw
  */
 struct Frame {
     CompositeSurface base;
@@ -116,8 +125,27 @@ struct Frame {
     FrameHotReloadFn onHotReloadCb;
     any onHotReloadUd;
     u64 lastHotPollUs;
+    u64 lastReactiveEpoch;
+    f32 lastStepDt;
+    FrameImmediateFn immediateCb;
+    any immediateUd;
+    bool immediateContinuous;
+    bool wireframe;
+    bool childModal;
+    FrameChildClosedFn onChildClosed;
+    any onChildClosedUd;
+    MouseHandler childScrollHandler;
+    KeyHandler childKeyHandler;
 };
 
 _Static_assert(offsetof(Frame, base) == 0, "Frame must inherit CompositeSurface at offset 0");
+
+bool Frame_initInPlace(Frame *frame, string title, i32 widthPx, i32 heightPx);
+fn Frame_deinitInPlace(Frame *frame);
+bool Frame_openChildWindow(Frame *child, Frame *parent, bool modal);
+fn Frame_closeChildWindow(Frame *child, Frame *parent);
+fn Frame_setChildModal(Frame *child, bool modal);
+bool Frame_isChildModal(const Frame *child);
+fn Frame_setChildClosedHook(Frame *child, FrameChildClosedFn cb, any userdata);
 
 #endif /** DARLING_FRAME_INTERNAL_H */

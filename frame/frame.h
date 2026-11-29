@@ -19,10 +19,11 @@
 #include "time/clock.h"
 
 ;;CLASSNAME("Frame")
-;;INHERITS("CompositeSurface")
+;;INHERITS(CompositeSurface)
 
 typedef struct Frame Frame;
 typedef struct OverlayRoot OverlayRoot;
+typedef struct Dialog Dialog;
 
 Frame *Frame_0();
 Frame *Frame_1(string title);
@@ -50,10 +51,37 @@ fn Frame_setBackground(Frame *frame, u32 rgba);
 u32 Frame_background(const Frame *frame);
 bool Frame_add(Frame *frame, Panel *panel);
 bool Frame_remove(Frame *frame, Panel *panel);
+bool Frame_addDialog(Frame *frame, Dialog *dialog);
+bool Frame_removeDialog(Frame *frame, Dialog *dialog);
+bool Frame_hasModalDialog(const Frame *frame);
 bool Frame_setContentPanelRaw(Frame *frame, Panel *panel);
+static inline bool Frame_addPanelFromHandler(Frame *frame, PanelHandler h)
+{
+    return (Frame_add)(frame, h.panel);
+}
+static inline bool Frame_addPanelFromPtr(Frame *frame, any p)
+{
+    return (Frame_add)(frame, (Panel*) p);
+}
+static inline bool Frame_removePanelFromHandler(Frame *frame, PanelHandler h)
+{
+    return (Frame_remove)(frame, h.panel);
+}
+static inline bool Frame_removePanelFromPtr(Frame *frame, any p)
+{
+    return (Frame_remove)(frame, (Panel*) p);
+}
 #ifndef DARLING_FRAME_IMPL
-#define Frame_add(frame, panelLike) (Frame_add)((frame), Panel_as(panelLike))
-#define Frame_remove(frame, panelLike) (Frame_remove)((frame), Panel_as(panelLike))
+#define Frame_add(frame, target) _Generic((target), \
+    Dialog *: Frame_addDialog, \
+    PanelHandler: Frame_addPanelFromHandler, \
+    default: Frame_addPanelFromPtr \
+)((frame), (target))
+#define Frame_remove(frame, target) _Generic((target), \
+    Dialog *: Frame_removeDialog, \
+    PanelHandler: Frame_removePanelFromHandler, \
+    default: Frame_removePanelFromPtr \
+)((frame), (target))
 #endif
 #define Frame_setContentPanel(frame, panelLike) \
     Frame_setContentPanelRaw((frame), Panel_as(panelLike))
@@ -105,6 +133,15 @@ fn Frame_setHotPoll(Frame *frame, FrameHotPollFn poll);
 FrameHotPollFn Frame_hotPoll(const Frame *frame);
 fn Frame_onHotReload(Frame *frame, FrameHotReloadFn fn, any userdata);
 bool Frame_pollHot(Frame *frame);
+
+/** Unified Reactive + Retained + Immediate-mode draw pass callback */
+typedef fn (*FrameImmediateFn)(Frame *frame, RectBatch *rectBatch, TextBatch *textBatch,
+                               Image *target, f32 scale, f32 dtSeconds, any userdata);
+
+fn Frame_setImmediatePass(Frame *frame, FrameImmediateFn cb, bool continuous, any userdata);
+bool Frame_syncReactives(Frame *frame);
+fn Frame_setWireframe(Frame *frame, bool enabled);
+bool Frame_isWireframe(const Frame *frame);
 
 /** Rendering, presentation, and run loop (runs until the window closes) */
 fn Frame_invalidate(Frame *frame);
