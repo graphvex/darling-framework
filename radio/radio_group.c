@@ -19,7 +19,7 @@
 
 _Static_assert(offsetof(RadioGroup, base) == 0, "RadioGroup must inherit Panel at offset 0");
 
-;;INHERITS("Panel")
+;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * Exclusive option-list RadioGroup widget inheriting Panel at offset 0.
@@ -386,8 +386,8 @@ static fn radioSyncLayout(RadioGroup *rg, f32 width)
             rowW = contentW;
 
         Panel_setSize(row, rowW, rowH);
-        Panel_setOffset(row, curX, curY);
-        Panel_setOffset(ring, 0.0f, (rowH - RADIO_RING_SIZE) * 0.5f);
+        Panel_setLocation(row, curX, curY);
+        Panel_setLocation(ring, 0.0f, (rowH - RADIO_RING_SIZE) * 0.5f);
         Label_setOffset(lbl, RADIO_RING_SIZE + RADIO_LABEL_GAP, (rowH - lh) * 0.5f);
 
         if (horiz)
@@ -599,7 +599,7 @@ i32 RadioGroup_addItem(RadioGroup *rg, string label)
 
     f32 dotInset = (RADIO_RING_SIZE - RADIO_DOT_SIZE) * 0.5f;
     Panel_setRadius(dot, RADIO_DOT_SIZE * 0.5f);
-    Panel_setOffset(dot, dotInset, dotInset);
+    Panel_setLocation(dot, dotInset, dotInset);
     Panel_setPointerEvents(dot, PANEL_POINTER_NONE);
     Panel_setVisible(dot, false);
 
