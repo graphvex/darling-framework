@@ -109,6 +109,7 @@ OverlayRoot *OverlayRoot_2(f32 width, f32 height)
 
     (Panel_setPointerEvents)(base, PANEL_POINTER_NONE);
     (Panel_setClipsChildren)(base, false);
+    Panel_setTopMaximumLayer(base);
     return root;
 }
 
@@ -154,12 +155,14 @@ bool OverlayRoot_pushRaw(OverlayRoot *root, Panel *content, bool modal,
 
         (Panel_setBackground)(scrim, scrimRGBA);
         (Panel_setPointerEvents)(scrim, modal ? PANEL_POINTER_AUTO : PANEL_POINTER_NONE);
+        Panel_setTopMaximumLayer(scrim);
         if (!(Panel_add)(base, scrim)) {
             Panel_destroy(scrim);
             return false;
         }
     }
 
+    Panel_setTopMaximumLayer(content);
     if (!(Panel_add)(base, content)) {
         if (scrim) {
             (Panel_remove)(base, scrim);
