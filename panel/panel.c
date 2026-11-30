@@ -1599,12 +1599,7 @@ static fn Panel_setLayerField(Panel *p, PanelLayer layer)
     if (!p)
         return;
 
-    PanelLayer clamped = layer;
-    if (clamped < LAYER_BOTTOM4)
-        clamped = LAYER_BOTTOM4;
-    if (clamped > LAYER_TOP4)
-        clamped = LAYER_TOP4;
-    (*p).layer = clamped;
+    (*p).layer = layer;
 }
 ;;GETTER
 static i32 Panel_zIndexField(const Panel *p)
@@ -2386,21 +2381,67 @@ fn Panel_setPaddingEdges(Panel *panel, f32 top, f32 right, f32 bottom, f32 left)
 }
 
 /**
- * Sets panel's stacking Z index using collision push-down: if any sibling in
- * the same parent already holds zIndex, every sibling with z <= zIndex is
- * decremented by 1 while siblings with z > zIndex stay untouched, then panel
- * takes zIndex.
- * @param panel  target Panel
- * @param zIndex desired signed stacking index
+ * Assigns panel's public stacking layer in [LAYER_BOTTOM4, LAYER_TOP4].
+ * Rejects out-of-range values (including internal LAYER_TOP_MAXIMUM) with a
+ * loud stderr diagnostic and leaves panel's layer unchanged.
+ * @param panel target Panel
+ * @param layer desired public PanelLayer
  */
 fn Panel_setLayer(Panel *panel, PanelLayer layer)
 {
+    if (!panel)
+        return;
+
+    i32 raw = (i32) layer;
+    if (raw < (i32) LAYER_BOTTOM4 || raw > (i32) LAYER_TOP4) {
+        fprint(stderr, "[darling] Element_setLayer: REJECTED layer ", raw,
+               " -- you cannot place an element here, place it in a different layer instead\n");
+        return;
+    }
+
     Panel_setLayerField(panel, layer);
 }
 
-fn Panel_setZ(Panel *panel, i32 zIndex) {
+/**
+ * Internal-only privileged helper promoting an overlay Panel to
+ * LAYER_TOP_MAXIMUM strictly above public LAYER_TOP4.
+ * @param panel target overlay Panel
+ */
+fn Panel_setTopMaximumLayer(Panel *panel)
+{
     if (!panel)
         return;
+
+    Panel_setLayerField(panel, (PanelLayer) LAYER_TOP_MAXIMUM);
+}
+
+/**
+ * Returns true when panel currently occupies the internal LAYER_TOP_MAXIMUM
+ * stacking layer.
+ * @param panel target Panel
+ * @return true if panel is on LAYER_TOP_MAXIMUM
+ */
+bool Panel_isTopMaximumLayer(const Panel *panel)
+{
+    if (!panel)
+        return false;
+
+    return (i32) Panel_layerField(panel) == (i32) LAYER_TOP_MAXIMUM;
+}
+
+/**
+ * Sets panel's stacking Z index using collision push-down: if any sibling in
+ * the same parent and same layer already holds zIndex, every sibling in that
+ * layer with z <= zIndex decrements by 1 (clamped at INT32_MIN) while
+ * siblings with z > zIndex stay untouched, then panel takes zIndex.
+ * @param panel  target Panel
+ * @param zIndex desired signed stacking index
+ */
+fn Panel_setZ(Panel *panel, i32 zIndex)
+{
+    if (!panel)
+        return;
+
     PanelLayer myLayer = Panel_layerField(panel);
     Panel *parent = Panel_parentField(panel);
     if (parent) {
@@ -2408,7 +2449,9 @@ fn Panel_setZ(Panel *panel, i32 zIndex) {
         bool collision = false;
         for (i32 i = 0; i < n; i++) {
             Panel *sib = Panel_child(parent, i);
-            if (sib && sib != panel && Panel_layerField(sib) == myLayer && Panel_zIndexField(sib) == zIndex) {
+            if (sib && sib != panel &&
+                Panel_layerField(sib) == myLayer &&
+                Panel_zIndexField(sib) == zIndex) {
                 collision = true;
                 break;
             }
@@ -2416,8 +2459,13 @@ fn Panel_setZ(Panel *panel, i32 zIndex) {
         if (collision) {
             for (i32 i = 0; i < n; i++) {
                 Panel *sib = Panel_child(parent, i);
-                if (sib && sib != panel && Panel_layerField(sib) == myLayer && Panel_zIndexField(sib) <= zIndex)
-                    Panel_setZIndexField(sib, Panel_zIndexField(sib) - 1);
+                if (sib && sib != panel && Panel_layerField(sib) == myLayer) {
+                    i32 sibZ = Panel_zIndexField(sib);
+                    if (sibZ <= zIndex) {
+                        i32 nextZ = sibZ > INT32_MIN ? (sibZ - 1) : INT32_MIN;
+                        Panel_setZIndexField(sib, nextZ);
+                    }
+                }
             }
         }
     }
@@ -3967,35 +4015,51 @@ static bool panelRenderChildrenSorted(const Panel *panel, RectBatch *batch, Text
                                       f32 baseScale, f32 shiftX, f32 shiftY, f32 inheritedOpacity)
 {
     i32 n = Panel_childCount(panel);
-    if (n > 1 && n <= 128) {
-        i32 order[128];
-        for (i32 i = 0; i < n; i++)
-            order[i] = i;
-        for (i32 i = 1; i < n; i++) {
-            i32 key = order[i];
-            Panel *keyP = Panel_child(panel, key);
-            i32 keyL = (i32) Panel_layerField(keyP);
-            i32 keyZ = Panel_zIndexField(keyP);
-            i32 j = i - 1;
-            while (j >= 0) {
-                Panel *curP = Panel_child(panel, order[j]);
-                i32 curL = (i32) Panel_layerField(curP);
-                i32 curZ = Panel_zIndexField(curP);
-                if (curL < keyL || (curL == keyL && curZ <= keyZ))
+    if (n > 1) {
+        i32 stackOrder[128];
+        i32 *order = stackOrder;
+        bool heapOrder = false;
+        if (n > 128) {
+            order = (i32*) MemoryArena_alloc(Darling_arena(), 0, (bytes) n * sizeof(i32));
+            if (order)
+                heapOrder = true;
+        }
+        if (order) {
+            for (i32 i = 0; i < n; i++)
+                order[i] = i;
+
+            for (i32 i = 1; i < n; i++) {
+                i32 key = order[i];
+                Panel *keyP = Panel_child(panel, key);
+                i32 keyL = (i32) Panel_layerField(keyP);
+                i32 keyZ = Panel_zIndexField(keyP);
+                i32 j = i - 1;
+                while (j >= 0) {
+                    Panel *curP = Panel_child(panel, order[j]);
+                    i32 curL = (i32) Panel_layerField(curP);
+                    i32 curZ = Panel_zIndexField(curP);
+                    if (curL < keyL || (curL == keyL && curZ <= keyZ))
+                        break;
+
+                    order[j + 1] = order[j];
+                    j = j - 1;
+                }
+                order[j + 1] = key;
+            }
+            bool ok = true;
+            for (i32 i = 0; i < n; i++) {
+                if (!panelRenderScaledAt(Panel_child(panel, order[i]), batch, textBatch, g,
+                                         assetArena, frameArena, target, innerClip, innerRoundedClip,
+                                         baseScale, shiftX, shiftY, inheritedOpacity, false)) {
+                    ok = false;
                     break;
-                order[j + 1] = order[j];
-                j = j - 1;
+                }
             }
-            order[j + 1] = key;
+            if (heapOrder)
+                (discard) MemoryArena_free(Darling_arena(), order);
+
+            return ok;
         }
-        for (i32 i = 0; i < n; i++) {
-            if (!panelRenderScaledAt(Panel_child(panel, order[i]), batch, textBatch, g,
-                                     assetArena, frameArena, target, innerClip, innerRoundedClip,
-                                     baseScale, shiftX, shiftY, inheritedOpacity, false)) {
-                return false;
-            }
-        }
-        return true;
     }
 
     for (i32 i = 0; i < n; i++) {

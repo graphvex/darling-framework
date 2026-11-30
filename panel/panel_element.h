@@ -41,6 +41,19 @@
 #define PANEL_MAX_LABELS   8u
 #define TAB_PANEL_MAX_TABS 16u
 
+;;CLASSNAME("PanelInternalLayer")
+
+/**
+ * Internal-only privileged stacking layer strictly above public LAYER_TOP4.
+ * Excluded from public PanelLayer so callers cannot pass it into
+ * Element_setLayer / Panel_setLayer. Reserved for internal overlays
+ * (OverlayRoot, ComboBox popup, Menu, ContextMenu, Popover, Tooltip,
+ * CommandPalette, ToastStack, Sheet).
+ */
+typedef enum PanelInternalLayer {
+    LAYER_TOP_MAXIMUM = 5
+} PanelInternalLayer;
+
 /**
  * Canonical rect-first base Panel storage embedded at offset 0 of LeafPanel
  * and ContentPanel. Carries zero child-array storage; child ownership lives
@@ -565,6 +578,8 @@ fn ContentPanel_destroyChildren(ContentPanel *cp);
 fn Panel_setLayoutSize(Panel *panel, f32 width, f32 height);
 fn Panel_setLayoutLocation(Panel *panel, f32 x, f32 y);
 fn Panel_clearLayoutOverrides(Panel *panel);
+fn Panel_setTopMaximumLayer(Panel *panel);
+bool Panel_isTopMaximumLayer(const Panel *panel);
 
 /** Flat type-switched internal lifecycle hooks (zero vtables). */
 fn SplitPanel_onResolveLayout(SplitPanel *split, Rect resolvedRect);
