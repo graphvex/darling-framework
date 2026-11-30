@@ -798,7 +798,7 @@ fn ComboBox_open(ComboBox *box)
         y = bounds.y - popupH - COMBO_POPUP_GAP;
 
     (Panel_setLocation)(popup, x, y);
-    (Panel_setLayer)(popup, LAYER_TOP4);
+    Panel_setTopMaximumLayer(popup);
     if (!OverlayRoot_pushRaw(ov, popup, true, true, 0u, comboBoxOnOverlayDismiss, box))
         return;
 
