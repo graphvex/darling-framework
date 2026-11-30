@@ -1,11 +1,20 @@
 #include "vex.h"
 #include "edge_exhaust.h"
 #include "edge_matrix_vectors.h"
+#include "edge_layering_vectors.h"
 #include "collage.h"
 #include "frame/frame.h"
 #include "bridge/clipboard.h"
 #include "panel/panel.h"
 #include "panel/scroll_panel.h"
+#include "panel/flex_panel.h"
+#include "panel/grid_panel.h"
+#include "panel/split_panel.h"
+#include "panel/layered_panel.h"
+#include "panel/card_panel.h"
+#include "panel/tab_panel.h"
+#include "panel/accordion.h"
+#include "panel/section_panel.h"
 #include "button/button.h"
 #include "button/checkbox.h"
 #include "button/switch.h"
@@ -13,7 +22,17 @@
 #include "radio/radio_group.h"
 #include "label/label.h"
 #include "label/rich_label.h"
+#include "label/kbd.h"
+#include "kit/avatar.h"
 #include "kit/badge.h"
+#include "kit/breadcrumb.h"
+#include "kit/chip.h"
+#include "kit/pagination.h"
+#include "kit/pill.h"
+#include "kit/separator.h"
+#include "kit/stat_card.h"
+#include "canvas/canvas.h"
+#include "code/code_field.h"
 #include "feedback/progress_bar.h"
 #include "feedback/alert_banner.h"
 #include "feedback/spinner.h"
@@ -21,6 +40,8 @@
 #include "input/slider.h"
 #include "input/range_slider.h"
 #include "input/knob.h"
+#include "input/scroll_bar.h"
+#include "input/search_field.h"
 #include "input/text_input.h"
 #include "input/password_field.h"
 #include "input/input_otp.h"
@@ -1606,6 +1627,696 @@ static bool edgeTestLayeringOverrideComboAndNativeDialog(Frame *frame)
     return dlgOk;
 }
 
+static bool edgeAssertLayerRejectLoudMessage()
+{
+#if defined(VEX_PLATFORM_WINDOWS_X86_64) || defined(VEX_PLATFORM_WINDOWS_ARM64)
+    return true;
+#else
+    i32 pipeFd[2] = { -1, -1 };
+    if (pipe(pipeFd) != 0)
+        return false;
+
+    pid_t pid = fork();
+    if (pid < 0) {
+        close(pipeFd[0]);
+        close(pipeFd[1]);
+        return false;
+    }
+
+    if (pid == 0) {
+        close(pipeFd[0]);
+        (discard) dup2(pipeFd[1], STDERR_FILENO);
+        close(pipeFd[1]);
+
+        Panel *p = Panel(60.0f, 30.0f);
+        Element_setLayer(p, LAYER_TOP2);
+        Element_setLayer(p, (PanelLayer) 5);
+        i32 kept = (Element_layer(p) == LAYER_TOP2) ? 0 : 1;
+        Panel_destroy(p);
+        _exit(kept);
+    }
+
+    close(pipeFd[1]);
+    utf8 msg[1024];
+    memset(msg, 0, sizeof(msg));
+    bytes total = 0u;
+    while (total + 1u < sizeof(msg)) {
+        i64 n = (i64) read(pipeFd[0], msg + total, sizeof(msg) - 1u - total);
+        if (n <= 0)
+            break;
+
+        total += (bytes) n;
+    }
+    close(pipeFd[0]);
+
+    i32 status = 0;
+    if (waitpid(pid, &status, 0) != pid)
+        return false;
+
+    if (!WIFEXITED(status) || WEXITSTATUS(status) != 0)
+        return false;
+
+    return string_contains(msg, "REJECTED") &&
+           string_contains(msg, "cannot place") &&
+           string_contains(msg, "different layer");
+#endif
+}
+
+static bool edgeVerifyPanelLayerZContract(Panel *p)
+{
+    if (!p)
+        return false;
+
+    if (Element_layer(p) != LAYER_MIDDLE || Element_z(p) != 0 || Element_zIndex(p) != 0)
+        return false;
+
+    for (i32 band = (i32) LAYER_BOTTOM4; band <= (i32) LAYER_TOP4; band++) {
+        Element_setLayer(p, (PanelLayer) band);
+        if ((i32) Element_layer(p) != band)
+            return false;
+    }
+
+    Element_setLayer(p, LAYER_TOP2);
+    Element_setLayer(p, (PanelLayer) 5);
+    if (Element_layer(p) != LAYER_TOP2)
+        return false;
+
+    Element_setLayer(p, (PanelLayer) 6);
+    if (Element_layer(p) != LAYER_TOP2)
+        return false;
+
+    Element_setLayer(p, (PanelLayer) -5);
+    if (Element_layer(p) != LAYER_TOP2)
+        return false;
+
+    Element_setLayer(p, (PanelLayer) INT32_MAX);
+    if (Element_layer(p) != LAYER_TOP2)
+        return false;
+
+    Element_setLayer(p, (PanelLayer) INT32_MIN);
+    if (Element_layer(p) != LAYER_TOP2)
+        return false;
+
+    Element_setZ(p, 42);
+    if (Element_z(p) != 42 || Element_zIndex(p) != 42)
+        return false;
+
+    Element_setZIndex(p, -17);
+    if (Element_z(p) != -17 || Element_zIndex(p) != -17)
+        return false;
+
+    return true;
+}
+
+#define EDGE_CHECK_ELEMENT_LAYER_Z(TYPE, EXPR, DESTROY_FN) do { \
+    TYPE *_el = (EXPR); \
+    if (!_el) \
+        return false; \
+    bool _ok = edgeVerifyPanelLayerZContract(Panel_as(_el)); \
+    if (_ok) { \
+        Element_setLayer(_el, LAYER_BOTTOM3); \
+        Element_setLayer(_el, (PanelLayer) 5); \
+        Element_setZ(_el, 19); \
+        Element_setWidth(_el, 144.0f); \
+        Element_setHeight(_el, 52.0f); \
+        Element_setLocation(_el, 12.0f, 18.0f); \
+        Element_setOpacity(_el, 0.75f); \
+        Element_setRotation(_el, 15.0f); \
+        if (Element_layer(_el) != LAYER_BOTTOM3 || \
+            Element_z(_el) != 19 || \
+            Element_zIndex(_el) != 19 || \
+            Panel_z(_el) != 19 || \
+            Panel_zIndex(_el) != 19 || \
+            fabsf(Element_width(_el) - 144.0f) > 0.05f || \
+            fabsf(Element_height(_el) - 52.0f) > 0.05f || \
+            fabsf(Element_locationX(_el) - 12.0f) > 0.05f || \
+            fabsf(Element_locationY(_el) - 18.0f) > 0.05f || \
+            fabsf(Element_opacity(_el) - 0.75f) > 0.01f || \
+            fabsf(Element_rotationZ(_el) - 15.0f) > 0.05f) \
+            _ok = false; \
+    } \
+    DESTROY_FN(_el); \
+    if (!_ok) \
+        return false; \
+} while (0)
+
+static bool edgeTestAllElementsLayeringAndZ()
+{
+    if (!edgeAssertLayerRejectLoudMessage())
+        return false;
+
+    EDGE_CHECK_ELEMENT_LAYER_Z(Panel, Panel(80.0f, 40.0f), Panel_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(ContentPanel, ContentPanel(80.0f, 40.0f), ContentPanel_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(LeafPanel, LeafPanel(80.0f, 40.0f), LeafPanel_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(Accordion, Accordion(), Accordion_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(AlertBanner, AlertBanner(ALERT_INFO, "T", "M", 200.0f), AlertBanner_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(Avatar, Avatar(), Avatar_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(Badge, Badge("B"), Badge_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(Breadcrumb, Breadcrumb(), Breadcrumb_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(Button, Button("Ok", 80.0f, 30.0f), Button_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(Canvas, Canvas(100.0f, 100.0f), Canvas_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(CardPanel, CardPanel("T", "S", 160.0f, 90.0f), CardPanel_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(Checkbox, Checkbox("C"), Checkbox_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(Chip, Chip("Tag"), Chip_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(CodeField, CodeField(200.0f, 100.0f), CodeField_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(CollapseListPanel, CollapseListPanel(200.0f, 120.0f), CollapseListPanel_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(ColorPicker, ColorPicker(180.0f, 140.0f), ColorPicker_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(ColorSwatch, ColorSwatch(0xFF00AAFFu, 24.0f), ColorSwatch_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(ComboBox, ComboBox(160.0f, 32.0f), ComboBox_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(CommandPalette, CommandPalette(320.0f, 200.0f), CommandPalette_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(DatePicker, DatePicker(220.0f, 180.0f), DatePicker_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(FlexPanel, FlexPanel(FLEX_ROW, 160.0f, 60.0f), FlexPanel_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(GridPanel, GridPanel(), GridPanel_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(InputOTP, InputOTP(4u, 180.0f, 40.0f), InputOTP_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(Kbd, Kbd("Cmd+K"), Kbd_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(Knob, Knob(48.0f), Knob_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(LayeredPanel, LayeredPanel(), LayeredPanel_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(ListPanel, ListPanel(200.0f, 120.0f), ListPanel_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(MarkdownPanel, MarkdownPanel(240.0f, 160.0f), MarkdownPanel_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(Menu, Menu(180.0f), Menu_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(MenuBar, MenuBar(300.0f, 28.0f), MenuBar_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(NumberInput, NumberInput(140.0f, 32.0f), NumberInput_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(Pagination, Pagination(), Pagination_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(PasswordField, PasswordField(180.0f, 32.0f), PasswordField_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(Pill, Pill(), Pill_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(Plot, Plot(200.0f, 120.0f), Plot_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(Popover, Popover(160.0f, 90.0f), Popover_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(ProgressBar, ProgressBar(160.0f, 20.0f), ProgressBar_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(RadioGroup, RadioGroup(180.0f, 80.0f), RadioGroup_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(RangeSlider, RangeSlider(180.0f, 28.0f), RangeSlider_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(RichLabel, RichLabel(180.0f, 40.0f), RichLabel_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(ScenePanel, ScenePanel(160.0f, 120.0f), ScenePanel_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(ScrollBar, ScrollBar(), ScrollBar_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(ScrollPanel, ScrollPanel(180.0f, 120.0f), ScrollPanel_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(SearchField, SearchField(180.0f, 32.0f), SearchField_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(SectionPanel, SectionPanel("Sec"), SectionPanel_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(Separator, Separator(), Separator_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(Sheet, Sheet(SHEET_RIGHT, 240.0f, "S"), Sheet_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(Skeleton, Skeleton(160.0f, 20.0f), Skeleton_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(Slider, Slider(160.0f, 28.0f), Slider_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(Spinner, Spinner(28.0f), Spinner_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(SplitPanel, SplitPanel(), SplitPanel_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(StatCard, StatCard("KPI", "99", "+1%", true), StatCard_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(SvgPanel, SvgPanel(120.0f, 120.0f), SvgPanel_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(Switch, Switch("On"), Switch_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(TabPanel, TabPanel(240.0f, 160.0f, 32.0f), TabPanel_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(TablePanel, TablePanel(260.0f, 160.0f), TablePanel_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(TextInput, TextInput(TEXT_INPUT_SINGLE, 180.0f, 32.0f), TextInput_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(Toast, Toast("T", "B", TOAST_INFO, 2.0f), Toast_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(ToastStack, ToastStack(260.0f), ToastStack_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(ToggleGroup, ToggleGroup(180.0f, 32.0f), ToggleGroup_destroy);
+    EDGE_CHECK_ELEMENT_LAYER_Z(VideoPanel, VideoPanel(180.0f, 100.0f), VideoPanel_destroy);
+
+    OverlayRoot *ov = OverlayRoot(400.0f, 300.0f);
+    if (!ov)
+        return false;
+
+    bool ovOk = ((i32) Element_layer(ov) == 5);
+    Element_setLayer(ov, (PanelLayer) 99);
+    if ((i32) Element_layer(ov) != 5)
+        ovOk = false;
+
+    Element_setZ(ov, 11);
+    if (Element_z(ov) != 11 || Panel_z(ov) != 11)
+        ovOk = false;
+
+    OverlayRoot_destroy(ov);
+    return ovOk;
+}
+
+static bool edgeTestZCollisionAndOver128(Frame *frame)
+{
+    Panel *host = Panel(400.0f, 300.0f);
+    if (!host)
+        return false;
+
+    Panel *chain[8];
+    memset(chain, 0, sizeof(chain));
+    for (u32 i = 0u; i < 8u; i++) {
+        chain[i] = Panel(80.0f, 40.0f);
+        if (!chain[i] || !Panel_add(host, chain[i])) {
+            Panel_destroy(host);
+            return false;
+        }
+        Element_setLayer(chain[i], LAYER_TOP2);
+    }
+
+    Element_setZ(chain[0], 6);
+    Element_setZ(chain[1], 7);
+    Element_setZ(chain[2], 8);
+    Element_setZ(chain[3], 9);
+    Element_setZ(chain[4], 10);
+    Element_setZ(chain[5], 10);
+
+    bool chainOk = Element_z(chain[0]) == 5 &&
+                   Element_z(chain[1]) == 6 &&
+                   Element_z(chain[2]) == 7 &&
+                   Element_z(chain[3]) == 8 &&
+                   Element_z(chain[4]) == 9 &&
+                   Element_z(chain[5]) == 10;
+
+    Element_setZ(chain[6], 20);
+    Element_setLayer(chain[7], LAYER_TOP3);
+    Element_setZ(chain[7], 10);
+
+    Panel *challenger = Panel(80.0f, 40.0f);
+    if (!challenger || !Panel_add(host, challenger)) {
+        Panel_destroy(host);
+        return false;
+    }
+    Element_setLayer(challenger, LAYER_TOP2);
+    Element_setZ(challenger, 10);
+
+    if (Element_z(chain[0]) != 4 ||
+        Element_z(chain[5]) != 9 ||
+        Element_z(challenger) != 10 ||
+        Element_z(chain[6]) != 20 ||
+        Element_z(chain[7]) != 10) {
+        chainOk = false;
+    }
+
+    Panel *minA = Panel(20.0f, 20.0f);
+    Panel *minB = Panel(20.0f, 20.0f);
+    Panel *minC = Panel(20.0f, 20.0f);
+    Panel *maxA = Panel(20.0f, 20.0f);
+    Panel *maxB = Panel(20.0f, 20.0f);
+    if (!minA || !minB || !minC || !maxA || !maxB ||
+        !Panel_add(host, minA) || !Panel_add(host, minB) || !Panel_add(host, minC) ||
+        !Panel_add(host, maxA) || !Panel_add(host, maxB)) {
+        Panel_destroy(host);
+        return false;
+    }
+    Element_setLayer(minA, LAYER_BOTTOM4);
+    Element_setLayer(minB, LAYER_BOTTOM4);
+    Element_setLayer(minC, LAYER_BOTTOM4);
+    Element_setZ(minA, INT32_MIN);
+    Element_setZ(minB, 0);
+    Element_setZ(minC, 0);
+    if (Element_z(minA) != INT32_MIN || Element_z(minB) != -1 || Element_z(minC) != 0)
+        chainOk = false;
+
+    Element_setLayer(maxA, LAYER_BOTTOM3);
+    Element_setLayer(maxB, LAYER_BOTTOM3);
+    Element_setZ(maxA, INT32_MAX);
+    Element_setZ(maxB, INT32_MAX);
+    if (Element_z(maxA) != INT32_MAX - 1 || Element_z(maxB) != INT32_MAX)
+        chainOk = false;
+
+    Panel_destroy(host);
+    if (!chainOk)
+        return false;
+
+    Panel *crowd = Panel(400.0f, 300.0f);
+    if (!crowd)
+        return false;
+
+    Panel *winner = nullptr;
+    for (i32 i = 0; i < 140; i++) {
+        Panel *c = Panel(120.0f, 80.0f);
+        if (!c || !Panel_add(crowd, c)) {
+            Panel_destroy(crowd);
+            return false;
+        }
+        Panel_setLocation(c, 40.0f, 40.0f);
+        Panel_setBackground(c, ColorRGBA_pack(30u, 40u, 60u, 255u));
+        if (i == 7) {
+            Element_setLayer(c, LAYER_TOP4);
+            Element_setZ(c, 500);
+            winner = c;
+        } else {
+            i32 band = (i % 8) - 4;
+            Element_setLayer(c, (PanelLayer) band);
+            Element_setZ(c, i);
+        }
+    }
+
+    if (!Frame_setContentPanel(frame, crowd)) {
+        Frame_removePanels(frame);
+        return false;
+    }
+
+    GraphicsImage img = GraphicsImage();
+    bool renderOk = Frame_renderInto(frame, 400u, 300u, &img);
+    (discard) Frame_handlePointer(frame, 80.0f, 70.0f, false);
+    bool over128Ok = renderOk && winner != nullptr && Panel_isHovered(winner);
+    Frame_removePanels(frame);
+    return over128Ok;
+}
+
+static bool edgeOverlayChildrenAreTopMaximum(const OverlayRoot *ov)
+{
+    if (!ov)
+        return false;
+
+    Panel *ovBase = OverlayRoot_panel(ov);
+    if ((i32) Element_layer(ovBase) != 5)
+        return false;
+
+    i32 n = Panel_childCount(ovBase);
+    if (n <= 0)
+        return false;
+
+    for (i32 i = 0; i < n; i++) {
+        Panel *ch = Panel_child(ovBase, i);
+        if ((i32) Element_layer(ch) != 5)
+            return false;
+    }
+    return true;
+}
+
+static bool edgeTestOverlayTopMaximumPrivilege(Frame *frame)
+{
+    Panel *stage = Panel(600.0f, 400.0f);
+    Panel *top4Blocker = Panel(300.0f, 240.0f);
+    Panel *anchor = Panel(120.0f, 32.0f);
+    ComboBox *cb = ComboBox(180.0f, 34.0f);
+    if (!stage || !top4Blocker || !anchor || !cb) {
+        ComboBox_destroy(cb);
+        Panel_destroy(anchor);
+        Panel_destroy(top4Blocker);
+        Panel_destroy(stage);
+        return false;
+    }
+
+    Panel_setLocation(top4Blocker, 10.0f, 10.0f);
+    Element_setLayer(top4Blocker, LAYER_TOP4);
+    Element_setZ(top4Blocker, INT32_MAX);
+    Panel_setLocation(anchor, 20.0f, 20.0f);
+    Panel_setLocation(cb, 20.0f, 12.0f);
+    (discard) ComboBox_addItem(cb, "TopMax");
+    ComboBox_bindFrame(cb, frame);
+
+    (discard) Panel_add(stage, anchor);
+    (discard) Panel_add(stage, cb);
+    (discard) Panel_add(stage, top4Blocker);
+    if (!Frame_setContentPanel(frame, stage)) {
+        Frame_removePanels(frame);
+        return false;
+    }
+    Panel_resolveLayout(stage, Frame_root(frame));
+
+    OverlayRoot *ov = Frame_overlay(frame);
+    bool ok = true;
+
+    ComboBox_open(cb);
+    if (!edgeOverlayChildrenAreTopMaximum(ov))
+        ok = false;
+    (discard) Frame_handlePointer(frame, 60.0f, 65.0f, false);
+    if (Panel_isHovered(top4Blocker))
+        ok = false;
+    ComboBox_close(cb);
+
+    Menu *m = Menu(180.0f);
+    Popover *pop = Popover(180.0f, 80.0f);
+    Tooltip *tt = Tooltip("TopTip", 0.1f);
+    ContextMenu *cm = ContextMenu();
+    ToastStack *ts = ToastStack(260.0f);
+    Sheet *sh = Sheet(SHEET_RIGHT, 240.0f, "TopSheet");
+    CommandPalette *cp = CommandPalette(320.0f, 200.0f);
+    if (!m || !pop || !tt || !cm || !ts || !sh || !cp)
+        ok = false;
+
+    if (ok) {
+        (discard) Menu_addItem(m, 1u, "Act", "A", nullptr, nullptr);
+        Menu_openAt(m, frame, 30.0f, 30.0f);
+        if (!edgeOverlayChildrenAreTopMaximum(ov))
+            ok = false;
+        Menu_close(m);
+
+        Popover_openAt(pop, frame, 30.0f, 30.0f);
+        if (!edgeOverlayChildrenAreTopMaximum(ov))
+            ok = false;
+        Popover_close(pop);
+
+        Tooltip_attach(tt, frame, anchor);
+        Tooltip_showNow(tt);
+        if (!edgeOverlayChildrenAreTopMaximum(ov))
+            ok = false;
+        Tooltip_hide(tt);
+        Tooltip_detach(tt);
+
+        (discard) ContextMenu_addItem(cm, 1u, "Ctx", "C", nullptr, nullptr);
+        ContextMenu_openAt(cm, frame, 30.0f, 30.0f);
+        if (!edgeOverlayChildrenAreTopMaximum(ov))
+            ok = false;
+        ContextMenu_close(cm);
+
+        ToastStack_bindFrame(ts, frame);
+        (discard) ToastStack_push(ts, "Hi", "Msg", TOAST_INFO, 2.0f);
+        if (!edgeOverlayChildrenAreTopMaximum(ov))
+            ok = false;
+        ToastStack_clear(ts);
+        ToastStack_bindFrame(ts, nullptr);
+
+        if (Sheet_open(sh, frame)) {
+            if (!edgeOverlayChildrenAreTopMaximum(ov))
+                ok = false;
+            Sheet_close(sh);
+        } else {
+            ok = false;
+        }
+
+        CommandPalette_open(cp, frame);
+        if (!edgeOverlayChildrenAreTopMaximum(ov))
+            ok = false;
+        CommandPalette_close(cp);
+    }
+
+    Menu_destroy(m);
+    Popover_destroy(pop);
+    Tooltip_destroy(tt);
+    ContextMenu_destroy(cm);
+    ToastStack_destroy(ts);
+    Sheet_destroy(sh);
+    CommandPalette_destroy(cp);
+    Frame_removePanels(frame);
+    return ok;
+}
+
+static bool edgeVerifyLayeringVector(Frame *frame, u8 elKind, u8 layerMode, u8 zMode,
+                                     u8 sibMode, u8 ovMode, u8 hitMode)
+{
+    Panel *root = Panel(400.0f, 300.0f);
+    Panel *target = nullptr;
+    if (!root)
+        return false;
+
+    if (elKind == 1u) {
+        Button *b = Button("Btn", 100.0f, 40.0f);
+        target = b ? Button_panel(b) : nullptr;
+    } else if (elKind == 2u) {
+        ScrollPanel *sp = ScrollPanel(120.0f, 60.0f);
+        target = sp ? ScrollPanel_panel(sp) : nullptr;
+    } else if (elKind == 3u) {
+        TextInput *ti = TextInput(TEXT_INPUT_SINGLE, 120.0f, 32.0f);
+        target = ti ? TextInput_panel(ti) : nullptr;
+    } else if (elKind == 4u) {
+        Popover *pop = Popover(120.0f, 60.0f);
+        target = pop ? Popover_panel(pop) : nullptr;
+        if (target)
+            Panel_setVisible(target, true);
+    } else if (elKind == 5u) {
+        Canvas *cv = Canvas(100.0f, 60.0f);
+        target = cv ? Canvas_panel(cv) : nullptr;
+    } else {
+        target = Panel(100.0f, 60.0f);
+    }
+
+    if (!target || !Panel_add(root, target)) {
+        Panel_destroy(target);
+        Panel_destroy(root);
+        return false;
+    }
+    Panel_setLocation(target, 40.0f, 40.0f);
+
+    PanelLayer expectLayer = LAYER_MIDDLE;
+    if (layerMode == 1u) {
+        Element_setLayer(target, LAYER_TOP4);
+        expectLayer = LAYER_TOP4;
+    } else if (layerMode == 2u) {
+        Element_setLayer(target, LAYER_BOTTOM4);
+        expectLayer = LAYER_BOTTOM4;
+    } else if (layerMode == 3u) {
+        Element_setLayer(target, LAYER_TOP1);
+        expectLayer = LAYER_TOP1;
+        Element_setLayer(target, (PanelLayer) 5);
+    } else if (layerMode == 4u) {
+        Element_setLayer(target, LAYER_BOTTOM2);
+        expectLayer = LAYER_BOTTOM2;
+        Element_setLayer(target, (PanelLayer) -5);
+    } else if (layerMode == 5u) {
+        Element_setLayer(target, LAYER_TOP3);
+        expectLayer = LAYER_TOP3;
+        Element_setLayer(target, (PanelLayer) INT32_MAX);
+    } else if (layerMode == 6u) {
+        Element_setLayer(target, LAYER_BOTTOM1);
+        expectLayer = LAYER_BOTTOM1;
+        Element_setLayer(target, (PanelLayer) INT32_MIN);
+    }
+
+    bool ok = Element_layer(target) == expectLayer;
+
+    if (sibMode == 1u) {
+        for (i32 zv = 6; zv <= 10; zv++) {
+            Panel *s = Panel(100.0f, 60.0f);
+            if (!s || !Panel_add(root, s)) {
+                Panel_destroy(root);
+                return false;
+            }
+            Panel_setLocation(s, 40.0f, 40.0f);
+            Element_setLayer(s, expectLayer);
+            Element_setZ(s, zv);
+        }
+    } else if (sibMode == 2u) {
+        Panel *other = Panel(100.0f, 60.0f);
+        if (!other || !Panel_add(root, other)) {
+            Panel_destroy(root);
+            return false;
+        }
+        Panel_setLocation(other, 40.0f, 40.0f);
+        Element_setLayer(other, expectLayer == LAYER_TOP4 ? LAYER_TOP3 : LAYER_TOP4);
+        Element_setZ(other, 10);
+    } else if (sibMode == 3u) {
+        for (i32 i = 0; i < 130; i++) {
+            Panel *s = Panel(40.0f, 40.0f);
+            if (!s || !Panel_add(root, s)) {
+                Panel_destroy(root);
+                return false;
+            }
+            Panel_setLocation(s, 40.0f, 40.0f);
+            Element_setLayer(s, LAYER_BOTTOM4);
+            Element_setZ(s, i);
+        }
+    }
+
+    if (zMode == 1u) {
+        Element_setZ(target, 10);
+        if (Element_z(target) != 10)
+            ok = false;
+    } else if (zMode == 2u) {
+        Element_setZ(target, -10);
+        if (Element_z(target) != -10)
+            ok = false;
+    } else if (zMode == 3u) {
+        Element_setZ(target, 10);
+        if (Element_z(target) != 10)
+            ok = false;
+    } else if (zMode == 4u) {
+        Element_setZ(target, INT32_MIN);
+        if (Element_z(target) != INT32_MIN)
+            ok = false;
+    } else if (zMode == 5u) {
+        Element_setZ(target, INT32_MAX);
+        if (Element_z(target) != INT32_MAX)
+            ok = false;
+    }
+
+    if (hitMode > 0u || ovMode > 0u) {
+        if (!Frame_setContentPanel(frame, root)) {
+            Frame_removePanels(frame);
+            return false;
+        }
+        Panel_resolveLayout(root, Frame_root(frame));
+        if (ovMode == 1u) {
+            ComboBox *cb = ComboBox(120.0f, 30.0f);
+            if (cb) {
+                (discard) ComboBox_addItem(cb, "X");
+                ComboBox_bindFrame(cb, frame);
+                ComboBox_open(cb);
+                if (!edgeOverlayChildrenAreTopMaximum(Frame_overlay(frame)))
+                    ok = false;
+                ComboBox_close(cb);
+                ComboBox_destroy(cb);
+            }
+        } else if (ovMode == 2u) {
+            Menu *m = Menu(140.0f);
+            if (m) {
+                Menu_openAt(m, frame, 40.0f, 40.0f);
+                if (!edgeOverlayChildrenAreTopMaximum(Frame_overlay(frame)))
+                    ok = false;
+                Menu_close(m);
+                Menu_destroy(m);
+            }
+        } else if (ovMode == 3u) {
+            Popover *p = Popover(140.0f, 60.0f);
+            if (p) {
+                Popover_openAt(p, frame, 40.0f, 40.0f);
+                if (!edgeOverlayChildrenAreTopMaximum(Frame_overlay(frame)))
+                    ok = false;
+                Popover_close(p);
+                Popover_destroy(p);
+            }
+        } else if (ovMode == 4u) {
+            CommandPalette *cp = CommandPalette(260.0f, 160.0f);
+            if (cp) {
+                CommandPalette_open(cp, frame);
+                if (!edgeOverlayChildrenAreTopMaximum(Frame_overlay(frame)))
+                    ok = false;
+                CommandPalette_close(cp);
+                CommandPalette_destroy(cp);
+            }
+        }
+        (discard) Frame_handlePointer(frame, 60.0f, 55.0f, false);
+        Frame_removePanels(frame);
+    } else {
+        Panel_resolveLayout(root, Rect_4(0.0f, 0.0f, 400.0f, 300.0f));
+        Panel_destroy(root);
+    }
+
+    return ok;
+}
+
+static bool edgeTestLayeringMatrix(Frame *frame, u64 seed)
+{
+    if (!edgeTestAllElementsLayeringAndZ())
+        return false;
+
+    if (!edgeTestZCollisionAndOver128(frame))
+        return false;
+
+    if (!edgeTestOverlayTopMaximumPrivilege(frame))
+        return false;
+
+    for (u32 mask = 0u; mask < 64u; mask++) {
+        u8 el = (u8) ((mask >> 0u) & 1u);
+        u8 ly = (u8) ((mask >> 1u) & 1u);
+        u8 zv = (u8) ((mask >> 2u) & 1u);
+        u8 sb = (u8) ((mask >> 3u) & 1u);
+        u8 ov = (u8) ((mask >> 4u) & 1u);
+        u8 ht = (u8) ((mask >> 5u) & 1u);
+        if (!edgeVerifyLayeringVector(frame, el, ly, zv, sb, ov, ht)) {
+            fprint(stderr, "edge_exhaust: FAIL layering 2^6 mask=", mask);
+            return false;
+        }
+    }
+
+    for (u32 i = 0u; i < EDGE_LAYERING_PAIRWISE_COUNT; i++) {
+        EdgeLayeringVector v = g_edgeLayeringPairwise[i];
+        if (!edgeVerifyLayeringVector(frame, v.elementKindMode, v.layerBandMode,
+                                      v.zValueMode, v.siblingOrderMode,
+                                      v.overlayPrivilegeMode, v.pointerHitMode)) {
+            fprint(stderr, "edge_exhaust: FAIL layering pairwise idx=", i);
+            return false;
+        }
+    }
+
+    u64 prng = seed ^ 0x517CC1B727220A95ull;
+    for (u32 i = 0u; i < 64u; i++) {
+        u8 el = (u8) (edgeRandU32(&prng) % 6u);
+        u8 ly = (u8) (edgeRandU32(&prng) % 7u);
+        u8 zv = (u8) (edgeRandU32(&prng) % 6u);
+        u8 sb = (u8) (edgeRandU32(&prng) % 4u);
+        u8 ov = (u8) (edgeRandU32(&prng) % 5u);
+        u8 ht = (u8) (edgeRandU32(&prng) % 4u);
+        if (!edgeVerifyLayeringVector(frame, el, ly, zv, sb, ov, ht)) {
+            fprint(stderr, "edge_exhaust: FAIL layering chaos seed=", seed, " iter=", i);
+            return false;
+        }
+    }
+
+    return true;
+}
+
 bool EdgeExhaust_runAll(Frame *frame, u64 seed)
 {
     if (!frame)
@@ -1613,6 +2324,11 @@ bool EdgeExhaust_runAll(Frame *frame, u64 seed)
 
     if (!edgeTestLayeringOverrideComboAndNativeDialog(frame)) {
         fprint(stderr, "EdgeExhaust: FAIL edgeTestLayeringOverrideComboAndNativeDialog");
+        return false;
+    }
+
+    if (!edgeTestLayeringMatrix(frame, seed)) {
+        fprint(stderr, "EdgeExhaust: FAIL edgeTestLayeringMatrix");
         return false;
     }
 
