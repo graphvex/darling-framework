@@ -3,8 +3,7 @@
 
 #include "vex.h"
 #include "frame/frame.h"
-#include "input/mouse.h"
-#include "input/key.h"
+#include "window/window.h"
 
 #define FRAME_BUFFER_COUNT     2u
 #define FRAME_MAX_CHILD_FRAMES 16u
@@ -16,20 +15,29 @@ typedef fn (*FrameChildClosedFn)(Frame *child, any userdata);
  * internal seams. Never included by external callers.
  *
  * CompositeSurface base         - inherited CompositeSurface at offset 0
- * string title                  - window title text
- * i32 initWidth / initHeight    - requested logical dimensions
  * u32 backgroundRGBA            - packed RGBA8 frame clear color
  * CompositorPool *pool          - owned GPU CompositorPool
  * CompositorArena *assetArena   - owned persistent GPU asset arena
  * CompositorArena *frameArenas[] - rotating per-frame GPU arenas
  * u32 frameArenaIndex           - active per-frame arena index
  * Graphics *graphics            - owned Graphics context
- * Window *window                - owned OS Window while Frame_run is active
+ * platformWindow                - owned OS window (MacOSWindow / Win32Window / WaylandWindow)
+ * Clock clock                   - owned frame simulation clock
+ * f32 customScale               - explicit scale override (<= 0 means automatic)
+ * bool scaleAgnostic            - true for 1:1 physical pixels, false for OS backingScale
+ * f32 backdropBlur              - configured backdrop blur radius hint
+ * i32 pollIntervalMs            - hot-reload poll interval in ms (-1 disables)
+ * bool dirty                    - true when Thread 0 needs an on-demand repaint
+ * bool pointerLeftDown          - cached left mouse button state
+ * bool pointerRightDown         - cached right mouse button state
+ * bool occluded                 - true when OS window is occluded
+ * bool minimized                - true when OS window is minimized
  * Panel **panels                - owned root panel list
  * i32 panelCount / panelCap     - root panel count and capacity
  * OverlayRoot *overlayRoot      - owned floating/modal overlay host
  * Frame *childFrames[]          - borrowed child dialog Frames
  * u32 childFrameCount           - active child Frame count
+ * Frame *parentFrame            - borrowed parent Frame when attached as child
  * Panel *hoveredPanel           - current hovered Panel (borrowed)
  * Panel *pressedPanel           - current pressed Panel (borrowed)
  * Panel *focusedPanel           - current keyboard-focused Panel (borrowed)
@@ -39,19 +47,13 @@ typedef fn (*FrameChildClosedFn)(Frame *child, any userdata);
  * Panel *selectScope            - active text-drag selection scope (borrowed)
  * f32 selectStartX/Y            - text-drag anchor position
  * bool selectDragging           - true while dragging text selection
- * u64 lastClickMs               - timestamp of last pointer click
- * f32 lastClickX/Y              - position of last pointer click
- * u32 clickStreak               - multi-click counter (1..4)
- * f32 lastMouseX/Y              - last pointer coordinates in Frame units
+ * u64 lastClickMs               - timestamp of last click for multi-click
+ * f32 lastClickX / lastClickY   - position of last click
+ * u32 clickStreak               - multi-click streak count
+ * f32 lastMouseX / lastMouseY   - previous pointer coordinates
  * bool lastMouseDown            - previous left-button state
  * bool lastRightMouseDown       - previous right-button state
  * bool hasPointer               - true once pointer state is seeded
- * u32 lastW / lastH             - last presented viewport pixel size
- * u32 surfaceW / surfaceH       - monotonic backing surface pixel size
- * bool wasLiveResizing          - previous live-resize state
- * bool scalingAgnostic          - true for 1:1 physical monitor pixels
- * f32 customScale               - explicit scale override (<= 0 = auto)
- * Clock clock                   - monotonic virtual frame clock
  * u64 lastTickMs                - timestamp of last Frame_step tick
  * u64 lastPresentMs             - timestamp of last Frame present
  * FramePasteFn onPasteCb        - optional clipboard paste callback
@@ -66,12 +68,14 @@ typedef fn (*FrameChildClosedFn)(Frame *child, any userdata);
  * FrameImmediateFn immediateCb  - optional immediate-mode draw pass after retained tree
  * any immediateUd               - immediate-mode callback userdata
  * bool immediateContinuous      - true when immediate pass demands continuous redraw
+ * bool wireframe                - wireframe debug overlay flag
+ * bool resizableExplicit        - true if caller explicitly set resizable
+ * bool childModal               - true when attached as modal child dialog
+ * FrameChildClosedFn onChildClosed - child close notification hook
+ * any onChildClosedUd           - child close hook userdata
  */
 struct Frame {
     CompositeSurface base;
-    string title;
-    i32 initWidth;
-    i32 initHeight;
     u32 backgroundRGBA;
 
     CompositorPool *pool;
@@ -79,7 +83,25 @@ struct Frame {
     CompositorArena *frameArenas[FRAME_BUFFER_COUNT];
     u32 frameArenaIndex;
     Graphics *graphics;
-    Window *window;
+#if defined(VEX_PLATFORM_APPLE)
+    MacOSWindow *platformWindow;
+#elif defined(VEX_PLATFORM_WINDOWS)
+    Win32Window *platformWindow;
+#elif defined(VEX_PLATFORM_LINUX)
+    WaylandWindow *platformWindow;
+#else
+    any platformWindow;
+#endif
+    Clock clock;
+    f32 customScale;
+    bool scaleAgnostic;
+    f32 backdropBlur;
+    i32 pollIntervalMs;
+    bool dirty;
+    bool pointerLeftDown;
+    bool pointerRightDown;
+    bool occluded;
+    bool minimized;
 
     Panel **panels;
     i32 panelCount;
@@ -87,6 +109,7 @@ struct Frame {
     OverlayRoot *overlayRoot;
     struct Frame *childFrames[FRAME_MAX_CHILD_FRAMES];
     u32 childFrameCount;
+    struct Frame *parentFrame;
 
     Panel *hoveredPanel;
     Panel *pressedPanel;
@@ -108,14 +131,6 @@ struct Frame {
     bool lastRightMouseDown;
     bool hasPointer;
 
-    u32 lastW;
-    u32 lastH;
-    u32 surfaceW;
-    u32 surfaceH;
-    bool wasLiveResizing;
-    bool scalingAgnostic;
-    f32 customScale;
-    Clock clock;
     u64 lastTickMs;
     u64 lastPresentMs;
     FramePasteFn onPasteCb;
@@ -131,15 +146,15 @@ struct Frame {
     any immediateUd;
     bool immediateContinuous;
     bool wireframe;
+    bool resizableExplicit;
     bool childModal;
     FrameChildClosedFn onChildClosed;
     any onChildClosedUd;
-    MouseHandler childScrollHandler;
-    KeyHandler childKeyHandler;
 };
 
 _Static_assert(offsetof(Frame, base) == 0, "Frame must inherit CompositeSurface at offset 0");
 
+Window *Frame_window(const Frame *frame);
 bool Frame_initInPlace(Frame *frame, string title, i32 widthPx, i32 heightPx);
 fn Frame_deinitInPlace(Frame *frame);
 bool Frame_openChildWindow(Frame *child, Frame *parent, bool modal);
@@ -148,4 +163,4 @@ fn Frame_setChildModal(Frame *child, bool modal);
 bool Frame_isChildModal(const Frame *child);
 fn Frame_setChildClosedHook(Frame *child, FrameChildClosedFn cb, any userdata);
 
-#endif /** DARLING_FRAME_INTERNAL_H */
+#endif

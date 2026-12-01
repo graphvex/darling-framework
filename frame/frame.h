@@ -14,9 +14,41 @@
 
 #include "vex.h"
 #include "collage.h"
+#include "dumb_window.h"
 #include "panel/panel.h"
-#include "window/window.h"
 #include "time/clock.h"
+
+;;CLASSNAME("FrameDecoration")
+
+/**
+ * Window chrome decoration mode for Frame_setDecorated.
+ *
+ * FRAME_DECORATED            - standard opaque title bar and traffic lights
+ * FRAME_DECORATED_BORDERLESS - borderless window with no title bar or traffic lights
+ * FRAME_DECORATED_NAKED      - transparent full-size content title bar keeping traffic lights
+ */
+typedef enum FrameDecoration {
+    FRAME_DECORATED            = 0,
+    FRAME_DECORATED_BORDERLESS = 1,
+    FRAME_DECORATED_NAKED      = 2
+} FrameDecoration;
+
+;;CLASSNAME("FrameBackdrop")
+
+/**
+ * Frame backdrop composition mode, orthogonal to FrameDecoration.
+ *
+ * FRAME_BACKDROP_OPAQUE       - solid opaque window surface
+ * FRAME_BACKDROP_TRANSPARENT  - clear compositor-transparent window without blur
+ * FRAME_BACKDROP_BLUR         - behind-window frosted blur (NSVisualEffectView)
+ * FRAME_BACKDROP_LIQUID_GLASS - macOS 26+ Liquid Glass (falls back to blur)
+ */
+typedef enum FrameBackdrop {
+    FRAME_BACKDROP_OPAQUE       = 0,
+    FRAME_BACKDROP_TRANSPARENT  = 1,
+    FRAME_BACKDROP_BLUR         = 2,
+    FRAME_BACKDROP_LIQUID_GLASS = 3
+} FrameBackdrop;
 
 ;;CLASSNAME("Frame")
 ;;INHERITS(CompositeSurface)
@@ -37,18 +69,60 @@ CompositeSurface *Frame_compositeSurface(Frame *frame);
 Surface *Frame_surface(Frame *frame);
 GraphicsBackingImage *Frame_backing(Frame *frame);
 Image *Frame_image(Frame *frame);
-Window *Frame_window(const Frame *frame);
 Graphics *Frame_graphics(const Frame *frame);
 CompositorPool *Frame_pool(const Frame *frame);
 CompositorArena *Frame_assetArena(const Frame *frame);
 CompositorArena *Frame_frameArena(const Frame *frame);
 Clock *Frame_clock(Frame *frame);
 
-/** Styling & Panel tree */
+#if defined(VEX_PLATFORM_APPLE)
+fn Frame_setTrafficLightEnabled(Frame *frame, MacOSTrafficLight light, bool enabled);
+bool Frame_isTrafficLightEnabled(const Frame *frame, MacOSTrafficLight light);
+fn Frame_setTrafficLightVisible(Frame *frame, MacOSTrafficLight light, bool visible);
+bool Frame_isTrafficLightVisible(const Frame *frame, MacOSTrafficLight light);
+fn Frame_setTrafficLightOrder(Frame *frame, MacOSTrafficLight first,
+                              MacOSTrafficLight second, MacOSTrafficLight third);
+fn Frame_setTrafficLightPosition(Frame *frame, f32 x, f32 y);
+fn Frame_resetTrafficLights(Frame *frame);
+#elif defined(VEX_PLATFORM_WINDOWS)
+fn Frame_setDarkTitleBar(Frame *frame, bool dark);
+fn Frame_setCornerPreference(Frame *frame, Win32CornerPreference pref);
+fn Frame_setCaptionButtons(Frame *frame, bool minimize, bool maximize, bool closeBtn);
+#elif defined(VEX_PLATFORM_LINUX)
+fn Frame_setAppId(Frame *frame, string appId);
+fn Frame_setWaylandDecorationMode(Frame *frame, WaylandDecorationMode mode);
+#endif
+
+/** Styling, chrome, backdrop, and window state */
 fn Frame_setTitle(Frame *frame, string title);
 fn Frame_setSize(Frame *frame, i32 widthPx, i32 heightPx);
 fn Frame_setBackground(Frame *frame, u32 rgba);
 u32 Frame_background(const Frame *frame);
+fn Frame_setDecorated(Frame *frame, FrameDecoration mode);
+FrameDecoration Frame_decorated(const Frame *frame);
+fn Frame_setBackdrop(Frame *frame, FrameBackdrop mode);
+FrameBackdrop Frame_backdrop(const Frame *frame);
+fn Frame_setBackdropBlur(Frame *frame, f32 radius);
+f32 Frame_backdropBlur(const Frame *frame);
+fn Frame_setChrome(Frame *frame, FrameDecoration decoration, FrameBackdrop backdrop,
+                   f32 blurRadius, u32 backgroundRGBA);
+fn Frame_setVisible(Frame *frame, bool visible);
+bool Frame_isVisible(const Frame *frame);
+fn Frame_setResizable(Frame *frame, bool resizable);
+bool Frame_isResizable(const Frame *frame);
+fn Frame_setOpacity(Frame *frame, f32 opacity);
+f32 Frame_opacity(const Frame *frame);
+fn Frame_setShadow(Frame *frame, bool shadow);
+bool Frame_hasShadow(const Frame *frame);
+fn Frame_setAlwaysOnTop(Frame *frame, bool onTop);
+bool Frame_isAlwaysOnTop(const Frame *frame);
+fn Frame_setMovableByBackground(Frame *frame, bool movable);
+bool Frame_isMovableByBackground(const Frame *frame);
+fn Frame_setMinSize(Frame *frame, i32 widthPx, i32 heightPx);
+fn Frame_setMaxSize(Frame *frame, i32 widthPx, i32 heightPx);
+fn Frame_setFullscreen(Frame *frame, bool fullscreen);
+bool Frame_isFullscreen(const Frame *frame);
+f32 Frame_displayScale(const Frame *frame);
 bool Frame_add(Frame *frame, Panel *panel);
 bool Frame_remove(Frame *frame, Panel *panel);
 bool Frame_addDialog(Frame *frame, Dialog *dialog);

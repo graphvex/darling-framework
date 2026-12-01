@@ -13,16 +13,13 @@
 #include "feedback/focus_ring.h"
 #include "nio/darling_memory.h"
 #include "input/key.h"
-#include "input/mouse.h"
 #include "vexspoke/time/nanotime.h"
 
 #include <math.h>
 #include <string.h>
 
-#define FRAME_DEFAULT_POOL_BYTES (1024u * 1024u)
+#define FRAME_DEFAULT_POOL_BYTES (8u * 1024u * 1024u)
 #define FRAME_MAX_HIT_NODES      2048
-#define FRAME_MAX_PRESENT_MISSES 60u
-#define FRAME_DEMAND_INTERVAL_US   8333ULL
 #define FRAME_HOT_POLL_INTERVAL_US 250000ULL
 #define FRAME_MAX_SELECT_LABELS    128u
 
@@ -31,9 +28,11 @@ _Static_assert(offsetof(Frame, base) == 0, "Frame must inherit CompositeSurface 
 ;;INHERITS(CompositeSurface)
 ;;DEFINITION
 /**
- * Top-level darling window frame inheriting CompositeSurface at offset 0.
- * Owns the native Window, GPU ImagePool and arenas, Graphics context, Panel
- * tree, Hit_resolve pointer dispatch, and screen presentation via Surface_present.
+ * Top-level darling window frame: Frame = CompositeSurface + platform window.
+ * Inherits CompositeSurface at offset 0 for GPU rendering/compositing and owns
+ * the active OS window selected via #if defined(VEX_PLATFORM_*) (MacOSWindow,
+ * Win32Window, or WaylandWindow) for Thread-0 on-demand presentation,
+ * lock-step resize, chrome/backdrop, and input dispatch.
  */
 
 ;;OVERVIEW
@@ -41,39 +40,11 @@ _Static_assert(offsetof(Frame, base) == 0, "Frame must inherit CompositeSurface 
  * CLASS: Frame (frame/frame.c)
  * Constructors: Frame_0/1/3 + Frame(...) dispatch.
  * Manages root layout resolution, pointer hover/press/drag routing, physical
- * vs logical scaling, CompositeSurface painting, and Frame_present / Frame_run.
+ * vs logical scaling delegation, CompositeSurface painting, and Frame_run.
  */
 
 /** ---------------------------------------------------------------- Internal accessors */
 
-;;GETTER
-static string Frame_titleField(const Frame *f)
-{
-    return f ? (*f).title : "darling";
-}
-;;SETTER
-static fn Frame_setTitleField(Frame *f, string v)
-{
-    if (f)
-        (*f).title = v;
-}
-;;GETTER
-static i32 Frame_initW(const Frame *f)
-{
-    return f ? (*f).initWidth : 800;
-}
-;;GETTER
-static i32 Frame_initH(const Frame *f)
-{
-    return f ? (*f).initHeight : 600;
-}
-;;SETTER
-static fn Frame_setInitSize(Frame *f, i32 w, i32 h) {
-    if (f) {
-        (*f).initWidth = w;
-        (*f).initHeight = h;
-    }
-}
 ;;GETTER
 static u32 Frame_bgField(const Frame *f)
 {
@@ -258,6 +229,22 @@ static fn Frame_setWireframeField(Frame *f, bool enabled)
     (*f).wireframe = enabled;
 }
 ;;GETTER
+static bool Frame_resizableExplicitField(const Frame *f)
+{
+    if (!f)
+        return false;
+
+    return (*f).resizableExplicit;
+}
+;;SETTER
+static fn Frame_setResizableExplicitField(Frame *f, bool explicitFlag)
+{
+    if (!f)
+        return;
+
+    (*f).resizableExplicit = explicitFlag;
+}
+;;GETTER
 static ImagePool *Frame_poolField(const Frame *f)
 {
     return f ? (*f).pool : nullptr;
@@ -317,16 +304,247 @@ static fn Frame_setGraphicsField(Frame *f, Graphics *v)
     if (f)
         (*f).graphics = v;
 }
+#if defined(VEX_PLATFORM_APPLE)
 ;;GETTER
-static Window *Frame_windowField(const Frame *f)
+static MacOSWindow *Frame_platformWindowField(const Frame *f)
 {
-    return f ? (*f).window : nullptr;
+    if(!f)
+        return nullptr;
+
+    return (*f).platformWindow;
 }
 ;;SETTER
-static fn Frame_setWindowField(Frame *f, Window *v)
+static fn Frame_setPlatformWindowField(Frame *f, MacOSWindow *win)
+{
+    if(!f)
+        return;
+
+    (*f).platformWindow = win;
+}
+#elif defined(VEX_PLATFORM_WINDOWS)
+;;GETTER
+static Win32Window *Frame_platformWindowField(const Frame *f)
+{
+    if(!f)
+        return nullptr;
+
+    return (*f).platformWindow;
+}
+;;SETTER
+static fn Frame_setPlatformWindowField(Frame *f, Win32Window *win)
+{
+    if(!f)
+        return;
+
+    (*f).platformWindow = win;
+}
+#elif defined(VEX_PLATFORM_LINUX)
+;;GETTER
+static WaylandWindow *Frame_platformWindowField(const Frame *f)
+{
+    if(!f)
+        return nullptr;
+
+    return (*f).platformWindow;
+}
+;;SETTER
+static fn Frame_setPlatformWindowField(Frame *f, WaylandWindow *win)
+{
+    if(!f)
+        return;
+
+    (*f).platformWindow = win;
+}
+#else
+;;GETTER
+static any Frame_platformWindowField(const Frame *f)
+{
+    if(!f)
+        return nullptr;
+
+    return (*f).platformWindow;
+}
+;;SETTER
+static fn Frame_setPlatformWindowField(Frame *f, any win)
+{
+    if(!f)
+        return;
+
+    (*f).platformWindow = win;
+}
+#endif
+
+;;GETTER
+static f32 Frame_customScaleField(const Frame *f)
+{
+    if(!f)
+        return 0.0f;
+
+    return (*f).customScale;
+}
+
+;;SETTER
+static fn Frame_setCustomScaleField(Frame *f, f32 scale)
+{
+    if(!f)
+        return;
+
+    (*f).customScale = scale;
+}
+
+;;GETTER
+static bool Frame_scaleAgnosticField(const Frame *f)
+{
+    if(!f)
+        return true;
+
+    return (*f).scaleAgnostic;
+}
+
+;;SETTER
+static fn Frame_setScaleAgnosticField(Frame *f, bool agnostic)
+{
+    if(!f)
+        return;
+
+    (*f).scaleAgnostic = agnostic;
+}
+
+;;GETTER
+static f32 Frame_backdropBlurField(const Frame *f)
+{
+    if(!f)
+        return 0.0f;
+
+    return (*f).backdropBlur;
+}
+
+;;SETTER
+static fn Frame_setBackdropBlurField(Frame *f, f32 blur)
+{
+    if(!f)
+        return;
+
+    (*f).backdropBlur = blur;
+}
+
+;;GETTER
+static i32 Frame_pollIntervalMsField(const Frame *f)
+{
+    if(!f)
+        return -1;
+
+    return (*f).pollIntervalMs;
+}
+
+;;SETTER
+static fn Frame_setPollIntervalMsField(Frame *f, i32 ms)
+{
+    if(!f)
+        return;
+
+    (*f).pollIntervalMs = ms;
+}
+
+;;GETTER
+static bool Frame_dirtyField(const Frame *f)
+{
+    if(!f)
+        return false;
+
+    return (*f).dirty;
+}
+
+;;SETTER
+static fn Frame_setDirtyField(Frame *f, bool dirty)
+{
+    if(!f)
+        return;
+
+    (*f).dirty = dirty;
+}
+
+;;GETTER
+static bool Frame_pointerLeftDownField(const Frame *f)
+{
+    if(!f)
+        return false;
+
+    return (*f).pointerLeftDown;
+}
+
+;;SETTER
+static fn Frame_setPointerLeftDownField(Frame *f, bool down)
+{
+    if(!f)
+        return;
+
+    (*f).pointerLeftDown = down;
+}
+
+;;GETTER
+static bool Frame_pointerRightDownField(const Frame *f)
+{
+    if(!f)
+        return false;
+
+    return (*f).pointerRightDown;
+}
+
+;;SETTER
+static fn Frame_setPointerRightDownField(Frame *f, bool down)
+{
+    if(!f)
+        return;
+
+    (*f).pointerRightDown = down;
+}
+
+;;GETTER
+static bool Frame_occludedField(const Frame *f)
+{
+    if(!f)
+        return false;
+
+    return (*f).occluded;
+}
+
+;;SETTER
+static fn Frame_setOccludedField(Frame *f, bool occluded)
+{
+    if(!f)
+        return;
+
+    (*f).occluded = occluded;
+}
+
+;;GETTER
+static bool Frame_minimizedField(const Frame *f)
+{
+    if(!f)
+        return false;
+
+    return (*f).minimized;
+}
+
+;;SETTER
+static fn Frame_setMinimizedField(Frame *f, bool minimized)
+{
+    if(!f)
+        return;
+
+    (*f).minimized = minimized;
+}
+;;GETTER
+static Frame *Frame_parentFrameField(const Frame *f)
+{
+    return f ? (*f).parentFrame : nullptr;
+}
+;;SETTER
+static fn Frame_setParentFrameField(Frame *f, Frame *parent)
 {
     if (f)
-        (*f).window = v;
+        (*f).parentFrame = parent;
 }
 ;;GETTER
 CompositeSurface *Frame_compositeSurface(Frame *f)
@@ -426,17 +644,6 @@ static fn Frame_setFocusedField(Frame *f, Panel *p)
 {
     if (f)
         (*f).focusedPanel = p;
-}
-;;GETTER
-static bool Frame_lastRightMouseDown(const Frame *f)
-{
-    return f ? (*f).lastRightMouseDown : false;
-}
-;;SETTER
-static fn Frame_setLastRightMouseDown(Frame *f, bool down)
-{
-    if (f)
-        (*f).lastRightMouseDown = down;
 }
 ;;GETTER
 static Panel *Frame_resizingField(const Frame *f)
@@ -555,87 +762,21 @@ static fn Frame_setPointerState(Frame *f, f32 x, f32 y, bool down, bool has) {
     (*f).hasPointer = has;
 }
 ;;GETTER
-static u32 Frame_lastW(const Frame *f)
-{
-    return f ? (*f).lastW : 0u;
-}
-;;GETTER
-static u32 Frame_lastH(const Frame *f)
-{
-    return f ? (*f).lastH : 0u;
-}
-;;GETTER
-static u32 Frame_surfaceW(const Frame *f)
-{
-    return f ? (*f).surfaceW : 0u;
-}
-;;GETTER
-static u32 Frame_surfaceH(const Frame *f)
-{
-    return f ? (*f).surfaceH : 0u;
-}
-;;SETTER
-static fn Frame_setSurfaceSize(Frame *f, u32 w, u32 h) {
-    if (!f)
-        return;
-    (*f).surfaceW = w;
-    (*f).surfaceH = h;
-}
-;;SETTER
-static fn Frame_setLastSizeState(Frame *f, u32 w, u32 h, bool live) {
-    if (!f)
-        return;
-
-    (*f).lastW = w;
-    (*f).lastH = h;
-    (*f).wasLiveResizing = live;
-}
-;;GETTER
-static bool Frame_wasLiveResizing(const Frame *f)
-{
-    if (!f)
-        return false;
-
-    return (*f).wasLiveResizing;
-}
-
-;;GETTER
-static bool Frame_scalingAgnosticField(const Frame *f)
-{
-    return f ? (*f).scalingAgnostic : true;
-}
-;;SETTER
-static fn Frame_setScalingAgnosticField(Frame *f, bool v)
-{
-    if (f)
-        (*f).scalingAgnostic = v;
-}
-;;GETTER
-static f32 Frame_customScaleField(const Frame *f)
-{
-    return f ? (*f).customScale : 0.0f;
-}
-;;SETTER
-static fn Frame_setCustomScaleField(Frame *f, f32 v)
-{
-    if (f)
-        (*f).customScale = v;
-}
-;;GETTER
 static Clock *Frame_clockPtr(Frame *f)
 {
-    return f ? &(*f).clock : nullptr;
+    if(!f)
+        return nullptr;
+
+    return &(*f).clock;
 }
+
 ;;SETTER
-static fn Frame_setClockField(Frame *f, Clock c)
+static fn Frame_initClockField(Frame *f)
 {
-    if (f)
-        (*f).clock = c;
-}
-;;GETTER
-static u64 Frame_lastTickMs(const Frame *f)
-{
-    return f ? (*f).lastTickMs : 0u;
+    if(!f)
+        return;
+
+    (*f).clock = Clock();
 }
 ;;SETTER
 static fn Frame_setLastTickMs(Frame *f, u64 ms)
@@ -681,28 +822,340 @@ static fn Frame_setOnChildClosedFields(Frame *f, FrameChildClosedFn cb, any ud)
     (*f).onChildClosed = cb;
     (*f).onChildClosedUd = ud;
 }
-;;GETTER
-static MouseHandler *Frame_childScrollHandlerPtr(Frame *f)
+
+static WindowDecoration frameDecToWin(FrameDecoration mode)
 {
-    return f ? &(*f).childScrollHandler : nullptr;
+    if(mode == FRAME_DECORATED_BORDERLESS)
+        return WINDOW_DECORATION_BORDERLESS;
+
+    if(mode == FRAME_DECORATED_NAKED)
+        return WINDOW_DECORATION_NAKED;
+
+    return WINDOW_DECORATION_STANDARD;
 }
-;;GETTER
-static KeyHandler *Frame_childKeyHandlerPtr(Frame *f)
+
+static FrameDecoration winDecToFrame(WindowDecoration mode)
 {
-    return f ? &(*f).childKeyHandler : nullptr;
+    if(mode == WINDOW_DECORATION_BORDERLESS)
+        return FRAME_DECORATED_BORDERLESS;
+
+    if(mode == WINDOW_DECORATION_NAKED)
+        return FRAME_DECORATED_NAKED;
+
+    return FRAME_DECORATED;
 }
-;;SETTER
-static fn Frame_initChildHandlers(Frame *f, MouseHandler sh, KeyHandler kh)
+
+#if defined(VEX_PLATFORM_APPLE)
+
+static MacOSBackdropMode frameBackdropToMacOS(FrameBackdrop mode)
 {
-    if (!f)
-        return;
-    (*f).childScrollHandler = sh;
-    (*f).childKeyHandler = kh;
+    if(mode == FRAME_BACKDROP_TRANSPARENT)
+        return MACOS_BACKDROP_TRANSPARENT;
+
+    if(mode == FRAME_BACKDROP_BLUR)
+        return MACOS_BACKDROP_BLUR;
+
+    if(mode == FRAME_BACKDROP_LIQUID_GLASS)
+        return MACOS_BACKDROP_LIQUID_GLASS;
+
+    return MACOS_BACKDROP_OPAQUE;
 }
+
+static FrameBackdrop macOSBackdropToFrame(MacOSBackdropMode mode)
+{
+    if(mode == MACOS_BACKDROP_TRANSPARENT)
+        return FRAME_BACKDROP_TRANSPARENT;
+
+    if(mode == MACOS_BACKDROP_BLUR)
+        return FRAME_BACKDROP_BLUR;
+
+    if(mode == MACOS_BACKDROP_LIQUID_GLASS)
+        return FRAME_BACKDROP_LIQUID_GLASS;
+
+    return FRAME_BACKDROP_OPAQUE;
+}
+
+#elif defined(VEX_PLATFORM_WINDOWS)
+
+static Win32BackdropMode frameBackdropToWin32(FrameBackdrop mode)
+{
+    if(mode == FRAME_BACKDROP_TRANSPARENT)
+        return WIN32_BACKDROP_TRANSPARENT;
+
+    if(mode == FRAME_BACKDROP_BLUR)
+        return WIN32_BACKDROP_ACRYLIC;
+
+    if(mode == FRAME_BACKDROP_LIQUID_GLASS)
+        return WIN32_BACKDROP_MICA;
+
+    return WIN32_BACKDROP_NONE;
+}
+
+static FrameBackdrop win32BackdropToFrame(Win32BackdropMode mode)
+{
+    if(mode == WIN32_BACKDROP_TRANSPARENT)
+        return FRAME_BACKDROP_TRANSPARENT;
+
+    if(mode == WIN32_BACKDROP_ACRYLIC)
+        return FRAME_BACKDROP_BLUR;
+
+    if(mode == WIN32_BACKDROP_MICA || mode == WIN32_BACKDROP_TABBED)
+        return FRAME_BACKDROP_LIQUID_GLASS;
+
+    return FRAME_BACKDROP_OPAQUE;
+}
+
+#elif defined(VEX_PLATFORM_LINUX)
+
+static WaylandBackdropMode frameBackdropToWayland(FrameBackdrop mode)
+{
+    if(mode == FRAME_BACKDROP_TRANSPARENT)
+        return WAYLAND_BACKDROP_TRANSPARENT;
+
+    if(mode == FRAME_BACKDROP_BLUR || mode == FRAME_BACKDROP_LIQUID_GLASS)
+        return WAYLAND_BACKDROP_BLUR;
+
+    return WAYLAND_BACKDROP_OPAQUE;
+}
+
+static FrameBackdrop waylandBackdropToFrame(WaylandBackdropMode mode)
+{
+    if(mode == WAYLAND_BACKDROP_TRANSPARENT)
+        return FRAME_BACKDROP_TRANSPARENT;
+
+    if(mode == WAYLAND_BACKDROP_BLUR)
+        return FRAME_BACKDROP_BLUR;
+
+    return FRAME_BACKDROP_OPAQUE;
+}
+
+#endif
+
+static bool frameWinCreate(Frame *f, string title, i32 w, i32 h)
+{
+#if defined(VEX_PLATFORM_APPLE)
+    MacOSWindow *win = macOSWindow(title ? title : "darling", w, h);
+    if(!win)
+        return false;
+
+    Frame_setPlatformWindowField(f, win);
+    return true;
+#elif defined(VEX_PLATFORM_WINDOWS)
+    Win32Window *win = win32Window(title ? title : "darling", w, h);
+    if(!win)
+        return false;
+
+    Frame_setPlatformWindowField(f, win);
+    return true;
+#elif defined(VEX_PLATFORM_LINUX)
+    WaylandWindow *win = waylandWindow(title ? title : "darling", w, h);
+    if(!win)
+        return false;
+
+    Frame_setPlatformWindowField(f, win);
+    return true;
+#else
+    (discard) f;
+    (discard) title;
+    (discard) w;
+    (discard) h;
+    return false;
+#endif
+}
+
+static fn frameWinDestroy(Frame *f)
+{
+#if defined(VEX_PLATFORM_APPLE)
+    MacOSWindow *win = Frame_platformWindowField(f);
+    if(win)
+    {
+        macOSWindow_destroy(win);
+        Frame_setPlatformWindowField(f, nullptr);
+    }
+#elif defined(VEX_PLATFORM_WINDOWS)
+    Win32Window *win = Frame_platformWindowField(f);
+    if(win)
+    {
+        win32Window_destroy(win);
+        Frame_setPlatformWindowField(f, nullptr);
+    }
+#elif defined(VEX_PLATFORM_LINUX)
+    WaylandWindow *win = Frame_platformWindowField(f);
+    if(win)
+    {
+        waylandWindow_destroy(win);
+        Frame_setPlatformWindowField(f, nullptr);
+    }
+#else
+    (discard) f;
+#endif
+}
+
+static any frameWinSurfaceTarget(const Frame *f)
+{
+#if defined(VEX_PLATFORM_APPLE)
+    return macOSWindow_surfaceLayer(Frame_platformWindowField(f));
+#elif defined(VEX_PLATFORM_WINDOWS)
+    return win32Window_nativeHandle(Frame_platformWindowField(f));
+#elif defined(VEX_PLATFORM_LINUX)
+    return waylandWindow_nativeHandle(Frame_platformWindowField(f));
+#else
+    (discard) f;
+    return nullptr;
+#endif
+}
+
+static fn frameWinSetCallbacks(Frame *f, const WindowEventCallbacks *cb)
+{
+#if defined(VEX_PLATFORM_APPLE)
+    macOSWindow_setCallbacks(Frame_platformWindowField(f), cb);
+#elif defined(VEX_PLATFORM_WINDOWS)
+    win32Window_setCallbacks(Frame_platformWindowField(f), cb);
+#elif defined(VEX_PLATFORM_LINUX)
+    waylandWindow_setCallbacks(Frame_platformWindowField(f), cb);
+#else
+    (discard) f;
+    (discard) cb;
+#endif
+}
+
+static u32 frameWinWidthPx(const Frame *f)
+{
+#if defined(VEX_PLATFORM_APPLE)
+    i32 w = macOSWindow_widthPx(Frame_platformWindowField(f));
+    return w > 0 ? (u32) w : 800u;
+#elif defined(VEX_PLATFORM_WINDOWS)
+    i32 w = win32Window_widthPx(Frame_platformWindowField(f));
+    return w > 0 ? (u32) w : 800u;
+#elif defined(VEX_PLATFORM_LINUX)
+    i32 w = waylandWindow_widthPx(Frame_platformWindowField(f));
+    return w > 0 ? (u32) w : 800u;
+#else
+    (discard) f;
+    return 800u;
+#endif
+}
+
+static u32 frameWinHeightPx(const Frame *f)
+{
+#if defined(VEX_PLATFORM_APPLE)
+    i32 h = macOSWindow_heightPx(Frame_platformWindowField(f));
+    return h > 0 ? (u32) h : 600u;
+#elif defined(VEX_PLATFORM_WINDOWS)
+    i32 h = win32Window_heightPx(Frame_platformWindowField(f));
+    return h > 0 ? (u32) h : 600u;
+#elif defined(VEX_PLATFORM_LINUX)
+    i32 h = waylandWindow_heightPx(Frame_platformWindowField(f));
+    return h > 0 ? (u32) h : 600u;
+#else
+    (discard) f;
+    return 600u;
+#endif
+}
+
+static u32 frameWinBackingWidthPx(const Frame *f, u32 widthPx)
+{
+#if defined(VEX_PLATFORM_APPLE)
+    u32 maxW = macOSWindow_screenMaxWidthPx(Frame_platformWindowField(f));
+    return maxW >= widthPx ? maxW : widthPx;
+#else
+    (discard) f;
+    return widthPx;
+#endif
+}
+
+static u32 frameWinBackingHeightPx(const Frame *f, u32 heightPx)
+{
+#if defined(VEX_PLATFORM_APPLE)
+    u32 maxH = macOSWindow_screenMaxHeightPx(Frame_platformWindowField(f));
+    return maxH >= heightPx ? maxH : heightPx;
+#else
+    (discard) f;
+    return heightPx;
+#endif
+}
+
+static bool frameWinIsInDragResize(const Frame *f)
+{
+#if defined(VEX_PLATFORM_APPLE)
+    MacOSWindow *win = Frame_platformWindowField(f);
+    return win
+        && macOSWindow_isInLiveResize(win)
+        && !macOSWindow_isInFullscreenTransition(win);
+#elif defined(VEX_PLATFORM_WINDOWS)
+    return win32Window_isInLiveResize(Frame_platformWindowField(f));
+#elif defined(VEX_PLATFORM_LINUX)
+    return waylandWindow_isInLiveResize(Frame_platformWindowField(f));
+#else
+    (discard) f;
+    return false;
+#endif
+}
+
+static bool frameWinShouldClose(const Frame *f)
+{
+#if defined(VEX_PLATFORM_APPLE)
+    return macOSWindow_shouldClose(Frame_platformWindowField(f));
+#elif defined(VEX_PLATFORM_WINDOWS)
+    return win32Window_shouldClose(Frame_platformWindowField(f));
+#elif defined(VEX_PLATFORM_LINUX)
+    return waylandWindow_shouldClose(Frame_platformWindowField(f));
+#else
+    (discard) f;
+    return true;
+#endif
+}
+
+static fn frameWinWaitEvents()
+{
+#if defined(VEX_PLATFORM_APPLE)
+    (discard) macOSWindow_waitEvents();
+#elif defined(VEX_PLATFORM_WINDOWS)
+    (discard) win32Window_pump(16000000ULL);
+#elif defined(VEX_PLATFORM_LINUX)
+    (discard) waylandWindow_pump(16000000ULL);
+#endif
+}
+
+static fn frameWinPump(u64 timeoutNs)
+{
+#if defined(VEX_PLATFORM_APPLE)
+    (discard) macOSWindow_pump(timeoutNs);
+#elif defined(VEX_PLATFORM_WINDOWS)
+    (discard) win32Window_pump(timeoutNs);
+#elif defined(VEX_PLATFORM_LINUX)
+    (discard) waylandWindow_pump(timeoutNs);
+#else
+    (discard) timeoutNs;
+#endif
+}
+
+static fn frameWinWake()
+{
+#if defined(VEX_PLATFORM_APPLE)
+    macOSWindow_wake();
+#elif defined(VEX_PLATFORM_WINDOWS)
+    win32Window_wake();
+#elif defined(VEX_PLATFORM_LINUX)
+    waylandWindow_wake();
+#endif
+}
+
+static fn frameOnWinResizePaint(any userdata, u32 widthPx, u32 heightPx, f32 displayScale);
+static fn frameOnWinOcclusion(any userdata, bool visible);
+static fn frameOnWinMinimized(any userdata, bool minimized);
+static fn frameOnWinClosed(any userdata);
+static fn frameOnWinPointer(any userdata, f32 xPx, f32 yPx, u32 buttonMask);
+static fn frameOnWinMouseButton(any userdata, i32 button, bool down,
+                                f32 xPx, f32 yPx, u32 modifiers);
+static fn frameOnWinScroll(any userdata, f32 xPx, f32 yPx,
+                           f32 dxPx, f32 dyPx, u32 modifiers);
+static fn frameOnWinKey(any userdata, i32 keyCode, u32 modifiers, bool down, bool isRepeat);
+static fn frameOnWinText(any userdata, string utf8Text);
 
 bool Frame_initInPlace(Frame *f, string title, i32 widthPx, i32 heightPx)
 {
-    if (!f)
+    if(!f)
         return false;
 
     memset(f, 0, sizeof(Frame));
@@ -713,7 +1166,8 @@ bool Frame_initInPlace(Frame *f, string title, i32 widthPx, i32 heightPx)
     ImageArena *frameArena0 = pool ? ImageArena(pool, IMAGE_MEMORY_SHARED, 0u) : nullptr;
     ImageArena *frameArena1 = pool ? ImageArena(pool, IMAGE_MEMORY_SHARED, 0u) : nullptr;
     Graphics *g = pool ? Graphics(pool) : nullptr;
-    if (!pool || !assetArena || !frameArena0 || !frameArena1 || !g) {
+    if(!pool || !assetArena || !frameArena0 || !frameArena1 || !g)
+    {
         Graphics_destroy(g);
         ImageArena_destroy(frameArena1);
         ImageArena_destroy(frameArena0);
@@ -722,8 +1176,8 @@ bool Frame_initInPlace(Frame *f, string title, i32 widthPx, i32 heightPx)
         return false;
     }
 
-    if (!CompositeSurface_initInPlace(Frame_compositeSurface(f), g, assetArena, nullptr,
-                                      (u32) w, (u32) h, PIXEL_FORMAT_RGBA8_UNORM, 1.0f)) {
+    if(!frameWinCreate(f, title, w, h))
+    {
         Graphics_destroy(g);
         ImageArena_destroy(frameArena1);
         ImageArena_destroy(frameArena0);
@@ -732,21 +1186,58 @@ bool Frame_initInPlace(Frame *f, string title, i32 widthPx, i32 heightPx)
         return false;
     }
 
-    Frame_setTitleField(f, title ? title : "darling");
-    Frame_setInitSize(f, w, h);
+    f32 dispScale = Frame_displayScale(f);
+    if(!CompositeSurface_initInPlace(Frame_compositeSurface(f), g, assetArena,
+                                     frameWinSurfaceTarget(f),
+                                     (u32) w, (u32) h, PIXEL_FORMAT_RGBA8_UNORM, dispScale))
+    {
+        frameWinDestroy(f);
+        Graphics_destroy(g);
+        ImageArena_destroy(frameArena1);
+        ImageArena_destroy(frameArena0);
+        ImageArena_destroy(assetArena);
+        ImagePool_destroy(pool);
+        return false;
+    }
+
+    Frame_initClockField(f);
+    Frame_setParentFrameField(f, nullptr);
     Frame_setBgField(f, ColorRGBA_pack(11u, 15u, 24u, 255u));
     Frame_setPoolField(f, pool);
     Frame_setAssetArenaField(f, assetArena);
     Frame_setFrameArenaAt(f, 0u, frameArena0);
     Frame_setFrameArenaAt(f, 1u, frameArena1);
     Frame_setGraphicsField(f, g);
-    Frame_setScalingAgnosticField(f, true);
+    Frame_setResizableExplicitField(f, false);
     Frame_setCustomScaleField(f, 0.0f);
-    Clock clk = Clock();
-    Frame_setClockField(f, clk);
+    Frame_setScaleAgnosticField(f, false);
+    Frame_setBackdropBlurField(f, 0.0f);
+    Frame_setPollIntervalMsField(f, -1);
+    Frame_setDirtyField(f, true);
+    Frame_setPointerLeftDownField(f, false);
+    Frame_setPointerRightDownField(f, false);
+    Frame_setOccludedField(f, false);
+    Frame_setMinimizedField(f, false);
     Frame_setLastTickMs(f, Clock_virtualTimeMillis(Frame_clockPtr(f)));
     Frame_setLastReactiveEpochField(f, RCell_epoch());
     Label_bindFontContext(g, assetArena);
+
+    Frame_setSize(f, w, h);
+
+    WindowEventCallbacks cb;
+    memset(&cb, 0, sizeof(WindowEventCallbacks));
+    cb.userdata = f;
+    cb.onResizePaint = frameOnWinResizePaint;
+    cb.onOcclusionChanged = frameOnWinOcclusion;
+    cb.onMinimizedChanged = frameOnWinMinimized;
+    cb.onClosed = frameOnWinClosed;
+    cb.onPointer = frameOnWinPointer;
+    cb.onMouseButton = frameOnWinMouseButton;
+    cb.onScroll = frameOnWinScroll;
+    cb.onKey = frameOnWinKey;
+    cb.onText = frameOnWinText;
+    frameWinSetCallbacks(f, &cb);
+
     return true;
 }
 
@@ -796,16 +1287,10 @@ static fn Frame_setOverlayField(Frame *frame, OverlayRoot *ov)
 
 fn Frame_deinitInPlace(Frame *frame)
 {
-    if (!frame)
+    if(!frame)
         return;
 
-    Window *win = Frame_windowField(frame);
-    if (win) {
-        Window_setResizeRenderHook(win, nullptr, nullptr);
-        Surface_detach(Frame_surface(frame));
-        Window_destroy(win);
-        Frame_setWindowField(frame, nullptr);
-    }
+    frameWinDestroy(frame);
     i32 n = Frame_panelCountField(frame);
     Panel **panels = Frame_panelsField(frame);
     for (i32 i = 0; i < n; i++)
@@ -849,8 +1334,117 @@ fn Frame_destroy(Frame *frame)
 
 Window *Frame_window(const Frame *frame)
 {
-    return Frame_windowField(frame);
+#if defined(VEX_PLATFORM_APPLE)
+    return macOSWindow_window(Frame_platformWindowField(frame));
+#elif defined(VEX_PLATFORM_WINDOWS)
+    return win32Window_window(Frame_platformWindowField(frame));
+#elif defined(VEX_PLATFORM_LINUX)
+    return waylandWindow_window(Frame_platformWindowField(frame));
+#else
+    (discard) frame;
+    return nullptr;
+#endif
 }
+
+#if defined(VEX_PLATFORM_APPLE)
+
+fn Frame_setTrafficLightEnabled(Frame *frame, MacOSTrafficLight light, bool enabled)
+{
+    if(!frame)
+        return;
+
+    macOSWindow_setTrafficLightEnabled(Frame_platformWindowField(frame), light, enabled);
+}
+
+bool Frame_isTrafficLightEnabled(const Frame *frame, MacOSTrafficLight light)
+{
+    return macOSWindow_isTrafficLightEnabled(Frame_platformWindowField(frame), light);
+}
+
+fn Frame_setTrafficLightVisible(Frame *frame, MacOSTrafficLight light, bool visible)
+{
+    if(!frame)
+        return;
+
+    macOSWindow_setTrafficLightVisible(Frame_platformWindowField(frame), light, visible);
+}
+
+bool Frame_isTrafficLightVisible(const Frame *frame, MacOSTrafficLight light)
+{
+    return macOSWindow_isTrafficLightVisible(Frame_platformWindowField(frame), light);
+}
+
+fn Frame_setTrafficLightOrder(Frame *frame, MacOSTrafficLight first,
+                              MacOSTrafficLight second, MacOSTrafficLight third)
+{
+    if(!frame)
+        return;
+
+    macOSWindow_setTrafficLightOrder(Frame_platformWindowField(frame), first, second, third);
+}
+
+fn Frame_setTrafficLightPosition(Frame *frame, f32 x, f32 y)
+{
+    if(!frame)
+        return;
+
+    macOSWindow_setTrafficLightPosition(Frame_platformWindowField(frame), x, y);
+}
+
+fn Frame_resetTrafficLights(Frame *frame)
+{
+    if(!frame)
+        return;
+
+    macOSWindow_resetTrafficLights(Frame_platformWindowField(frame));
+}
+
+#elif defined(VEX_PLATFORM_WINDOWS)
+
+fn Frame_setDarkTitleBar(Frame *frame, bool dark)
+{
+    if(!frame)
+        return;
+
+    win32Window_setDarkTitleBar(Frame_platformWindowField(frame), dark);
+}
+
+fn Frame_setCornerPreference(Frame *frame, Win32CornerPreference pref)
+{
+    if(!frame)
+        return;
+
+    win32Window_setCornerPreference(Frame_platformWindowField(frame), pref);
+}
+
+fn Frame_setCaptionButtons(Frame *frame, bool minimize, bool maximize, bool closeBtn)
+{
+    if(!frame)
+        return;
+
+    win32Window_setCaptionButtons(Frame_platformWindowField(frame), minimize, maximize, closeBtn);
+}
+
+#elif defined(VEX_PLATFORM_LINUX)
+
+fn Frame_setAppId(Frame *frame, string appId)
+{
+    if(!frame)
+        return;
+
+    waylandWindow_setAppId(Frame_platformWindowField(frame), appId);
+}
+
+fn Frame_setWaylandDecorationMode(Frame *frame, WaylandDecorationMode mode)
+{
+    if(!frame)
+        return;
+
+    waylandWindow_setDecorationMode(Frame_platformWindowField(frame), mode);
+}
+
+#endif
+
 Graphics *Frame_graphics(const Frame *frame)
 {
     return Frame_graphicsField(frame);
@@ -872,24 +1466,406 @@ Clock *Frame_clock(Frame *frame)
     return Frame_clockPtr(frame);
 }
 
-fn Frame_setTitle(Frame *frame, string title) {
-    if (!frame || !title)
+fn Frame_setTitle(Frame *frame, string title)
+{
+    if(!frame || !title)
         return;
-    Frame_setTitleField(frame, title);
-    if (Frame_windowField(frame))
-        Window_setTitle(Frame_windowField(frame), title);
+
+#if defined(VEX_PLATFORM_APPLE)
+    macOSWindow_setTitle(Frame_platformWindowField(frame), title);
+#elif defined(VEX_PLATFORM_WINDOWS)
+    win32Window_setTitle(Frame_platformWindowField(frame), title);
+#elif defined(VEX_PLATFORM_LINUX)
+    waylandWindow_setTitle(Frame_platformWindowField(frame), title);
+#endif
 }
 
-fn Frame_setBackground(Frame *frame, u32 rgba) {
-    if (!frame)
+static fn frameSyncSurfaceOpaque(Frame *frame)
+{
+    if(!frame)
         return;
+
+    bool bgOpaque = ColorRGBA_alpha(Frame_bgField(frame)) == 255u;
+    bool backdropOpaque = Frame_backdrop(frame) == FRAME_BACKDROP_OPAQUE;
+    Surface_setOpaque(Frame_surface(frame), bgOpaque && backdropOpaque);
+}
+
+fn Frame_setChrome(Frame *frame, FrameDecoration decoration, FrameBackdrop backdrop,
+                   f32 blurRadius, u32 backgroundRGBA)
+{
+    if(!frame)
+        return;
+
+    f32 clamped = blurRadius > 0.0f ? blurRadius : 0.0f;
+    Frame_setBgField(frame, backgroundRGBA);
+    Frame_setBackdropBlurField(frame, clamped);
+
+    bool allowResize = decoration != FRAME_DECORATED_BORDERLESS;
+    bool bgOpaque = ColorRGBA_alpha(backgroundRGBA) == 255u;
+
+#if defined(VEX_PLATFORM_APPLE)
+    MacOSWindow *win = Frame_platformWindowField(frame);
+    if(!Frame_resizableExplicitField(frame))
+        macOSWindow_setResizable(win, allowResize);
+
+    macOSWindow_setDecoration(win, frameDecToWin(decoration));
+    macOSWindow_setOpaque(win, bgOpaque);
+    macOSWindow_setBlurRadius(win, clamped);
+    macOSWindow_setBackdrop(win, frameBackdropToMacOS(backdrop));
+#elif defined(VEX_PLATFORM_WINDOWS)
+    Win32Window *win = Frame_platformWindowField(frame);
+    if(!Frame_resizableExplicitField(frame))
+        win32Window_setResizable(win, allowResize);
+
+    win32Window_setDecoration(win, frameDecToWin(decoration));
+    win32Window_setBackdrop(win, frameBackdropToWin32(backdrop));
+    (discard) bgOpaque;
+#elif defined(VEX_PLATFORM_LINUX)
+    WaylandWindow *win = Frame_platformWindowField(frame);
+    if(!Frame_resizableExplicitField(frame))
+        waylandWindow_setResizable(win, allowResize);
+
+    waylandWindow_setDecoration(win, frameDecToWin(decoration));
+    waylandWindow_setBackdrop(win, frameBackdropToWayland(backdrop));
+    (discard) bgOpaque;
+#endif
+
+    frameSyncSurfaceOpaque(frame);
+    Frame_invalidate(frame);
+}
+
+fn Frame_setBackground(Frame *frame, u32 rgba)
+{
+    if(!frame)
+        return;
+
     Frame_setBgField(frame, rgba);
+#if defined(VEX_PLATFORM_APPLE)
+    macOSWindow_setOpaque(Frame_platformWindowField(frame), ColorRGBA_alpha(rgba) == 255u);
+#endif
+    frameSyncSurfaceOpaque(frame);
     Frame_invalidate(frame);
 }
 
 u32 Frame_background(const Frame *frame)
 {
     return Frame_bgField(frame);
+}
+
+fn Frame_setDecorated(Frame *frame, FrameDecoration mode)
+{
+    if(!frame)
+        return;
+
+    bool allowResize = mode != FRAME_DECORATED_BORDERLESS;
+#if defined(VEX_PLATFORM_APPLE)
+    MacOSWindow *win = Frame_platformWindowField(frame);
+    if(!Frame_resizableExplicitField(frame))
+        macOSWindow_setResizable(win, allowResize);
+
+    macOSWindow_setDecoration(win, frameDecToWin(mode));
+#elif defined(VEX_PLATFORM_WINDOWS)
+    Win32Window *win = Frame_platformWindowField(frame);
+    if(!Frame_resizableExplicitField(frame))
+        win32Window_setResizable(win, allowResize);
+
+    win32Window_setDecoration(win, frameDecToWin(mode));
+#elif defined(VEX_PLATFORM_LINUX)
+    WaylandWindow *win = Frame_platformWindowField(frame);
+    if(!Frame_resizableExplicitField(frame))
+        waylandWindow_setResizable(win, allowResize);
+
+    waylandWindow_setDecoration(win, frameDecToWin(mode));
+#endif
+    Frame_invalidate(frame);
+}
+
+FrameDecoration Frame_decorated(const Frame *frame)
+{
+#if defined(VEX_PLATFORM_APPLE)
+    return winDecToFrame(macOSWindow_decoration(Frame_platformWindowField(frame)));
+#elif defined(VEX_PLATFORM_WINDOWS)
+    return winDecToFrame(win32Window_decoration(Frame_platformWindowField(frame)));
+#elif defined(VEX_PLATFORM_LINUX)
+    return winDecToFrame(waylandWindow_decoration(Frame_platformWindowField(frame)));
+#else
+    (discard) frame;
+    return FRAME_DECORATED;
+#endif
+}
+
+fn Frame_setBackdrop(Frame *frame, FrameBackdrop mode)
+{
+    if(!frame)
+        return;
+
+#if defined(VEX_PLATFORM_APPLE)
+    macOSWindow_setBackdrop(Frame_platformWindowField(frame), frameBackdropToMacOS(mode));
+#elif defined(VEX_PLATFORM_WINDOWS)
+    win32Window_setBackdrop(Frame_platformWindowField(frame), frameBackdropToWin32(mode));
+#elif defined(VEX_PLATFORM_LINUX)
+    waylandWindow_setBackdrop(Frame_platformWindowField(frame), frameBackdropToWayland(mode));
+#endif
+    frameSyncSurfaceOpaque(frame);
+    Frame_invalidate(frame);
+}
+
+FrameBackdrop Frame_backdrop(const Frame *frame)
+{
+#if defined(VEX_PLATFORM_APPLE)
+    return macOSBackdropToFrame(macOSWindow_backdrop(Frame_platformWindowField(frame)));
+#elif defined(VEX_PLATFORM_WINDOWS)
+    return win32BackdropToFrame(win32Window_backdrop(Frame_platformWindowField(frame)));
+#elif defined(VEX_PLATFORM_LINUX)
+    return waylandBackdropToFrame(waylandWindow_backdrop(Frame_platformWindowField(frame)));
+#else
+    (discard) frame;
+    return FRAME_BACKDROP_OPAQUE;
+#endif
+}
+
+fn Frame_setBackdropBlur(Frame *frame, f32 radiusPx)
+{
+    if(!frame)
+        return;
+
+    f32 clamped = radiusPx > 0.0f ? radiusPx : 0.0f;
+    Frame_setBackdropBlurField(frame, clamped);
+    FrameBackdrop bd = Frame_backdrop(frame);
+    if(clamped > 0.0f && bd == FRAME_BACKDROP_OPAQUE)
+        bd = FRAME_BACKDROP_BLUR;
+    else if(clamped <= 0.0f && bd == FRAME_BACKDROP_BLUR)
+        bd = FRAME_BACKDROP_OPAQUE;
+
+#if defined(VEX_PLATFORM_APPLE)
+    MacOSWindow *win = Frame_platformWindowField(frame);
+    macOSWindow_setBlurRadius(win, clamped);
+    macOSWindow_setBackdrop(win, frameBackdropToMacOS(bd));
+#elif defined(VEX_PLATFORM_WINDOWS)
+    win32Window_setBackdrop(Frame_platformWindowField(frame), frameBackdropToWin32(bd));
+#elif defined(VEX_PLATFORM_LINUX)
+    waylandWindow_setBackdrop(Frame_platformWindowField(frame), frameBackdropToWayland(bd));
+#endif
+    frameSyncSurfaceOpaque(frame);
+    Frame_invalidate(frame);
+}
+
+f32 Frame_backdropBlur(const Frame *frame)
+{
+    return Frame_backdropBlurField(frame);
+}
+
+fn Frame_setVisible(Frame *frame, bool visible)
+{
+    if(!frame)
+        return;
+
+#if defined(VEX_PLATFORM_APPLE)
+    macOSWindow_setVisible(Frame_platformWindowField(frame), visible);
+#elif defined(VEX_PLATFORM_WINDOWS)
+    win32Window_setVisible(Frame_platformWindowField(frame), visible);
+#elif defined(VEX_PLATFORM_LINUX)
+    waylandWindow_setVisible(Frame_platformWindowField(frame), visible);
+#endif
+    if(visible)
+        Frame_invalidate(frame);
+}
+
+bool Frame_isVisible(const Frame *frame)
+{
+#if defined(VEX_PLATFORM_APPLE)
+    return macOSWindow_isVisible(Frame_platformWindowField(frame));
+#elif defined(VEX_PLATFORM_WINDOWS)
+    return win32Window_isVisible(Frame_platformWindowField(frame));
+#elif defined(VEX_PLATFORM_LINUX)
+    return waylandWindow_isVisible(Frame_platformWindowField(frame));
+#else
+    (discard) frame;
+    return false;
+#endif
+}
+
+fn Frame_setResizable(Frame *frame, bool resizable)
+{
+    if(!frame)
+        return;
+
+    Frame_setResizableExplicitField(frame, true);
+#if defined(VEX_PLATFORM_APPLE)
+    macOSWindow_setResizable(Frame_platformWindowField(frame), resizable);
+#elif defined(VEX_PLATFORM_WINDOWS)
+    win32Window_setResizable(Frame_platformWindowField(frame), resizable);
+#elif defined(VEX_PLATFORM_LINUX)
+    waylandWindow_setResizable(Frame_platformWindowField(frame), resizable);
+#endif
+}
+
+bool Frame_isResizable(const Frame *frame)
+{
+#if defined(VEX_PLATFORM_APPLE)
+    return macOSWindow_isResizable(Frame_platformWindowField(frame));
+#elif defined(VEX_PLATFORM_WINDOWS)
+    return win32Window_isResizable(Frame_platformWindowField(frame));
+#elif defined(VEX_PLATFORM_LINUX)
+    return waylandWindow_isResizable(Frame_platformWindowField(frame));
+#else
+    (discard) frame;
+    return false;
+#endif
+}
+
+fn Frame_setOpacity(Frame *frame, f32 opacity)
+{
+    if(!frame)
+        return;
+
+#if defined(VEX_PLATFORM_APPLE)
+    macOSWindow_setOpacity(Frame_platformWindowField(frame), opacity);
+#elif defined(VEX_PLATFORM_WINDOWS)
+    win32Window_setOpacity(Frame_platformWindowField(frame), opacity);
+#elif defined(VEX_PLATFORM_LINUX)
+    waylandWindow_setOpacity(Frame_platformWindowField(frame), opacity);
+#endif
+}
+
+f32 Frame_opacity(const Frame *frame)
+{
+#if defined(VEX_PLATFORM_APPLE)
+    return macOSWindow_opacity(Frame_platformWindowField(frame));
+#elif defined(VEX_PLATFORM_WINDOWS)
+    return win32Window_opacity(Frame_platformWindowField(frame));
+#elif defined(VEX_PLATFORM_LINUX)
+    return waylandWindow_opacity(Frame_platformWindowField(frame));
+#else
+    (discard) frame;
+    return 1.0f;
+#endif
+}
+
+fn Frame_setShadow(Frame *frame, bool shadow)
+{
+    if(!frame)
+        return;
+
+#if defined(VEX_PLATFORM_APPLE)
+    macOSWindow_setShadow(Frame_platformWindowField(frame), shadow);
+#else
+    (discard) shadow;
+#endif
+}
+
+bool Frame_hasShadow(const Frame *frame)
+{
+#if defined(VEX_PLATFORM_APPLE)
+    return macOSWindow_hasShadow(Frame_platformWindowField(frame));
+#else
+    (discard) frame;
+    return false;
+#endif
+}
+
+fn Frame_setAlwaysOnTop(Frame *frame, bool onTop)
+{
+    if(!frame)
+        return;
+
+#if defined(VEX_PLATFORM_APPLE)
+    macOSWindow_setAlwaysOnTop(Frame_platformWindowField(frame), onTop);
+#elif defined(VEX_PLATFORM_WINDOWS)
+    win32Window_setAlwaysOnTop(Frame_platformWindowField(frame), onTop);
+#else
+    (discard) onTop;
+#endif
+}
+
+bool Frame_isAlwaysOnTop(const Frame *frame)
+{
+#if defined(VEX_PLATFORM_APPLE)
+    return macOSWindow_isAlwaysOnTop(Frame_platformWindowField(frame));
+#elif defined(VEX_PLATFORM_WINDOWS)
+    return win32Window_isAlwaysOnTop(Frame_platformWindowField(frame));
+#else
+    (discard) frame;
+    return false;
+#endif
+}
+
+fn Frame_setMovableByBackground(Frame *frame, bool movable)
+{
+    if(!frame)
+        return;
+
+#if defined(VEX_PLATFORM_APPLE)
+    macOSWindow_setMovableByBackground(Frame_platformWindowField(frame), movable);
+#else
+    (discard) movable;
+#endif
+}
+
+bool Frame_isMovableByBackground(const Frame *frame)
+{
+#if defined(VEX_PLATFORM_APPLE)
+    return macOSWindow_isMovableByBackground(Frame_platformWindowField(frame));
+#else
+    (discard) frame;
+    return false;
+#endif
+}
+
+fn Frame_setMinSize(Frame *frame, i32 widthPx, i32 heightPx)
+{
+    if(!frame || widthPx <= 0 || heightPx <= 0)
+        return;
+
+#if defined(VEX_PLATFORM_APPLE)
+    macOSWindow_setMinSizePx(Frame_platformWindowField(frame), widthPx, heightPx);
+#endif
+}
+
+fn Frame_setMaxSize(Frame *frame, i32 widthPx, i32 heightPx)
+{
+    if(!frame || widthPx <= 0 || heightPx <= 0)
+        return;
+
+#if defined(VEX_PLATFORM_APPLE)
+    macOSWindow_setMaxSizePx(Frame_platformWindowField(frame), widthPx, heightPx);
+#endif
+}
+
+fn Frame_setFullscreen(Frame *frame, bool fullscreen)
+{
+    if(!frame)
+        return;
+
+#if defined(VEX_PLATFORM_APPLE)
+    macOSWindow_setFullscreen(Frame_platformWindowField(frame), fullscreen);
+#else
+    (discard) fullscreen;
+#endif
+}
+
+bool Frame_isFullscreen(const Frame *frame)
+{
+#if defined(VEX_PLATFORM_APPLE)
+    return macOSWindow_isFullscreen(Frame_platformWindowField(frame));
+#else
+    (discard) frame;
+    return false;
+#endif
+}
+
+f32 Frame_displayScale(const Frame *frame)
+{
+#if defined(VEX_PLATFORM_APPLE)
+    return macOSWindow_displayScale(Frame_platformWindowField(frame));
+#elif defined(VEX_PLATFORM_WINDOWS)
+    return win32Window_displayScale(Frame_platformWindowField(frame));
+#elif defined(VEX_PLATFORM_LINUX)
+    return waylandWindow_displayScale(Frame_platformWindowField(frame));
+#else
+    (discard) frame;
+    return 1.0f;
+#endif
 }
 
 bool Frame_add(Frame *frame, Panel *panel) {
@@ -1012,145 +1988,105 @@ Panel *Frame_panel(const Frame *frame, i32 index) {
  * @param frame target frame
  * @return positive scale multiplier (defaults to 1.0 in headless mode)
  */
-f32 Frame_scale(const Frame *frame) {
-    if (!frame)
+static f32 frameWinPhysicalScale(const Frame *frame)
+{
+#if defined(VEX_PLATFORM_APPLE)
+    f32 p = macOSWindow_physicalScale(Frame_platformWindowField(frame));
+    return p > 0.0f ? p : 1.0f;
+#else
+    (discard) frame;
+    return 1.0f;
+#endif
+}
+
+f32 Frame_scale(const Frame *frame)
+{
+    if(!frame)
         return 1.0f;
+
     f32 custom = Frame_customScaleField(frame);
-    if (custom > 0.0f)
+    if(custom > 0.0f)
         return custom;
-    Window *win = Frame_windowField(frame);
-    if (!win)
-        return 1.0f;
-    f32 s = Frame_scalingAgnosticField(frame)
-        ? Window_getPhysicalScale(win)
-        : Window_getScale(win);
-    return s > 0.0f ? s : 1.0f;
+
+    if(Frame_scaleAgnosticField(frame))
+        return frameWinPhysicalScale(frame);
+
+    f32 disp = Frame_displayScale(frame);
+    return disp > 0.0f ? disp : 1.0f;
 }
 
-/**
- * Applies the frame's requested size to its native Window using Frame_scale so
- * that in scale-agnostic mode the window occupies exact physical monitor pixels.
- * @param frame target frame
- */
-static fn frameApplyWindowScaleSize(Frame *frame) {
-    if (!frame)
+fn Frame_setSize(Frame *frame, i32 widthPx, i32 heightPx)
+{
+    if(!frame || widthPx <= 0 || heightPx <= 0)
         return;
-    Window *win = Frame_windowField(frame);
-    if (!win)
-        return;
+
     f32 s = Frame_scale(frame);
-    i32 pxW = (i32) ((f32) Frame_initW(frame) * s + 0.5f);
-    i32 pxH = (i32) ((f32) Frame_initH(frame) * s + 0.5f);
-    Window_setSize(win, pxW > 1 ? pxW : 1, pxH > 1 ? pxH : 1);
-}
+    if(s <= 0.0f)
+        s = 1.0f;
 
-/**
- * Sets the frame size in physical monitor pixels (when scale-agnostic) or
- * OS-scaled logical units (when OS scaling is active) and resizes the live
- * window if already open.
- * @param frame    target frame
- * @param widthPx  desired width in Frame units (physical pixels when scale-agnostic)
- * @param heightPx desired height in Frame units (physical pixels when scale-agnostic)
- */
-static bool frameRenderWindowIfNeeded(Frame *frame, bool force, bool syncPresent);
+    i32 backingW = (i32) lround((d64) widthPx * (d64) s);
+    i32 backingH = (i32) lround((d64) heightPx * (d64) s);
+    if(backingW <= 0)
+        backingW = 1;
 
-fn Frame_setSize(Frame *frame, i32 widthPx, i32 heightPx) {
-    if (!frame || widthPx <= 0 || heightPx <= 0)
-        return;
-    Frame_setInitSize(frame, widthPx, heightPx);
-    frameApplyWindowScaleSize(frame);
-    Frame_setLastSizeState(frame, 0u, 0u, false);
+    if(backingH <= 0)
+        backingH = 1;
+
+#if defined(VEX_PLATFORM_APPLE)
+    macOSWindow_setSizePx(Frame_platformWindowField(frame), backingW, backingH);
+#elif defined(VEX_PLATFORM_WINDOWS)
+    win32Window_setSizePx(Frame_platformWindowField(frame), backingW, backingH);
+#elif defined(VEX_PLATFORM_LINUX)
+    waylandWindow_setSizePx(Frame_platformWindowField(frame), backingW, backingH);
+#endif
     Frame_invalidate(frame);
-    if (Frame_windowField(frame))
-        (discard) frameRenderWindowIfNeeded(frame, true, true);
 }
 
-/**
- * Enables or disables monitor-physical scale-agnostic sizing.
- * When true, Frame_setSize(frame, 1280, 720) maps directly to 1280x720 true
- * physical pixels on the display regardless of macOS More Space / Larger Text.
- * @param frame    target frame
- * @param agnostic true for physical monitor pixels, false for OS display scaling
- */
-fn Frame_setScaleAgnostic(Frame *frame, bool agnostic) {
-    if (!frame)
+fn Frame_setScaleAgnostic(Frame *frame, bool agnostic)
+{
+    if(!frame)
         return;
-    bool prev = Frame_scalingAgnosticField(frame);
-    Frame_setScalingAgnosticField(frame, agnostic);
-    if (prev != agnostic) {
-        frameApplyWindowScaleSize(frame);
-        Frame_setLastSizeState(frame, 0u, 0u, false);
-        Frame_invalidate(frame);
-    }
+
+    Frame_setScaleAgnosticField(frame, agnostic);
+    Frame_invalidate(frame);
 }
 
-/**
- * Returns whether the frame is currently in physical-pixel scale-agnostic mode.
- * @param frame target frame
- * @return true if scale-agnostic, false if following OS scaling
- */
-bool Frame_isScaleAgnostic(const Frame *frame) {
-    return Frame_scalingAgnosticField(frame);
+bool Frame_isScaleAgnostic(const Frame *frame)
+{
+    return Frame_scaleAgnosticField(frame);
 }
 
-/**
- * Alias for Frame_setScaleAgnostic retained for existing callers.
- * @param frame    target frame
- * @param agnostic true for physical monitor pixels, false for OS display scaling
- */
-fn Frame_setScalingAgnostic(Frame *frame, bool agnostic) {
+fn Frame_setScalingAgnostic(Frame *frame, bool agnostic)
+{
     Frame_setScaleAgnostic(frame, agnostic);
 }
 
-/**
- * Alias for Frame_isScaleAgnostic retained for existing callers.
- * @param frame target frame
- * @return true if scale-agnostic, false if following OS scaling
- */
-bool Frame_isScalingAgnostic(const Frame *frame) {
+bool Frame_isScalingAgnostic(const Frame *frame)
+{
     return Frame_isScaleAgnostic(frame);
 }
 
-fn Frame_setScale(Frame *frame, f32 scale) {
-    if (!frame)
+fn Frame_setScale(Frame *frame, f32 scale)
+{
+    if(!frame)
         return;
-    f32 next = scale > 0.0f ? scale : 0.0f;
-    if (Frame_customScaleField(frame) != next) {
-        Frame_setCustomScaleField(frame, next);
-        frameApplyWindowScaleSize(frame);
-        Frame_setLastSizeState(frame, 0u, 0u, false);
-        Frame_invalidate(frame);
-    }
+
+    Frame_setCustomScaleField(frame, scale > 0.0f ? scale : 0.0f);
+    Frame_invalidate(frame);
 }
 
-static fn frameActiveSurfaceSize(const Frame *frame, u32 *outW, u32 *outH) {
-    *outW = 0u;
-    *outH = 0u;
-    Window *win = Frame_windowField(frame);
-    if (!win)
-        return;
-    i32 rw = Window_width(win);
-    i32 rh = Window_height(win);
-    if (rw > 0 && rh > 0) {
-        *outW = (u32) rw;
-        *outH = (u32) rh;
-    }
-}
-
-Rect Frame_root(const Frame *frame) {
-    if (!frame)
+Rect Frame_root(const Frame *frame)
+{
+    if(!frame)
         return Rect_0();
+
+    u32 w = frameWinWidthPx(frame);
+    u32 h = frameWinHeightPx(frame);
     f32 s = Frame_scale(frame);
-    u32 sw = 0u;
-    u32 sh = 0u;
-    frameActiveSurfaceSize(frame, &sw, &sh);
-    if (sw > 0u && sh > 0u)
-        return Rect_4(0.0f, 0.0f, (f32) sw / s, (f32) sh / s);
-    u32 lw = Frame_lastW(frame);
-    u32 lh = Frame_lastH(frame);
-    if (lw > 0u && lh > 0u)
-        return Rect_4(0.0f, 0.0f, (f32) lw / s, (f32) lh / s);
-    return Rect_4(0.0f, 0.0f, (f32) Frame_initW(frame), (f32) Frame_initH(frame));
+    if(s <= 0.0f)
+        s = 1.0f;
+
+    return Rect_4(0.0f, 0.0f, (f32) w / s, (f32) h / s);
 }
 
 ;;GETTER
@@ -1260,9 +2196,14 @@ bool Frame_hasModalDialog(const Frame *frame)
     return false;
 }
 
-fn Frame_invalidate(Frame *frame) {
-    if (frame)
-        CompositeSurface_markDirty(Frame_compositeSurface(frame));
+fn Frame_invalidate(Frame *frame)
+{
+    if(!frame)
+        return;
+
+    CompositeSurface_markDirty(Frame_compositeSurface(frame));
+    Frame_setDirtyField(frame, true);
+    frameWinWake();
 }
 
 /** ---------------------------------------------------------------- Layout & Hit-Testing (darling) */
@@ -2179,14 +3120,17 @@ bool Frame_renderInto(Frame *frame, u32 width, u32 height, GraphicsImage *outIma
 
     CompositeSurface *cs = Frame_compositeSurface(frame);
     Graphics *g = Frame_graphicsField(frame);
+    Graphics_discard(g);
     ImageArena *assetArena = Frame_assetArenaField(frame);
     Frame_rotateFrameArena(frame);
     ImageArena *arena = Frame_frameArenaField(frame);
     ImageArena_reset(arena);
 
     GraphicsImage board = GraphicsImage();
-    if (!CompositeSurface_beginOffscreen(cs, arena, width, height, Frame_bgField(frame), &board))
+    if (!CompositeSurface_beginOffscreen(cs, arena, width, height, Frame_bgField(frame), &board)) {
+        Graphics_discard(g);
         return false;
+    }
 
     Image *boardImg = GraphicsImage_image(&board);
     Rect noClip = Rect_0();
@@ -2195,32 +3139,42 @@ bool Frame_renderInto(Frame *frame, u32 width, u32 height, GraphicsImage *outIma
     i32 n = Frame_panelCountField(frame);
     Panel **panels = Frame_panelsField(frame);
     for (i32 i = 0; i < n; i++) {
-        if (!Panel_renderScaled(panels[i], batch, textBatch, g, assetArena, arena, boardImg, noClip, s))
+        if (!Panel_renderScaled(panels[i], batch, textBatch, g, assetArena, arena, boardImg, noClip, s)) {
+            Graphics_discard(g);
             return false;
+        }
     }
     OverlayRoot *ov = Frame_overlayField(frame);
     if (ov && OverlayRoot_count(ov) > 0u) {
-        if (!Panel_renderScaled(OverlayRoot_panel(ov), batch, textBatch, g, assetArena, arena, boardImg, noClip, s))
+        if (!Panel_renderScaled(OverlayRoot_panel(ov), batch, textBatch, g, assetArena, arena, boardImg, noClip, s)) {
+            Graphics_discard(g);
             return false;
+        }
     }
 
     Panel *focused = Frame_focused(frame);
     if (focused && Panel_isFocused(focused)) {
         RectBatch_reset(batch);
         if (FocusRing_draw(focused, batch, s, 0u) && RectBatch_count(batch) > 0u) {
-            if (!RectBatch_render(batch, g, arena, boardImg))
+            if (!RectBatch_render(batch, g, arena, boardImg)) {
+                Graphics_discard(g);
                 return false;
+            }
         }
     }
 
     if (Frame_wireframeField(frame)) {
         for (i32 i = 0; i < n; i++) {
-            if (!Panel_renderWireframeScaled(panels[i], batch, g, assetArena, arena, boardImg, noClip, s))
+            if (!Panel_renderWireframeScaled(panels[i], batch, g, assetArena, arena, boardImg, noClip, s)) {
+                Graphics_discard(g);
                 return false;
+            }
         }
         if (ov && OverlayRoot_count(ov) > 0u) {
-            if (!Panel_renderWireframeScaled(OverlayRoot_panel(ov), batch, g, assetArena, arena, boardImg, noClip, s))
+            if (!Panel_renderWireframeScaled(OverlayRoot_panel(ov), batch, g, assetArena, arena, boardImg, noClip, s)) {
+                Graphics_discard(g);
                 return false;
+            }
         }
     }
 
@@ -2229,8 +3183,10 @@ bool Frame_renderInto(Frame *frame, u32 width, u32 height, GraphicsImage *outIma
         immCb(frame, batch, textBatch, boardImg, s, Frame_lastStepDtField(frame), Frame_immediateUdField(frame));
     }
 
-    if (!Graphics_submit(g))
+    if (!Graphics_submit(g)) {
+        Graphics_discard(g);
         return false;
+    }
     *outImage = board;
     return true;
 }
@@ -2243,49 +3199,24 @@ bool Frame_present(Frame *frame, bool sync)
     return Surface_present(Frame_surface(frame), sync);
 }
 
-static fn frameEnsureSurfaceBounds(Frame *frame, Window *win, u32 w, u32 h,
-                                   u32 *outSurfW, u32 *outSurfH) {
-    u32 sw = Frame_surfaceW(frame);
-    u32 sh = Frame_surfaceH(frame);
-    if (sw == 0u || sh == 0u) {
-        i32 nw = 0;
-        i32 nh = 0;
-        Window_getNativePixels(win, &nw, &nh);
-        f32 ps = Window_getPhysicalScale(win);
-        f32 mult = ps > 1.0f ? ps : 1.0f;
-        if (nw > 0 && nh > 0) {
-            sw = (u32) ((f32) nw * mult + 0.5f);
-            sh = (u32) ((f32) nh * mult + 0.5f);
-        }
-    }
-    if (w > sw)
-        sw = w;
-
-    if (h > sh)
-        sh = h;
-
-    Frame_setSurfaceSize(frame, sw, sh);
-    *outSurfW = sw;
-    *outSurfH = sh;
-}
-
-static bool frameRenderDirect(Frame *frame, Window *win, u32 w, u32 h, bool sync) {
+static bool frameRenderDirect(Frame *frame, u32 w, u32 h,
+                              u32 backingW, u32 backingH, f32 s, bool sync)
+{
     (discard) Frame_syncReactives(frame);
-    f32 s = Frame_scale(frame);
     frameResolveAllLayouts(frame, (f32) w / s, (f32) h / s);
 
     CompositeSurface *cs = Frame_compositeSurface(frame);
     Graphics *g = Frame_graphicsField(frame);
+    Graphics_discard(g);
     ImageArena *assetArena = Frame_assetArenaField(frame);
     Frame_rotateFrameArena(frame);
     ImageArena *arena = Frame_frameArenaField(frame);
     ImageArena_reset(arena);
 
-    u32 surfW = w;
-    u32 surfH = h;
-    frameEnsureSurfaceBounds(frame, win, w, h, &surfW, &surfH);
-    if (!CompositeSurface_beginFrame(cs, arena, w, h, surfW, surfH, Frame_bgField(frame)))
+    if (!CompositeSurface_beginFrame(cs, arena, w, h, backingW, backingH, Frame_bgField(frame))) {
+        Graphics_discard(g);
         return false;
+    }
 
     Image *board = Frame_image(frame);
     Rect noClip = Rect_0();
@@ -2294,41 +3225,54 @@ static bool frameRenderDirect(Frame *frame, Window *win, u32 w, u32 h, bool sync
     i32 n = Frame_panelCountField(frame);
     Panel **panels = Frame_panelsField(frame);
     for (i32 i = 0; i < n; i++) {
-        if (!Panel_renderScaled(panels[i], batch, textBatch, g, assetArena, arena, board, noClip, s))
+        if (!Panel_renderScaled(panels[i], batch, textBatch, g, assetArena, arena, board, noClip, s)) {
+            Graphics_discard(g);
             return false;
+        }
     }
     OverlayRoot *ov = Frame_overlayField(frame);
     if (ov && OverlayRoot_count(ov) > 0u) {
-        if (!Panel_renderScaled(OverlayRoot_panel(ov), batch, textBatch, g, assetArena, arena, board, noClip, s))
+        if (!Panel_renderScaled(OverlayRoot_panel(ov), batch, textBatch, g, assetArena, arena, board, noClip, s)) {
+            Graphics_discard(g);
             return false;
+        }
     }
 
     Panel *focused = Frame_focused(frame);
     if (focused && Panel_isFocused(focused)) {
         RectBatch_reset(batch);
         if (FocusRing_draw(focused, batch, s, 0u) && RectBatch_count(batch) > 0u) {
-            if (!RectBatch_render(batch, g, arena, board))
+            if (!RectBatch_render(batch, g, arena, board)) {
+                Graphics_discard(g);
                 return false;
+            }
         }
     }
 
     if (Frame_wireframeField(frame)) {
         for (i32 i = 0; i < n; i++) {
-            if (!Panel_renderWireframeScaled(panels[i], batch, g, assetArena, arena, board, noClip, s))
+            if (!Panel_renderWireframeScaled(panels[i], batch, g, assetArena, arena, board, noClip, s)) {
+                Graphics_discard(g);
                 return false;
+            }
         }
         if (ov && OverlayRoot_count(ov) > 0u) {
-            if (!Panel_renderWireframeScaled(OverlayRoot_panel(ov), batch, g, assetArena, arena, board, noClip, s))
+            if (!Panel_renderWireframeScaled(OverlayRoot_panel(ov), batch, g, assetArena, arena, board, noClip, s)) {
+                Graphics_discard(g);
                 return false;
+            }
         }
     }
 
     FrameImmediateFn immCb = Frame_immediateCbField(frame);
-    if (immCb) {
+    if (immCb)
         immCb(frame, batch, textBatch, board, s, Frame_lastStepDtField(frame), Frame_immediateUdField(frame));
-    }
 
-    return Frame_present(frame, sync);
+    bool ok = Frame_present(frame, sync);
+    if (!ok)
+        Graphics_discard(g);
+
+    return ok;
 }
 
 static bool frameNeedsOffscreen(const Frame *frame)
@@ -2342,105 +3286,231 @@ static bool frameNeedsOffscreen(const Frame *frame)
     OverlayRoot *ov = Frame_overlayField(frame);
     if (ov && OverlayRoot_count(ov) > 0u && Panel_subtreeNeedsOffscreen(OverlayRoot_panel(ov)))
         return true;
+
     return false;
 }
 
-static bool frameRenderWindowIfNeeded(Frame *frame, bool force, bool syncPresent) {
-    Window *win = Frame_windowField(frame);
-    if (!win)
+static u32 frameDecodeUtf8Codepoint(string s)
+{
+    if(!s || s[0] == 0)
+        return 0u;
+
+    u8 b0 = (u8) s[0];
+    if(b0 < 0x80u)
+        return (u32) b0;
+
+    if((b0 & 0xE0u) == 0xC0u && s[1] != 0)
+        return ((u32) (b0 & 0x1Fu) << 6) | (u32) ((u8) s[1] & 0x3Fu);
+
+    if((b0 & 0xF0u) == 0xE0u && s[1] != 0 && s[2] != 0)
+    {
+        return ((u32) (b0 & 0x0Fu) << 12)
+            | ((u32) ((u8) s[1] & 0x3Fu) << 6)
+            | (u32) ((u8) s[2] & 0x3Fu);
+    }
+
+    if((b0 & 0xF8u) == 0xF0u && s[1] != 0 && s[2] != 0 && s[3] != 0)
+    {
+        return ((u32) (b0 & 0x07u) << 18)
+            | ((u32) ((u8) s[1] & 0x3Fu) << 12)
+            | ((u32) ((u8) s[2] & 0x3Fu) << 6)
+            | (u32) ((u8) s[3] & 0x3Fu);
+    }
+
+    return 0u;
+}
+
+static bool framePaintAtSize(Frame *frame, u32 widthPx, u32 heightPx,
+                             f32 displayScale, bool inDragResize)
+{
+    if(!frame || widthPx == 0u || heightPx == 0u)
         return false;
 
-    u32 w = 0u;
-    u32 h = 0u;
-    frameActiveSurfaceSize(frame, &w, &h);
-    if (w == 0u || h == 0u)
-        return true;
-
-    bool live = Window_isLiveResizing(win);
-    bool resized = (w != Frame_lastW(frame)) || (h != Frame_lastH(frame));
-    bool resizeEnded = !live && Frame_wasLiveResizing(frame);
-    bool dirty = CompositeSurface_needsComposite(Frame_compositeSurface(frame));
-    if (!force && !resized && !resizeEnded && !dirty) {
-        Frame_setLastSizeState(frame, w, h, live);
-        return true;
-    }
-
-    bool useSync = syncPresent || live || resized;
+    Surface *surface = Frame_surface(frame);
     Graphics *g = Frame_graphicsField(frame);
+    if(!surface || !g)
+        return false;
+
+    f32 disp = displayScale > 0.0f ? displayScale : Frame_displayScale(frame);
+    if(disp <= 0.0f)
+        disp = 1.0f;
+
+    Surface_setScale(surface, disp);
+    Surface_setLiveResize(surface, inDragResize);
+    frameSyncSurfaceOpaque(frame);
+
+    u32 backingW = frameWinBackingWidthPx(frame, widthPx);
+    u32 backingH = frameWinBackingHeightPx(frame, heightPx);
+    f32 scale = Frame_scale(frame);
+    if(scale <= 0.0f)
+        scale = 1.0f;
+
     bool presented = false;
-    if (Graphics_supportsDirectSurface(g) && !frameNeedsOffscreen(frame)) {
-        presented = frameRenderDirect(frame, win, w, h, useSync);
-    } else {
+    if(Graphics_supportsDirectSurface(g) && !frameNeedsOffscreen(frame))
+    {
+        presented = frameRenderDirect(frame, widthPx, heightPx, backingW, backingH, scale, true);
+    }
+    else
+    {
         GraphicsImage board = GraphicsImage();
-        if (!Frame_renderInto(frame, w, h, &board))
+        if(!Frame_renderInto(frame, widthPx, heightPx, &board))
             return false;
 
-        presented = Surface_presentImage(Frame_surface(frame), GraphicsImage_imageConst(&board), useSync);
+        (discard) Surface_resize(surface, widthPx, heightPx, backingW, backingH);
+        presented = Surface_presentImage(surface, GraphicsImage_imageConst(&board), true);
     }
-    if (!presented)
+
+    if(!presented)
         return false;
 
     CompositeSurface_markComposed(Frame_compositeSurface(frame));
-    Frame_setLastSizeState(frame, w, h, live);
+    Frame_setDirtyField(frame, false);
+    Frame_setLastPresentMs(frame, Clock_virtualTimeMillis(Frame_clockPtr(frame)));
+
     return true;
 }
 
-bool Frame_render(Frame *frame) {
-    return frameRenderWindowIfNeeded(frame, true, false);
-}
-
-static fn frameOnWindowResize(any userdata) {
-    Frame *frame = (Frame*) userdata;
-    if (!frame)
-        return;
-
-    Window *win = Frame_windowField(frame);
-    if (!win || Window_shouldClose(win))
-        return;
-
-    bool live = Window_isLiveResizing(win);
-
-    Clock *clk = Frame_clockPtr(frame);
-    Clock_tick(clk);
-    u64 nowMs = Clock_virtualTimeMillis(clk);
-    u64 prevMs = Frame_lastTickMs(frame);
-    Frame_setLastTickMs(frame, nowMs);
-    f32 dt = nowMs > prevMs ? (f32) (nowMs - prevMs) * 0.001f : 0.0f;
-    if (dt > 0.1f)
-        dt = 0.1f;
-
-    (discard) Frame_step(frame, dt > 0.0f ? dt : 0.0001f);
-
-    bool forceFinal = !live && Frame_wasLiveResizing(frame);
-    if (frameRenderWindowIfNeeded(frame, forceFinal, live || forceFinal))
-        Frame_setLastPresentMs(frame, nowMs);
-}
-
-static fn frameOnOcclusionChanged(any self, [[maybe_unused]] Window *win, bool visible)
+static fn frameOnWinResizePaint(any userdata, u32 widthPx, u32 heightPx, f32 displayScale)
 {
-    Frame *frame = (Frame*) self;
-    if (!frame)
+    Frame *frame = (Frame*) userdata;
+    if(!frame)
         return;
 
-    if (visible)
+    CompositeSurface_markDirty(Frame_compositeSurface(frame));
+    bool inDrag = frameWinIsInDragResize(frame);
+    (discard) framePaintAtSize(frame, widthPx, heightPx, displayScale, inDrag);
+}
+
+static fn frameOnWinOcclusion(any userdata, bool visible)
+{
+    Frame *frame = (Frame*) userdata;
+    if(!frame)
+        return;
+
+    Frame_setOccludedField(frame, !visible);
+    Surface_setPurgeable(Frame_surface(frame), !visible);
+    if(visible)
         Frame_invalidate(frame);
 }
 
-/**
- * MouseHandler scroll callback forwarding OS wheel/trackpad deltas into
- * Frame_handleScroll at the current pointer position.
- * @param self owning Frame pointer
- * @param dx   horizontal scroll delta
- * @param dy   vertical scroll delta
- */
-static fn frameOnMouseScroll(any self, d64 dx, d64 dy) {
-    Frame *frame = (Frame*) self;
-    if (!frame)
+static fn frameOnWinMinimized(any userdata, bool minimized)
+{
+    Frame *frame = (Frame*) userdata;
+    if(!frame)
         return;
-    f32 scale = Frame_scale(frame);
-    f32 mx = (f32) Mouse_x() / scale;
-    f32 my = (f32) Mouse_y() / scale;
-    (discard) Frame_handleScroll(frame, mx, my, (f32) dx / scale, (f32) dy / scale);
+
+    Frame_setMinimizedField(frame, minimized);
+    Surface_setPurgeable(Frame_surface(frame), minimized);
+    if(!minimized)
+        Frame_invalidate(frame);
+}
+
+static fn frameOnWinClosed(any userdata)
+{
+    Frame *frame = (Frame*) userdata;
+    if(!frame)
+        return;
+
+    FrameChildClosedFn closeCb = Frame_onChildClosedField(frame);
+    any closeUd = Frame_onChildClosedUdField(frame);
+    if(closeCb)
+    {
+        closeCb(frame, closeUd);
+        return;
+    }
+
+    Frame *parent = Frame_parentFrameField(frame);
+    if(parent)
+    {
+        Frame_unregisterChildFrame(parent, frame);
+        Frame_setParentFrameField(frame, nullptr);
+    }
+}
+
+static fn frameOnWinPointer(any userdata, f32 xPx, f32 yPx, u32 buttonMask)
+{
+    Frame *frame = (Frame*) userdata;
+    if(!frame)
+        return;
+
+    f32 s = Frame_scale(frame);
+    if(s <= 0.0f)
+        s = 1.0f;
+
+    bool leftDown = (buttonMask & 1u) != 0u || Frame_pointerLeftDownField(frame);
+    (discard) Frame_handlePointer(frame, xPx / s, yPx / s, leftDown);
+}
+
+static fn frameOnWinMouseButton(any userdata, i32 button, bool down,
+                                f32 xPx, f32 yPx, u32 modifiers)
+{
+    (discard) modifiers;
+    Frame *frame = (Frame*) userdata;
+    if(!frame)
+        return;
+
+    f32 s = Frame_scale(frame);
+    if(s <= 0.0f)
+        s = 1.0f;
+
+    f32 lx = xPx / s;
+    f32 ly = yPx / s;
+
+    if(button == 0)
+    {
+        Frame_setPointerLeftDownField(frame, down);
+        (discard) Frame_handlePointer(frame, lx, ly, down);
+    }
+    else if(button == 1)
+    {
+        bool prevRight = Frame_pointerRightDownField(frame);
+        Frame_setPointerRightDownField(frame, down);
+        if(down && !prevRight && lx >= 0.0f && ly >= 0.0f)
+            (discard) Frame_handleRightClick(frame, lx, ly);
+    }
+}
+
+static fn frameOnWinScroll(any userdata, f32 xPx, f32 yPx,
+                           f32 dxPx, f32 dyPx, u32 modifiers)
+{
+    (discard) modifiers;
+    Frame *frame = (Frame*) userdata;
+    if(!frame)
+        return;
+
+    f32 s = Frame_scale(frame);
+    if(s <= 0.0f)
+        s = 1.0f;
+
+    (discard) Frame_handleScroll(frame, xPx / s, yPx / s, dxPx / s, dyPx / s);
+}
+
+static fn frameOnWinKey(any userdata, i32 keyCode, u32 modifiers, bool down, bool isRepeat)
+{
+    Frame *frame = (Frame*) userdata;
+    if(frame && down)
+        (discard) Frame_handleKey(frame, keyCode, modifiers, isRepeat);
+}
+
+static fn frameOnWinText(any userdata, string utf8Text)
+{
+    Frame *frame = (Frame*) userdata;
+    if(!frame || !utf8Text || utf8Text[0] == 0)
+        return;
+
+    u32 cp = frameDecodeUtf8Codepoint(utf8Text);
+    if(cp >= 32u && cp != 127u)
+        (discard) Frame_handleChar(frame, cp);
+}
+
+bool Frame_render(Frame *frame)
+{
+    if(!frame)
+        return false;
+
+    u32 w = frameWinWidthPx(frame);
+    u32 h = frameWinHeightPx(frame);
+    return framePaintAtSize(frame, w, h, Frame_displayScale(frame), false);
 }
 
 fn Frame_setPasteHandler(Frame *frame, FramePasteFn cb, any userdata)
@@ -2448,15 +3518,20 @@ fn Frame_setPasteHandler(Frame *frame, FramePasteFn cb, any userdata)
     Frame_setPasteFields(frame, cb, userdata);
 }
 
-/**
- * Attaches an opaque hot-reload watcher handle (e.g. hotcwap HotModule) to
- * the Frame without coupling darling to any tool repository.
- * @param frame target Frame
- * @param hot   borrowed opaque hot-reload handle (nullptr disables)
- */
+static fn frameSyncPollInterval(Frame *frame)
+{
+    if(!frame)
+        return;
+
+    bool hasHot = Frame_hotField(frame) != nullptr && Frame_hotPollField(frame) != nullptr;
+    i32 ms = hasHot ? (i32) (FRAME_HOT_POLL_INTERVAL_US / 1000ULL) : -1;
+    Frame_setPollIntervalMsField(frame, ms);
+}
+
 fn Frame_setHot(Frame *frame, any hot)
 {
     Frame_setHotField(frame, hot);
+    frameSyncPollInterval(frame);
 }
 
 /**
@@ -2478,6 +3553,7 @@ any Frame_hot(const Frame *frame)
 fn Frame_setHotPoll(Frame *frame, FrameHotPollFn poll)
 {
     Frame_setHotPollField(frame, poll);
+    frameSyncPollInterval(frame);
 }
 
 /**
@@ -2778,305 +3854,158 @@ bool Frame_handleChar(Frame *frame, u32 codepoint)
     return false;
 }
 
-static u32 frameCurrentKeyModifiers()
-{
-    u32 mods = 0u;
-    if (Key_isDown(KEY_LEFT_SHIFT) || Key_isDown(KEY_RIGHT_SHIFT))
-        mods |= PANEL_KEY_MOD_SHIFT;
-    if (Key_isDown(KEY_LEFT_CONTROL) || Key_isDown(KEY_RIGHT_CONTROL))
-        mods |= PANEL_KEY_MOD_CTRL;
-    if (Key_isDown(KEY_LEFT_ALT) || Key_isDown(KEY_RIGHT_ALT))
-        mods |= PANEL_KEY_MOD_ALT;
-    if (Key_isDown(KEY_LEFT_SUPER) || Key_isDown(KEY_RIGHT_SUPER))
-        mods |= PANEL_KEY_MOD_CMD;
-    return mods;
-}
-
-static fn frameOnKeyDown(any self, i32 keyEvent, u64 exactNanos) {
-    (discard) exactNanos;
-    Frame *frame = (Frame*) self;
-    if (!frame)
-        return;
-
-    (discard) Frame_handleKey(frame, Key_code(keyEvent), frameCurrentKeyModifiers(), false);
-}
-
-static fn frameOnKeyRepeat(any self, i32 keyEvent, u64 exactNanos) {
-    (discard) exactNanos;
-    Frame *frame = (Frame*) self;
-    if (!frame)
-        return;
-
-    (discard) Frame_handleKey(frame, Key_code(keyEvent), frameCurrentKeyModifiers(), true);
-}
-
-static fn frameOnCharTyped(any self, u32 codepoint) {
-    Frame *frame = (Frame*) self;
-    if (!frame)
-        return;
-
-    (discard) Frame_handleChar(frame, codepoint);
-}
-
 bool Frame_openChildWindow(Frame *child, Frame *parent, bool modal)
 {
-    if (!child || !parent || child == parent)
+    if(!child || !parent || child == parent)
         return false;
 
     Frame_setChildModalField(child, modal);
-    if (!Frame_registerChildFrame(parent, child))
+    Frame_setParentFrameField(child, parent);
+    if(!Frame_registerChildFrame(parent, child))
+    {
+        Frame_setParentFrameField(child, nullptr);
         return false;
-
-    Window *pWin = Frame_windowField(parent);
-    if (!pWin)
-        return true;
-
-    Window *cWin = Frame_windowField(child);
-    if (!cWin) {
-        cWin = Window(Frame_titleField(child), Frame_initW(child), Frame_initH(child));
-        if (!cWin) {
-            Frame_unregisterChildFrame(parent, child);
-            return false;
-        }
-        Frame_setWindowField(child, cWin);
-        frameApplyWindowScaleSize(child);
-        Window_center(cWin);
-        Surface_attach(Frame_surface(child), Window_contentView(cWin));
-        Frame_setLastSizeState(child, 0u, 0u, false);
-        Window_setResizeRenderHook(cWin, frameOnWindowResize, child);
-        WindowEvent *lc = Window_getLifecycle(cWin);
-        if (lc) {
-            WindowEvent_setSelf(lc, child);
-            WindowEvent_setOnOcclusionChanged(lc, frameOnOcclusionChanged);
-        }
-        MouseHandler sh;
-        memset(&sh, 0, sizeof(MouseHandler));
-        sh.self = child;
-        sh.onMouseScroll = frameOnMouseScroll;
-        KeyHandler kh;
-        memset(&kh, 0, sizeof(KeyHandler));
-        kh.self = child;
-        kh.onKeyDown = frameOnKeyDown;
-        kh.onKeyRepeat = frameOnKeyRepeat;
-        kh.onCharTyped = frameOnCharTyped;
-        Frame_initChildHandlers(child, sh, kh);
-        Window_addMouseAdapter(cWin, Frame_childScrollHandlerPtr(child));
-        Window_addKeyAdapter(cWin, Frame_childKeyHandlerPtr(child));
     }
 
-    Window_attachChild(pWin, cWin);
-    if (modal)
-        Window_setKeyEnabled(pWin, false);
-    Window_show(cWin);
-    (discard) frameRenderWindowIfNeeded(child, true, false);
+#if defined(VEX_PLATFORM_APPLE)
+    MacOSWindow *pWin = Frame_platformWindowField(parent);
+    MacOSWindow *cWin = Frame_platformWindowField(child);
+    if(pWin && cWin)
+    {
+        macOSWindow_attachChild(pWin, cWin);
+        macOSWindow_setVisible(cWin, true);
+        macOSWindow_focus(cWin);
+    }
+#elif defined(VEX_PLATFORM_WINDOWS)
+    win32Window_setVisible(Frame_platformWindowField(child), true);
+#elif defined(VEX_PLATFORM_LINUX)
+    waylandWindow_setVisible(Frame_platformWindowField(child), true);
+#endif
+
+    (discard) Frame_render(child);
+
     return true;
 }
 
 fn Frame_closeChildWindow(Frame *child, Frame *parent)
 {
-    if (!child)
+    if(!child)
         return;
 
-    Window *cWin = Frame_windowField(child);
-    Window *pWin = parent ? Frame_windowField(parent) : nullptr;
-    if (parent)
+    if(parent)
         Frame_unregisterChildFrame(parent, child);
 
-    if (cWin) {
-        if (pWin)
-            Window_detachChild(pWin, cWin);
-        (discard) Window_removeKeyAdapter(cWin, Frame_childKeyHandlerPtr(child));
-        (discard) Window_removeMouseAdapter(cWin, Frame_childScrollHandlerPtr(child));
-        Window_setResizeRenderHook(cWin, nullptr, nullptr);
-        Surface_detach(Frame_surface(child));
-        Window_destroy(cWin);
-        Frame_setWindowField(child, nullptr);
-    }
+    Frame_setParentFrameField(child, nullptr);
 
-    if (pWin && parent && !Frame_hasModalDialog(parent))
-        Window_setKeyEnabled(pWin, true);
+#if defined(VEX_PLATFORM_APPLE)
+    MacOSWindow *pWin = parent ? Frame_platformWindowField(parent) : nullptr;
+    MacOSWindow *cWin = Frame_platformWindowField(child);
+    if(pWin && cWin)
+        macOSWindow_detachChild(pWin, cWin);
+
+    if(cWin)
+        macOSWindow_setVisible(cWin, false);
+#elif defined(VEX_PLATFORM_WINDOWS)
+    win32Window_setVisible(Frame_platformWindowField(child), false);
+#elif defined(VEX_PLATFORM_LINUX)
+    waylandWindow_setVisible(Frame_platformWindowField(child), false);
+#endif
 }
 
-bool Frame_run(Frame *frame) {
-    if (!frame)
+static bool frameTickAndPaint(Frame *frame, f32 dtSeconds)
+{
+    if(!frame)
         return false;
 
-    Window *win = Window(Frame_titleField(frame), Frame_initW(frame), Frame_initH(frame));
-    if (!win)
-        return false;
-
-    Frame_setWindowField(frame, win);
-    frameApplyWindowScaleSize(frame);
-    Window_center(win);
-    Surface_attach(Frame_surface(frame), Window_contentView(win));
-    Frame_setLastSizeState(frame, 0u, 0u, false);
-    Window_setResizeRenderHook(win, frameOnWindowResize, frame);
-    WindowEvent *lc = Window_getLifecycle(win);
-    if (lc) {
-        WindowEvent_setSelf(lc, frame);
-        WindowEvent_setOnOcclusionChanged(lc, frameOnOcclusionChanged);
+    if(Frame_hotField(frame) != nullptr && Frame_hotPollField(frame) != nullptr)
+    {
+        u64 nowUs = NanoTime_now() / 1000ULL;
+        u64 lastHotUs = Frame_lastHotPollUsField(frame);
+        if(lastHotUs == 0u || (nowUs >= lastHotUs && (nowUs - lastHotUs) >= FRAME_HOT_POLL_INTERVAL_US))
+        {
+            Frame_setLastHotPollUsField(frame, nowUs);
+            (discard) Frame_pollHot(frame);
+        }
     }
 
-    MouseHandler scrollHandler = { 0 };
-    scrollHandler.self = frame;
-    scrollHandler.onMouseScroll = frameOnMouseScroll;
-    Window_addMouseAdapter(win, &scrollHandler);
+    bool anim = Frame_step(frame, dtSeconds);
+    if(RCell_epoch() != Frame_lastReactiveEpochField(frame))
+        Frame_invalidate(frame);
 
-    KeyHandler keyHandler;
-    memset(&keyHandler, 0, sizeof(KeyHandler));
-    keyHandler.self = frame;
-    keyHandler.onKeyDown = frameOnKeyDown;
-    keyHandler.onKeyRepeat = frameOnKeyRepeat;
-    keyHandler.onCharTyped = frameOnCharTyped;
-    Window_addKeyAdapter(win, &keyHandler);
-    Window_show(win);
+    bool immCont = Frame_immediateCbField(frame) != nullptr && Frame_immediateContinuousField(frame);
+    if(immCont)
+        Frame_setDirtyField(frame, true);
+
+    bool hidden = Frame_occludedField(frame) || Frame_minimizedField(frame);
+    bool needsDraw = Frame_dirtyField(frame) || CompositeSurface_needsComposite(Frame_compositeSurface(frame));
+    if(needsDraw && !hidden && !frameWinShouldClose(frame))
+        (discard) Frame_render(frame);
+
+    return anim || immCont;
+}
+
+bool Frame_run(Frame *frame)
+{
+    if(!frame || !Frame_platformWindowField(frame))
+        return false;
 
     Clock *clk = Frame_clockPtr(frame);
     Clock_reset(clk);
     u64 startMs = Clock_virtualTimeMillis(clk);
-    u64 lastTickUs = NanoTime_now() / 1000ULL;
-    u64 lastPresentUs = lastTickUs;
     Frame_setLastTickMs(frame, startMs);
     Frame_setLastPresentMs(frame, startMs);
-    bool animating = false;
-    bool ok = frameRenderWindowIfNeeded(frame, true, false);
-    u32 consecutiveMisses = ok ? 0u : 1u;
-    while (!Window_shouldClose(win)) {
-        Clock_tick(clk);
-        u64 loopUs = NanoTime_now() / 1000ULL;
-        bool reactiveDirty = RCell_epoch() != Frame_lastReactiveEpochField(frame);
-        bool immContinuous = Frame_immediateCbField(frame) != nullptr && Frame_immediateContinuousField(frame);
-        bool hasDemand = animating || consecutiveMisses > 0u || reactiveDirty || immContinuous ||
-                         CompositeSurface_needsComposite(Frame_compositeSurface(frame));
-        bool hasHot = Frame_hotField(frame) != nullptr && Frame_hotPollField(frame) != nullptr;
-        i32 waitMs = 0;
-        if (hasDemand) {
-            u64 sincePresentUs = loopUs >= lastPresentUs
-                ? (loopUs - lastPresentUs)
-                : FRAME_DEMAND_INTERVAL_US;
-            u64 remUs = sincePresentUs < FRAME_DEMAND_INTERVAL_US
-                ? (FRAME_DEMAND_INTERVAL_US - sincePresentUs)
-                : 1000ULL;
-            u64 remMs = (remUs + 999ULL) / 1000ULL;
-            waitMs = (i32) (remMs > 0u ? remMs : 1u);
-        } else if (hasHot) {
-            waitMs = (i32) (FRAME_HOT_POLL_INTERVAL_US / 1000ULL);
+    frameSyncPollInterval(frame);
+
+    Frame_setVisible(frame, true);
+#if defined(VEX_PLATFORM_APPLE)
+    macOSWindow_focus(Frame_platformWindowField(frame));
+#endif
+    (discard) Frame_render(frame);
+
+    u64 prevNs = NanoTime_now();
+    bool continuous = frameTickAndPaint(frame, 0.0f);
+
+    while(!frameWinShouldClose(frame))
+    {
+        i32 pollMs = Frame_pollIntervalMsField(frame);
+        if(continuous)
+        {
+            frameWinPump(8000000ULL);
         }
-        Window_waitEvents(win, waitMs);
-        if (Window_shouldClose(win))
-            break;
-        Window_pollEvents();
-        if (Window_shouldClose(win))
-            break;
-        Window_dispatchEvents(win);
-        if (Window_shouldClose(win))
+        else if(pollMs > 0)
+        {
+            frameWinPump((u64) pollMs * 1000000ULL);
+        }
+        else
+        {
+            frameWinWaitEvents();
+        }
+
+        if(frameWinShouldClose(frame))
             break;
 
-        if (Window_isFocused(win)) {
-            f32 scale = Frame_scale(frame);
-            f32 mx = (f32) Mouse_x() / scale;
-            f32 my = (f32) Mouse_y() / scale;
-            (discard) Frame_handlePointer(frame, mx, my, Mouse_isDown(MOUSE_LEFT));
-            bool rDown = Mouse_isDown(MOUSE_RIGHT);
-            if (rDown && !Frame_lastRightMouseDown(frame))
-                (discard) Frame_handleRightClick(frame, mx, my);
-            Frame_setLastRightMouseDown(frame, rDown);
-        } else {
-            (discard) Frame_handlePointer(frame, -1.0f, -1.0f, false);
-            Frame_setLastRightMouseDown(frame, false);
-        }
-        Clock_tick(clk);
-        u64 nowMs = Clock_virtualTimeMillis(clk);
-        u64 nowUs = NanoTime_now() / 1000ULL;
-        u64 dtUs = nowUs > lastTickUs ? (nowUs - lastTickUs) : 0u;
-        lastTickUs = nowUs;
-        Frame_setLastTickMs(frame, nowMs);
-        f32 dt = (f32) dtUs * 0.000001f;
-        if (dt > 0.1f)
+        u64 nowNs = NanoTime_now();
+        f32 dt = nowNs > prevNs ? (f32) (nowNs - prevNs) / 1e9f : 0.0f;
+        if(dt > 0.1f)
             dt = 0.1f;
 
-        if (hasHot) {
-            u64 lastHotUs = Frame_lastHotPollUsField(frame);
-            if (lastHotUs == 0u || (nowUs >= lastHotUs && (nowUs - lastHotUs) >= FRAME_HOT_POLL_INTERVAL_US)) {
-                Frame_setLastHotPollUsField(frame, nowUs);
-                (discard) Frame_pollHot(frame);
-            }
-        }
+        prevNs = nowNs;
+        Clock_tick(clk);
+        Frame_setLastTickMs(frame, Clock_virtualTimeMillis(clk));
 
-        bool wasContinuous = animating;
-        bool reactiveStep = RCell_epoch() != Frame_lastReactiveEpochField(frame);
-        bool immStep = Frame_immediateCbField(frame) != nullptr && Frame_immediateContinuousField(frame);
-        bool shouldStep = dtUs > 0u || animating || reactiveStep || immStep ||
-                          CompositeSurface_needsComposite(Frame_compositeSurface(frame));
-        animating = shouldStep ? Frame_step(frame, dt > 0.0f ? dt : 0.0001f) : false;
+        continuous = frameTickAndPaint(frame, dt);
 
-        u32 curW = 0u;
-        u32 curH = 0u;
-        frameActiveSurfaceSize(frame, &curW, &curH);
-        bool sizeChanged = (curW != Frame_lastW(frame)) || (curH != Frame_lastH(frame));
-        bool dirty = CompositeSurface_needsComposite(Frame_compositeSurface(frame));
-        u64 elapsedUs = nowUs >= lastPresentUs
-            ? (nowUs - lastPresentUs)
-            : FRAME_DEMAND_INTERVAL_US;
-        bool discreteWake = !wasContinuous && dirty;
-        bool dueForPresent = sizeChanged || discreteWake || (elapsedUs + 500ULL) >= FRAME_DEMAND_INTERVAL_US;
-        if (dueForPresent && (sizeChanged || animating || consecutiveMisses > 0u || dirty)) {
-            if (frameRenderWindowIfNeeded(frame, false, false)) {
-                ok = true;
-                consecutiveMisses = 0u;
-                lastPresentUs = nowUs;
-                Frame_setLastPresentMs(frame, nowMs);
-            } else {
-                Frame_invalidate(frame);
-                consecutiveMisses = consecutiveMisses + 1u;
-                if (consecutiveMisses >= FRAME_MAX_PRESENT_MISSES) {
-                    ok = false;
-                    break;
-                }
+        u32 childCount = Frame_childFrameCountField(frame);
+        for(u32 i = 0u; i < childCount; i++)
+        {
+            Frame *child = Frame_childFrameAt(frame, i);
+            if(child && Frame_isVisible(child))
+            {
+                if(frameTickAndPaint(child, dt))
+                    continuous = true;
             }
-        }
-
-        for (u32 ci = 0u; ci < Frame_childFrameCountField(frame); ci++) {
-            Frame *cf = Frame_childFrameAt(frame, ci);
-            if (!cf)
-                continue;
-            Window *cwin = Frame_windowField(cf);
-            if (!cwin || Window_shouldClose(cwin)) {
-                FrameChildClosedFn closeCb = Frame_onChildClosedField(cf);
-                any closeUd = Frame_onChildClosedUdField(cf);
-                if (closeCb)
-                    closeCb(cf, closeUd);
-                else
-                    Frame_closeChildWindow(cf, frame);
-                if (ci > 0u)
-                    ci = ci - 1u;
-                continue;
-            }
-            Window_dispatchEvents(cwin);
-            if (Window_isFocused(cwin)) {
-                f32 cs = Frame_scale(cf);
-                f32 cmx = (f32) Mouse_x() / cs;
-                f32 cmy = (f32) Mouse_y() / cs;
-                (discard) Frame_handlePointer(cf, cmx, cmy, Mouse_isDown(MOUSE_LEFT));
-                bool crDown = Mouse_isDown(MOUSE_RIGHT);
-                if (crDown && !Frame_lastRightMouseDown(cf))
-                    (discard) Frame_handleRightClick(cf, cmx, cmy);
-                Frame_setLastRightMouseDown(cf, crDown);
-            } else {
-                (discard) Frame_handlePointer(cf, -1.0f, -1.0f, false);
-                Frame_setLastRightMouseDown(cf, false);
-            }
-            if (dt > 0.0f)
-                (discard) Frame_step(cf, dt);
-            (discard) frameRenderWindowIfNeeded(cf, false, false);
         }
     }
 
-    (discard) Window_removeKeyAdapter(win, &keyHandler);
-    (discard) Window_removeMouseAdapter(win, &scrollHandler);
-    Window_setResizeRenderHook(win, nullptr, nullptr);
-    Surface_detach(Frame_surface(frame));
-    Window_destroy(win);
-    Frame_setWindowField(frame, nullptr);
-    return ok;
+    return true;
 }
