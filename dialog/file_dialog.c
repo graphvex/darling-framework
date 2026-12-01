@@ -2,7 +2,7 @@
 
 #include "vex.h"
 #include "dialog/file_dialog_internal.h"
-#include "window/file_dialog.h"
+#include "lifetime/dialog/file_dialog.h"
 #include "nio/darling_memory.h"
 
 #include <string.h>
