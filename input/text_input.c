@@ -812,10 +812,20 @@ static f32 tiMeasureRangeWidth(const Label *lbl, string text, bytes start, bytes
 
     f32 cw = fontSize * 0.56f;
     f32 w = 0.0f;
+    u32 col = 0u;
     for (bytes i = start; i < end && text[i] != '\0'; i++) {
         u8 c = (u8) text[i];
-        if (c >= 32u && c <= 126u)
+        if (c == (u8) '\t') {
+            u32 spaces = 4u - (col % 4u);
+            w += cw * (f32) spaces;
+            col += spaces;
+        } else if (c >= 32u && c <= 126u) {
             w += cw;
+            col += 1u;
+        } else if ((c & 0xC0u) != 0x80u) {
+            w += cw;
+            col += 1u;
+        }
     }
     return w;
 }
@@ -853,11 +863,31 @@ static fn tiComputeDispCaretPos(const TextInput *ti, u32 dispCaret, f32 lh, f32 
     *outY = (f32) lineNum * lh;
 }
 
+;;GETTER
+static bool tiFramelessField(const TextInput *ti)
+{
+    return ti ? (*ti).frameless : false;
+}
+
+;;SETTER
+static fn tiSetFramelessField(TextInput *ti, bool v)
+{
+    if (ti)
+        (*ti).frameless = v;
+}
+
 static fn tiSyncVisualBorders(TextInput *ti)
 {
     Panel *p = tiBaseMut(ti);
     if (!p)
         return;
+
+    if (tiFramelessField(ti)) {
+        (Panel_setBackground)(p, 0u);
+        (Panel_setBorder)(p, 0u, 0.0f);
+        (Panel_setHoverStyle)(p, 0u, 0.0f, 0.0f);
+        return;
+    }
 
     bool focused = Panel_isFocused(p);
     bool ro = tiReadOnlyField(ti);
@@ -2055,6 +2085,22 @@ fn TextInput_setFont(TextInput *ti, string family, f32 sizePx, bool bold)
     tiNotifyState(ti);
 }
 
+fn TextInput_setLigatures(TextInput *ti, bool enabled)
+{
+    if (!ti)
+        return;
+
+    Label *txtLbl = tiTextLabel(ti);
+    Label *phLbl = tiPlaceholderLabel(ti);
+    if (txtLbl)
+        Label_setLigatures(txtLbl, enabled);
+
+    if (phLbl)
+        Label_setLigatures(phLbl, enabled);
+
+    tiSyncCurrent(ti);
+}
+
 fn TextInput_setSelection(TextInput *ti, u32 start, u32 end)
 {
     if (!ti)
@@ -2140,6 +2186,16 @@ fn TextInput_setContentInsets(TextInput *ti, f32 leftInset, f32 rightInset)
     f32 ri = (isfinite(rightInset) && rightInset > 0.0f) ? rightInset : 0.0f;
     tiSetInsetsFields(ti, li, ri);
     tiSyncCurrent(ti);
+}
+
+fn TextInput_setFrameless(TextInput *ti, bool frameless)
+{
+    if (!ti)
+        return;
+
+    tiSetFramelessField(ti, frameless);
+    (Panel_setFocusRingVisible)(tiBaseMut(ti), !frameless);
+    tiSyncVisualBorders(ti);
 }
 
 fn TextInput_setObserver(TextInput *ti, TextInputChangeFn onChange,

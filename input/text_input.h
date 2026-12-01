@@ -54,12 +54,15 @@ bool TextInput_hasError(const TextInput *ti);
 fn TextInput_setMasked(TextInput *ti, bool masked);
 bool TextInput_isMasked(const TextInput *ti);
 fn TextInput_setFont(TextInput *ti, string family, f32 sizePx, bool bold);
+fn TextInput_setLigatures(TextInput *ti, bool enabled);
 
 fn TextInput_setSelection(TextInput *ti, u32 start, u32 end);
 fn TextInput_selectAll(TextInput *ti);
 u32 TextInput_selectionStart(const TextInput *ti);
 u32 TextInput_selectionEnd(const TextInput *ti);
 u32 TextInput_lineCount(const TextInput *ti);
+u32 TextInput_caretLine(const TextInput *ti);
+u32 TextInput_caretCol(const TextInput *ti);
 
 fn TextInput_onChange(TextInput *ti, TextInputChangeFn cb, any userdata);
 fn TextInput_onSubmit(TextInput *ti, TextInputSubmitFn cb, any userdata);

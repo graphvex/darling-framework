@@ -1,5 +1,6 @@
 #include "vex.h"
 #include "input/pointer.h"
+#include "frame/frame_internal.h"
 #include "nio/darling_memory.h"
 
 #include <string.h>

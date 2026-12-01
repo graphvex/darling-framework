@@ -89,6 +89,7 @@ struct TextInput {
     bool readOnly;
     bool hasError;
     bool masked;
+    bool frameless;
     bool dragging;
     f32 dragScreenX;
     f32 dragScreenY;
@@ -106,6 +107,7 @@ bool TextInput_initInPlace(TextInput *ti, TextInputMode mode, f32 width, f32 hei
 fn TextInput_cleanup(TextInput *ti);
 fn TextInput_onResolveLayout(TextInput *ti, Rect resolvedRect);
 fn TextInput_setContentInsets(TextInput *ti, f32 leftInset, f32 rightInset);
+fn TextInput_setFrameless(TextInput *ti, bool frameless);
 fn TextInput_setObserver(TextInput *ti, TextInputChangeFn onChange,
                          TextInputSubmitFn onSubmit, TextInputStateFn onState, any ud);
 f32 TextInput_scrollY(const TextInput *ti);
