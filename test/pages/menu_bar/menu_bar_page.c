@@ -344,11 +344,8 @@ MenuBarPage *MenuBarPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     StatusBarItem *status = StatusBarItem("Darling");
     Window *popover = Window("Darling Popover", 260, 160);
-    if (popover) {
-        Window_setBorderless(popover, true);
-        Window_setVisible(popover, false);
+    if (popover)
         mbSetPopover(page, popover);
-    }
     if (status) {
         StatusBarItem_setTooltip(status, "DarlingDemo Menu Bar App");
         StatusBarItem_onClick(status, onStatusClicked, page);

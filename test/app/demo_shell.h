@@ -54,7 +54,8 @@ enum {
     DEMO_PAGE_VIDEO             = 31,
     DEMO_PAGE_SCENE3D           = 32,
     DEMO_PAGE_ANIMATIONS        = 33,
-    DEMO_PAGE_COUNT             = 34
+    DEMO_PAGE_WINDOW_CHROME     = 34,
+    DEMO_PAGE_COUNT             = 35
 };
 
 ;;CLASSNAME("DemoTheme")
@@ -105,6 +106,7 @@ DemoShell *DemoShell_1(Frame *frame);
 fn DemoShell_destroy(DemoShell *shell);
 
 fn DemoShell_selectPage(DemoShell *shell, u32 index);
+fn DemoShell_setChromeBackdrop(DemoShell *shell, bool translucent);
 u32 DemoShell_activePage(const DemoShell *shell);
 u32 DemoShell_pageCount(const DemoShell *shell);
 const DemoTheme *DemoShell_theme(const DemoShell *shell);

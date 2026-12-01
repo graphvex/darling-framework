@@ -138,6 +138,14 @@ static fn DemoShell_setPageScroll(DemoShell *s, ScrollPanel *sp)
     if (s)
         (*s).pageScroll = sp;
 }
+;;GETTER
+static Panel *shellGetSidebar(const DemoShell *s)
+{
+    if (!s)
+        return nullptr;
+
+    return (*s).sidebar;
+}
 ;;SETTER
 static fn DemoShell_setSidebar(DemoShell *s, Panel *sidebar)
 {
@@ -636,6 +644,22 @@ static fn DemoShell_setAnimations(DemoShell *s, AnimationsPage *p)
     (*s).animationsPage = p;
 }
 ;;GETTER
+static WindowChromePage *shellGetWindowChrome(const DemoShell *s)
+{
+    if (!s)
+        return nullptr;
+
+    return (*s).windowChromePage;
+}
+;;SETTER
+static fn DemoShell_setWindowChrome(DemoShell *s, WindowChromePage *p)
+{
+    if (!s)
+        return;
+
+    (*s).windowChromePage = p;
+}
+;;GETTER
 static TextAtlas *themeGetTitle(const DemoTheme *t)
 {
     return t ? (*t).titleAtlas : nullptr;
@@ -875,18 +899,21 @@ DemoShell *DemoShell_1(Frame *frame)
     DemoShell_setNavList(shell, navList);
 
     Panel_setRadius(sidebarScroll, 0.0f);
+    Panel_setBorderWidth(sidebarScroll, 0.0f);
     Panel_setBackgroundColor(sidebarScroll, 14u, 19u, 30u, 255u);
-    Panel_setBorderColor(sidebarScroll, 42u, 56u, 84u, 255u);
-    Panel_setBorderWidths(sidebarScroll, 0.0f, 1.0f, 0.0f, 0.0f);
     ScrollPanel_setFitWidth(sidebarScroll, true);
 
     Panel_setRadius(pageScroll, 0.0f);
-    Panel_setBackgroundColor(pageScroll, 14u, 19u, 30u, 255u);
+    Panel_setBorderWidth(pageScroll, 0.0f);
+    Panel_setBackgroundColor(pageScroll, 11u, 15u, 24u, 255u);
     ScrollPanel_setFitWidth(pageScroll, true);
 
     Panel_setFillParent(layout, true);
+    Panel_setRadius(layout, 0.0f);
+    Panel_setBorderWidth(layout, 0.0f);
 
-
+    Panel_setRadius(sidebar, 0.0f);
+    Panel_setBorderWidth(sidebar, 0.0f);
     Panel_setBackground(sidebar, ColorRGBA_pack(14u, 19u, 30u, 255u));
 
     Label *brand = Label("Darling Showcase", ColorRGBA_pack(240u, 246u, 255u, 255u));
@@ -903,11 +930,13 @@ DemoShell *DemoShell_1(Frame *frame)
     }
 
     Panel_setStickiness(navList, true, true, false, false);
-    Panel_setPaddingEdges(navList, 0.0f, 10.0f, 0.0f, 10.0f);
+    Panel_setPaddingEdges(navList, 0.0f, 0.0f, 0.0f, 0.0f);
     Panel_setLocation(navList, 0.0f, 84.0f);
+    Panel_setRadius(navList, 0.0f);
+    Panel_setBorderWidth(navList, 0.0f);
     Panel_setBackground(navList, ColorRGBA_pack(0u, 0u, 0u, 0u));
-    FlexPanel_setPadding(navList, 4.0f, 4.0f);
-    FlexPanel_setGap(navList, 6.0f);
+    FlexPanel_setPadding(navList, 0.0f, 0.0f);
+    FlexPanel_setGap(navList, 2.0f);
     FlexPanel_setAlign(navList, FLEX_STRETCH);
 
     static string navNames[DEMO_PAGE_COUNT] = {
@@ -944,15 +973,23 @@ DemoShell *DemoShell_1(Frame *frame)
         "Controls / Tabs",
         "Video / Datamosh",
         "3D / Meld",
-        "Animations"
+        "Animations",
+        "Window & Default"
     };
 
     for (u32 i = 0u; i < DEMO_PAGE_COUNT; i++) {
-        Button *btn = Button(navNames[i], (f32) (DEMO_SIDEBAR_W - 28), 42.0f);
+        Button *btn = Button(navNames[i], (f32) DEMO_SIDEBAR_W, 42.0f);
         if (!btn) {
             DemoShell_destroy(shell);
             return nullptr;
         }
+        Panel_setRadius(Button_panel(btn), 0.0f);
+        Panel_setPressLift(Button_panel(btn), 0.0f);
+        Button_setBorderColors(btn, 0u, 0u, 0.0f);
+        Button_setColors(btn,
+                         0u,
+                         ColorRGBA_pack(255u, 255u, 255u, 18u),
+                         ColorRGBA_pack(255u, 255u, 255u, 30u));
         Button_setFont(btn, "Helvetica Neue", 18.0f, true);
         DemoShell_setNavBtn(shell, i, btn);
         SidebarBinding *bind = shellGetBinding(shell, i);
@@ -1000,6 +1037,7 @@ DemoShell *DemoShell_1(Frame *frame)
     VideoPage *p31 = VideoPage(theme, pw, ph);
     Scene3dPage *p32 = Scene3dPage(theme, pw, ph);
     AnimationsPage *p33 = AnimationsPage(theme, pw, ph);
+    WindowChromePage *p34 = WindowChromePage(theme, pw, ph);
 
     DemoShell_setLocation(shell, p0);
     DemoShell_setAnchoring(shell, p1);
@@ -1035,12 +1073,13 @@ DemoShell *DemoShell_1(Frame *frame)
     DemoShell_setVideo(shell, p31);
     DemoShell_setScene3d(shell, p32);
     DemoShell_setAnimations(shell, p33);
+    DemoShell_setWindowChrome(shell, p34);
 
     if (!p0 || !p1 || !p2 || !p3 || !p4 || !p5 || !p6 || !p7 ||
         !p8 || !p9 || !p10 || !p11 || !p12 || !p13 || !p14 || !p15 ||
         !p16 || !p17 || !p18 || !p19 || !p20 || !p21 || !p22 || !p23 ||
-        !p24 || !p25 || !p26 || !p27 || !p28 || !p29 || !p30 || !p31 || !p32 || !p33) {
-        fprint(stderr, "DemoShell_1: page ctor failed (34-tab showcase)");
+        !p24 || !p25 || !p26 || !p27 || !p28 || !p29 || !p30 || !p31 || !p32 || !p33 || !p34) {
+        fprint(stderr, "DemoShell_1: page ctor failed (35-tab showcase)");
         DemoShell_destroy(shell);
         return nullptr;
     }
@@ -1050,6 +1089,7 @@ DemoShell *DemoShell_1(Frame *frame)
     OverlaysFeedbackPage_bindFrame(p23, frame);
     DialogsPage_bindFrame(p25, frame);
     MenuBarPage_bindFrame(p26, frame);
+    WindowChromePage_bindFrame(p34, frame, shell);
 
     DemoShell_setPagePanel(shell, DEMO_PAGE_LOCATION, LocationPage_panel(p0));
     DemoShell_setPagePanel(shell, DEMO_PAGE_ANCHORS, AnchoringPage_panel(p1));
@@ -1085,6 +1125,7 @@ DemoShell *DemoShell_1(Frame *frame)
     DemoShell_setPagePanel(shell, DEMO_PAGE_VIDEO, VideoPage_panel(p31));
     DemoShell_setPagePanel(shell, DEMO_PAGE_SCENE3D, Scene3dPage_panel(p32));
     DemoShell_setPagePanel(shell, DEMO_PAGE_ANIMATIONS, AnimationsPage_panel(p33));
+    DemoShell_setPagePanel(shell, DEMO_PAGE_WINDOW_CHROME, WindowChromePage_panel(p34));
 
     if (!ScrollPanel_setContent(sidebarScroll, sidebar) ||
         !SplitPanel_add(layout, sidebarScroll) ||
@@ -1096,7 +1137,7 @@ DemoShell *DemoShell_1(Frame *frame)
 
     for (u32 i = 0u; i < DEMO_PAGE_COUNT; i++)
         Panel_setVisible(shellGetPagePanel(shell, i), false);
-    DemoShell_selectPage(shell, 0u);
+    DemoShell_selectPage(shell, DEMO_PAGE_WINDOW_CHROME);
 
     if (!Frame_setContentPanel(frame, layout)) {
         DemoShell_destroy(shell);
@@ -1147,6 +1188,7 @@ fn DemoShell_destroy(DemoShell *shell)
     VideoPage_destroy(shellGetVideo(shell));
     Scene3dPage_destroy(shellGetScene3d(shell));
     AnimationsPage_destroy(shellGetAnimations(shell));
+    WindowChromePage_destroy(shellGetWindowChrome(shell));
 
     OsMenuBar_destroy(shellGetOsMenuBar(shell));
     SplitPanel *layout = shellGetLayout(shell);
@@ -1171,6 +1213,31 @@ fn DemoShell_selectPage(DemoShell *shell, u32 index)
         Button_setActive(shellGetNavBtn(shell, i), i == index);
 
     (discard) ScrollPanel_setContent(shellGetPageScroll(shell), shellGetPagePanel(shell, index));
+}
+
+fn DemoShell_setChromeBackdrop(DemoShell *shell, bool translucent)
+{
+    if (!shell)
+        return;
+
+    ScrollPanel *sbScroll = shellGetSidebarScroll(shell);
+    ScrollPanel *pgScroll = shellGetPageScroll(shell);
+    Panel *sb = shellGetSidebar(shell);
+    if (translucent) {
+        if (sbScroll)
+            Panel_setBackgroundColor(sbScroll, 12u, 16u, 24u, 48u);
+        if (sb)
+            Panel_setBackground(sb, ColorRGBA_pack(12u, 16u, 24u, 32u));
+        if (pgScroll)
+            Panel_setBackgroundColor(pgScroll, 11u, 15u, 24u, 28u);
+    } else {
+        if (sbScroll)
+            Panel_setBackgroundColor(sbScroll, 14u, 19u, 30u, 255u);
+        if (sb)
+            Panel_setBackground(sb, ColorRGBA_pack(14u, 19u, 30u, 255u));
+        if (pgScroll)
+            Panel_setBackgroundColor(pgScroll, 11u, 15u, 24u, 255u);
+    }
 }
 
 u32 DemoShell_activePage(const DemoShell *shell)
@@ -1563,6 +1630,9 @@ bool DemoShell_verifyAllPages(DemoShell *shell, Frame *frame)
 {
     if (!shell || !frame)
         return false;
+
+    Frame_setScale(frame, 1.0f);
+    Frame_setSize(frame, DEMO_WINDOW_W, DEMO_WINDOW_H);
 
     if (!verifyCanonicalPanelAndSplitEngine()) {
         fprint(stderr, "verify: FAIL canonical+split");
@@ -1987,6 +2057,8 @@ bool DemoShell_verifyAllPages(DemoShell *shell, Frame *frame)
     Frame_setHotPoll(frame, nullptr);
     Frame_onHotReload(frame, nullptr, nullptr);
 
+    Frame_setScale(frame, 0.0f);
+    Frame_setSize(frame, DEMO_WINDOW_W, DEMO_WINDOW_H);
     DemoShell_selectPage(shell, DEMO_PAGE_LOCATION);
     print("darling_demo: PASS (driver=", Graphics_driverName(g),
           ", 34/34 showcase pages rendered, real _resources fox+sunflower images + GIF, ",

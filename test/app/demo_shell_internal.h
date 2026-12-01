@@ -11,7 +11,7 @@
 #include "panel/split_panel.h"
 #include "panel/scroll_panel.h"
 #include "button/button.h"
-#include "window/menu_bar.h"
+#include "lifetime/dialog/menu_bar.h"
 
 #include "pages/location/location_page.h"
 #include "pages/anchoring/anchoring_page.h"
@@ -47,6 +47,7 @@
 #include "pages/video/video_page.h"
 #include "pages/scene3d/scene3d_page.h"
 #include "pages/animations/animations_page.h"
+#include "pages/window_chrome/window_chrome_page.h"
 
 /**
  * Root showcase shell state owning the outer SplitPanel("0[1|2]"), native
@@ -98,6 +99,7 @@
  * VideoPage *videoPage                      - page 31: Video / Datamosh
  * Scene3dPage *scene3dPage                  - page 32: 3D / Meld
  * AnimationsPage *animationsPage            - page 33: Animations & Springs
+ * WindowChromePage *windowChromePage        - page 34: Window Chrome & Default Elements
  * u32 activePage                            - currently active sidebar page index
  */
 struct DemoShell {
@@ -146,6 +148,7 @@ struct DemoShell {
     VideoPage *videoPage;
     Scene3dPage *scene3dPage;
     AnimationsPage *animationsPage;
+    WindowChromePage *windowChromePage;
     u32 activePage;
 };
 

@@ -13,7 +13,7 @@
 #include "panel/panel.h"
 #include "panel/flex_panel.h"
 #include "overlay/menu_bar.h"
-#include "window/status_bar.h"
+#include "lifetime/dialog/status_bar.h"
 #include "window/window.h"
 #include "button/button.h"
 #include "label/label.h"
