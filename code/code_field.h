@@ -28,6 +28,9 @@ fn CodeField_setText(CodeField *cf, string text);
 string CodeField_text(const CodeField *cf);
 fn CodeField_setLanguage(CodeField *cf, string lang);
 string CodeField_language(const CodeField *cf);
+fn CodeField_setFont(CodeField *cf, string family, f32 sizePx, bool bold);
+fn CodeField_setLigatures(CodeField *cf, bool enabled);
+fn CodeField_setShowStatus(CodeField *cf, bool show);
 u32 CodeField_lineCount(const CodeField *cf);
 TextInput *CodeField_editor(const CodeField *cf);
 

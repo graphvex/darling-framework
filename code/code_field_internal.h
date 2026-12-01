@@ -27,6 +27,7 @@
  * u32 gutterCap               - allocated byte capacity of gutterBuf
  * utf8 language[]             - NUL-terminated language tag (default "C23")
  * utf8 statusBuf[]            - NUL-terminated status bar text buffer
+ * bool hideStatus             - true when caller hides built-in status footer
  * CodeFieldChangeFn onChangeCb - code change callback
  * any onChangeUd              - change callback userdata
  */
@@ -41,6 +42,7 @@ struct CodeField {
     u32 gutterCap;
     utf8 language[CODE_FIELD_LANG_CAP];
     utf8 statusBuf[CODE_FIELD_STATUS_CAP];
+    bool hideStatus;
     CodeFieldChangeFn onChangeCb;
     any onChangeUd;
 };

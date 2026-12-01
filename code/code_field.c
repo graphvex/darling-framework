@@ -259,6 +259,22 @@ static u32 cfCountTokens(string code)
     return count;
 }
 
+;;GETTER
+static bool cfHideStatusField(const CodeField *cf)
+{
+    if (!cf)
+        return false;
+
+    return (*cf).hideStatus;
+}
+
+;;SETTER
+static fn cfSetHideStatusField(CodeField *cf, bool hide)
+{
+    if (cf)
+        (*cf).hideStatus = hide;
+}
+
 static fn cfSyncGutterAndStatus(CodeField *cf)
 {
     if (!cf)
@@ -306,7 +322,7 @@ static fn cfSyncGutterAndStatus(CodeField *cf)
     }
 
     utf8 *sbuf = cfStatusBufMut(cf);
-    if (sbuf && sl) {
+    if (sbuf && sl && !cfHideStatusField(cf)) {
         string code = TextInput_text(ed);
         u32 chars = (u32) strlen(code);
         u32 toks = cfCountTokens(code);
@@ -326,12 +342,18 @@ static fn cfSyncLayout(CodeField *cf, f32 width, f32 height)
 
     f32 w = width > 0.0f ? width : CF_DEFAULT_W;
     f32 h = height > 0.0f ? height : CF_DEFAULT_H;
-    f32 statusH = h > 64.0f ? CF_STATUS_H : 0.0f;
+    f32 statusH = (!cfHideStatusField(cf) && h > 64.0f) ? CF_STATUS_H : 0.0f;
     f32 edH = h - statusH;
     if (edH < 24.0f)
         edH = 24.0f;
 
-    f32 gutW = w > 120.0f ? CF_GUTTER_W : 32.0f;
+    Label *gl = cfGutterLabelField(cf);
+    f32 fontPx = gl ? Label_fontSize(gl) : CF_FONT_SIZE;
+    f32 wantGutW = fontPx * 3.4f;
+    if (wantGutW < CF_GUTTER_W)
+        wantGutW = CF_GUTTER_W;
+
+    f32 gutW = w > 120.0f ? wantGutW : 32.0f;
     f32 edW = w - gutW;
     if (edW < 32.0f)
         edW = 32.0f;
@@ -347,6 +369,11 @@ static fn cfSyncLayout(CodeField *cf, f32 width, f32 height)
         Panel *ep = TextInput_panel(ed);
         (Panel_setLocation)(ep, gutW, 0.0f);
         (Panel_setSize)(ep, edW, edH);
+        if (gl) {
+            f32 sy = TextInput_scrollY(ed);
+            f32 py = TextInput_padY(ed);
+            Label_setOffset(gl, 8.0f, py - sy);
+        }
     }
 
     Panel *sp = cfStatusPanelField(cf);
@@ -355,13 +382,11 @@ static fn cfSyncLayout(CodeField *cf, f32 width, f32 height)
         (Panel_setVisible)(sp, statusH > 0.0f);
         (Panel_setLocation)(sp, 0.0f, edH);
         (Panel_setSize)(sp, w, statusH);
-        if (sl) {
+        if (sl && statusH > 0.0f) {
             f32 lh = Label_height(sl);
             Label_setOffset(sl, 12.0f, (statusH - lh) * 0.5f);
         }
     }
-
-    cfSyncGutterAndStatus(cf);
 }
 
 static fn cfObservedChange([[maybe_unused]] TextInput *ti, string text, any ud)
@@ -473,23 +498,22 @@ static CodeField *CodeField_init(f32 width, f32 height)
     }
 
     (Panel_setClipsChildren)(gp, true);
-    (Panel_setBackground)(gp, Theme_color(THEME_COLOR_SURFACE_ALT));
-    (Panel_setBorderWidths)(gp, 0.0f, 1.0f, 0.0f, 0.0f);
-    (Panel_setBorderColor)(gp, 51u, 65u, 85u, 255u);
+    (Panel_setBackground)(gp, 0u);
+    (Panel_setBorderWidth)(gp, 0.0f);
     (Panel_setPointerEvents)(gp, PANEL_POINTER_NONE);
     Label_setFont(gl, "Menlo", CF_FONT_SIZE, false);
     Label_setWrap(gl, LABEL_WRAP_NONE);
 
     (Panel_setRadius)(TextInput_panel(ed), 0.0f);
     (Panel_setBorderWidth)(TextInput_panel(ed), 0.0f);
+    TextInput_setFrameless(ed, true);
     TextInput_setFont(ed, "Menlo", CF_FONT_SIZE, false);
     TextInput_setPlaceholder(ed, "Enter code...");
     TextInput_setObserver(ed, cfObservedChange, nullptr, cfObservedState, cf);
 
     (Panel_setClipsChildren)(sp, true);
     (Panel_setBackground)(sp, Theme_color(THEME_COLOR_SURFACE_ALT));
-    (Panel_setBorderWidths)(sp, 1.0f, 0.0f, 0.0f, 0.0f);
-    (Panel_setBorderColor)(sp, 51u, 65u, 85u, 255u);
+    (Panel_setBorderWidth)(sp, 0.0f);
     (Panel_setPointerEvents)(sp, PANEL_POINTER_NONE);
     Label_setFont(sl, "Menlo", 11.5f, false);
 
@@ -542,6 +566,7 @@ static CodeField *CodeField_init(f32 width, f32 height)
     (Panel_setOnLayout)(p, cfLayoutHook, cf);
 
     cfSyncLayout(cf, w, h);
+    cfSyncGutterAndStatus(cf);
     return cf;
 }
 
@@ -603,6 +628,66 @@ fn CodeField_setLanguage(CodeField *cf, string lang)
 string CodeField_language(const CodeField *cf)
 {
     return cfLangField(cf);
+}
+
+fn CodeField_setFont(CodeField *cf, string family, f32 sizePx, bool bold)
+{
+    if (!cf)
+        return;
+
+    TextInput *ed = cfEditorField(cf);
+    Label *gl = cfGutterLabelField(cf);
+    Label *sl = cfStatusLabelField(cf);
+    if (ed)
+        TextInput_setFont(ed, family, sizePx, bold);
+
+    if (gl)
+        Label_setFont(gl, family, sizePx, bold);
+
+    if (sl) {
+        f32 statusPx = sizePx * 0.68f;
+        if (statusPx < 11.0f)
+            statusPx = 11.0f;
+
+        if (statusPx > 13.0f)
+            statusPx = 13.0f;
+
+        Label_setFont(sl, family, statusPx, false);
+    }
+
+    Panel *p = cfBaseMut(cf);
+    Rect r = Panel_resolvedRect(p);
+    f32 w = r.width > 0.0f ? r.width : Panel_width(p);
+    f32 h = r.height > 0.0f ? r.height : Panel_height(p);
+    cfSyncLayout(cf, w, h);
+}
+
+fn CodeField_setLigatures(CodeField *cf, bool enabled)
+{
+    if (!cf)
+        return;
+
+    TextInput *ed = cfEditorField(cf);
+    if (ed)
+        TextInput_setLigatures(ed, enabled);
+}
+
+/**
+ * Shows or hides CodeField's built-in bottom status footer.
+ * @param cf   target CodeField
+ * @param show true to show built-in status footer, false to hide it
+ */
+fn CodeField_setShowStatus(CodeField *cf, bool show)
+{
+    if (!cf)
+        return;
+
+    cfSetHideStatusField(cf, !show);
+    Panel *p = cfBaseMut(cf);
+    Rect r = Panel_resolvedRect(p);
+    f32 w = r.width > 0.0f ? r.width : Panel_width(p);
+    f32 h = r.height > 0.0f ? r.height : Panel_height(p);
+    cfSyncLayout(cf, w, h);
 }
 
 u32 CodeField_lineCount(const CodeField *cf)
