@@ -666,7 +666,6 @@ i32 ListPanel_addTextItem(ListPanel *list, string text)
 
     Panel_setTag(row, "LI");
     Panel_setRadius(row, 4.0f);
-    Panel_setFillParent(row, true);
     Panel_onHover(row, listRowOnHover, list);
     Panel_onRelease(row, listRowOnRelease, list);
 

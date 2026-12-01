@@ -66,6 +66,7 @@ _Static_assert(offsetof(CollapseListPanel, base) == 0,
  * --FUNCTIONS----------------------------
  * public   CollapseListPanel_destroy           destroys detached tree panel
  * public   CollapseListPanel_addNode           adds folder or leaf node
+ * public   CollapseListPanel_clear             removes all rows and resets tree
  * public   CollapseListPanel_toggle            toggles folder expansion state
  * public   CollapseListPanel_expandAll         expands all folder nodes
  * public   CollapseListPanel_collapseAll       collapses all folder nodes
@@ -74,6 +75,8 @@ _Static_assert(offsetof(CollapseListPanel, base) == 0,
  * private  collapseSanitizeNonNeg              clamps negative or NaN to 0.0f
  * private  collapseCopyText                    bounded UTF-8 buffer copy
  * private  collapsePanelHandler                builds PanelHandler for Panel_initBase
+ * private  collapseRebindLabels                rebinds node Labels after slab grow
+ * private  collapseApplyFontToNode             applies active tree font to row Labels
  * private  collapseGrowNodes                   grows CollapseNode slab in arena
  * private  collapseFindNode                    looks up mutable node by 1-based id
  * private  collapseFindNodeConst               looks up const node by 1-based id
@@ -91,10 +94,14 @@ _Static_assert(offsetof(CollapseListPanel, base) == 0,
  *
  * --SETTERS------------------------------
  * public   CollapseListPanel_setBadge          sets optional right badge text
+ * public   CollapseListPanel_setNodeTitleColor overrides one node title color
  * public   CollapseListPanel_setExpanded       sets folder expansion state
  * public   CollapseListPanel_setIndent         sets per-depth indent pixels
  * public   CollapseListPanel_setRowHeight      sets row height in pixels
  * public   CollapseListPanel_setListSpacing    sets row and horizontal spacing
+ * public   CollapseListPanel_setFont           sets font family/size/weight for rows
+ * public   CollapseListPanel_setRowColors      sets row normal/hover/selected colors
+ * public   CollapseListPanel_setSelected       sets selected nodeId and refreshes
  * public   CollapseListPanel_onSelect          registers selection callback
  * ============================================================================
  */
@@ -281,6 +288,100 @@ static fn CollapseListPanel_setOnSelectFields(CollapseListPanel *t, CollapseSele
     (*t).onSelectUd = ud;
 }
 
+;;GETTER
+static string CollapseListPanel_fontFamilyField(const CollapseListPanel *t)
+{
+    if (!t || (*t).fontFamily[0] == '\0')
+        return nullptr;
+
+    return (*t).fontFamily;
+}
+
+;;GETTER
+static utf8 *CollapseListPanel_fontFamilyMut(CollapseListPanel *t)
+{
+    if (!t)
+        return nullptr;
+
+    return (*t).fontFamily;
+}
+
+;;GETTER
+static f32 CollapseListPanel_fontSizeField(const CollapseListPanel *t)
+{
+    if (!t || (*t).fontSize <= 0.0f)
+        return LABEL_DEFAULT_FONT_SIZE;
+
+    return (*t).fontSize;
+}
+
+;;GETTER
+static bool CollapseListPanel_fontBoldField(const CollapseListPanel *t)
+{
+    if (!t)
+        return false;
+
+    return (*t).fontBold;
+}
+
+;;SETTER
+static fn CollapseListPanel_setFontProps(CollapseListPanel *t, f32 sizePx, bool bold)
+{
+    if (!t)
+        return;
+
+    (*t).fontSize = sizePx;
+    (*t).fontBold = bold;
+}
+
+;;GETTER
+static u32 CollapseListPanel_rowBgNormalField(const CollapseListPanel *t)
+{
+    if (!t)
+        return ColorRGBA_pack(22u, 27u, 38u, 255u);
+
+    return (*t).rowBgNormal;
+}
+
+;;GETTER
+static u32 CollapseListPanel_rowBgHoverField(const CollapseListPanel *t)
+{
+    if (!t)
+        return ColorRGBA_pack(34u, 42u, 60u, 255u);
+
+    return (*t).rowBgHover;
+}
+
+;;GETTER
+static u32 CollapseListPanel_rowBgSelField(const CollapseListPanel *t)
+{
+    if (!t)
+        return ColorRGBA_pack(48u, 78u, 128u, 255u);
+
+    return (*t).rowBgSelected;
+}
+
+;;GETTER
+static u32 CollapseListPanel_rowBorderSelField(const CollapseListPanel *t)
+{
+    if (!t)
+        return ColorRGBA_pack(110u, 168u, 255u, 255u);
+
+    return (*t).rowBorderSelected;
+}
+
+;;SETTER
+static fn CollapseListPanel_setRowColorFields(CollapseListPanel *t, u32 norm, u32 hov, u32 sel, u32 selBorder)
+{
+    if (!t)
+        return;
+
+    (*t).rowBgNormal = norm;
+    (*t).rowBgHover = hov;
+    (*t).rowBgSelected = sel;
+    (*t).rowBorderSelected = selBorder;
+}
+
 static f32 collapseSanitizeNonNeg(f32 v)
 {
     if (!isfinite(v) || v < 0.0f)
@@ -405,6 +506,42 @@ static PanelHandler collapsePanelHandler(CollapseListPanel *t)
     return h;
 }
 
+static fn collapseApplyFontToNode(const CollapseListPanel *t, const CollapseNode *n)
+{
+    if (!t || !n)
+        return;
+
+    string fam = CollapseListPanel_fontFamilyField(t);
+    f32 sz = CollapseListPanel_fontSizeField(t);
+    bool bold = CollapseListPanel_fontBoldField(t);
+    CollapseNode nd = CollapseNode_read(n);
+    if (nd.chevronLabel)
+        Label_setFont(nd.chevronLabel, fam, sz, false);
+
+    if (nd.titleLabel)
+        Label_setFont(nd.titleLabel, fam, sz, nd.isFolder || bold);
+
+    if (nd.badgeLabel) {
+        f32 badgeSz = sz > 2.0f ? (sz - 1.5f) : sz;
+        Label_setFont(nd.badgeLabel, fam, badgeSz, false);
+    }
+}
+
+static fn collapseRebindLabels(CollapseNode *nodes, u32 count)
+{
+    if (!nodes)
+        return;
+
+    for (u32 i = 0u; i < count; i++) {
+        CollapseNode nd = CollapseNode_read(&nodes[i]);
+        if (nd.titleLabel)
+            (Label_setText)(nd.titleLabel, CollapseNode_titlePtr(&nodes[i]));
+
+        if (nd.badgeLabel)
+            (Label_setText)(nd.badgeLabel, CollapseNode_badgePtr(&nodes[i]));
+    }
+}
+
 static bool collapseGrowNodes(CollapseListPanel *t)
 {
     u32 count = CollapseListPanel_countField(t);
@@ -427,6 +564,7 @@ static bool collapseGrowNodes(CollapseListPanel *t)
 
     CollapseListPanel_setNodesField(t, next);
     CollapseListPanel_setCapField(t, nextCap);
+    collapseRebindLabels(next, count);
     return true;
 }
 
@@ -494,11 +632,11 @@ static fn collapseSyncVisuals(CollapseListPanel *t)
     CollapseNode *nodes = CollapseListPanel_nodesField(t);
     u32 selId = CollapseListPanel_selField(t);
 
-    u32 bgNormal = ColorRGBA_pack(22u, 27u, 38u, 255u);
-    u32 bgHover = ColorRGBA_pack(34u, 42u, 60u, 255u);
-    u32 bgSelected = ColorRGBA_pack(48u, 78u, 128u, 255u);
+    u32 bgNormal = CollapseListPanel_rowBgNormalField(t);
+    u32 bgHover = CollapseListPanel_rowBgHoverField(t);
+    u32 bgSelected = CollapseListPanel_rowBgSelField(t);
     u32 borderNone = ColorRGBA_pack(0u, 0u, 0u, 0u);
-    u32 borderSel = ColorRGBA_pack(110u, 168u, 255u, 255u);
+    u32 borderSel = CollapseListPanel_rowBorderSelField(t);
 
     for (u32 i = 0u; i < count; i++) {
         CollapseNode nd = CollapseNode_read(&nodes[i]);
@@ -514,7 +652,7 @@ static fn collapseSyncVisuals(CollapseListPanel *t)
 
         if (nd.id == selId) {
             Panel_setBackground(nd.rowPanel, bgSelected);
-            Panel_setBorder(nd.rowPanel, borderSel, 1.0f);
+            Panel_setBorder(nd.rowPanel, borderSel, ColorRGBA_alpha(borderSel) > 0u ? 1.0f : 0.0f);
         } else if (Panel_isHovered(nd.rowPanel)) {
             Panel_setBackground(nd.rowPanel, bgHover);
             Panel_setBorder(nd.rowPanel, borderNone, 0.0f);
@@ -554,15 +692,32 @@ static fn collapseLayoutSubtree(CollapseListPanel *t, u32 parentId,
                 Panel_setLocation(nd.rowPanel, padX, *curY);
                 Panel_setSize(nd.rowPanel, rowW, rowH);
 
-                f32 textY = (rowH - 14.0f) * 0.5f;
-                if (textY < 2.0f)
-                    textY = 2.0f;
+                f32 textH = nd.titleLabel ? Label_height(nd.titleLabel) : CollapseListPanel_fontSizeField(t);
+                if (textH <= 0.0f)
+                    textH = CollapseListPanel_fontSizeField(t);
 
-                f32 xIndent = 8.0f + (f32) nd.depth * indent;
+                f32 textY = (rowH - textH) * 0.5f;
+                if (textY < 1.0f)
+                    textY = 1.0f;
+
+                f32 fontPx = CollapseListPanel_fontSizeField(t);
+                f32 leftPad = fontPx * 0.55f;
+                if (leftPad < 8.0f)
+                    leftPad = 8.0f;
+
+                f32 chevGap = fontPx * 0.95f;
+                if (chevGap < 16.0f)
+                    chevGap = 16.0f;
+
+                f32 leafGap = fontPx * 0.55f;
+                if (leafGap < 8.0f)
+                    leafGap = 8.0f;
+
+                f32 xIndent = leftPad + (f32) nd.depth * indent;
                 if (nd.chevronLabel)
                     Label_setOffset(nd.chevronLabel, xIndent, textY);
 
-                f32 titleX = xIndent + (nd.isFolder ? 16.0f : 8.0f);
+                f32 titleX = xIndent + (nd.isFolder ? chevGap : leafGap);
                 if (nd.titleLabel)
                     Label_setOffset(nd.titleLabel, titleX, textY);
 
@@ -653,7 +808,8 @@ fn CollapseListPanel_onResolveLayout(CollapseListPanel *tree, Rect resolvedRect)
     collapseSyncVisuals(tree);
 
     f32 totalH = visibleRows > 0u ? (curY - gapY + 4.0f) : 8.0f;
-    Panel_setHeight(base, totalH);
+    if (fabsf(Panel_height(base) - totalH) > 0.5f)
+        Panel_setHeight(base, totalH);
 }
 
 /**
@@ -691,7 +847,14 @@ static CollapseListPanel *CollapseListPanel_init(f32 width, f32 height)
 
     CollapseListPanel_setIndentField(t, COLLAPSE_DEFAULT_INDENT);
     CollapseListPanel_setRowHField(t, COLLAPSE_DEFAULT_ROW_H);
-    CollapseListPanel_setSpacingFields(t, 2.0f, 4.0f);
+    CollapseListPanel_setSpacingFields(t, 0.0f, 0.0f);
+    CollapseListPanel_setFontProps(t, LABEL_DEFAULT_FONT_SIZE, false);
+    CollapseListPanel_setRowColorFields(
+        t,
+        ColorRGBA_pack(0u, 0u, 0u, 0u),
+        ColorRGBA_pack(34u, 42u, 60u, 120u),
+        ColorRGBA_pack(48u, 78u, 128u, 185u),
+        ColorRGBA_pack(0u, 0u, 0u, 0u));
     Panel_setBackground(base, ColorRGBA_pack(18u, 22u, 32u, 255u));
     return t;
 }
@@ -797,7 +960,9 @@ u32 CollapseListPanel_addNode(CollapseListPanel *tree, u32 parentId,
     }
 
     Panel_setId(row, newId);
-    Panel_setRadius(row, 4.0f);
+    Panel_setRadius(row, 0.0f);
+    Panel_setBorderWidth(row, 0.0f);
+    Panel_setClipsChildren(row, true);
     Panel_onHover(row, collapseRowOnHover, tree);
     Panel_onRelease(row, collapseRowOnRelease, tree);
 
@@ -809,10 +974,54 @@ u32 CollapseListPanel_addNode(CollapseListPanel *tree, u32 parentId,
     CollapseNode *nodes = CollapseListPanel_nodesField(tree);
     CollapseNode_initRecord(&nodes[idx], newId, parentId, depth, title,
                             isFolder, userdata, row, chev, titleLbl, badgeLbl);
+    (Label_setText)(titleLbl, CollapseNode_titlePtr(&nodes[idx]));
+    (Label_setText)(badgeLbl, CollapseNode_badgePtr(&nodes[idx]));
+    collapseApplyFontToNode(tree, &nodes[idx]);
 
     CollapseListPanel_setCountField(tree, newId);
     collapseRelayoutCurrent(tree);
     return newId;
+}
+
+/**
+ * Removes all nodes and child row panels from the tree and resets selection.
+ * @param tree target CollapseListPanel
+ */
+fn CollapseListPanel_clear(CollapseListPanel *tree)
+{
+    Panel *base = CollapseListPanel_baseMut(tree);
+    if (!tree || !base)
+        return;
+
+    while (Panel_childCount(base) > 0) {
+        Panel *ch = Panel_child(base, Panel_childCount(base) - 1);
+        if (!ch || !(Panel_remove)(base, ch))
+            break;
+
+        Panel_destroy(ch);
+    }
+
+    CollapseListPanel_setCountField(tree, 0u);
+    CollapseListPanel_setSelField(tree, 0u);
+    collapseRelayoutCurrent(tree);
+}
+
+;;SETTER
+/**
+ * Overrides the foreground text color of one node's title label.
+ * @param tree   target CollapseListPanel
+ * @param nodeId 1-based node identifier
+ * @param rgba   packed RGBA8 text color
+ */
+fn CollapseListPanel_setNodeTitleColor(CollapseListPanel *tree, u32 nodeId, u32 rgba)
+{
+    CollapseNode *n = collapseFindNode(tree, nodeId);
+    if (!n)
+        return;
+
+    CollapseNode nd = CollapseNode_read(n);
+    if (nd.titleLabel)
+        Label_setColor(nd.titleLabel, rgba);
 }
 
 ;;SETTER
@@ -979,6 +1188,70 @@ fn CollapseListPanel_setListSpacing(CollapseListPanel *tree, f32 height, f32 wid
     CollapseListPanel_setSpacingFields(
         tree, collapseSanitizeNonNeg(height), collapseSanitizeNonNeg(width));
     collapseRelayoutCurrent(tree);
+}
+
+;;SETTER
+/**
+ * Sets the font family, size, and bold weight applied to all row labels.
+ * @param tree   target CollapseListPanel
+ * @param family UTF-8 font family name (nullptr for default)
+ * @param sizePx font height in Frame units
+ * @param bold   true for bold leaf titles (folders remain bold)
+ */
+fn CollapseListPanel_setFont(CollapseListPanel *tree, string family, f32 sizePx, bool bold)
+{
+    if (!tree)
+        return;
+
+    f32 cleanSz = (isfinite(sizePx) && sizePx >= 6.0f) ? sizePx : LABEL_DEFAULT_FONT_SIZE;
+    collapseCopyText(CollapseListPanel_fontFamilyMut(tree), LABEL_FAMILY_CAP, family);
+    CollapseListPanel_setFontProps(tree, cleanSz, bold);
+
+    u32 count = CollapseListPanel_countField(tree);
+    CollapseNode *nodes = CollapseListPanel_nodesField(tree);
+    for (u32 i = 0u; i < count; i++)
+        collapseApplyFontToNode(tree, &nodes[i]);
+
+    collapseRelayoutCurrent(tree);
+}
+
+;;SETTER
+/**
+ * Sets row background and selected-border colors for normal, hover, and
+ * selected states.
+ * @param tree               target CollapseListPanel
+ * @param normalRGBA         normal row fill RGBA8
+ * @param hoverRGBA          hovered row fill RGBA8
+ * @param selectedRGBA       selected row fill RGBA8
+ * @param selectedBorderRGBA selected row border RGBA8
+ */
+fn CollapseListPanel_setRowColors(CollapseListPanel *tree, u32 normalRGBA, u32 hoverRGBA,
+                                  u32 selectedRGBA, u32 selectedBorderRGBA)
+{
+    if (!tree)
+        return;
+
+    CollapseListPanel_setRowColorFields(tree, normalRGBA, hoverRGBA, selectedRGBA, selectedBorderRGBA);
+    collapseSyncVisuals(tree);
+}
+
+;;SETTER
+/**
+ * Programmatically selects a nodeId (or 0 to clear selection) and updates row
+ * highlight visuals.
+ * @param tree   target CollapseListPanel
+ * @param nodeId 1-based node identifier, or 0 for none
+ */
+fn CollapseListPanel_setSelected(CollapseListPanel *tree, u32 nodeId)
+{
+    if (!tree)
+        return;
+
+    if (nodeId > CollapseListPanel_countField(tree))
+        nodeId = 0u;
+
+    CollapseListPanel_setSelField(tree, nodeId);
+    collapseSyncVisuals(tree);
 }
 
 ;;GETTER

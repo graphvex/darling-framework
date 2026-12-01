@@ -47,7 +47,7 @@ typedef struct CollapseNode {
 /**
  * CollapseListPanel storage inheriting Panel at offset 0.
  *
- * Panel base                  - embedded host Panel
+ * ContentPanel base           - embedded host Panel
  * CollapseNode *nodes         - growable arena-allocated node array
  * u32 nodeCount               - active node count
  * u32 nodeCap                 - allocated capacity of nodes array
@@ -56,6 +56,13 @@ typedef struct CollapseNode {
  * f32 rowHeight               - height of each tree row
  * f32 spacingHeight           - vertical gap between visible rows
  * f32 spacingWidth            - horizontal padding inside container/rows
+ * utf8 fontFamily[]           - optional font family applied to row labels
+ * f32 fontSize                - font size in Frame units for row labels
+ * bool fontBold               - bold weight flag for row labels
+ * u32 rowBgNormal             - packed RGBA8 normal row background
+ * u32 rowBgHover              - packed RGBA8 hovered row background
+ * u32 rowBgSelected           - packed RGBA8 selected row background
+ * u32 rowBorderSelected       - packed RGBA8 selected row border
  * CollapseSelectFn onSelectCb - optional selection callback
  * any onSelectUd              - caller context forwarded to onSelectCb
  */
@@ -69,6 +76,13 @@ struct CollapseListPanel {
     f32 rowHeight;
     f32 spacingHeight;
     f32 spacingWidth;
+    utf8 fontFamily[LABEL_FAMILY_CAP];
+    f32 fontSize;
+    bool fontBold;
+    u32 rowBgNormal;
+    u32 rowBgHover;
+    u32 rowBgSelected;
+    u32 rowBorderSelected;
     CollapseSelectFn onSelectCb;
     any onSelectUd;
 };
