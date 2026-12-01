@@ -4,7 +4,7 @@
 #include "overlay/menu_bar.h"
 #include "overlay/menu_internal.h"
 #include "panel/panel_element.h"
-#include "window/menu_bar.h"
+#include "lifetime/dialog/menu_bar.h"
 
 /**
  * Single top-level menu entry owned by MenuBar.
