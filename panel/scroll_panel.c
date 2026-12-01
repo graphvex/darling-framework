@@ -468,14 +468,13 @@ static fn scrollApplyToPanels(ScrollPanel *s) {
     Panel *vp = ScrollPanel_viewportField(s);
     f32 vw = ScrollPanel_viewWField(s);
     f32 vh = ScrollPanel_viewHField(s);
-    if (vp) {
-        Panel_setSize(vp, vw, vh);
+    if (vp)
         Panel_setClipsChildren(vp, true);
-    }
+
     Panel *host = ScrollPanel_contentHostField(s);
     if (host) {
-        Panel_setSize(host, vw, vh);
-        Panel_setLocation(host, 0.0f, 0.0f);
+        Panel_setLayoutSize(host, vw, vh);
+        Panel_setLayoutLocation(host, 0.0f, 0.0f);
         Panel_setClipsChildren(host, true);
     }
     Panel *content = ScrollPanel_contentField(s);
@@ -624,7 +623,7 @@ fn ScrollPanel_onResolveLayout(ScrollPanel *s, Rect resolvedRect)
     ScrollPanel_setViewFields(s, resolvedRect.width, resolvedRect.height);
     Panel *host = ScrollPanel_contentHostField(s);
     if (host)
-        Panel_setSize(host, resolvedRect.width, resolvedRect.height);
+        Panel_setLayoutSize(host, resolvedRect.width, resolvedRect.height);
 
     scrollSyncFitBounds(s);
     f32 x = ScrollPanel_offsetXField(s);
@@ -910,6 +909,9 @@ bool ScrollPanel_setContent(ScrollPanel *scroll, Panel *content) {
 fn ScrollPanel_setViewportSize(ScrollPanel *scroll, f32 w, f32 h) {
     if (!scroll)
         return;
+    Panel *vp = ScrollPanel_viewportField(scroll);
+    if (vp)
+        Panel_setSize(vp, w, h);
     ScrollPanel_setViewFields(scroll, w, h);
     scrollSyncFitBounds(scroll);
     ScrollPanel_setOffset(scroll, ScrollPanel_offsetXField(scroll), ScrollPanel_offsetYField(scroll));

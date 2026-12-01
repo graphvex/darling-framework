@@ -55,6 +55,7 @@ struct ScenePanel {
     f32 pitchDeg;
     f32 distance;
     f32 spinAngleRad;
+    f32 tickAccumSec;
     bool autoSpin;
     bool wireframe;
     u64 frameCounter;

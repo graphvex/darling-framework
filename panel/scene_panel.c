@@ -13,9 +13,11 @@ _Static_assert(offsetof(ScenePanel, base) == 0, "ScenePanel must inherit Panel a
 
 #define SCENE_PANEL_DEFAULT_W 520.0f
 #define SCENE_PANEL_DEFAULT_H 360.0f
-#define SCENE_PANEL_MAX_DIM   2048u
+#define SCENE_PANEL_MAX_W     480u
+#define SCENE_PANEL_MAX_H     320u
 #define SCENE_PANEL_MIN_DIM   2u
 #define SCENE_PANEL_PI        3.1415926535f
+#define SCENE_PANEL_TICK_STEP 0.016f
 
 ;;INHERITS(Panel)
 ;;DEFINITION
@@ -334,6 +336,24 @@ static fn ScenePanel_setSpinField(ScenePanel *sp, f32 angle)
         return;
 
     (*sp).spinAngleRad = angle;
+}
+
+;;GETTER
+static f32 ScenePanel_tickAccumField(const ScenePanel *sp)
+{
+    if (!sp)
+        return 0.0f;
+
+    return (*sp).tickAccumSec;
+}
+
+;;SETTER
+static fn ScenePanel_setTickAccumField(ScenePanel *sp, f32 sec)
+{
+    if (!sp)
+        return;
+
+    (*sp).tickAccumSec = sec;
 }
 
 ;;GETTER
@@ -1130,10 +1150,39 @@ static fn scenePanelCleanupHook(Panel *panel, any ud)
     ScenePanel_setArenaField(sp, nullptr);
 }
 
+static fn sceneClampRenderSize(f32 width, f32 height, u32 *outW, u32 *outH)
+{
+    f32 safeW = (isfinite(width) && width >= (f32) SCENE_PANEL_MIN_DIM)
+                ? width : (f32) SCENE_PANEL_MIN_DIM;
+    f32 safeH = (isfinite(height) && height >= (f32) SCENE_PANEL_MIN_DIM)
+                ? height : (f32) SCENE_PANEL_MIN_DIM;
+
+    ;;INTENTION("Cap software 3D raster to 480x320 aspect-fitted so live resize and 120 Hz frames stay smooth; GPU stretches cleanly to panel bounds")
+    f32 scaleX = safeW > (f32) SCENE_PANEL_MAX_W ? ((f32) SCENE_PANEL_MAX_W / safeW) : 1.0f;
+    f32 scaleY = safeH > (f32) SCENE_PANEL_MAX_H ? ((f32) SCENE_PANEL_MAX_H / safeH) : 1.0f;
+    f32 scale = scaleX < scaleY ? scaleX : scaleY;
+
+    u32 w = (u32) ceilf(safeW * scale);
+    u32 h = (u32) ceilf(safeH * scale);
+    if (w < SCENE_PANEL_MIN_DIM)
+        w = SCENE_PANEL_MIN_DIM;
+    if (h < SCENE_PANEL_MIN_DIM)
+        h = SCENE_PANEL_MIN_DIM;
+    if (w > SCENE_PANEL_MAX_W)
+        w = SCENE_PANEL_MAX_W;
+    if (h > SCENE_PANEL_MAX_H)
+        h = SCENE_PANEL_MAX_H;
+
+    if (outW)
+        *outW = w;
+    if (outH)
+        *outH = h;
+}
+
 static fn scenePanelLayoutHook(Panel *panel, Rect resolvedRect, any ud)
 {
     ScenePanel *sp = (ScenePanel*) ud;
-    if (!sp || ScenePanel_baseConst(sp) != panel)
+    if (!sp || ScenePanel_baseConst(sp) != panel || !Panel_isVisible(panel))
         return;
 
     if (!isfinite(resolvedRect.width) || !isfinite(resolvedRect.height) ||
@@ -1141,32 +1190,40 @@ static fn scenePanelLayoutHook(Panel *panel, Rect resolvedRect, any ud)
         return;
     }
 
-    u32 w = (u32) ceilf(resolvedRect.width);
-    u32 h = (u32) ceilf(resolvedRect.height);
-    if (w < SCENE_PANEL_MIN_DIM)
-        w = SCENE_PANEL_MIN_DIM;
-    if (h < SCENE_PANEL_MIN_DIM)
-        h = SCENE_PANEL_MIN_DIM;
-    if (w > SCENE_PANEL_MAX_DIM)
-        w = SCENE_PANEL_MAX_DIM;
-    if (h > SCENE_PANEL_MAX_DIM)
-        h = SCENE_PANEL_MAX_DIM;
+    u32 w = SCENE_PANEL_MIN_DIM;
+    u32 h = SCENE_PANEL_MIN_DIM;
+    sceneClampRenderSize(resolvedRect.width, resolvedRect.height, &w, &h);
 
     Panel_setBadge(panel, resolvedRect.width - 20.0f, 18.0f, 5.0f,
                    ColorRGBA_pack(56u, 189u, 248u, 255u),
                    ColorRGBA_pack(255u, 255u, 255u, 90u));
 
-    if (w != ScenePanel_renderWField(sp) || h != ScenePanel_renderHField(sp) ||
-        ScenePanel_latestVersionField(sp) == 0u) {
+    u32 prevW = ScenePanel_renderWField(sp);
+    u32 prevH = ScenePanel_renderHField(sp);
+    u32 diffW = w > prevW ? (w - prevW) : (prevW - w);
+    u32 diffH = h > prevH ? (h - prevH) : (prevH - h);
+
+    if (ScenePanel_latestVersionField(sp) == 0u || diffW >= 4u || diffH >= 4u) {
         ScenePanel_setRenderSizeFields(sp, w, h);
         ScenePanel_renderFrameNow(sp);
+    } else {
+        const SceneImage *held = ScenePanel_heldImageField(sp);
+        if (held) {
+            const GraphicsImage *srcImg = SceneImage_image(held);
+            if (srcImg && GraphicsImage_isValid(srcImg)) {
+                Panel_clearImages(panel);
+                Panel_addImageFitted(panel, *srcImg, 0.0f, 0.0f,
+                                     resolvedRect.width, resolvedRect.height,
+                                     IMAGE_FIT_STRETCH, 1.0f, true);
+            }
+        }
     }
 }
 
 static bool scenePanelTickHook(Panel *panel, f32 dtSeconds, any ud)
 {
     ScenePanel *sp = (ScenePanel*) ud;
-    if (!sp || ScenePanel_baseConst(sp) != panel)
+    if (!sp || ScenePanel_baseConst(sp) != panel || !Panel_isVisible(panel))
         return false;
 
     if (!ScenePanel_autoSpinField(sp) || !isfinite(dtSeconds) || dtSeconds <= 0.0f)
@@ -1176,12 +1233,19 @@ static bool scenePanelTickHook(Panel *panel, f32 dtSeconds, any ud)
     if (dt > 0.25f)
         dt = 0.25f;
 
-    f32 nextSpin = ScenePanel_spinField(sp) + dt * 1.15f;
+    f32 accum = ScenePanel_tickAccumField(sp) + dt;
+    if (accum < SCENE_PANEL_TICK_STEP) {
+        ScenePanel_setTickAccumField(sp, accum);
+        return true;
+    }
+    ScenePanel_setTickAccumField(sp, 0.0f);
+
+    f32 nextSpin = ScenePanel_spinField(sp) + accum * 1.15f;
     if (nextSpin > SCENE_PANEL_PI * 200.0f)
         nextSpin = fmodf(nextSpin, SCENE_PANEL_PI * 2.0f);
     ScenePanel_setSpinField(sp, nextSpin);
 
-    f32 yaw = ScenePanel_yawField(sp) + dt * 16.0f;
+    f32 yaw = ScenePanel_yawField(sp) + accum * 16.0f;
     if (yaw >= 360.0f)
         yaw -= 360.0f;
     ScenePanel_setOrbitFields(sp, yaw, ScenePanel_pitchField(sp), ScenePanel_distanceField(sp));
@@ -1239,16 +1303,9 @@ ScenePanel *ScenePanel_2(f32 width, f32 height)
     Panel_setClipsChildren(base, true);
     Panel_setDraggable(base, true);
 
-    u32 pxW = (u32) ceilf(safeW);
-    u32 pxH = (u32) ceilf(safeH);
-    if (pxW < SCENE_PANEL_MIN_DIM)
-        pxW = SCENE_PANEL_MIN_DIM;
-    if (pxH < SCENE_PANEL_MIN_DIM)
-        pxH = SCENE_PANEL_MIN_DIM;
-    if (pxW > SCENE_PANEL_MAX_DIM)
-        pxW = SCENE_PANEL_MAX_DIM;
-    if (pxH > SCENE_PANEL_MAX_DIM)
-        pxH = SCENE_PANEL_MAX_DIM;
+    u32 pxW = SCENE_PANEL_MIN_DIM;
+    u32 pxH = SCENE_PANEL_MIN_DIM;
+    sceneClampRenderSize(safeW, safeH, &pxW, &pxH);
 
     ScenePanel_setViewField(sp, MeldView_2(pxW, pxH));
     ScenePanel_setWorldSpaceField(sp, Space_2(SpaceId_2(1u, 1u), CoordSpace_0()));

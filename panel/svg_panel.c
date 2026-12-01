@@ -486,7 +486,7 @@ fn SvgPanel_setFitMode(SvgPanel *p, ImageFitMode fitMode)
 
 fn SvgPanel_onResolveLayout(SvgPanel *p, Rect resolvedRect)
 {
-    if (!p)
+    if (!p || !Panel_isVisible(SvgPanel_baseConst(p)))
         return;
 
     Graphics *g = SvgPanel_graphicsField(p);

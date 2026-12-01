@@ -277,6 +277,7 @@ struct Panel {
     bool enabled;
     bool focusable;
     bool focused;
+    bool hideFocusRing;
     bool resizable;
     ElementResizeMode resizeAs;
     bool locked;

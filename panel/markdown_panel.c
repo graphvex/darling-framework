@@ -1806,7 +1806,7 @@ f32 MarkdownPanel_contentHeight(const MarkdownPanel *mp)
 
 fn MarkdownPanel_onResolveLayout(MarkdownPanel *mp, Rect resolvedRect)
 {
-    if (!mp || resolvedRect.width < 1.0f)
+    if (!mp || !Panel_isVisible(MarkdownPanel_baseConst(mp)) || resolvedRect.width < 1.0f)
         return;
 
     if (MarkdownPanel_dirtyField(mp) ||

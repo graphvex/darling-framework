@@ -889,6 +889,20 @@ static fn Panel_setFocusedField(Panel *p, bool v)
         (*p).focused = v;
 }
 ;;GETTER
+static bool Panel_hideFocusRingField(const Panel *p)
+{
+    if (!p)
+        return false;
+
+    return (*p).hideFocusRing;
+}
+;;SETTER
+static fn Panel_setHideFocusRingField(Panel *p, bool v)
+{
+    if (p)
+        (*p).hideFocusRing = v;
+}
+;;GETTER
 static bool Panel_resizableField(const Panel *p)
 {
     if (!p)
@@ -2693,6 +2707,10 @@ fn Panel_setFocused(Panel *panel, bool focused)
 {
     Panel_setFocusedField(panel, focused);
 }
+fn Panel_setFocusRingVisible(Panel *panel, bool visible)
+{
+    Panel_setHideFocusRingField(panel, !visible);
+}
 fn Panel_setResizable(Panel *panel, bool resizable)
 {
     Panel_setResizableField(panel, resizable);
@@ -3337,6 +3355,13 @@ bool Panel_isFocusable(const Panel *panel)
 bool Panel_isFocused(const Panel *panel)
 {
     return Panel_focusedField(panel);
+}
+bool Panel_focusRingVisible(const Panel *panel)
+{
+    if (!panel)
+        return false;
+
+    return !Panel_hideFocusRingField(panel);
 }
 bool Panel_isResizable(const Panel *panel)
 {
