@@ -628,21 +628,30 @@ static f32 labelCharWidth(const TextAtlas *atlas, f32 fallbackFontPx, utf8 ch) {
  * @param maxLines       capacity of outLines
  * @return number of computed lines
  */
-static u32 labelComputeLines(string text, const TextAtlas *atlas, f32 fallbackFontPx,
-                             LabelWrap wrap, f32 maxLinePx,
-                             LabelLineSpan *outLines, u32 maxLines) {
+static bool labelComputeLinesEx(string text, const TextAtlas *atlas, f32 fallbackFontPx,
+                                LabelWrap wrap, f32 maxLinePx,
+                                LabelLineSpan *outLines, u32 maxLines, u32 *outCount)
+{
+    if (outCount)
+        *outCount = 0u;
+
     if (!text || !outLines || maxLines == 0u)
-        return 0u;
+        return true;
+
     bytes len = strlen(text);
     if (len == 0u) {
         outLines[0].start = 0u;
         outLines[0].end = 0u;
         outLines[0].width = 0.0f;
-        return 1u;
+        if (outCount)
+            *outCount = 1u;
+
+        return true;
     }
 
     u32 count = 0u;
     bytes lineStart = 0u;
+    bool finished = false;
     while (lineStart <= len && count < maxLines) {
         bytes i = lineStart;
         f32 lineW = 0.0f;
@@ -662,6 +671,7 @@ static u32 labelComputeLines(string text, const TextAtlas *atlas, f32 fallbackFo
                     lineStart = (bytes) lastSpaceIdx + 1u;
                     while (lineStart < len && text[lineStart] == ' ')
                         lineStart = lineStart + 1u;
+
                     wrapped = true;
                     break;
                 }
@@ -692,10 +702,79 @@ static u32 labelComputeLines(string text, const TextAtlas *atlas, f32 fallbackFo
         if (i < len && text[i] == '\n') {
             lineStart = i + 1u;
         } else {
+            finished = true;
             break;
         }
     }
-    return count;
+    if (outCount)
+        *outCount = count;
+
+    return finished;
+}
+
+static LabelLineSpan *labelAcquireLines(string text, const TextAtlas *atlas, f32 fallbackFontPx,
+                                        LabelWrap wrap, f32 maxLinePx,
+                                        LabelLineSpan stackBuf[LABEL_MAX_LINES],
+                                        u32 *outCount, bool *outHeap)
+{
+    if (outCount)
+        *outCount = 0u;
+
+    if (outHeap)
+        *outHeap = false;
+
+    u32 count = 0u;
+    if (labelComputeLinesEx(text, atlas, fallbackFontPx, wrap, maxLinePx,
+                            stackBuf, LABEL_MAX_LINES, &count)) {
+        if (outCount)
+            *outCount = count;
+
+        return stackBuf;
+    }
+
+    u32 nlCount = 1u;
+    if (text) {
+        for (bytes i = 0u; text[i] != '\0'; i++) {
+            if (text[i] == '\n')
+                nlCount = nlCount + 1u;
+        }
+    }
+
+    u32 cap = LABEL_MAX_LINES * 2u;
+    while (cap < nlCount + 4u && cap < 65536u)
+        cap = cap * 2u;
+
+    while (cap <= 65536u) {
+        LabelLineSpan *heapBuf = (LabelLineSpan*) MemoryArena_alloc(
+            Darling_arena(), 0, (bytes) cap * sizeof(LabelLineSpan));
+        if (!heapBuf)
+            break;
+
+        bool done = labelComputeLinesEx(text, atlas, fallbackFontPx, wrap, maxLinePx,
+                                        heapBuf, cap, &count);
+        if (done || cap >= 65536u) {
+            if (outCount)
+                *outCount = count;
+
+            if (outHeap)
+                *outHeap = true;
+
+            return heapBuf;
+        }
+        MemoryArena_free(Darling_arena(), heapBuf);
+        cap = cap * 2u;
+    }
+
+    if (outCount)
+        *outCount = count;
+
+    return stackBuf;
+}
+
+static fn labelReleaseLines(LabelLineSpan *lines, bool isHeap)
+{
+    if (isHeap && lines)
+        MemoryArena_free(Darling_arena(), lines);
 }
 
 /** ---------------------------------------------------------------- Constructors & destructor */
@@ -1304,23 +1383,29 @@ i32 Label_hitIndex(const Label *label, f32 localX, f32 localY) {
     if (lh <= 0.0f)
         lh = Label_fontSizeField(label) * 1.25f;
 
-    LabelLineSpan lines[LABEL_MAX_LINES];
+    LabelLineSpan stackLines[LABEL_MAX_LINES];
     f32 wrapLimit = labelEffectiveWrapLimit(label, 1.0f);
-    u32 lineCount = labelComputeLines(text, atlas, Label_fontSizeField(label),
-                                      Label_wrapField(label), wrapLimit,
-                                      lines, LABEL_MAX_LINES);
-    if (lineCount == 0u)
+    u32 lineCount = 0u;
+    bool heapLines = false;
+    LabelLineSpan *lines = labelAcquireLines(text, atlas, Label_fontSizeField(label),
+                                             Label_wrapField(label), wrapLimit,
+                                             stackLines, &lineCount, &heapLines);
+    if (lineCount == 0u) {
+        labelReleaseLines(lines, heapLines);
         return 0;
+    }
 
     f32 relX = localX - Label_padXField(label);
     f32 relY = localY - Label_padYField(label);
     i32 lineIdx = relY <= 0.0f ? 0 : (i32) floorf(relY / lh);
     if (lineIdx < 0)
         lineIdx = 0;
+
     if ((u32) lineIdx >= lineCount)
         lineIdx = (i32) (lineCount - 1u);
 
     LabelLineSpan span = lines[lineIdx];
+    labelReleaseLines(lines, heapLines);
     if (atlas)
         return (i32) TextAtlas_hitIndex(atlas, text, span.start, span.end, relX);
     f32 cw = Label_fontSizeField(label) * 0.56f;
@@ -1341,16 +1426,19 @@ fn Label_measure(const Label *label, f32 *outW, f32 *outH) {
         const TextAtlas *atlas = Label_atlas(label);
         f32 lh = atlas ? TextAtlas_lineHeight(atlas) : (Label_fontSizeField(label) * 1.25f);
         if (text) {
-            LabelLineSpan lines[LABEL_MAX_LINES];
+            LabelLineSpan stackLines[LABEL_MAX_LINES];
             f32 wrapLimit = labelEffectiveWrapLimit(label, 1.0f);
-            u32 lineCount = labelComputeLines(text, atlas, Label_fontSizeField(label),
-                                              Label_wrapField(label), wrapLimit,
-                                              lines, LABEL_MAX_LINES);
+            u32 lineCount = 0u;
+            bool heapLines = false;
+            LabelLineSpan *lines = labelAcquireLines(text, atlas, Label_fontSizeField(label),
+                                                     Label_wrapField(label), wrapLimit,
+                                                     stackLines, &lineCount, &heapLines);
             for (u32 i = 0u; i < lineCount; i++) {
                 if (lines[i].width > tw)
                     tw = lines[i].width;
             }
             th = (f32) (lineCount > 0u ? lineCount : 1u) * lh;
+            labelReleaseLines(lines, heapLines);
         }
     }
     if (outW)
@@ -1457,31 +1545,44 @@ bool Label_pushHighlightsMatrix(const Label *label, RectBatch *rectBatch, const 
     Rect useClip = labelEffectiveClip(label, originX, originY, s, clip);
     f32 lh = TextAtlas_lineHeight(atlas);
 
-    LabelLineSpan lines[LABEL_MAX_LINES];
+    LabelLineSpan stackLines[LABEL_MAX_LINES];
     f32 wrapLimit = labelEffectiveWrapLimit(label, s);
-    u32 lineCount = labelComputeLines(text, atlas, Label_fontSizeField(label) * s,
-                                      Label_wrapField(label), wrapLimit,
-                                      lines, LABEL_MAX_LINES);
+    u32 lineCount = 0u;
+    bool heapLines = false;
+    LabelLineSpan *lines = labelAcquireLines(text, atlas, Label_fontSizeField(label) * s,
+                                             Label_wrapField(label), wrapLimit,
+                                             stackLines, &lineCount, &heapLines);
     u32 hlColor = labelScaleColorAlpha(Label_highlightColorField(label), opacity);
     CornerRadius cr = CornerRadius(3.0f * s);
+    bool hasClipY = !h && useClip.height > 0.0f;
+    bool ok = true;
     for (u32 i = 0u; i < lineCount; i++) {
+        f32 ly = py + (f32) i * lh;
+        if (hasClipY && (ly + lh < useClip.y || ly > useClip.y + useClip.height))
+            continue;
+
         bytes lo = selLo > lines[i].start ? selLo : lines[i].start;
         bytes hi = selHi < lines[i].end ? selHi : lines[i].end;
         if (hi <= lo)
             continue;
+
         f32 x0 = px + TextAtlas_measureRange(atlas, text, lines[i].start, lo);
         f32 x1 = px + TextAtlas_measureRange(atlas, text, lines[i].start, hi);
         if (x1 <= x0)
             continue;
-        Rect hr = Rect_4(x0, py + (f32) i * lh, x1 - x0, lh);
+
+        Rect hr = Rect_4(x0, ly, x1 - x0, lh);
         bool pushed = h
             ? RectBatch_pushRectMatrix(rectBatch, hr, cr, hlColor, nullptr, 0u,
                                        0.0f, 0.0f, 0.0f, 0.0f, h, useClip)
             : RectBatch_pushRect(rectBatch, hr, cr, hlColor, 0u, 0.0f, useClip);
-        if (!pushed)
-            return false;
+        if (!pushed) {
+            ok = false;
+            break;
+        }
     }
-    return true;
+    labelReleaseLines(lines, heapLines);
+    return ok;
 }
 
 bool Label_pushHighlightsScaledOpacity(const Label *label, RectBatch *rectBatch, const TextAtlas *atlas,
@@ -1523,24 +1624,33 @@ bool Label_pushDecorationsMatrix(const Label *label, RectBatch *rectBatch, const
     if (barThick < 1.5f)
         barThick = 1.5f;
 
-    LabelLineSpan lines[LABEL_MAX_LINES];
+    LabelLineSpan stackLines[LABEL_MAX_LINES];
     f32 wrapLimit = labelEffectiveWrapLimit(label, s);
-    u32 lineCount = labelComputeLines(text, atlas, Label_fontSizeField(label) * s,
-                                      Label_wrapField(label), wrapLimit,
-                                      lines, LABEL_MAX_LINES);
+    u32 lineCount = 0u;
+    bool heapLines = false;
+    LabelLineSpan *lines = labelAcquireLines(text, atlas, Label_fontSizeField(label) * s,
+                                             Label_wrapField(label), wrapLimit,
+                                             stackLines, &lineCount, &heapLines);
     u32 color = labelScaleColorAlpha(Label_colorField(label), opacity);
     CornerRadius flat = CornerRadius(0.0f);
+    bool hasClipY = !h && useClip.height > 0.0f;
+    bool ok = true;
 
     for (u32 i = 0u; i < lineCount; i++) {
         f32 lineY = py + (f32) i * lh + barOffY;
+        if (hasClipY && (lineY + barThick < useClip.y || py + (f32) i * lh > useClip.y + useClip.height))
+            continue;
+
         if (underlined && lines[i].width > 0.0f) {
             Rect ur = Rect_4(px, lineY, lines[i].width, barThick);
             bool pushed = h
                 ? RectBatch_pushRectMatrix(rectBatch, ur, flat, color, nullptr, 0u,
                                            0.0f, 0.0f, 0.0f, 0.0f, h, useClip)
                 : RectBatch_pushRect(rectBatch, ur, flat, color, 0u, 0.0f, useClip);
-            if (!pushed)
-                return false;
+            if (!pushed) {
+                ok = false;
+                break;
+            }
         }
         if (!underlined && mnIdx >= 0 &&
             (bytes) mnIdx >= lines[i].start && (bytes) mnIdx < lines[i].end) {
@@ -1552,12 +1662,15 @@ bool Label_pushDecorationsMatrix(const Label *label, RectBatch *rectBatch, const
                     ? RectBatch_pushRectMatrix(rectBatch, mr, flat, color, nullptr, 0u,
                                                0.0f, 0.0f, 0.0f, 0.0f, h, useClip)
                     : RectBatch_pushRect(rectBatch, mr, flat, color, 0u, 0.0f, useClip);
-                if (!pushed)
-                    return false;
+                if (!pushed) {
+                    ok = false;
+                    break;
+                }
             }
         }
     }
-    return true;
+    labelReleaseLines(lines, heapLines);
+    return ok;
 }
 
 bool Label_pushDecorationsScaledOpacity(const Label *label, RectBatch *rectBatch, const TextAtlas *atlas,
@@ -1589,24 +1702,36 @@ bool Label_pushScaledTransform(const Label *label, TextBatch *batch, const TextA
     Rect useClip = labelEffectiveClip(label, originX, originY, s, clip);
     f32 lh = TextAtlas_lineHeight(atlas);
 
-    LabelLineSpan lines[LABEL_MAX_LINES];
+    LabelLineSpan stackLines[LABEL_MAX_LINES];
     f32 wrapLimit = labelEffectiveWrapLimit(label, s);
-    u32 lineCount = labelComputeLines(text, atlas, Label_fontSizeField(label) * s,
-                                      Label_wrapField(label), wrapLimit,
-                                      lines, LABEL_MAX_LINES);
+    u32 lineCount = 0u;
+    bool heapLines = false;
+    LabelLineSpan *lines = labelAcquireLines(text, atlas, Label_fontSizeField(label) * s,
+                                             Label_wrapField(label), wrapLimit,
+                                             stackLines, &lineCount, &heapLines);
     bool lig = Label_ligaturesField(label);
     u32 color = labelScaleColorAlpha(Label_colorField(label), opacity);
+    bool noRot = (rotXRad == 0.0f && rotYRad == 0.0f && rotZRad == 0.0f);
+    bool hasClipY = noRot && useClip.height > 0.0f;
+    bool ok = true;
     for (u32 i = 0u; i < lineCount; i++) {
         if (lines[i].end <= lines[i].start)
             continue;
-        if (!TextBatch_pushTextRangeTransform(batch, (TextAtlas*) atlas, px, py + (f32) i * lh,
+
+        f32 ly = py + (f32) i * lh;
+        if (hasClipY && (ly + lh < useClip.y || ly > useClip.y + useClip.height))
+            continue;
+
+        if (!TextBatch_pushTextRangeTransform(batch, (TextAtlas*) atlas, px, ly,
                                               text, lines[i].start, lines[i].end,
                                               lig, color, rotXRad, rotYRad, rotZRad,
                                               perspective, pivotX, pivotY, useClip)) {
-            return false;
+            ok = false;
+            break;
         }
     }
-    return true;
+    labelReleaseLines(lines, heapLines);
+    return ok;
 }
 
 bool Label_pushScaledMatrix(const Label *label, TextBatch *batch, const TextAtlas *atlas,
@@ -1626,23 +1751,34 @@ bool Label_pushScaledMatrix(const Label *label, TextBatch *batch, const TextAtla
     Rect useClip = labelEffectiveClip(label, originX, originY, s, clip);
     f32 lh = TextAtlas_lineHeight(atlas);
 
-    LabelLineSpan lines[LABEL_MAX_LINES];
+    LabelLineSpan stackLines[LABEL_MAX_LINES];
     f32 wrapLimit = labelEffectiveWrapLimit(label, s);
-    u32 lineCount = labelComputeLines(text, atlas, Label_fontSizeField(label) * s,
-                                      Label_wrapField(label), wrapLimit,
-                                      lines, LABEL_MAX_LINES);
+    u32 lineCount = 0u;
+    bool heapLines = false;
+    LabelLineSpan *lines = labelAcquireLines(text, atlas, Label_fontSizeField(label) * s,
+                                             Label_wrapField(label), wrapLimit,
+                                             stackLines, &lineCount, &heapLines);
     bool lig = Label_ligaturesField(label);
     u32 color = labelScaleColorAlpha(Label_colorField(label), opacity);
+    bool hasClipY = !h && useClip.height > 0.0f;
+    bool ok = true;
     for (u32 i = 0u; i < lineCount; i++) {
         if (lines[i].end <= lines[i].start)
             continue;
-        if (!TextBatch_pushTextRangeMatrix(batch, (TextAtlas*) atlas, px, py + (f32) i * lh,
+
+        f32 ly = py + (f32) i * lh;
+        if (hasClipY && (ly + lh < useClip.y || ly > useClip.y + useClip.height))
+            continue;
+
+        if (!TextBatch_pushTextRangeMatrix(batch, (TextAtlas*) atlas, px, ly,
                                             text, lines[i].start, lines[i].end,
                                             lig, color, h, useClip)) {
-            return false;
+            ok = false;
+            break;
         }
     }
-    return true;
+    labelReleaseLines(lines, heapLines);
+    return ok;
 }
 
 bool Label_pushScaledRotated(const Label *label, TextBatch *batch, const TextAtlas *atlas,
@@ -1714,14 +1850,17 @@ bool Label_pushWireframe(const Label *label, RectBatch *rectBatch, const TextAtl
     if (lh <= 0.0f)
         lh = fallbackPx * 1.25f;
 
-    LabelLineSpan lines[LABEL_MAX_LINES];
+    LabelLineSpan stackLines[LABEL_MAX_LINES];
     f32 wrapLimit = labelEffectiveWrapLimit(label, s);
-    u32 lineCount = labelComputeLines(text, atlas, fallbackPx,
-                                      Label_wrapField(label), wrapLimit,
-                                      lines, LABEL_MAX_LINES);
+    u32 lineCount = 0u;
+    bool heapLines = false;
+    LabelLineSpan *lines = labelAcquireLines(text, atlas, fallbackPx,
+                                             Label_wrapField(label), wrapLimit,
+                                             stackLines, &lineCount, &heapLines);
     u32 glyphColor = ColorRGBA_pack(244u, 114u, 182u, 185u);
     f32 gStroke = 1.0f;
-    for (u32 i = 0u; i < lineCount; i++) {
+    bool ok = true;
+    for (u32 i = 0u; i < lineCount && ok; i++) {
         f32 ly = py + (f32) i * lh;
         for (bytes b = lines[i].start; b < lines[i].end; b++) {
             f32 gx = px + (atlas
@@ -1730,16 +1869,20 @@ bool Label_pushWireframe(const Label *label, RectBatch *rectBatch, const TextAtl
             f32 gw = labelCharWidth(atlas, fallbackPx, text[b]);
             if (gw <= 0.0f)
                 continue;
+
             Rect gr = Rect_4(gx, ly, gw, lh);
             bool gOk = h
                 ? RectBatch_pushRectMatrix(rectBatch, gr, flat, 0u, nullptr, glyphColor,
                                            gStroke, gStroke, gStroke, gStroke, h, clip)
                 : RectBatch_pushRect(rectBatch, gr, flat, 0u, glyphColor, gStroke, clip);
-            if (!gOk)
-                return false;
+            if (!gOk) {
+                ok = false;
+                break;
+            }
         }
     }
-    return true;
+    labelReleaseLines(lines, heapLines);
+    return ok;
 }
 
 bool Label_render(const Label *label, TextBatch *batch, Graphics *g, ImageArena *arena,
