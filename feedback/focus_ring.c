@@ -27,8 +27,10 @@
 
 bool FocusRing_draw(const Panel *panel, RectBatch *batch, f32 scale, u32 colorRGBA)
 {
-    if (!panel || !batch || !Panel_isVisible(panel) || !Panel_isFocused(panel))
+    if (!panel || !batch || !Panel_isVisible(panel) || !Panel_isFocused(panel) ||
+        !Panel_focusRingVisible(panel)) {
         return true;
+    }
 
     Rect r = Panel_resolvedRect(panel);
     if (r.width <= 0.0f || r.height <= 0.0f)
