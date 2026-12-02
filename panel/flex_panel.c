@@ -283,7 +283,7 @@ fn FlexPanel_layout(FlexPanel *flex)
     i32 n = Panel_childCount(p);
     for (i32 i = 0; i < n; i++) {
         Panel *child = Panel_child(p, i);
-        if (!child || !Panel_isVisible(child))
+        if (!child || !Panel_isVisible(child) || Panel_overridePlacement(child))
             continue;
 
         f32 cw = Panel_initialWidth(child) * childUis;
@@ -354,7 +354,7 @@ fn FlexPanel_contentExtent(const FlexPanel *flex, f32 *outW, f32 *outH)
     i32 n = Panel_childCount(p);
     for (i32 i = 0; i < n; i++) {
         Panel *child = Panel_child(p, i);
-        if (!child || !Panel_isVisible(child))
+        if (!child || !Panel_isVisible(child) || Panel_overridePlacement(child))
             continue;
 
         f32 cw = Panel_width(child);
@@ -405,7 +405,7 @@ bool FlexPanel_onPostResolveLayout(FlexPanel *flex)
     i32 n = Panel_childCount(p);
     for (i32 i = 0; i < n; i++) {
         Panel *child = Panel_child(p, i);
-        if (!child || !Panel_isVisible(child))
+        if (!child || !Panel_isVisible(child) || Panel_overridePlacement(child))
             continue;
 
         f32 expected = cursor;

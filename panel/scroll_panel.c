@@ -1,9 +1,10 @@
-/** darling/panel/scroll_panel.c -- clipped viewport ScrollPanel inheriting Panel. */
+/** darling/panel/scroll_panel.c -- clipped viewport ScrollPanel backed by ramon ScrollPhysics. */
 
 #define DARLING_PANEL_IMPL
 #include "vex.h"
 #include "panel/panel_element.h"
 #include "nio/darling_memory.h"
+#include "ramon/move/scroll_physics.h"
 #include "time/nanotime.h"
 
 #include <math.h>
@@ -13,10 +14,6 @@
 #define SCROLL_DEFAULT_THUMB_RADIUS    5.0f
 #define SCROLL_DEFAULT_THUMB_INSET     4.0f
 #define SCROLL_MIN_THUMB_LENGTH        28.0f
-#define SCROLL_DEADSTOP_FRICTION       100.0f
-#define SCROLL_DEFAULT_INERTIA_FRIC    8.0f
-#define SCROLL_STRETCH_SPRING          10.0f
-#define SCROLL_MAX_OVERSHOOT           110.0f
 #define SCROLL_CHAIN_LATCH_MS          260u
 
 _Static_assert(offsetof(ScrollPanel, base) == 0, "ScrollPanel must inherit Panel at offset 0");
@@ -24,11 +21,17 @@ _Static_assert(offsetof(ScrollPanel, base) == 0, "ScrollPanel must inherit Panel
 ;;INHERITS(Panel)
 ;;DEFINITION
 /**
- * Clipped viewport ScrollPanel inheriting Panel at offset 0. Supports bounded
- * horizontal and vertical scroll offsets, rounded interactive scrollthumbs,
- * fit-width/height resize syncing, gesture-latched nested scroll chaining,
- * ScrollKeystone presets (dead-stop, blit, stretch, inertia), and configurable
- * friction/acceleration physics.
+ * ============================================================================
+ * DEFINITION: ScrollPanel
+ * ============================================================================
+ * Clipped viewport ScrollPanel inheriting ContentPanel at offset 0. Clipping
+ * belongs strictly to the base ScrollPanel viewport Panel, never to internal
+ * wrappers, and content is never scaled or distorted. All scroll velocity,
+ * inertia damping, rubber-band resistance, 2x active backward return,
+ * inertia-into-edge bounce, and critically-damped spring recovery are owned
+ * by graphvex/ramon's ScrollPhysics. Horizontal and vertical axes each carry
+ * an explicit AUTO, ON, or OFF ScrollAxisPolicy.
+ * ============================================================================
  */
 
 ;;OVERVIEW
@@ -36,39 +39,38 @@ _Static_assert(offsetof(ScrollPanel, base) == 0, "ScrollPanel must inherit Panel
  * ============================================================================
  * CLASS: ScrollPanel (panel/scroll_panel.c)
  * ============================================================================
- * Manages viewport base, contentHost, user content, and horizontal/vertical
- * rounded scrollthumb Panels, clamping scroll offsets to content bounds and
- * driving wheel scroll physics via clock-stepped friction and overshoot.
+ * Manages base clipped viewport, unclipped contentHost, mounted user content,
+ * rounded scrollthumb Panels, per-axis AUTO/ON/OFF policies, and an owned
+ * ramon ScrollPhysics controller.
  *
  * --CONSTRUCTORS-------------------------
- * public   ScrollPanel(...)                 0/1/2-arity viewport constructors
+ * public   ScrollPanel(...)                     0/1/2-arity viewport constructors
  *
  * --FUNCTIONS----------------------------
- * public   ScrollPanel_setContent           mounts scrollable content inside contentHost
- * public   ScrollPanel_setOffset/scrollBy   clamps offsets and updates thumbs
- * public   ScrollPanel_applyWheel/At        applies wheel delta with edge-latch chaining
- * public   ScrollPanel_resetLatch           clears nested scroll gesture latch
- * public   ScrollPanel_step                 advances inertia and stretch spring-back by dt
- * public   ScrollPanel_revalidate           syncs content size, offsets, and thumbs
+ * public   ScrollPanel_destroy                  tears down viewport and ScrollPhysics
+ * public   ScrollPanel_setContent               mounts scrollable content inside contentHost
+ * public   ScrollPanel_setOffset/scrollBy       sets/nudges scrollable origin via ramon
+ * public   ScrollPanel_applyWheel/At            routes wheel delta into ramon with edge latch
+ * public   ScrollPanel_resetLatch               clears nested scroll gesture latch
+ * public   ScrollPanel_step                     advances ramon ScrollPhysics by dt
+ * public   ScrollPanel_revalidate               syncs content size, bounds, and thumbs
  *
  * --GETTERS------------------------------
- * public   ScrollPanel_panel/content        viewport and content Panel handles
- * public   ScrollPanel_horizontalThumb      horizontal scrollthumb Panel
- * public   ScrollPanel_verticalThumb        vertical scrollthumb Panel
- * public   ScrollPanel_keystone             active ScrollKeystone preset
- * public   ScrollPanel_scrollFriction       damping rate getter
- * public   ScrollPanel_scrollAcceleration   wheel acceleration multiplier getter
- * public   ScrollPanel_velocityX/Y          current momentum velocity
- * public   ScrollPanel_overshootX/Y         current elastic overscroll offset
+ * public   ScrollPanel_panel/content            viewport and content Panel handles
+ * public   ScrollPanel_physics                  borrowed ramon ScrollPhysics handle
+ * public   ScrollPanel_horizontalScroll/verticalScroll  per-axis AUTO/ON/OFF policy
+ * public   ScrollPanel_horizontalThumb/verticalThumb    scrollthumb Panel handles
+ * public   ScrollPanel_keystone                 active ScrollKeystone preset
+ * public   ScrollPanel_velocityX/Y              current ramon velocity
+ * public   ScrollPanel_overshootX/Y             current ramon rubber-band overshoot
  *
  * --SETTERS------------------------------
- * public   ScrollPanel_setKeystone          selects DEADSTOP/BLIT/STRETCH/INERTIA preset
- * public   ScrollPanel_setScrollFriction    sets exponential friction (>= 100 = zero inertia)
- * public   ScrollPanel_setScrollAcceleration sets wheel impulse multiplier
- * public   ScrollPanel_setThumbThickness    sets horizontal/vertical thumb thickness
- * public   ScrollPanel_setThumbRadius       sets thumb rounded corner radius
- * public   ScrollPanel_setThumbColor        sets thumb RGBA color
- * public   ScrollPanel_setThumbInset        sets thumb edge inset
+ * public   ScrollPanel_setHorizontalScroll      sets horizontal AUTO/ON/OFF policy
+ * public   ScrollPanel_setVerticalScroll        sets vertical AUTO/ON/OFF policy
+ * public   ScrollPanel_setKeystone              selects DEADSTOP/BLIT/STRETCH/INERTIA
+ * public   ScrollPanel_setScrollFriction        forwards friction to ramon ScrollPhysics
+ * public   ScrollPanel_setScrollAcceleration    forwards acceleration to ramon ScrollPhysics
+ * public   ScrollPanel_setThumbThickness/Radius/Color/Inset  thumb appearance
  * ============================================================================
  */
 
@@ -86,6 +88,60 @@ static Panel *ScrollPanel_viewportField(const ScrollPanel *s)
         return nullptr;
 
     return (Panel*) &(*s).base;
+}
+
+;;GETTER
+static ScrollPhysics *ScrollPanel_physicsField(const ScrollPanel *s)
+{
+    if (!s)
+        return nullptr;
+
+    return (*s).physics;
+}
+
+;;SETTER
+static fn ScrollPanel_setPhysicsField(ScrollPanel *s, ScrollPhysics *phys)
+{
+    if (!s)
+        return;
+
+    (*s).physics = phys;
+}
+
+;;GETTER
+static ScrollAxisPolicy ScrollPanel_horizPolicyField(const ScrollPanel *s)
+{
+    if (!s)
+        return SCROLL_AXIS_AUTO;
+
+    return (*s).horizontalScroll;
+}
+
+;;SETTER
+static fn ScrollPanel_setHorizPolicyField(ScrollPanel *s, ScrollAxisPolicy p)
+{
+    if (!s)
+        return;
+
+    (*s).horizontalScroll = p;
+}
+
+;;GETTER
+static ScrollAxisPolicy ScrollPanel_vertPolicyField(const ScrollPanel *s)
+{
+    if (!s)
+        return SCROLL_AXIS_AUTO;
+
+    return (*s).verticalScroll;
+}
+
+;;SETTER
+static fn ScrollPanel_setVertPolicyField(ScrollPanel *s, ScrollAxisPolicy p)
+{
+    if (!s)
+        return;
+
+    (*s).verticalScroll = p;
 }
 
 ;;GETTER
@@ -125,287 +181,297 @@ static fn ScrollPanel_setLatchFields(ScrollPanel *s, u64 ms, i8 dirX, i8 dirY)
     (*s).lastScrollDirX = dirX;
     (*s).lastScrollDirY = dirY;
 }
+
 ;;GETTER
 static Panel *ScrollPanel_contentHostField(const ScrollPanel *s)
 {
-    return s ? (*s).contentHost : nullptr;
+    if (!s)
+        return nullptr;
+
+    return (*s).contentHost;
 }
+
 ;;SETTER
 static fn ScrollPanel_setContentHostField(ScrollPanel *s, Panel *p)
 {
-    if (s)
-        (*s).contentHost = p;
+    if (!s)
+        return;
+
+    (*s).contentHost = p;
 }
+
 ;;GETTER
 static Panel *ScrollPanel_contentField(const ScrollPanel *s)
 {
-    return s ? (*s).content : nullptr;
+    if (!s)
+        return nullptr;
+
+    return (*s).content;
 }
+
 ;;SETTER
 static fn ScrollPanel_setContentField(ScrollPanel *s, Panel *p)
 {
-    if (s)
-        (*s).content = p;
+    if (!s)
+        return;
+
+    (*s).content = p;
 }
+
 ;;GETTER
 static Panel *ScrollPanel_hThumbField(const ScrollPanel *s)
 {
-    return s ? (*s).hThumb : nullptr;
+    if (!s)
+        return nullptr;
+
+    return (*s).hThumb;
 }
+
 ;;SETTER
 static fn ScrollPanel_setHThumbField(ScrollPanel *s, Panel *p)
 {
-    if (s)
-        (*s).hThumb = p;
+    if (!s)
+        return;
+
+    (*s).hThumb = p;
 }
+
 ;;GETTER
 static Panel *ScrollPanel_vThumbField(const ScrollPanel *s)
 {
-    return s ? (*s).vThumb : nullptr;
+    if (!s)
+        return nullptr;
+
+    return (*s).vThumb;
 }
+
 ;;SETTER
 static fn ScrollPanel_setVThumbField(ScrollPanel *s, Panel *p)
 {
-    if (s)
-        (*s).vThumb = p;
+    if (!s)
+        return;
+
+    (*s).vThumb = p;
 }
+
 ;;GETTER
 static f32 ScrollPanel_viewWField(const ScrollPanel *s)
 {
-    return s ? (*s).viewW : 0.0f;
+    if (!s)
+        return 0.0f;
+
+    return (*s).viewW;
 }
+
 ;;GETTER
 static f32 ScrollPanel_viewHField(const ScrollPanel *s)
 {
-    return s ? (*s).viewH : 0.0f;
+    if (!s)
+        return 0.0f;
+
+    return (*s).viewH;
 }
+
 ;;SETTER
-static fn ScrollPanel_setViewFields(ScrollPanel *s, f32 w, f32 h) {
+static fn ScrollPanel_setViewFields(ScrollPanel *s, f32 w, f32 h)
+{
     if (!s)
         return;
+
     (*s).viewW = w > 0.0f ? w : 0.0f;
     (*s).viewH = h > 0.0f ? h : 0.0f;
 }
+
 ;;GETTER
 static f32 ScrollPanel_contentWField(const ScrollPanel *s)
 {
-    return s ? (*s).contentW : 0.0f;
+    if (!s)
+        return 0.0f;
+
+    return (*s).contentW;
 }
+
 ;;GETTER
 static f32 ScrollPanel_contentHField(const ScrollPanel *s)
 {
-    return s ? (*s).contentH : 0.0f;
+    if (!s)
+        return 0.0f;
+
+    return (*s).contentH;
 }
+
 ;;SETTER
-static fn ScrollPanel_setContentSizeFields(ScrollPanel *s, f32 w, f32 h) {
+static fn ScrollPanel_setContentSizeFields(ScrollPanel *s, f32 w, f32 h)
+{
     if (!s)
         return;
+
     (*s).contentW = w > 0.0f ? w : 0.0f;
     (*s).contentH = h > 0.0f ? h : 0.0f;
 }
+
 ;;GETTER
 static f32 ScrollPanel_minContentWField(const ScrollPanel *s)
 {
-    return s ? (*s).minContentW : 0.0f;
+    if (!s)
+        return 0.0f;
+
+    return (*s).minContentW;
 }
+
 ;;GETTER
 static f32 ScrollPanel_minContentHField(const ScrollPanel *s)
 {
-    return s ? (*s).minContentH : 0.0f;
+    if (!s)
+        return 0.0f;
+
+    return (*s).minContentH;
 }
+
 ;;SETTER
-static fn ScrollPanel_setMinContentFields(ScrollPanel *s, f32 w, f32 h) {
+static fn ScrollPanel_setMinContentFields(ScrollPanel *s, f32 w, f32 h)
+{
     if (!s)
         return;
+
     (*s).minContentW = w > 0.0f ? w : 0.0f;
     (*s).minContentH = h > 0.0f ? h : 0.0f;
 }
-;;GETTER
-static f32 ScrollPanel_offsetXField(const ScrollPanel *s)
-{
-    return s ? (*s).offsetX : 0.0f;
-}
-;;GETTER
-static f32 ScrollPanel_offsetYField(const ScrollPanel *s)
-{
-    return s ? (*s).offsetY : 0.0f;
-}
-;;SETTER
-static fn ScrollPanel_setOffsetFields(ScrollPanel *s, f32 x, f32 y) {
-    if (!s)
-        return;
-    (*s).offsetX = x;
-    (*s).offsetY = y;
-}
-;;GETTER
-static f32 ScrollPanel_velXField(const ScrollPanel *s)
-{
-    return s ? (*s).velocityX : 0.0f;
-}
-;;GETTER
-static f32 ScrollPanel_velYField(const ScrollPanel *s)
-{
-    return s ? (*s).velocityY : 0.0f;
-}
-;;SETTER
-static fn ScrollPanel_setVelFields(ScrollPanel *s, f32 vx, f32 vy) {
-    if (!s)
-        return;
-    (*s).velocityX = vx;
-    (*s).velocityY = vy;
-}
-;;GETTER
-static f32 ScrollPanel_overshootXField(const ScrollPanel *s)
-{
-    return s ? (*s).overshootX : 0.0f;
-}
-;;GETTER
-static f32 ScrollPanel_overshootYField(const ScrollPanel *s)
-{
-    return s ? (*s).overshootY : 0.0f;
-}
-;;SETTER
-static fn ScrollPanel_setOvershootFields(ScrollPanel *s, f32 ox, f32 oy) {
-    if (!s)
-        return;
-    (*s).overshootX = ox;
-    (*s).overshootY = oy;
-}
-;;GETTER
-static f32 ScrollPanel_stretchPeakXField(const ScrollPanel *s)
-{
-    return s ? (*s).stretchPeakX : 0.0f;
-}
-;;GETTER
-static f32 ScrollPanel_stretchPeakYField(const ScrollPanel *s)
-{
-    return s ? (*s).stretchPeakY : 0.0f;
-}
-;;GETTER
-static f32 ScrollPanel_stretchSettleSecField(const ScrollPanel *s)
-{
-    return s ? (*s).stretchSettleSec : 0.0f;
-}
-;;GETTER
-static f32 ScrollPanel_stretchRetractSecField(const ScrollPanel *s)
-{
-    return s ? (*s).stretchRetractSec : 0.0f;
-}
-;;SETTER
-static fn ScrollPanel_setStretchStateFields(ScrollPanel *s, f32 px, f32 py, f32 settleSec, f32 retractSec) {
-    if (!s)
-        return;
-    (*s).stretchPeakX = px;
-    (*s).stretchPeakY = py;
-    (*s).stretchSettleSec = settleSec > 0.0f ? settleSec : 0.0f;
-    (*s).stretchRetractSec = retractSec > 0.0f ? retractSec : 0.0f;
-}
-;;GETTER
-static f32 ScrollPanel_frictionField(const ScrollPanel *s)
-{
-    return s ? (*s).scrollFriction : SCROLL_DEADSTOP_FRICTION;
-}
-;;SETTER
-static fn ScrollPanel_setFrictionField(ScrollPanel *s, f32 f)
-{
-    if (s)
-        (*s).scrollFriction = f >= 0.0f ? f : 0.0f;
-}
-;;GETTER
-static f32 ScrollPanel_accelField(const ScrollPanel *s)
-{
-    return s ? (*s).scrollAcceleration : 1.0f;
-}
-;;SETTER
-static fn ScrollPanel_setAccelField(ScrollPanel *s, f32 a)
-{
-    if (s)
-        (*s).scrollAcceleration = a > 0.0f ? a : 0.0f;
-}
+
 ;;GETTER
 static ScrollKeystone ScrollPanel_keystoneField(const ScrollPanel *s)
 {
-    return s ? (*s).keystone : SCROLL_KEYSTONE_DEADSTOP;
+    if (!s)
+        return SCROLL_KEYSTONE_DEADSTOP;
+
+    return (*s).keystone;
 }
+
 ;;SETTER
 static fn ScrollPanel_setKeystoneField(ScrollPanel *s, ScrollKeystone k)
 {
-    if (s)
-        (*s).keystone = k;
+    if (!s)
+        return;
+
+    (*s).keystone = k;
 }
+
 ;;GETTER
 static f32 ScrollPanel_thumbThicknessField(const ScrollPanel *s)
 {
-    return s ? (*s).thumbThickness : SCROLL_DEFAULT_THUMB_THICKNESS;
+    if (!s)
+        return SCROLL_DEFAULT_THUMB_THICKNESS;
+
+    return (*s).thumbThickness;
 }
+
 ;;SETTER
 static fn ScrollPanel_setThumbThicknessField(ScrollPanel *s, f32 t)
 {
-    if (s)
-        (*s).thumbThickness = t > 1.0f ? t : 1.0f;
+    if (!s)
+        return;
+
+    (*s).thumbThickness = t > 1.0f ? t : 1.0f;
 }
+
 ;;GETTER
 static f32 ScrollPanel_thumbRadiusField(const ScrollPanel *s)
 {
-    return s ? (*s).thumbRadius : SCROLL_DEFAULT_THUMB_RADIUS;
+    if (!s)
+        return SCROLL_DEFAULT_THUMB_RADIUS;
+
+    return (*s).thumbRadius;
 }
+
 ;;SETTER
 static fn ScrollPanel_setThumbRadiusField(ScrollPanel *s, f32 r)
 {
-    if (s)
-        (*s).thumbRadius = r >= 0.0f ? r : 0.0f;
+    if (!s)
+        return;
+
+    (*s).thumbRadius = r >= 0.0f ? r : 0.0f;
 }
+
 ;;GETTER
 static f32 ScrollPanel_thumbInsetField(const ScrollPanel *s)
 {
-    return s ? (*s).thumbInset : SCROLL_DEFAULT_THUMB_INSET;
+    if (!s)
+        return SCROLL_DEFAULT_THUMB_INSET;
+
+    return (*s).thumbInset;
 }
+
 ;;SETTER
 static fn ScrollPanel_setThumbInsetField(ScrollPanel *s, f32 inset)
 {
-    if (s)
-        (*s).thumbInset = inset >= 0.0f ? inset : 0.0f;
+    if (!s)
+        return;
+
+    (*s).thumbInset = inset >= 0.0f ? inset : 0.0f;
 }
+
 ;;GETTER
 static u32 ScrollPanel_thumbColorField(const ScrollPanel *s)
 {
-    return s ? (*s).thumbColorRGBA : ColorRGBA_pack(148u, 174u, 214u, 190u);
+    if (!s)
+        return ColorRGBA_pack(148u, 174u, 214u, 190u);
+
+    return (*s).thumbColorRGBA;
 }
+
 ;;SETTER
 static fn ScrollPanel_setThumbColorField(ScrollPanel *s, u32 rgba)
 {
-    if (s)
-        (*s).thumbColorRGBA = rgba;
+    if (!s)
+        return;
+
+    (*s).thumbColorRGBA = rgba;
 }
+
 ;;GETTER
 static bool ScrollPanel_fitWidthField(const ScrollPanel *s)
 {
-    return s ? (*s).fitWidth : false;
+    if (!s)
+        return false;
+
+    return (*s).fitWidth;
 }
+
 ;;SETTER
 static fn ScrollPanel_setFitWidthField(ScrollPanel *s, bool v)
 {
-    if (s)
-        (*s).fitWidth = v;
-}
-
-/**
- * Updates horizontal and vertical scrollthumb visibility, size, corner radius,
- * color, and track-clamped positions relative to the current viewport and offsets.
- * @param s target ScrollPanel
- */
-static fn scrollSyncThumbs(ScrollPanel *s) {
     if (!s)
         return;
+
+    (*s).fitWidth = v;
+}
+
+static fn scrollSyncPhysicsBounds(ScrollPanel *s)
+{
+    ScrollPhysics *phys = ScrollPanel_physicsField(s);
+    if (!s || !phys)
+        return;
+
+    ScrollPhysics_setBounds(phys, ScrollPanel_maxX(s), ScrollPanel_maxY(s));
+}
+
+static fn scrollSyncThumbs(ScrollPanel *s)
+{
+    if (!s)
+        return;
+
     f32 vw = ScrollPanel_viewWField(s);
     f32 vh = ScrollPanel_viewHField(s);
     f32 cw = ScrollPanel_contentWField(s);
     f32 ch = ScrollPanel_contentHField(s);
     f32 mx = ScrollPanel_maxX(s);
     f32 my = ScrollPanel_maxY(s);
-    bool showX = mx > 0.0f && vw > 0.0f && cw > 0.0f;
-    bool showY = my > 0.0f && vh > 0.0f && ch > 0.0f;
+    ScrollAxisPolicy hp = ScrollPanel_horizPolicyField(s);
+    ScrollAxisPolicy vpPol = ScrollPanel_vertPolicyField(s);
+    bool showX = (hp != SCROLL_AXIS_OFF) && (mx > 0.0f || hp == SCROLL_AXIS_ON) && vw > 0.0f && cw > 0.0f;
+    bool showY = (vpPol != SCROLL_AXIS_OFF) && (my > 0.0f || vpPol == SCROLL_AXIS_ON) && vh > 0.0f && ch > 0.0f;
 
+    ScrollPhysicsSnapshot snap = ScrollPhysics_snapshot(ScrollPanel_physicsField(s));
     f32 thick = ScrollPanel_thumbThicknessField(s);
     f32 rad = ScrollPanel_thumbRadiusField(s);
     f32 inset = ScrollPanel_thumbInsetField(s);
@@ -419,13 +485,20 @@ static fn scrollSyncThumbs(ScrollPanel *s) {
             f32 trackLen = vw - inset * 2.0f - cornerReserve;
             if (trackLen < SCROLL_MIN_THUMB_LENGTH)
                 trackLen = SCROLL_MIN_THUMB_LENGTH;
-            f32 thumbW = trackLen * (vw / cw);
-            if (thumbW < SCROLL_MIN_THUMB_LENGTH)
-                thumbW = SCROLL_MIN_THUMB_LENGTH;
+
+            f32 ratioX = cw > vw ? (vw / cw) : 1.0f;
+            f32 thumbW = trackLen * ratioX;
+            if (fabsf(snap.overshootX) > 1e-3f && vw > 1.0f)
+                thumbW = thumbW / (1.0f + fabsf(snap.overshootX) / (vw * 0.6f));
+
+            if (thumbW < SCROLL_MIN_THUMB_LENGTH * 0.55f)
+                thumbW = SCROLL_MIN_THUMB_LENGTH * 0.55f;
+
             if (thumbW > trackLen)
                 thumbW = trackLen;
+
             f32 travel = trackLen - thumbW;
-            f32 t = mx > 0.0f ? (ScrollPanel_offsetXField(s) / mx) : 0.0f;
+            f32 t = mx > 0.0f ? (snap.offsetX / mx) : 0.0f;
             f32 tx = inset + travel * t;
             f32 ty = vh - thick - inset;
             Panel_setSize(hThumb, thumbW, thick);
@@ -442,13 +515,20 @@ static fn scrollSyncThumbs(ScrollPanel *s) {
             f32 trackLen = vh - inset * 2.0f - cornerReserve;
             if (trackLen < SCROLL_MIN_THUMB_LENGTH)
                 trackLen = SCROLL_MIN_THUMB_LENGTH;
-            f32 thumbH = trackLen * (vh / ch);
-            if (thumbH < SCROLL_MIN_THUMB_LENGTH)
-                thumbH = SCROLL_MIN_THUMB_LENGTH;
+
+            f32 ratioY = ch > vh ? (vh / ch) : 1.0f;
+            f32 thumbH = trackLen * ratioY;
+            if (fabsf(snap.overshootY) > 1e-3f && vh > 1.0f)
+                thumbH = thumbH / (1.0f + fabsf(snap.overshootY) / (vh * 0.6f));
+
+            if (thumbH < SCROLL_MIN_THUMB_LENGTH * 0.55f)
+                thumbH = SCROLL_MIN_THUMB_LENGTH * 0.55f;
+
             if (thumbH > trackLen)
                 thumbH = trackLen;
+
             f32 travel = trackLen - thumbH;
-            f32 t = my > 0.0f ? (ScrollPanel_offsetYField(s) / my) : 0.0f;
+            f32 t = my > 0.0f ? (snap.offsetY / my) : 0.0f;
             f32 tx = vw - thick - inset;
             f32 ty = inset + travel * t;
             Panel_setSize(vThumb, thick, thumbH);
@@ -459,12 +539,8 @@ static fn scrollSyncThumbs(ScrollPanel *s) {
     }
 }
 
-/**
- * Applies viewport bounds, content offset (including stretch overshoot or blit
- * integer snapping), and scrollthumb geometry to owned Panels.
- * @param s target ScrollPanel
- */
-static fn scrollApplyToPanels(ScrollPanel *s) {
+static fn scrollApplyToPanels(ScrollPanel *s)
+{
     Panel *vp = ScrollPanel_viewportField(s);
     f32 vw = ScrollPanel_viewWField(s);
     f32 vh = ScrollPanel_viewHField(s);
@@ -475,12 +551,17 @@ static fn scrollApplyToPanels(ScrollPanel *s) {
     if (host) {
         Panel_setLayoutSize(host, vw, vh);
         Panel_setLayoutLocation(host, 0.0f, 0.0f);
-        Panel_setClipsChildren(host, true);
+        Panel_setClipsChildren(host, false);
+        Panel_setAnchor(host, PART_TOP_LEFT);
+        Panel_setPivot(host, PART_TOP_LEFT);
+        Panel_setScale(host, 1.0f, 1.0f);
     }
+
+    ScrollPhysicsSnapshot snap = ScrollPhysics_snapshot(ScrollPanel_physicsField(s));
     Panel *content = ScrollPanel_contentField(s);
     if (content) {
-        f32 ox = ScrollPanel_offsetXField(s) + ScrollPanel_overshootXField(s);
-        f32 oy = ScrollPanel_offsetYField(s) + ScrollPanel_overshootYField(s);
+        f32 ox = snap.offsetX + snap.overshootX;
+        f32 oy = snap.offsetY + snap.overshootY;
         if (ScrollPanel_keystoneField(s) == SCROLL_KEYSTONE_BLIT) {
             ox = floorf(ox + 0.5f);
             oy = floorf(oy + 0.5f);
@@ -492,18 +573,12 @@ static fn scrollApplyToPanels(ScrollPanel *s) {
     scrollSyncThumbs(s);
 }
 
-/**
- * Converts horizontal scrollthumb drag delta into content scroll offset and
- * snaps the thumb back onto its clamped track position.
- * @param panel    dragged horizontal thumb Panel
- * @param dx       horizontal pointer drag delta in Frame units
- * @param dy       vertical pointer drag delta (ignored)
- * @param userdata owning ScrollPanel pointer
- */
-static fn scrollOnHThumbDrag([[maybe_unused]] Panel *panel, f32 dx, [[maybe_unused]] f32 dy, any userdata) {
+static fn scrollOnHThumbDrag([[maybe_unused]] Panel *panel, f32 dx, [[maybe_unused]] f32 dy, any userdata)
+{
     ScrollPanel *s = (ScrollPanel*) userdata;
     if (!s)
         return;
+
     f32 mx = ScrollPanel_maxX(s);
     f32 vw = ScrollPanel_viewWField(s);
     f32 cw = ScrollPanel_contentWField(s);
@@ -511,17 +586,21 @@ static fn scrollOnHThumbDrag([[maybe_unused]] Panel *panel, f32 dx, [[maybe_unus
         scrollSyncThumbs(s);
         return;
     }
+
     f32 thick = ScrollPanel_thumbThicknessField(s);
     f32 inset = ScrollPanel_thumbInsetField(s);
     f32 cornerReserve = ScrollPanel_canScrollY(s) ? (thick + inset) : 0.0f;
     f32 trackLen = vw - inset * 2.0f - cornerReserve;
     if (trackLen < SCROLL_MIN_THUMB_LENGTH)
         trackLen = SCROLL_MIN_THUMB_LENGTH;
+
     f32 thumbW = trackLen * (vw / cw);
     if (thumbW < SCROLL_MIN_THUMB_LENGTH)
         thumbW = SCROLL_MIN_THUMB_LENGTH;
+
     if (thumbW > trackLen)
         thumbW = trackLen;
+
     f32 travel = trackLen - thumbW;
     if (travel > 1e-4f)
         ScrollPanel_scrollBy(s, dx * (mx / travel), 0.0f);
@@ -529,18 +608,12 @@ static fn scrollOnHThumbDrag([[maybe_unused]] Panel *panel, f32 dx, [[maybe_unus
         scrollSyncThumbs(s);
 }
 
-/**
- * Converts vertical scrollthumb drag delta into content scroll offset and
- * snaps the thumb back onto its clamped track position.
- * @param panel    dragged vertical thumb Panel
- * @param dx       horizontal pointer drag delta (ignored)
- * @param dy       vertical pointer drag delta in Frame units
- * @param userdata owning ScrollPanel pointer
- */
-static fn scrollOnVThumbDrag([[maybe_unused]] Panel *panel, [[maybe_unused]] f32 dx, f32 dy, any userdata) {
+static fn scrollOnVThumbDrag([[maybe_unused]] Panel *panel, [[maybe_unused]] f32 dx, f32 dy, any userdata)
+{
     ScrollPanel *s = (ScrollPanel*) userdata;
     if (!s)
         return;
+
     f32 my = ScrollPanel_maxY(s);
     f32 vh = ScrollPanel_viewHField(s);
     f32 ch = ScrollPanel_contentHField(s);
@@ -548,17 +621,21 @@ static fn scrollOnVThumbDrag([[maybe_unused]] Panel *panel, [[maybe_unused]] f32
         scrollSyncThumbs(s);
         return;
     }
+
     f32 thick = ScrollPanel_thumbThicknessField(s);
     f32 inset = ScrollPanel_thumbInsetField(s);
     f32 cornerReserve = ScrollPanel_canScrollX(s) ? (thick + inset) : 0.0f;
     f32 trackLen = vh - inset * 2.0f - cornerReserve;
     if (trackLen < SCROLL_MIN_THUMB_LENGTH)
         trackLen = SCROLL_MIN_THUMB_LENGTH;
+
     f32 thumbH = trackLen * (vh / ch);
     if (thumbH < SCROLL_MIN_THUMB_LENGTH)
         thumbH = SCROLL_MIN_THUMB_LENGTH;
+
     if (thumbH > trackLen)
         thumbH = trackLen;
+
     f32 travel = trackLen - thumbH;
     if (travel > 1e-4f)
         ScrollPanel_scrollBy(s, 0.0f, dy * (my / travel));
@@ -566,78 +643,22 @@ static fn scrollOnVThumbDrag([[maybe_unused]] Panel *panel, [[maybe_unused]] f32
         scrollSyncThumbs(s);
 }
 
-/**
- * Internal tick step invoked by Panel_tickTree via flat PanelKind switch.
- * @param scroll    target ScrollPanel
- * @param dtSeconds elapsed clock seconds
- * @return true while inertia or stretch spring-back remains active
- */
+static fn scrollOnCleanup([[maybe_unused]] Panel *panel, any userdata)
+{
+    ScrollPanel *s = (ScrollPanel*) userdata;
+    if (!s)
+        return;
+
+    ScrollPhysics *phys = ScrollPanel_physicsField(s);
+    if (phys) {
+        ScrollPhysics_destroy(phys);
+        ScrollPanel_setPhysicsField(s, nullptr);
+    }
+}
+
 bool ScrollPanel_onTickStep(ScrollPanel *scroll, f32 dtSeconds)
 {
     return ScrollPanel_step(scroll, dtSeconds);
-}
-
-/**
- * Synchronizes content dimensions against the viewport when fitWidth is active:
- * expands content to fill wide or tall viewports (no bottom/right gap) while
- * keeping at least minContentW x minContentH so narrowing activates scrolling.
- * @param s target ScrollPanel
- */
-static f32 scrollMeasureContentHeight(const Panel *content);
-
-static fn scrollSyncFitBounds(ScrollPanel *s)
-{
-    Panel *content = ScrollPanel_contentField(s);
-    if (!s || !content || !ScrollPanel_fitWidthField(s))
-        return;
-
-    f32 vw = ScrollPanel_viewWField(s);
-    f32 vh = ScrollPanel_viewHField(s);
-    f32 minW = ScrollPanel_minContentWField(s);
-    f32 minH = ScrollPanel_minContentHField(s);
-    f32 reqH = scrollMeasureContentHeight(content);
-    f32 targetW = vw > minW ? vw : minW;
-    f32 baseH = vh > minH ? vh : minH;
-    f32 targetH = reqH > baseH ? reqH : baseH;
-    if (targetW > 0.0f && targetH > 0.0f) {
-        Panel_setSize(content, targetW, targetH);
-        ScrollPanel_setContentSizeFields(s, targetW, targetH);
-    }
-}
-
-/**
- * Internal layout sync invoked by Panel_resolveLayout via flat PanelKind switch.
- * @param s            target ScrollPanel
- * @param resolvedRect resolved viewport rectangle
- */
-fn ScrollPanel_onResolveLayout(ScrollPanel *s, Rect resolvedRect)
-{
-    if (!s || resolvedRect.width <= 0.0f || resolvedRect.height <= 0.0f)
-        return;
-
-    if (resolvedRect.width == ScrollPanel_viewWField(s) &&
-        resolvedRect.height == ScrollPanel_viewHField(s)) {
-        return;
-    }
-
-    ScrollPanel_setViewFields(s, resolvedRect.width, resolvedRect.height);
-    Panel *host = ScrollPanel_contentHostField(s);
-    if (host)
-        Panel_setLayoutSize(host, resolvedRect.width, resolvedRect.height);
-
-    scrollSyncFitBounds(s);
-    f32 x = ScrollPanel_offsetXField(s);
-    f32 y = ScrollPanel_offsetYField(s);
-    f32 mx = ScrollPanel_maxX(s);
-    f32 my = ScrollPanel_maxY(s);
-    if (x > mx)
-        x = mx;
-
-    if (y > my)
-        y = my;
-
-    ScrollPanel_setOffsetFields(s, x, y);
-    scrollApplyToPanels(s);
 }
 
 static f32 scrollMeasureContentHeight(const Panel *content)
@@ -659,7 +680,7 @@ static f32 scrollMeasureContentHeight(const Panel *content)
     i32 n = Panel_childCount(content);
     for (i32 i = 0; i < n; i++) {
         Panel *child = Panel_child(content, i);
-        if (!child || !Panel_isVisible(child))
+        if (!child || !Panel_isVisible(child) || Panel_overridePlacement(child))
             continue;
 
         if (Panel_kind(child) == PANEL_KIND_FLEX && Panel_fillsParent(child)) {
@@ -672,13 +693,46 @@ static f32 scrollMeasureContentHeight(const Panel *content)
     return reqH;
 }
 
-/**
- * Reconciles ScrollPanel content bounds and scrollthumbs after child layout so
- * dynamic reflowing content (MarkdownPanel, wrapped ListPanel, expanding trees)
- * updates scroll range on the same frame without clipping or bottom gaps.
- * @param s target ScrollPanel
- * @return true if content bounds changed and children need one re-resolve pass
- */
+static fn scrollSyncFitBounds(ScrollPanel *s)
+{
+    Panel *content = ScrollPanel_contentField(s);
+    if (!s || !content || !ScrollPanel_fitWidthField(s))
+        return;
+
+    f32 vw = ScrollPanel_viewWField(s);
+    f32 vh = ScrollPanel_viewHField(s);
+    f32 minW = ScrollPanel_minContentWField(s);
+    f32 minH = ScrollPanel_minContentHField(s);
+    f32 reqH = scrollMeasureContentHeight(content);
+    f32 targetW = vw > minW ? vw : minW;
+    f32 baseH = vh > minH ? vh : minH;
+    f32 targetH = reqH > baseH ? reqH : baseH;
+    if (targetW > 0.0f && targetH > 0.0f) {
+        Panel_setSize(content, targetW, targetH);
+        ScrollPanel_setContentSizeFields(s, targetW, targetH);
+    }
+}
+
+fn ScrollPanel_onResolveLayout(ScrollPanel *s, Rect resolvedRect)
+{
+    if (!s || resolvedRect.width <= 0.0f || resolvedRect.height <= 0.0f)
+        return;
+
+    if (resolvedRect.width == ScrollPanel_viewWField(s) &&
+        resolvedRect.height == ScrollPanel_viewHField(s)) {
+        return;
+    }
+
+    ScrollPanel_setViewFields(s, resolvedRect.width, resolvedRect.height);
+    Panel *host = ScrollPanel_contentHostField(s);
+    if (host)
+        Panel_setLayoutSize(host, resolvedRect.width, resolvedRect.height);
+
+    scrollSyncFitBounds(s);
+    scrollSyncPhysicsBounds(s);
+    scrollApplyToPanels(s);
+}
+
 bool ScrollPanel_onPostResolveLayout(ScrollPanel *s)
 {
     Panel *content = ScrollPanel_contentField(s);
@@ -719,28 +773,11 @@ bool ScrollPanel_onPostResolveLayout(ScrollPanel *s)
         ScrollPanel_setContentSizeFields(s, targetW, targetH);
     }
 
-    f32 x = ScrollPanel_offsetXField(s);
-    f32 y = ScrollPanel_offsetYField(s);
-    f32 mx = ScrollPanel_maxX(s);
-    f32 my = ScrollPanel_maxY(s);
-    if (x > mx)
-        x = mx;
-
-    if (y > my)
-        y = my;
-
-    ScrollPanel_setOffsetFields(s, x, y);
+    scrollSyncPhysicsBounds(s);
     scrollApplyToPanels(s);
     return true;
 }
 
-/**
- * Initializes a ScrollPanel inheriting Panel at offset 0 with clipped viewport,
- * inner contentHost, interactive rounded scrollthumbs, and dead-stop default.
- * @param viewW initial viewport width
- * @param viewH initial viewport height
- * @return newly allocated ScrollPanel or nullptr
- */
 static ScrollPanel *ScrollPanel_init(f32 viewW, f32 viewH)
 {
     ScrollPanel *s = (ScrollPanel*) MemoryArena_alloc(Darling_arena(), 0, sizeof(ScrollPanel));
@@ -754,11 +791,13 @@ static ScrollPanel *ScrollPanel_init(f32 viewW, f32 viewH)
         return nullptr;
     }
 
+    ScrollPhysics *phys = ScrollPhysics();
     Panel *host = Panel(viewW, viewH);
     Panel *defaultContent = Panel(viewW, viewH);
     Panel *hThumb = Panel(SCROLL_MIN_THUMB_LENGTH, SCROLL_DEFAULT_THUMB_THICKNESS);
     Panel *vThumb = Panel(SCROLL_DEFAULT_THUMB_THICKNESS, SCROLL_MIN_THUMB_LENGTH);
-    if (!host || !defaultContent || !hThumb || !vThumb) {
+    if (!phys || !host || !defaultContent || !hThumb || !vThumb) {
+        ScrollPhysics_destroy(phys);
         Panel_destroy(vThumb);
         Panel_destroy(hThumb);
         Panel_destroy(defaultContent);
@@ -773,7 +812,7 @@ static ScrollPanel *ScrollPanel_init(f32 viewW, f32 viewH)
     Panel_setBorder(vp, ColorRGBA_pack(56u, 72u, 104u, 255u), 1.5f);
 
     Panel_setBackground(host, ColorRGBA_pack(0u, 0u, 0u, 0u));
-    Panel_setClipsChildren(host, true);
+    Panel_setClipsChildren(host, false);
 
     Panel_setBackground(defaultContent, ColorRGBA_pack(0u, 0u, 0u, 0u));
     Panel_setRadius(defaultContent, 0.0f);
@@ -789,10 +828,12 @@ static ScrollPanel *ScrollPanel_init(f32 viewW, f32 viewH)
 
     if (!Panel_add(host, defaultContent) || !Panel_add(vp, host) ||
         !Panel_add(vp, hThumb) || !Panel_add(vp, vThumb)) {
+        ScrollPhysics_destroy(phys);
         Panel_destroy(vp);
         return nullptr;
     }
 
+    ScrollPanel_setPhysicsField(s, phys);
     ScrollPanel_setContentHostField(s, host);
     ScrollPanel_setContentField(s, defaultContent);
     ScrollPanel_setContentSizeFields(s, viewW, viewH);
@@ -801,13 +842,14 @@ static ScrollPanel *ScrollPanel_init(f32 viewW, f32 viewH)
     ScrollPanel_setVThumbField(s, vThumb);
     ScrollPanel_setViewFields(s, viewW, viewH);
     ScrollPanel_setKeystoneField(s, SCROLL_KEYSTONE_DEADSTOP);
-    ScrollPanel_setFrictionField(s, SCROLL_DEADSTOP_FRICTION);
-    ScrollPanel_setAccelField(s, 1.0f);
+    ScrollPanel_setHorizPolicyField(s, SCROLL_AXIS_AUTO);
+    ScrollPanel_setVertPolicyField(s, SCROLL_AXIS_AUTO);
     ScrollPanel_setThumbThicknessField(s, SCROLL_DEFAULT_THUMB_THICKNESS);
     ScrollPanel_setThumbRadiusField(s, SCROLL_DEFAULT_THUMB_RADIUS);
     ScrollPanel_setThumbInsetField(s, SCROLL_DEFAULT_THUMB_INSET);
     ScrollPanel_setThumbColorField(s, ColorRGBA_pack(148u, 174u, 214u, 190u));
     ScrollPanel_setLatchFields(s, 0u, 0, 0);
+    Panel_setOnCleanup(vp, scrollOnCleanup, s);
     return s;
 }
 
@@ -860,16 +902,16 @@ Panel *ScrollPanel_verticalThumb(const ScrollPanel *scroll)
     return ScrollPanel_vThumbField(scroll);
 }
 
-/**
- * Mounts a scrollable content Panel inside the ScrollPanel's contentHost so
- * scrollthumbs always remain rendered on top of content children.
- * @param scroll  target ScrollPanel
- * @param content content Panel to scroll
- * @return true on success, false on null arguments or Panel_add failure
- */
-bool ScrollPanel_setContent(ScrollPanel *scroll, Panel *content) {
+ScrollPhysics *ScrollPanel_physics(const ScrollPanel *scroll)
+{
+    return ScrollPanel_physicsField(scroll);
+}
+
+bool ScrollPanel_setContent(ScrollPanel *scroll, Panel *content)
+{
     if (!scroll || !content)
         return false;
+
     Panel *host = ScrollPanel_contentHostField(scroll);
     Panel *prev = ScrollPanel_contentField(scroll);
     bool changing = (prev != content);
@@ -886,6 +928,7 @@ bool ScrollPanel_setContent(ScrollPanel *scroll, Panel *content) {
         if (!Panel_add(host, content))
             return false;
     }
+
     Panel_setFillParent(content, false);
     Panel_setSticky(content, 0u);
     Panel_setVisible(content, true);
@@ -899,27 +942,33 @@ bool ScrollPanel_setContent(ScrollPanel *scroll, Panel *content) {
         scrollSyncFitBounds(scroll);
     else
         ScrollPanel_setContentSizeFields(scroll, Panel_width(content), Panel_height(content));
-    ScrollPanel_setVelFields(scroll, 0.0f, 0.0f);
-    ScrollPanel_setOvershootFields(scroll, 0.0f, 0.0f);
-    ScrollPanel_setStretchStateFields(scroll, 0.0f, 0.0f, 0.0f, 0.0f);
+
+    scrollSyncPhysicsBounds(scroll);
+    ScrollPhysics_stop(ScrollPanel_physicsField(scroll));
     ScrollPanel_setOffset(scroll, 0.0f, 0.0f);
     return true;
 }
 
-fn ScrollPanel_setViewportSize(ScrollPanel *scroll, f32 w, f32 h) {
+fn ScrollPanel_setViewportSize(ScrollPanel *scroll, f32 w, f32 h)
+{
     if (!scroll)
         return;
+
     Panel *vp = ScrollPanel_viewportField(scroll);
     if (vp)
         Panel_setSize(vp, w, h);
+
     ScrollPanel_setViewFields(scroll, w, h);
     scrollSyncFitBounds(scroll);
-    ScrollPanel_setOffset(scroll, ScrollPanel_offsetXField(scroll), ScrollPanel_offsetYField(scroll));
+    scrollSyncPhysicsBounds(scroll);
+    scrollApplyToPanels(scroll);
 }
 
-fn ScrollPanel_setContentSize(ScrollPanel *scroll, f32 w, f32 h) {
+fn ScrollPanel_setContentSize(ScrollPanel *scroll, f32 w, f32 h)
+{
     if (!scroll)
         return;
+
     ScrollPanel_setMinContentFields(scroll, w, h);
     if (ScrollPanel_fitWidthField(scroll)) {
         scrollSyncFitBounds(scroll);
@@ -928,23 +977,20 @@ fn ScrollPanel_setContentSize(ScrollPanel *scroll, f32 w, f32 h) {
         if (ScrollPanel_contentField(scroll))
             Panel_setSize(ScrollPanel_contentField(scroll), w, h);
     }
-    ScrollPanel_setOffset(scroll, ScrollPanel_offsetXField(scroll), ScrollPanel_offsetYField(scroll));
+    scrollSyncPhysicsBounds(scroll);
+    scrollApplyToPanels(scroll);
 }
 
-/**
- * Configures whether the ScrollPanel expands its mounted content Panel to
- * fill the viewport (while preserving natural minContentW/minContentH so
- * narrowing the viewport automatically enables horizontal/vertical scroll).
- * @param scroll   target ScrollPanel
- * @param fitWidth true to expand content to at least the viewport bounds
- */
-fn ScrollPanel_setFitWidth(ScrollPanel *scroll, bool fitWidth) {
+fn ScrollPanel_setFitWidth(ScrollPanel *scroll, bool fitWidth)
+{
     if (!scroll)
         return;
+
     ScrollPanel_setFitWidthField(scroll, fitWidth);
     if (fitWidth) {
         scrollSyncFitBounds(scroll);
-        ScrollPanel_setOffset(scroll, ScrollPanel_offsetXField(scroll), ScrollPanel_offsetYField(scroll));
+        scrollSyncPhysicsBounds(scroll);
+        scrollApplyToPanels(scroll);
     }
 }
 
@@ -973,86 +1019,126 @@ f32 ScrollPanel_contentHeight(const ScrollPanel *scroll)
     return ScrollPanel_contentHField(scroll);
 }
 
-f32 ScrollPanel_maxX(const ScrollPanel *scroll) {
+fn ScrollPanel_setHorizontalScroll(ScrollPanel *scroll, ScrollAxisPolicy policy)
+{
     if (!scroll)
+        return;
+
+    ScrollPanel_setHorizPolicyField(scroll, policy);
+    scrollSyncPhysicsBounds(scroll);
+    if (policy == SCROLL_AXIS_OFF)
+        ScrollPhysics_stop(ScrollPanel_physicsField(scroll));
+
+    scrollApplyToPanels(scroll);
+}
+
+ScrollAxisPolicy ScrollPanel_horizontalScroll(const ScrollPanel *scroll)
+{
+    return ScrollPanel_horizPolicyField(scroll);
+}
+
+fn ScrollPanel_setVerticalScroll(ScrollPanel *scroll, ScrollAxisPolicy policy)
+{
+    if (!scroll)
+        return;
+
+    ScrollPanel_setVertPolicyField(scroll, policy);
+    scrollSyncPhysicsBounds(scroll);
+    if (policy == SCROLL_AXIS_OFF)
+        ScrollPhysics_stop(ScrollPanel_physicsField(scroll));
+
+    scrollApplyToPanels(scroll);
+}
+
+ScrollAxisPolicy ScrollPanel_verticalScroll(const ScrollPanel *scroll)
+{
+    return ScrollPanel_vertPolicyField(scroll);
+}
+
+f32 ScrollPanel_maxX(const ScrollPanel *scroll)
+{
+    if (!scroll || ScrollPanel_horizPolicyField(scroll) == SCROLL_AXIS_OFF)
         return 0.0f;
+
     f32 diff = ScrollPanel_contentWField(scroll) - ScrollPanel_viewWField(scroll);
     return diff > 0.0f ? diff : 0.0f;
 }
 
-f32 ScrollPanel_maxY(const ScrollPanel *scroll) {
-    if (!scroll)
+f32 ScrollPanel_maxY(const ScrollPanel *scroll)
+{
+    if (!scroll || ScrollPanel_vertPolicyField(scroll) == SCROLL_AXIS_OFF)
         return 0.0f;
+
     f32 diff = ScrollPanel_contentHField(scroll) - ScrollPanel_viewHField(scroll);
     return diff > 0.0f ? diff : 0.0f;
 }
 
 bool ScrollPanel_canScrollX(const ScrollPanel *scroll)
 {
+    if (!scroll)
+        return false;
+
+    ScrollAxisPolicy p = ScrollPanel_horizPolicyField(scroll);
+    if (p == SCROLL_AXIS_OFF)
+        return false;
+
+    if (p == SCROLL_AXIS_ON)
+        return true;
+
     return ScrollPanel_maxX(scroll) > 0.0f;
 }
 
 bool ScrollPanel_canScrollY(const ScrollPanel *scroll)
 {
+    if (!scroll)
+        return false;
+
+    ScrollAxisPolicy p = ScrollPanel_vertPolicyField(scroll);
+    if (p == SCROLL_AXIS_OFF)
+        return false;
+
+    if (p == SCROLL_AXIS_ON)
+        return true;
+
     return ScrollPanel_maxY(scroll) > 0.0f;
 }
 
-fn ScrollPanel_setOffset(ScrollPanel *scroll, f32 x, f32 y) {
+fn ScrollPanel_setOffset(ScrollPanel *scroll, f32 x, f32 y)
+{
     if (!scroll)
         return;
-    f32 mx = ScrollPanel_maxX(scroll);
-    f32 my = ScrollPanel_maxY(scroll);
-    if (x < 0.0f)
-        x = 0.0f;
-    if (x > mx)
-        x = mx;
-    if (y < 0.0f)
-        y = 0.0f;
-    if (y > my)
-        y = my;
-    if (ScrollPanel_keystoneField(scroll) == SCROLL_KEYSTONE_BLIT) {
-        x = floorf(x + 0.5f);
-        y = floorf(y + 0.5f);
-    }
-    ScrollPanel_setOffsetFields(scroll, x, y);
+
+    scrollSyncPhysicsBounds(scroll);
+    ScrollPhysics_setOffset(ScrollPanel_physicsField(scroll), x, y);
     scrollApplyToPanels(scroll);
 }
 
 f32 ScrollPanel_getOffsetX(const ScrollPanel *scroll)
 {
-    return ScrollPanel_offsetXField(scroll);
+    return ScrollPhysics_offsetX(ScrollPanel_physicsField(scroll));
 }
 
 f32 ScrollPanel_getOffsetY(const ScrollPanel *scroll)
 {
-    return ScrollPanel_offsetYField(scroll);
+    return ScrollPhysics_offsetY(ScrollPanel_physicsField(scroll));
 }
 
-fn ScrollPanel_scrollBy(ScrollPanel *scroll, f32 dx, f32 dy) {
+fn ScrollPanel_scrollBy(ScrollPanel *scroll, f32 dx, f32 dy)
+{
     if (!scroll)
         return;
-    ScrollPanel_setOffset(scroll, ScrollPanel_offsetXField(scroll) + dx,
-                          ScrollPanel_offsetYField(scroll) + dy);
+
+    ScrollPhysicsSnapshot snap = ScrollPhysics_snapshot(ScrollPanel_physicsField(scroll));
+    ScrollPanel_setOffset(scroll, snap.offsetX + dx, snap.offsetY + dy);
 }
 
-/**
- * Selects a ScrollKeystone response preset and configures matching default
- * friction and overshoot state. Callers may further customize friction or
- * acceleration afterward via ScrollPanel_setScrollFriction / setScrollAcceleration.
- * @param scroll   target ScrollPanel
- * @param keystone DEADSTOP, BLIT, STRETCH, or INERTIA
- */
-fn ScrollPanel_setKeystone(ScrollPanel *scroll, ScrollKeystone keystone) {
+fn ScrollPanel_setKeystone(ScrollPanel *scroll, ScrollKeystone keystone)
+{
     if (!scroll)
         return;
+
     ScrollPanel_setKeystoneField(scroll, keystone);
-    if (keystone == SCROLL_KEYSTONE_DEADSTOP || keystone == SCROLL_KEYSTONE_BLIT) {
-        ScrollPanel_setFrictionField(scroll, SCROLL_DEADSTOP_FRICTION);
-        ScrollPanel_setVelFields(scroll, 0.0f, 0.0f);
-        ScrollPanel_setOvershootFields(scroll, 0.0f, 0.0f);
-    } else if (ScrollPanel_frictionField(scroll) >= SCROLL_DEADSTOP_FRICTION) {
-        ScrollPanel_setFrictionField(scroll, SCROLL_DEFAULT_INERTIA_FRIC);
-    }
+    ScrollPhysics_setMode(ScrollPanel_physicsField(scroll), (ScrollPhysicsMode) keystone);
     scrollApplyToPanels(scroll);
 }
 
@@ -1061,64 +1147,44 @@ ScrollKeystone ScrollPanel_keystone(const ScrollPanel *scroll)
     return ScrollPanel_keystoneField(scroll);
 }
 
-/**
- * Sets exponential scroll friction (higher stops faster; >= 100 behaves as
- * zero-inertia dead-stop so motion ends the moment wheel input stops).
- * @param scroll   target ScrollPanel
- * @param friction non-negative friction coefficient
- */
-fn ScrollPanel_setScrollFriction(ScrollPanel *scroll, f32 friction) {
+fn ScrollPanel_setScrollFriction(ScrollPanel *scroll, f32 friction)
+{
     if (!scroll)
         return;
-    ScrollPanel_setFrictionField(scroll, friction);
-    if (friction >= SCROLL_DEADSTOP_FRICTION)
-        ScrollPanel_setVelFields(scroll, 0.0f, 0.0f);
+
+    ScrollPhysics_setFriction(ScrollPanel_physicsField(scroll), friction);
 }
 
 f32 ScrollPanel_scrollFriction(const ScrollPanel *scroll)
 {
-    return ScrollPanel_frictionField(scroll);
+    return ScrollPhysics_friction(ScrollPanel_physicsField(scroll));
 }
 
-/**
- * Sets the multiplier applied to incoming wheel/trackpad scroll deltas.
- * @param scroll       target ScrollPanel
- * @param acceleration positive scroll acceleration multiplier (default 1.0)
- */
-fn ScrollPanel_setScrollAcceleration(ScrollPanel *scroll, f32 acceleration) {
-    ScrollPanel_setAccelField(scroll, acceleration);
+fn ScrollPanel_setScrollAcceleration(ScrollPanel *scroll, f32 acceleration)
+{
+    if (!scroll)
+        return;
+
+    ScrollPhysics_setAcceleration(ScrollPanel_physicsField(scroll), acceleration);
 }
 
 f32 ScrollPanel_scrollAcceleration(const ScrollPanel *scroll)
 {
-    return ScrollPanel_accelField(scroll);
+    return ScrollPhysics_acceleration(ScrollPanel_physicsField(scroll));
 }
 
-/**
- * Clears the nested-scroll gesture edge latch so a subsequent wheel event
- * starting at a boundary immediately hands off to an ancestor ScrollPanel.
- * @param scroll target ScrollPanel
- */
 fn ScrollPanel_resetLatch(ScrollPanel *scroll)
 {
     ScrollPanel_setLatchFields(scroll, 0u, 0, 0);
 }
 
-/**
- * Applies a wheel or trackpad scroll delta at timestamp nowMs with nested
- * edge-latch chaining: if this ScrollPanel was actively moving in the same
- * direction within SCROLL_CHAIN_LATCH_MS and hits its edge mid-gesture, it
- * swallows the remaining tail instead of jerking an ancestor ScrollPanel.
- * Only a fresh gesture starting while already resting at the edge bubbles up.
- * @param scroll target ScrollPanel
- * @param dx     horizontal scroll delta
- * @param dy     vertical scroll delta
- * @param nowMs  monotonic clock timestamp in milliseconds
- * @return true if this ScrollPanel consumed the scroll delta
- */
 bool ScrollPanel_applyWheelAt(ScrollPanel *scroll, f32 dx, f32 dy, u64 nowMs)
 {
     if (!scroll)
+        return false;
+
+    ScrollPhysics *phys = ScrollPanel_physicsField(scroll);
+    if (!phys)
         return false;
 
     bool canX = ScrollPanel_canScrollX(scroll);
@@ -1126,18 +1192,23 @@ bool ScrollPanel_applyWheelAt(ScrollPanel *scroll, f32 dx, f32 dy, u64 nowMs)
     if (!canX && !canY)
         return false;
 
-    f32 accel = ScrollPanel_accelField(scroll);
+    f32 accel = ScrollPhysics_acceleration(phys);
     f32 stepX = canX ? (-dx * accel) : 0.0f;
     f32 stepY = canY ? (-dy * accel) : 0.0f;
-    ScrollKeystone k = ScrollPanel_keystoneField(scroll);
-    f32 fric = ScrollPanel_frictionField(scroll);
+    if (stepX == 0.0f && stepY == 0.0f)
+        return false;
 
-    f32 curX = ScrollPanel_offsetXField(scroll);
-    f32 curY = ScrollPanel_offsetYField(scroll);
+    scrollSyncPhysicsBounds(scroll);
+    ScrollPhysicsSnapshot snap = ScrollPhysics_snapshot(phys);
+    ScrollKeystone k = ScrollPanel_keystoneField(scroll);
     f32 mx = ScrollPanel_maxX(scroll);
     f32 my = ScrollPanel_maxY(scroll);
-    bool moveX = canX && ((stepX < 0.0f && curX > 0.0f) || (stepX > 0.0f && curX < mx));
-    bool moveY = canY && ((stepY < 0.0f && curY > 0.0f) || (stepY > 0.0f && curY < my));
+    bool moveX = canX && ((stepX < 0.0f && snap.offsetX > 0.0f) ||
+                          (stepX > 0.0f && snap.offsetX < mx) ||
+                          fabsf(snap.overshootX) > 1e-3f);
+    bool moveY = canY && ((stepY < 0.0f && snap.offsetY > 0.0f) ||
+                          (stepY > 0.0f && snap.offsetY < my) ||
+                          fabsf(snap.overshootY) > 1e-3f);
     i8 dirX = stepX > 0.0f ? 1 : (stepX < 0.0f ? -1 : 0);
     i8 dirY = stepY > 0.0f ? 1 : (stepY < 0.0f ? -1 : 0);
     u64 stamp = nowMs > 0u ? nowMs : 1u;
@@ -1151,7 +1222,7 @@ bool ScrollPanel_applyWheelAt(ScrollPanel *scroll, f32 dx, f32 dy, u64 nowMs)
             i8 nextX = sameX ? dirX : ScrollPanel_lastDirXField(scroll);
             i8 nextY = sameY ? dirY : ScrollPanel_lastDirYField(scroll);
             ScrollPanel_setLatchFields(scroll, stamp, nextX, nextY);
-            ScrollPanel_setVelFields(scroll, 0.0f, 0.0f);
+            ScrollPhysics_clearVelocity(phys);
             return true;
         }
         return false;
@@ -1163,115 +1234,8 @@ bool ScrollPanel_applyWheelAt(ScrollPanel *scroll, f32 dx, f32 dy, u64 nowMs)
         ScrollPanel_setLatchFields(scroll, stamp, nextX, nextY);
     }
 
-    f32 rawX = curX + stepX;
-    f32 rawY = curY + stepY;
-
-    f32 overX = ScrollPanel_overshootXField(scroll);
-    f32 overY = ScrollPanel_overshootYField(scroll);
-    bool stretching = false;
-    if (k == SCROLL_KEYSTONE_STRETCH) {
-        if (overX < 0.0f && stepX > 0.0f) {
-            overX += stepX;
-            if (overX >= 0.0f) {
-                rawX = curX + overX;
-                overX = 0.0f;
-            } else {
-                rawX = curX;
-                stretching = true;
-            }
-        } else if (overX > 0.0f && stepX < 0.0f) {
-            overX += stepX;
-            if (overX <= 0.0f) {
-                rawX = curX + overX;
-                overX = 0.0f;
-            } else {
-                rawX = curX;
-                stretching = true;
-            }
-        } else if (rawX < 0.0f) {
-            f32 deltaOver = curX > 0.0f ? rawX : stepX;
-            f32 resist = 1.0f - (fabsf(overX) / SCROLL_MAX_OVERSHOOT);
-            if (resist < 0.12f)
-                resist = 0.12f;
-            overX += deltaOver * 0.55f * resist;
-            stretching = true;
-        } else if (rawX > mx) {
-            f32 deltaOver = curX < mx ? (rawX - mx) : stepX;
-            f32 resist = 1.0f - (fabsf(overX) / SCROLL_MAX_OVERSHOOT);
-            if (resist < 0.12f)
-                resist = 0.12f;
-            overX += deltaOver * 0.55f * resist;
-            stretching = true;
-        } else {
-            overX = 0.0f;
-        }
-
-        if (overY < 0.0f && stepY > 0.0f) {
-            overY += stepY;
-            if (overY >= 0.0f) {
-                rawY = curY + overY;
-                overY = 0.0f;
-            } else {
-                rawY = curY;
-                stretching = true;
-            }
-        } else if (overY > 0.0f && stepY < 0.0f) {
-            overY += stepY;
-            if (overY <= 0.0f) {
-                rawY = curY + overY;
-                overY = 0.0f;
-            } else {
-                rawY = curY;
-                stretching = true;
-            }
-        } else if (rawY < 0.0f) {
-            f32 deltaOver = curY > 0.0f ? rawY : stepY;
-            f32 resist = 1.0f - (fabsf(overY) / SCROLL_MAX_OVERSHOOT);
-            if (resist < 0.12f)
-                resist = 0.12f;
-            overY += deltaOver * 0.55f * resist;
-            stretching = true;
-        } else if (rawY > my) {
-            f32 deltaOver = curY < my ? (rawY - my) : stepY;
-            f32 resist = 1.0f - (fabsf(overY) / SCROLL_MAX_OVERSHOOT);
-            if (resist < 0.12f)
-                resist = 0.12f;
-            overY += deltaOver * 0.55f * resist;
-            stretching = true;
-        } else {
-            overY = 0.0f;
-        }
-
-        if (overX < -SCROLL_MAX_OVERSHOOT)
-            overX = -SCROLL_MAX_OVERSHOOT;
-        if (overX > SCROLL_MAX_OVERSHOOT)
-            overX = SCROLL_MAX_OVERSHOOT;
-        if (overY < -SCROLL_MAX_OVERSHOOT)
-            overY = -SCROLL_MAX_OVERSHOOT;
-        if (overY > SCROLL_MAX_OVERSHOOT)
-            overY = SCROLL_MAX_OVERSHOOT;
-
-        if (fabsf(overX) >= 0.5f || fabsf(overY) >= 0.5f) {
-            ScrollPanel_setStretchStateFields(scroll, overX, overY, 0.065f, 0.0f);
-        } else {
-            overX = 0.0f;
-            overY = 0.0f;
-            ScrollPanel_setStretchStateFields(scroll, 0.0f, 0.0f, 0.0f, 0.0f);
-        }
-    } else {
-        overX = 0.0f;
-        overY = 0.0f;
-        ScrollPanel_setStretchStateFields(scroll, 0.0f, 0.0f, 0.0f, 0.0f);
-    }
-    ScrollPanel_setOvershootFields(scroll, overX, overY);
-
-    if (stretching || k == SCROLL_KEYSTONE_DEADSTOP || k == SCROLL_KEYSTONE_BLIT || fric >= SCROLL_DEADSTOP_FRICTION) {
-        ScrollPanel_setVelFields(scroll, 0.0f, 0.0f);
-    } else {
-        ScrollPanel_setVelFields(scroll, stepX * 16.0f, stepY * 16.0f);
-    }
-
-    ScrollPanel_setOffset(scroll, rawX, rawY);
+    ScrollPhysics_applyStep(phys, stepX, stepY, canX, canY);
+    scrollApplyToPanels(scroll);
     return true;
 }
 
@@ -1281,101 +1245,46 @@ bool ScrollPanel_applyWheel(ScrollPanel *scroll, f32 dx, f32 dy)
     return ScrollPanel_applyWheelAt(scroll, dx, dy, nowMs > 0u ? nowMs : 1u);
 }
 
-/**
- * Advances inertia velocity and analytical on-demand stretch spring-back.
- * Returns true while motion or overshoot remains active.
- * @param scroll    target ScrollPanel
- * @param dtSeconds elapsed wall-clock seconds (> 0)
- * @return true if the ScrollPanel moved and needs another frame, false at rest
- */
-bool ScrollPanel_step(ScrollPanel *scroll, f32 dtSeconds) {
+bool ScrollPanel_step(ScrollPanel *scroll, f32 dtSeconds)
+{
     if (!scroll || dtSeconds <= 0.0f)
         return false;
-    f32 vx = ScrollPanel_velXField(scroll);
-    f32 vy = ScrollPanel_velYField(scroll);
-    f32 ox = ScrollPanel_overshootXField(scroll);
-    f32 oy = ScrollPanel_overshootYField(scroll);
-    bool hasStretch = fabsf(ox) >= 0.5f || fabsf(oy) >= 0.5f;
-    if (!hasStretch && fabsf(vx) < 0.05f && fabsf(vy) < 0.05f) {
-        ScrollPanel_setVelFields(scroll, 0.0f, 0.0f);
-        ScrollPanel_setOvershootFields(scroll, 0.0f, 0.0f);
-        ScrollPanel_setStretchStateFields(scroll, 0.0f, 0.0f, 0.0f, 0.0f);
+
+    ScrollPhysics *phys = ScrollPanel_physicsField(scroll);
+    if (!phys)
         return false;
-    }
 
-    f32 fric = ScrollPanel_frictionField(scroll);
-    f32 decay = expf(-fric * dtSeconds);
-    f32 nextX = ScrollPanel_offsetXField(scroll) + vx * dtSeconds;
-    f32 nextY = ScrollPanel_offsetYField(scroll) + vy * dtSeconds;
-    vx *= decay;
-    vy *= decay;
-    if (fabsf(vx) < 0.05f)
-        vx = 0.0f;
-    if (fabsf(vy) < 0.05f)
-        vy = 0.0f;
-
-    if (hasStretch) {
-        f32 peakX = ScrollPanel_stretchPeakXField(scroll);
-        f32 peakY = ScrollPanel_stretchPeakYField(scroll);
-        f32 settle = ScrollPanel_stretchSettleSecField(scroll);
-        f32 retract = ScrollPanel_stretchRetractSecField(scroll);
-        if (settle > 0.0f) {
-            settle -= dtSeconds;
-            if (settle < 0.0f)
-                settle = 0.0f;
-            ox = peakX;
-            oy = peakY;
-        } else {
-            retract += dtSeconds;
-            f32 spring = expf(-SCROLL_STRETCH_SPRING * retract);
-            ox = peakX * spring;
-            oy = peakY * spring;
-            if (fabsf(ox) < 0.5f)
-                ox = 0.0f;
-            if (fabsf(oy) < 0.5f)
-                oy = 0.0f;
-        }
-        ScrollPanel_setStretchStateFields(scroll, peakX, peakY, settle, retract);
-    } else {
-        ox = 0.0f;
-        oy = 0.0f;
-        ScrollPanel_setStretchStateFields(scroll, 0.0f, 0.0f, 0.0f, 0.0f);
-    }
-
-    ScrollPanel_setVelFields(scroll, vx, vy);
-    ScrollPanel_setOvershootFields(scroll, ox, oy);
-    ScrollPanel_setOffset(scroll, nextX, nextY);
-    return true;
+    scrollSyncPhysicsBounds(scroll);
+    bool active = ScrollPhysics_step(phys, dtSeconds);
+    scrollApplyToPanels(scroll);
+    return active;
 }
 
 f32 ScrollPanel_velocityX(const ScrollPanel *scroll)
 {
-    return ScrollPanel_velXField(scroll);
+    return ScrollPhysics_velocityX(ScrollPanel_physicsField(scroll));
 }
 
 f32 ScrollPanel_velocityY(const ScrollPanel *scroll)
 {
-    return ScrollPanel_velYField(scroll);
+    return ScrollPhysics_velocityY(ScrollPanel_physicsField(scroll));
 }
 
 f32 ScrollPanel_overshootX(const ScrollPanel *scroll)
 {
-    return ScrollPanel_overshootXField(scroll);
+    return ScrollPhysics_overshootX(ScrollPanel_physicsField(scroll));
 }
 
 f32 ScrollPanel_overshootY(const ScrollPanel *scroll)
 {
-    return ScrollPanel_overshootYField(scroll);
+    return ScrollPhysics_overshootY(ScrollPanel_physicsField(scroll));
 }
 
-/**
- * Sets the thickness of both horizontal and vertical scrollthumbs.
- * @param scroll    target ScrollPanel
- * @param thickness thumb thickness in pixels (clamped to >= 1.0)
- */
-fn ScrollPanel_setThumbThickness(ScrollPanel *scroll, f32 thickness) {
+fn ScrollPanel_setThumbThickness(ScrollPanel *scroll, f32 thickness)
+{
     if (!scroll)
         return;
+
     ScrollPanel_setThumbThicknessField(scroll, thickness);
     scrollSyncThumbs(scroll);
 }
@@ -1385,14 +1294,11 @@ f32 ScrollPanel_thumbThickness(const ScrollPanel *scroll)
     return ScrollPanel_thumbThicknessField(scroll);
 }
 
-/**
- * Sets the corner radius of both horizontal and vertical scrollthumbs.
- * @param scroll target ScrollPanel
- * @param radius corner radius in pixels
- */
-fn ScrollPanel_setThumbRadius(ScrollPanel *scroll, f32 radius) {
+fn ScrollPanel_setThumbRadius(ScrollPanel *scroll, f32 radius)
+{
     if (!scroll)
         return;
+
     ScrollPanel_setThumbRadiusField(scroll, radius);
     scrollSyncThumbs(scroll);
 }
@@ -1402,14 +1308,11 @@ f32 ScrollPanel_thumbRadius(const ScrollPanel *scroll)
     return ScrollPanel_thumbRadiusField(scroll);
 }
 
-/**
- * Sets the RGBA8 fill color for both horizontal and vertical scrollthumbs.
- * @param scroll target ScrollPanel
- * @param rgba   packed RGBA8 color
- */
-fn ScrollPanel_setThumbColor(ScrollPanel *scroll, u32 rgba) {
+fn ScrollPanel_setThumbColor(ScrollPanel *scroll, u32 rgba)
+{
     if (!scroll)
         return;
+
     ScrollPanel_setThumbColorField(scroll, rgba);
     scrollSyncThumbs(scroll);
 }
@@ -1419,14 +1322,11 @@ u32 ScrollPanel_thumbColor(const ScrollPanel *scroll)
     return ScrollPanel_thumbColorField(scroll);
 }
 
-/**
- * Sets the edge inset margin for both horizontal and vertical scrollthumbs.
- * @param scroll target ScrollPanel
- * @param inset  margin in pixels from the viewport edges
- */
-fn ScrollPanel_setThumbInset(ScrollPanel *scroll, f32 inset) {
+fn ScrollPanel_setThumbInset(ScrollPanel *scroll, f32 inset)
+{
     if (!scroll)
         return;
+
     ScrollPanel_setThumbInsetField(scroll, inset);
     scrollSyncThumbs(scroll);
 }
@@ -1436,9 +1336,11 @@ f32 ScrollPanel_thumbInset(const ScrollPanel *scroll)
     return ScrollPanel_thumbInsetField(scroll);
 }
 
-fn ScrollPanel_revalidate(ScrollPanel *scroll) {
+fn ScrollPanel_revalidate(ScrollPanel *scroll)
+{
     if (!scroll)
         return;
+
     Panel *content = ScrollPanel_contentField(scroll);
     if (content) {
         if (ScrollPanel_fitWidthField(scroll))
@@ -1446,5 +1348,6 @@ fn ScrollPanel_revalidate(ScrollPanel *scroll) {
         else
             ScrollPanel_setContentSizeFields(scroll, Panel_width(content), Panel_height(content));
     }
-    ScrollPanel_setOffset(scroll, ScrollPanel_offsetXField(scroll), ScrollPanel_offsetYField(scroll));
+    scrollSyncPhysicsBounds(scroll);
+    scrollApplyToPanels(scroll);
 }

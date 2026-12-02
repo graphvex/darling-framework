@@ -497,6 +497,14 @@ static bool videoPanelTickHook(Panel *panel, [[maybe_unused]] f32 dtSeconds, any
     if (!vp || VideoPanel_baseConst(vp) != panel)
         return false;
 
+    if (!Panel_isVisible(panel)) {
+        VideoPanel_setDemand(vp, false);
+        return false;
+    }
+
+    if (!VideoPanel_hasDemand(vp))
+        VideoPanel_setDemand(vp, true);
+
     bool changed = videoPanelSwapFrame(vp);
     videoPanelSyncControls(vp);
     return changed || VideoPanel_isPlaying(vp);
@@ -738,6 +746,23 @@ bool VideoPanel_openSynthetic(VideoPanel *vp, u32 width, u32 height, u32 fps, u3
     videoPanelSyncStreamInfo(vp);
     videoPanelSyncControls(vp);
     return ok;
+}
+
+fn VideoPanel_setDemand(VideoPanel *vp, bool visible)
+{
+    if (!vp)
+        return;
+
+    VideoStream_setDemand(VideoPanel_streamField(vp), visible);
+}
+
+;;GETTER
+bool VideoPanel_hasDemand(const VideoPanel *vp)
+{
+    if (!vp)
+        return false;
+
+    return VideoStream_hasDemand(VideoPanel_streamField(vp));
 }
 
 fn VideoPanel_play(VideoPanel *vp)

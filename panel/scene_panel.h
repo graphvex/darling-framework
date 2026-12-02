@@ -3,8 +3,8 @@
 
 /**
  * darling/panel/scene_panel.h -- live interactive 3D ScenePanel inheriting
- * Panel at offset 0 and backed by meld MeldView, SceneImageRing, Camera,
- * Transform, and FloatingOrigin.
+ * Panel at offset 0 and backed by meld MeldView, 3-slot SceneImageRing,
+ * off-thread GPU MeldSceneGpu + MeldSceneLane, and middle-center scissoring.
  */
 
 #include "vex.h"
@@ -31,7 +31,7 @@ ScenePanel *ScenePanel_2(f32 width, f32 height);
 #define ScenePanel(...) CONSTRUCTOR_DISPATCH(ScenePanel, __VA_ARGS__)
 
 /**
- * Destroys a detached ScenePanel and releases SceneImageRing + ImageArena slots.
+ * Destroys a detached ScenePanel and stops its MeldSceneLane and GPU ring.
  * @param sp target ScenePanel
  */
 fn ScenePanel_destroy(ScenePanel *sp);
@@ -44,13 +44,55 @@ fn ScenePanel_destroy(ScenePanel *sp);
 Panel *ScenePanel_panel(const ScenePanel *sp);
 
 /**
- * Binds a Graphics device and ImageArena for triple-buffered SceneImageRing
- * allocation and renders the first live 3D frame.
+ * Sets the fixed backing resolution for the 3-slot GPU SceneImageRing before
+ * ScenePanel_bindGraphics (e.g. monitor physical LCD glass width x height).
+ * @param sp     target ScenePanel
+ * @param width  fixed GPU render width in pixels
+ * @param height fixed GPU render height in pixels
+ */
+fn ScenePanel_setRenderResolution(ScenePanel *sp, u32 width, u32 height);
+
+/**
+ * Binds the host Graphics context, attaches meld's isolated ScenePool for
+ * zero-copy sampling, allocates the 3-slot GPU SceneImageRing once at fixed
+ * resolution, creates the off-thread MeldSceneLane, and renders frame 0.
  * @param sp    target ScenePanel
- * @param g     borrowed Graphics context
- * @param arena borrowed ImageArena backing SceneImage slots
+ * @param g     borrowed host Graphics context
+ * @param arena borrowed host ImageArena (retained for API compatibility)
  */
 fn ScenePanel_bindGraphics(ScenePanel *sp, Graphics *g, ImageArena *arena);
+
+/**
+ * Controls on-demand visibility parking for the off-thread MeldSceneLane.
+ * When false, the GPU render lane parks at 0% CPU and 0% GPU while keeping
+ * the latest SceneImage pinned for instant paint on return.
+ * @param sp      target ScenePanel
+ * @param visible true when panel is visible on screen, false when hidden
+ */
+fn ScenePanel_setDemand(ScenePanel *sp, bool visible);
+
+/**
+ * Sets the GPU frame rate cap for the off-thread MeldSceneLane (default 120).
+ * Passing <= 0.0f uncaps the lane up to 1000 Hz while still parking at 0%
+ * whenever the scene is static or hidden.
+ * @param sp     target ScenePanel
+ * @param maxFps target FPS cap (> 0.0f), or <= 0.0f for uncapped (1000 Hz)
+ */
+fn ScenePanel_setFPSCap(ScenePanel *sp, f32 maxFps);
+
+/**
+ * Returns the configured FPS cap (0.0f means uncapped).
+ * @param sp target ScenePanel
+ * @return configured FPS cap
+ */
+f32 ScenePanel_fpsCap(const ScenePanel *sp);
+
+/**
+ * Returns the live measured GPU frames-per-second of this ScenePanel.
+ * @param sp target ScenePanel
+ * @return smoothed measured GPU FPS
+ */
+f32 ScenePanel_fps(const ScenePanel *sp);
 
 /**
  * Sets orbit camera yaw/pitch angles in degrees and orbit radius.
@@ -62,9 +104,9 @@ fn ScenePanel_bindGraphics(ScenePanel *sp, Graphics *g, ImageArena *arena);
 fn ScenePanel_setOrbit(ScenePanel *sp, f32 yawDeg, f32 pitchDeg, f32 distance);
 
 /**
- * Enables or disables automatic scene rotation during Frame ticks.
+ * Enables or disables automatic scene rotation on the off-thread GPU lane.
  * @param sp      target ScenePanel
- * @param enabled true to rotate continuously
+ * @param enabled true to rotate continuously while visible
  */
 fn ScenePanel_setAutoSpin(ScenePanel *sp, bool enabled);
 
@@ -90,8 +132,8 @@ fn ScenePanel_setWireframe(ScenePanel *sp, bool wireframe);
 bool ScenePanel_wireframe(const ScenePanel *sp);
 
 /**
- * Synchronously renders one live 3D frame into the next SceneImageRing slot,
- * publishes it via SceneImageRing_publishNext, acquires it, and attaches it.
+ * Synchronously renders one GPU 3D frame into the next free SceneImageRing
+ * slot, publishes it, acquires it, and attaches it with middle-center scissor.
  * @param sp target ScenePanel
  */
 fn ScenePanel_renderFrameNow(ScenePanel *sp);

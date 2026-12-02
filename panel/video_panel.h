@@ -79,6 +79,22 @@ bool VideoPanel_openFile(VideoPanel *vp, string path);
 bool VideoPanel_openSynthetic(VideoPanel *vp, u32 width, u32 height, u32 fps, u32 frameCount);
 
 /**
+ * Controls on-demand visibility parking for the underlying datamosh VideoStream.
+ * When false, the decode thread parks at 0% CPU and 0% Media Engine while
+ * advancing playback time virtually and keeping the latest frame pinned.
+ * @param vp      target VideoPanel
+ * @param visible true when visible on screen, false when hidden
+ */
+fn VideoPanel_setDemand(VideoPanel *vp, bool visible);
+
+/**
+ * Queries whether on-demand decoding is currently active for this VideoPanel.
+ * @param vp target VideoPanel
+ * @return true when visible demand is active
+ */
+bool VideoPanel_hasDemand(const VideoPanel *vp);
+
+/**
  * Starts or resumes video playback.
  * @param vp target VideoPanel
  */

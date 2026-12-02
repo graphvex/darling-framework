@@ -3729,13 +3729,19 @@ static fn panelResolveLayoutTree(Panel *panel, Rect parentRect, f32 parentUiScal
                                  const mat4f *parentWorldMat, bool parentHasTransform,
                                  bool parentHas3D, f32 perspOx, f32 perspOy, f32 activePersp,
                                  bool hasScrollViewport, Rect scrollViewportRect,
+                                 const mat4f *scrollViewportMat, bool scrollViewportHasTransform,
                                  u32 postSyncDepth)
 {
     if (!panel)
         return;
 
-    if (Panel_overridePlacementField(panel) && hasScrollViewport)
+    if (Panel_overridePlacementField(panel) && hasScrollViewport) {
         parentRect = scrollViewportRect;
+        if (scrollViewportMat) {
+            parentWorldMat = scrollViewportMat;
+            parentHasTransform = scrollViewportHasTransform;
+        }
+    }
 
     f32 ownUis = panelClampVal(parentUiScale, 0.05f, 16.0f);
     f32 localUis = Panel_uiScaleField(panel);
@@ -3965,15 +3971,20 @@ static fn panelResolveLayoutTree(Panel *panel, Rect parentRect, f32 parentUiScal
                             cw > 0.0f ? cw : 0.0f, ch > 0.0f ? ch : 0.0f);
     bool nextHasScroll = hasScrollViewport;
     Rect nextScrollRect = scrollViewportRect;
+    const mat4f *nextScrollMat = scrollViewportMat;
+    bool nextScrollHasWt = scrollViewportHasTransform;
     if (Panel_kind(panel) == PANEL_KIND_SCROLL) {
         nextHasScroll = true;
         nextScrollRect = r;
+        nextScrollMat = &worldMat;
+        nextScrollHasWt = hasWt;
     }
     i32 n = Panel_childCount(panel);
     for (i32 i = 0; i < n; i++) {
         panelResolveLayoutTree(Panel_child(panel, i), childRect, childUis,
                                &worldMat, hasWt, use3D, useOx, useOy, usePersp,
-                               nextHasScroll, nextScrollRect, postSyncDepth);
+                               nextHasScroll, nextScrollRect, nextScrollMat, nextScrollHasWt,
+                               postSyncDepth);
     }
 
     if (postSyncDepth > 0u) {
@@ -3989,7 +4000,8 @@ static fn panelResolveLayoutTree(Panel *panel, Rect parentRect, f32 parentUiScal
             for (i32 i = 0; i < n2; i++) {
                 panelResolveLayoutTree(Panel_child(panel, i), childRect, childUis,
                                        &worldMat, hasWt, use3D, useOx, useOy, usePersp,
-                                       nextHasScroll, nextScrollRect, postSyncDepth - 1u);
+                                       nextHasScroll, nextScrollRect, nextScrollMat, nextScrollHasWt,
+                                       postSyncDepth - 1u);
             }
         }
     }
@@ -4002,7 +4014,7 @@ fn Panel_resolveLayout(Panel *panel, Rect parentRect)
 
     mat4f id = mat4f_identity();
     panelResolveLayoutTree(panel, parentRect, 1.0f, &id, false, false, 0.0f, 0.0f, 900.0f,
-                           false, Rect_0(), 2u);
+                           false, Rect_0(), nullptr, false, 2u);
 }
 
 ;;GETTER
@@ -4029,14 +4041,33 @@ static CompositorFilterParams panelFilterToParams(const ElementFilter *f, f32 sc
     return p;
 }
 
+static bool panelSubtreeHasOverridePlacement(const Panel *panel)
+{
+    if (!panel || !Panel_isVisible(panel))
+        return false;
+
+    if (Panel_overridePlacementField(panel))
+        return true;
+
+    i32 n = Panel_childCount(panel);
+    for (i32 i = 0; i < n; i++) {
+        if (panelSubtreeHasOverridePlacement(Panel_child(panel, i)))
+            return true;
+    }
+    return false;
+}
+
 static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch *textBatch,
                                 Graphics *g, ImageArena *assetArena, ImageArena *frameArena,
-                                Image *target, Rect clip, CollageClip roundedClip, f32 scale,
-                                f32 shiftX, f32 shiftY, f32 inheritedOpacity, bool skipSelfLayer);
+                                Image *target, Rect clip, CollageClip roundedClip,
+                                bool hasScrollClip, Rect scrollClip, CollageClip scrollRoundedClip,
+                                f32 scale, f32 shiftX, f32 shiftY, f32 inheritedOpacity,
+                                bool skipSelfLayer);
 
 static bool panelRenderChildrenSorted(const Panel *panel, RectBatch *batch, TextBatch *textBatch,
                                       Graphics *g, ImageArena *assetArena, ImageArena *frameArena,
                                       Image *target, Rect innerClip, CollageClip innerRoundedClip,
+                                      bool hasScrollClip, Rect scrollClip, CollageClip scrollRoundedClip,
                                       f32 baseScale, f32 shiftX, f32 shiftY, f32 inheritedOpacity)
 {
     i32 n = Panel_childCount(panel);
@@ -4075,6 +4106,7 @@ static bool panelRenderChildrenSorted(const Panel *panel, RectBatch *batch, Text
             for (i32 i = 0; i < n; i++) {
                 if (!panelRenderScaledAt(Panel_child(panel, order[i]), batch, textBatch, g,
                                          assetArena, frameArena, target, innerClip, innerRoundedClip,
+                                         hasScrollClip, scrollClip, scrollRoundedClip,
                                          baseScale, shiftX, shiftY, inheritedOpacity, false)) {
                     ok = false;
                     break;
@@ -4090,6 +4122,7 @@ static bool panelRenderChildrenSorted(const Panel *panel, RectBatch *batch, Text
     for (i32 i = 0; i < n; i++) {
         if (!panelRenderScaledAt(Panel_child(panel, i), batch, textBatch, g,
                                  assetArena, frameArena, target, innerClip, innerRoundedClip,
+                                 hasScrollClip, scrollClip, scrollRoundedClip,
                                  baseScale, shiftX, shiftY, inheritedOpacity, false)) {
             return false;
         }
@@ -4151,11 +4184,18 @@ static fn panelMakePixelHomography(const Panel *panel, f32 baseScale, f32 shiftX
 
 static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch *textBatch,
                                 Graphics *g, ImageArena *assetArena, ImageArena *frameArena,
-                                Image *target, Rect clip, CollageClip roundedClip, f32 scale,
-                                f32 shiftX, f32 shiftY, f32 inheritedOpacity, bool skipSelfLayer)
+                                Image *target, Rect clip, CollageClip roundedClip,
+                                bool hasScrollClip, Rect scrollClip, CollageClip scrollRoundedClip,
+                                f32 scale, f32 shiftX, f32 shiftY, f32 inheritedOpacity,
+                                bool skipSelfLayer)
 {
     if (!panel || !Panel_isVisible(panel))
         return true;
+
+    if (Panel_overridePlacementField(panel) && hasScrollClip) {
+        clip = scrollClip;
+        roundedClip = scrollRoundedClip;
+    }
 
     f32 op = Panel_opacityField(panel) * inheritedOpacity;
     if (op <= 0.0f)
@@ -4221,7 +4261,8 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
             if (anyClip &&
                 (sbPx.x + sbPx.width <= clip.x || sbPx.x >= clip.x + clip.width ||
                  sbPx.y + sbPx.height <= clip.y || sbPx.y >= clip.y + clip.height)) {
-                return true;
+                if (!hasScrollClip || !panelSubtreeHasOverridePlacement(panel))
+                    return true;
             }
         }
     }
@@ -4303,7 +4344,8 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
         }
 
         bool ok = panelRenderScaledAt(panel, batch, textBatch, g, assetArena, frameArena,
-                                      layerTarget, Rect_0(), CollageClip_0(), baseScale,
+                                      layerTarget, Rect_0(), CollageClip_0(),
+                                      false, Rect_0(), CollageClip_0(), baseScale,
                                       shiftX - (f32) bx0, shiftY - (f32) by0,
                                       inheritedOpacity, true);
         Graphics_setTarget(g, target);
@@ -4561,6 +4603,15 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
                 return false;
         }
 
+        bool nextHasScrollClip = hasScrollClip;
+        Rect nextScrollClip = scrollClip;
+        CollageClip nextScrollRoundedClip = scrollRoundedClip;
+        if (Panel_kind(panel) == PANEL_KIND_SCROLL) {
+            nextHasScrollClip = true;
+            nextScrollClip = innerClip;
+            nextScrollRoundedClip = innerRoundedClip;
+        }
+
         i32 n = Panel_childCount(panel);
         if (childF && n > 0) {
             if (!dstGi)
@@ -4596,7 +4647,8 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
                 }
 
                 bool ok = panelRenderChildrenSorted(panel, batch, textBatch, g, assetArena, frameArena,
-                                                    childTarget, Rect_0(), CollageClip_0(), baseScale,
+                                                    childTarget, Rect_0(), CollageClip_0(),
+                                                    false, Rect_0(), CollageClip_0(), baseScale,
                                                     shiftX - (f32) cx0, shiftY - (f32) cy0, op);
                 Graphics_setTarget(g, target);
                 if (!ok)
@@ -4610,7 +4662,19 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
             }
         } else if (n > 0) {
             if (!panelRenderChildrenSorted(panel, batch, textBatch, g, assetArena, frameArena,
-                                           target, innerClip, innerRoundedClip, baseScale, shiftX, shiftY, op)) {
+                                           target, innerClip, innerRoundedClip,
+                                           nextHasScrollClip, nextScrollClip, nextScrollRoundedClip,
+                                           baseScale, shiftX, shiftY, op)) {
+                return false;
+            }
+        }
+    } else if (hasScrollClip && panelSubtreeHasOverridePlacement(panel)) {
+        i32 n = Panel_childCount(panel);
+        if (n > 0) {
+            if (!panelRenderChildrenSorted(panel, batch, textBatch, g, assetArena, frameArena,
+                                           target, innerClip, innerRoundedClip,
+                                           hasScrollClip, scrollClip, scrollRoundedClip,
+                                           baseScale, shiftX, shiftY, op)) {
                 return false;
             }
         }
@@ -4676,7 +4740,8 @@ bool Panel_renderScaled(const Panel *panel, RectBatch *batch, TextBatch *textBat
                         Image *target, Rect clip, f32 scale)
 {
     return panelRenderScaledAt(panel, batch, textBatch, g, assetArena, frameArena,
-                               target, clip, CollageClip_0(), scale, 0.0f, 0.0f, 1.0f, false);
+                               target, clip, CollageClip_0(), false, Rect_0(), CollageClip_0(),
+                               scale, 0.0f, 0.0f, 1.0f, false);
 }
 
 bool Panel_render(const Panel *panel, RectBatch *batch, TextBatch *textBatch,

@@ -2,13 +2,15 @@
 #define DARLING_PANEL_SCROLL_PANEL_H
 
 /**
- * darling/panel/scroll_panel.h -- clipped viewport ScrollPanel over darling Panel.
- * The viewport Panel clips children; the content Panel is offset by (-offsetX, -offsetY)
- * and end-clamped on every write so shrinking content or viewport never maroons the view.
- * Renders horizontal and vertical scrollthumbs above children with configurable
- * thickness, corner radius, and colors, auto-syncs viewport size inside a LayoutPanel,
- * and supports both ScrollKeystone presets (dead-stop, blit, stretch, inertia) and
- * fine-grained friction/acceleration physics knobs.
+ * darling/panel/scroll_panel.h -- clipped viewport ScrollPanel over darling Panel
+ * with all scroll motion, inertia, and elastic spring physics owned by ramon's
+ * ScrollPhysics.
+ *
+ * The base ScrollPanel viewport Panel owns child clipping; the content Panel is
+ * offset by -(offset + overshoot) without scaling or distorting children.
+ * Panel_setLocation moves the ScrollPanel element itself, while
+ * ScrollPanel_setOffset positions the scrollable content origin inside it.
+ * Horizontal and vertical axes each support explicit AUTO, ON, and OFF policies.
  */
 
 #include "vex.h"
@@ -17,12 +19,13 @@
 ;;CLASSNAME("ScrollKeystone")
 
 /**
- * Scroll response and edge-behavior keystone policy for ScrollPanel.
+ * Scroll response and edge-behavior keystone policy for ScrollPanel
+ * (mapped directly onto ramon's ScrollPhysicsMode).
  *
  * SCROLL_KEYSTONE_DEADSTOP - high-friction zero-inertia stop; halts immediately on stop
  * SCROLL_KEYSTONE_BLIT     - zero-inertia integer-snapped pixel-step blit scrolling
- * SCROLL_KEYSTONE_STRETCH  - elastic rubber-band overscroll at bounds with spring-back
- * SCROLL_KEYSTONE_INERTIA  - smooth momentum glide using friction and acceleration, hard-clamped
+ * SCROLL_KEYSTONE_STRETCH  - elastic rubber-band overscroll at bounds with ramon spring-back
+ * SCROLL_KEYSTONE_INERTIA  - smooth momentum glide using ramon friction, hard-clamped
  */
 typedef enum ScrollKeystone {
     SCROLL_KEYSTONE_DEADSTOP = 0,
@@ -31,9 +34,25 @@ typedef enum ScrollKeystone {
     SCROLL_KEYSTONE_INERTIA  = 3
 } ScrollKeystone;
 
+;;CLASSNAME("ScrollAxisPolicy")
+
+/**
+ * Per-axis scroll enable policy for horizontal and vertical ScrollPanel axes.
+ *
+ * SCROLL_AXIS_AUTO - enabled automatically when content exceeds viewport
+ * SCROLL_AXIS_ON   - explicitly enabled (allows rubber-band bounce even at bounds)
+ * SCROLL_AXIS_OFF  - explicitly disabled (locks offset to 0, hides thumb, bubbles wheel)
+ */
+typedef enum ScrollAxisPolicy {
+    SCROLL_AXIS_AUTO = 0,
+    SCROLL_AXIS_ON   = 1,
+    SCROLL_AXIS_OFF  = 2
+} ScrollAxisPolicy;
+
 ;;CLASSNAME("ScrollPanel")
 
 typedef struct ScrollPanel ScrollPanel;
+typedef struct ScrollPhysics ScrollPhysics;
 
 ScrollPanel *ScrollPanel_0();
 ScrollPanel *ScrollPanel_1(f32 viewSize);
@@ -63,6 +82,11 @@ fn ScrollPanel_setOffset(ScrollPanel *scroll, f32 x, f32 y);
 f32 ScrollPanel_getOffsetX(const ScrollPanel *scroll);
 f32 ScrollPanel_getOffsetY(const ScrollPanel *scroll);
 fn ScrollPanel_scrollBy(ScrollPanel *scroll, f32 dx, f32 dy);
+fn ScrollPanel_setHorizontalScroll(ScrollPanel *scroll, ScrollAxisPolicy policy);
+ScrollAxisPolicy ScrollPanel_horizontalScroll(const ScrollPanel *scroll);
+fn ScrollPanel_setVerticalScroll(ScrollPanel *scroll, ScrollAxisPolicy policy);
+ScrollAxisPolicy ScrollPanel_verticalScroll(const ScrollPanel *scroll);
+ScrollPhysics *ScrollPanel_physics(const ScrollPanel *scroll);
 f32 ScrollPanel_maxX(const ScrollPanel *scroll);
 f32 ScrollPanel_maxY(const ScrollPanel *scroll);
 bool ScrollPanel_canScrollX(const ScrollPanel *scroll);
