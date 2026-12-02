@@ -81,6 +81,185 @@ static fn sclSetFlow(ScalePage *p, FlexPanel *flow)
 }
 
 ;;GETTER
+static Frame *sclGetFrame(const ScalePage *p)
+{
+    if (!p)
+        return nullptr;
+
+    return (*p).frame;
+}
+
+;;SETTER
+static fn sclSetFrame(ScalePage *p, Frame *frame)
+{
+    if (!p)
+        return;
+
+    (*p).frame = frame;
+}
+
+;;GETTER
+static Button *sclGetAgnosticBtn(const ScalePage *p)
+{
+    if (!p)
+        return nullptr;
+
+    return (*p).agnosticBtn;
+}
+
+;;SETTER
+static fn sclSetAgnosticBtn(ScalePage *p, Button *btn)
+{
+    if (!p)
+        return;
+
+    (*p).agnosticBtn = btn;
+}
+
+;;GETTER
+static Label *sclGetAgnosticReadout(const ScalePage *p)
+{
+    if (!p)
+        return nullptr;
+
+    return (*p).agnosticReadout;
+}
+
+;;SETTER
+static fn sclSetAgnosticReadout(ScalePage *p, Label *lbl)
+{
+    if (!p)
+        return;
+
+    (*p).agnosticReadout = lbl;
+}
+
+;;GETTER
+static utf8 *sclGetAgnosticBuf(ScalePage *p)
+{
+    if (!p)
+        return nullptr;
+
+    return (*p).agnosticBuf;
+}
+
+static fn sclSyncAgnostic(ScalePage *page)
+{
+    if (!page)
+        return;
+
+    Frame *frame = sclGetFrame(page);
+    Button *btn = sclGetAgnosticBtn(page);
+    Label *ro = sclGetAgnosticReadout(page);
+    utf8 *buf = sclGetAgnosticBuf(page);
+
+    if (!frame) {
+        if (ro)
+            Label_setText(ro, "Frame unbound -- awaiting DemoShell binding");
+
+        return;
+    }
+
+    bool agnostic = Frame_isScaleAgnostic(frame);
+    f32 effScale = Frame_scale(frame);
+    WindowDisplayMetrics m = Frame_displayMetrics(frame);
+    if (btn) {
+        Button_setActive(btn, agnostic);
+        Button_setText(btn, agnostic ? "Scale-Agnostic: ON (LCD Glass)"
+                                     : "Scale-Agnostic: OFF (OS Scale)");
+    }
+    if (ro && buf) {
+        snprintf(buf, 224u,
+                 "Mode: %s | Eff: %.2fx | OS: %.2fx (%ux%u) | LCD: %ux%u | Backing: %ux%u",
+                 agnostic ? "AGNOSTIC" : "OS-SCALED",
+                 (d64) effScale,
+                 (d64) m.osScale,
+                 m.logicalWidth,
+                 m.logicalHeight,
+                 m.glassWidth,
+                 m.glassHeight,
+                 m.backingWidth,
+                 m.backingHeight);
+        Label_setText(ro, (string) buf);
+    }
+}
+
+static fn onFrameScaleChanged([[maybe_unused]] Frame *frame,
+                              [[maybe_unused]] const WindowDisplayMetrics *metrics,
+                              [[maybe_unused]] f32 effectiveScale,
+                              any ud)
+{
+    sclSyncAgnostic((ScalePage*) ud);
+}
+
+static fn onToggleScaleAgnostic([[maybe_unused]] Button *btn, any ud)
+{
+    ScalePage *page = (ScalePage*) ud;
+    Frame *frame = sclGetFrame(page);
+    if (!frame)
+        return;
+
+    Frame_setScale(frame, 0.0f);
+    Frame_setScaleAgnostic(frame, !Frame_isScaleAgnostic(frame));
+    sclSyncAgnostic(page);
+}
+
+static fn onSetScaleAuto([[maybe_unused]] Button *btn, any ud)
+{
+    ScalePage *page = (ScalePage*) ud;
+    Frame *frame = sclGetFrame(page);
+    if (!frame)
+        return;
+
+    Frame_setScale(frame, 0.0f);
+    sclSyncAgnostic(page);
+}
+
+static fn onSetScale075([[maybe_unused]] Button *btn, any ud)
+{
+    ScalePage *page = (ScalePage*) ud;
+    Frame *frame = sclGetFrame(page);
+    if (!frame)
+        return;
+
+    Frame_setScale(frame, 0.75f);
+    sclSyncAgnostic(page);
+}
+
+static fn onSetScale100([[maybe_unused]] Button *btn, any ud)
+{
+    ScalePage *page = (ScalePage*) ud;
+    Frame *frame = sclGetFrame(page);
+    if (!frame)
+        return;
+
+    Frame_setScale(frame, 1.0f);
+    sclSyncAgnostic(page);
+}
+
+static fn onSetScale125([[maybe_unused]] Button *btn, any ud)
+{
+    ScalePage *page = (ScalePage*) ud;
+    Frame *frame = sclGetFrame(page);
+    if (!frame)
+        return;
+
+    Frame_setScale(frame, 1.25f);
+    sclSyncAgnostic(page);
+}
+
+static fn onSetScale150([[maybe_unused]] Button *btn, any ud)
+{
+    ScalePage *page = (ScalePage*) ud;
+    Frame *frame = sclGetFrame(page);
+    if (!frame)
+        return;
+
+    Frame_setScale(frame, 1.5f);
+    sclSyncAgnostic(page);
+}
+
+;;GETTER
 static Panel *sclGetCombo(const ScalePage *p)
 {
     if (!p)
@@ -294,7 +473,7 @@ ScalePage *ScalePage_3(const DemoTheme *theme, f32 width, f32 height)
     memset(page, 0, sizeof(ScalePage));
     sclSetVals(page, 1.05f, 1.05f, 1.15f, -8.0f);
 
-    f32 pageH = height > 1060.0f ? height : 1060.0f;
+    f32 pageH = height > 1280.0f ? height : 1280.0f;
     Panel *root = Panel(width, pageH);
     FlexPanel *flow = FlexPanel(FLEX_COLUMN, width, pageH);
     if (!root || !flow) {
@@ -337,6 +516,62 @@ ScalePage *ScalePage_3(const DemoTheme *theme, f32 width, f32 height)
             Panel_addLabel(hdr, s);
         }
         FlexPanel_add(flow, hdr);
+    }
+
+    Panel *policyCard = Panel(innerW, 134.0f);
+    if (policyCard) {
+        Panel_setRadius(policyCard, 6.0f);
+        Panel_setBackground(policyCard, ColorRGBA_pack(16u, 24u, 40u, 255u));
+        Panel_setBorder(policyCard, ColorRGBA_pack(56u, 189u, 248u, 190u), 1.5f);
+
+        Label *pt = Label("Display Scaling Policy (3-Layer Pass: UI Units to LCD Glass to IOSurface)",
+                          ColorRGBA_pack(226u, 232u, 240u, 255u));
+        if (pt) {
+            Label_setFont(pt, "Helvetica Neue", 16.0f, true);
+            Label_setOffset(pt, 16.0f, 12.0f);
+            Panel_addLabel(policyCard, pt);
+        }
+
+        FlexPanel *pRow = FlexPanel(FLEX_ROW, innerW - 32.0f, 38.0f);
+        if (pRow) {
+            Panel_setLocation(pRow, 16.0f, 44.0f);
+            Panel_setBackground(pRow, ColorRGBA_pack(0u, 0u, 0u, 0u));
+            FlexPanel_setGap(pRow, 8.0f);
+            FlexPanel_setAlign(pRow, FLEX_CENTER);
+
+            Button *bAgnostic = makeSclBtn("Scale-Agnostic: ON (LCD Glass)", onToggleScaleAgnostic, page);
+            Button *bAuto = makeSclBtn("Auto", onSetScaleAuto, page);
+            Button *b075 = makeSclBtn("0.75x", onSetScale075, page);
+            Button *b100 = makeSclBtn("1.0x", onSetScale100, page);
+            Button *b125 = makeSclBtn("1.25x", onSetScale125, page);
+            Button *b150 = makeSclBtn("1.5x", onSetScale150, page);
+
+            sclSetAgnosticBtn(page, bAgnostic);
+            if (bAgnostic)
+                FlexPanel_add(pRow, bAgnostic);
+            if (bAuto)
+                FlexPanel_add(pRow, bAuto);
+            if (b075)
+                FlexPanel_add(pRow, b075);
+            if (b100)
+                FlexPanel_add(pRow, b100);
+            if (b125)
+                FlexPanel_add(pRow, b125);
+            if (b150)
+                FlexPanel_add(pRow, b150);
+
+            Panel_add(policyCard, pRow);
+        }
+
+        Label *pro = Label("Click Scale-Agnostic to switch live between physical LCD pixels and OS software scaling",
+                           ColorRGBA_pack(125u, 211u, 252u, 255u));
+        if (pro) {
+            Label_setFont(pro, "Menlo", 13.0f, false);
+            Label_setOffset(pro, 16.0f, 96.0f);
+            Panel_addLabel(policyCard, pro);
+            sclSetAgnosticReadout(page, pro);
+        }
+        FlexPanel_add(flow, policyCard);
     }
 
     Panel *lab = Panel(innerW, 340.0f);
@@ -527,11 +762,27 @@ ScalePage *ScalePage_3(const DemoTheme *theme, f32 width, f32 height)
     return page;
 }
 
+fn ScalePage_bindFrame(ScalePage *page, Frame *frame)
+{
+    if (!page)
+        return;
+
+    sclSetFrame(page, frame);
+    if (frame)
+        Frame_onScaleChanged(frame, onFrameScaleChanged, page);
+
+    sclSyncAgnostic(page);
+}
+
 ;;DECONSTRUCT
 fn ScalePage_destroy(ScalePage *page)
 {
     if (!page)
         return;
+
+    Frame *frame = sclGetFrame(page);
+    if (frame)
+        Frame_onScaleChanged(frame, nullptr, nullptr);
 
     Panel *root = sclGetRoot(page);
     if (root && !Panel_parent(root) && !Panel_isOwnedByFrame(root))
@@ -543,4 +794,10 @@ fn ScalePage_destroy(ScalePage *page)
 Panel *ScalePage_panel(const ScalePage *page)
 {
     return sclGetRoot(page);
+}
+
+Panel *ScalePage_agnosticButtonPanel(const ScalePage *page)
+{
+    Button *btn = sclGetAgnosticBtn(page);
+    return btn ? Button_panel(btn) : nullptr;
 }
