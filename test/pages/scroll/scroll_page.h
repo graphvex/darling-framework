@@ -32,6 +32,10 @@ typedef struct ScrollPage {
     FlexPanel *flow;
     ScrollPanel *outerSp;
     ScrollPanel *innerSp;
+    ScrollPanel *stickySp;
+    Panel *pinnedHeader;
+    Panel *pinnedFab;
+    Panel *firstStickyRow;
     Label *chainReadout;
     utf8 readoutBuf[160];
 } ScrollPage;
@@ -42,5 +46,9 @@ fn ScrollPage_destroy(ScrollPage *page);
 Panel *ScrollPage_panel(const ScrollPage *page);
 ScrollPanel *ScrollPage_outerScroll(const ScrollPage *page);
 ScrollPanel *ScrollPage_innerScroll(const ScrollPage *page);
+ScrollPanel *ScrollPage_stickyScroll(const ScrollPage *page);
+Panel *ScrollPage_pinnedHeader(const ScrollPage *page);
+Panel *ScrollPage_pinnedFab(const ScrollPage *page);
+Panel *ScrollPage_firstStickyRow(const ScrollPage *page);
 
 #endif

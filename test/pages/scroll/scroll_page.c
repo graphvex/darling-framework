@@ -77,6 +77,70 @@ static fn scrSetInner(ScrollPage *p, ScrollPanel *s)
         (*p).innerSp = s;
 }
 ;;GETTER
+static ScrollPanel *scrGetSticky(const ScrollPage *p)
+{
+    if (!p)
+        return nullptr;
+
+    return (*p).stickySp;
+}
+;;SETTER
+static fn scrSetSticky(ScrollPage *p, ScrollPanel *s)
+{
+    if (!p)
+        return;
+
+    (*p).stickySp = s;
+}
+;;GETTER
+static Panel *scrGetPinnedHeader(const ScrollPage *p)
+{
+    if (!p)
+        return nullptr;
+
+    return (*p).pinnedHeader;
+}
+;;SETTER
+static fn scrSetPinnedHeader(ScrollPage *p, Panel *hdr)
+{
+    if (!p)
+        return;
+
+    (*p).pinnedHeader = hdr;
+}
+;;GETTER
+static Panel *scrGetPinnedFab(const ScrollPage *p)
+{
+    if (!p)
+        return nullptr;
+
+    return (*p).pinnedFab;
+}
+;;SETTER
+static fn scrSetPinnedFab(ScrollPage *p, Panel *fab)
+{
+    if (!p)
+        return;
+
+    (*p).pinnedFab = fab;
+}
+;;GETTER
+static Panel *scrGetFirstStickyRow(const ScrollPage *p)
+{
+    if (!p)
+        return nullptr;
+
+    return (*p).firstStickyRow;
+}
+;;SETTER
+static fn scrSetFirstStickyRow(ScrollPage *p, Panel *row)
+{
+    if (!p)
+        return;
+
+    (*p).firstStickyRow = row;
+}
+;;GETTER
 static Label *scrGetReadout(const ScrollPage *p)
 {
     return p ? (*p).chainReadout : nullptr;
@@ -122,7 +186,7 @@ ScrollPage *ScrollPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     memset(page, 0, sizeof(ScrollPage));
 
-    f32 pageH = height > 1160.0f ? height : 1160.0f;
+    f32 pageH = height > 1580.0f ? height : 1580.0f;
     Panel *root = Panel(width, pageH);
     FlexPanel *flow = FlexPanel(FLEX_COLUMN, width, pageH);
     if (!root || !flow) {
@@ -502,6 +566,125 @@ ScrollPage *ScrollPage_3(const DemoTheme *theme, f32 width, f32 height)
         FlexPanel_add(flow, grid);
     }
 
+    Panel *stickySec = Panel(innerW, 386.0f);
+    if (stickySec) {
+        Panel_setRadius(stickySec, 6.0f);
+        Panel_setBackground(stickySec, ColorRGBA_pack(19u, 26u, 42u, 255u));
+        Panel_setBorder(stickySec, ColorRGBA_pack(56u, 189u, 248u, 230u), 1.5f);
+
+        Label *stTitle = Label("6. Non-Scrolling Sticky Children (Panel_setOverridePlacement) + Rubber-Band Overscroll",
+                               ColorRGBA_pack(56u, 189u, 248u, 255u));
+        Label *stSub = Label("Pinned header and bottom-right badge use Panel_setOverridePlacement(child, true) so they stay fixed on the base ScrollPanel viewport while rows scroll.",
+                             ColorRGBA_pack(148u, 163u, 184u, 255u));
+        if (stTitle) {
+            Label_setFont(stTitle, "Helvetica Neue", 17.0f, true);
+            Label_setOffset(stTitle, 18.0f, 14.0f);
+            Panel_addLabel(stickySec, stTitle);
+        }
+        if (stSub) {
+            Label_setFont(stSub, "Helvetica Neue", 14.0f, false);
+            Label_setOffset(stSub, 18.0f, 40.0f);
+            Panel_addLabel(stickySec, stSub);
+        }
+
+        ScrollPanel *ssp = ScrollPanel(innerW - 36.0f, 300.0f);
+        if (ssp) {
+            Panel_setStickiness(ssp, true, true, false, false);
+            Panel_setPaddingEdges(ssp, 0.0f, 18.0f, 0.0f, 18.0f);
+            Panel_setLocation(ssp, 0.0f, 68.0f);
+            Panel_setRadius(ssp, 6.0f);
+            Panel_setBackground(ssp, ColorRGBA_pack(11u, 15u, 24u, 255u));
+            Panel_setBorder(ssp, ColorRGBA_pack(56u, 189u, 248u, 190u), 1.5f);
+            ScrollPanel_setKeystone(ssp, SCROLL_KEYSTONE_STRETCH);
+            ScrollPanel_setFitWidth(ssp, true);
+            ScrollPanel_setThumbColor(ssp, ColorRGBA_pack(56u, 189u, 248u, 220u));
+            scrSetSticky(page, ssp);
+
+            FlexPanel *sDoc = FlexPanel(FLEX_COLUMN, innerW - 56.0f, 1740.0f);
+            if (sDoc) {
+                Panel_setBackground(sDoc, ColorRGBA_pack(14u, 20u, 32u, 255u));
+                FlexPanel_setPadding(sDoc, 16.0f, 12.0f);
+                FlexPanel_setGap(sDoc, 10.0f);
+                FlexPanel_setAlign(sDoc, FLEX_STRETCH);
+
+                Panel *topSpacer = Panel(innerW - 88.0f, 42.0f);
+                if (topSpacer) {
+                    Panel_setBackground(topSpacer, ColorRGBA_pack(0u, 0u, 0u, 0u));
+                    FlexPanel_add(sDoc, topSpacer);
+                }
+
+                for (u32 i = 0u; i < 28u; i++) {
+                    Panel *row = Panel(innerW - 88.0f, 48.0f);
+                    if (!row)
+                        continue;
+
+                    Panel_setRadius(row, 6.0f);
+                    Panel_setBackground(row, (i % 2u == 0u)
+                        ? ColorRGBA_pack(24u, 34u, 54u, 255u)
+                        : ColorRGBA_pack(20u, 29u, 46u, 255u));
+                    Panel_setBorder(row, ColorRGBA_pack(51u, 65u, 85u, 180u), 1.0f);
+                    Label *rl = Label("", ColorRGBA_pack(226u, 232u, 240u, 255u));
+                    if (rl) {
+                        Label_setText(rl, "Scrolling Feed Row ", i + 1u,
+                                      " -- scrolls underneath pinned overridePlacement header & badge");
+                        Label_setFont(rl, "Helvetica Neue", 14.0f, i == 0u);
+                        Label_setOffset(rl, 14.0f, 15.0f);
+                        Panel_addLabel(row, rl);
+                    }
+                    if (i == 0u)
+                        scrSetFirstStickyRow(page, row);
+
+                    FlexPanel_add(sDoc, row);
+                }
+
+                Panel *pinnedHdr = Panel(innerW - 56.0f, 42.0f);
+                if (pinnedHdr) {
+                    Panel_setOverridePlacement(pinnedHdr, true);
+                    Panel_setLayer(pinnedHdr, LAYER_TOP2);
+                    Panel_setStickiness(pinnedHdr, true, true, false, false);
+                    Panel_setPaddingEdges(pinnedHdr, 0.0f, 14.0f, 0.0f, 0.0f);
+                    Panel_setLocation(pinnedHdr, 0.0f, 0.0f);
+                    Panel_setRadius(pinnedHdr, 0.0f);
+                    Panel_setBackground(pinnedHdr, ColorRGBA_pack(15u, 37u, 68u, 242u));
+                    Panel_setBorder(pinnedHdr, ColorRGBA_pack(56u, 189u, 248u, 220u), 1.2f);
+                    Label *phl = Label("PINNED HEADER (Panel_setOverridePlacement = true) -- excluded from scroll & stretch",
+                                       ColorRGBA_pack(186u, 230u, 253u, 255u));
+                    if (phl) {
+                        Label_setFont(phl, "Menlo", 13.0f, true);
+                        Label_setOffset(phl, 14.0f, 13.0f);
+                        Panel_addLabel(pinnedHdr, phl);
+                    }
+                    Panel_add(sDoc, pinnedHdr);
+                    scrSetPinnedHeader(page, pinnedHdr);
+                }
+
+                Panel *pinnedFab = Panel(176.0f, 36.0f);
+                if (pinnedFab) {
+                    Panel_setOverridePlacement(pinnedFab, true);
+                    Panel_setLayer(pinnedFab, LAYER_TOP2);
+                    Panel_setAnchor(pinnedFab, PART_BOTTOM_RIGHT);
+                    Panel_setPivot(pinnedFab, PART_BOTTOM_RIGHT);
+                    Panel_setLocation(pinnedFab, -22.0f, -14.0f);
+                    Panel_setRadius(pinnedFab, 18.0f);
+                    Panel_setBackground(pinnedFab, ColorRGBA_pack(244u, 114u, 182u, 240u));
+                    Panel_setBorder(pinnedFab, ColorRGBA_pack(255u, 255u, 255u, 180u), 1.2f);
+                    Label *fl = Label("PINNED BADGE", ColorRGBA_pack(15u, 23u, 42u, 255u));
+                    if (fl) {
+                        Label_setFont(fl, "Menlo", 12.0f, true);
+                        Label_setOffset(fl, 38.0f, 10.0f);
+                        Panel_addLabel(pinnedFab, fl);
+                    }
+                    Panel_add(sDoc, pinnedFab);
+                    scrSetPinnedFab(page, pinnedFab);
+                }
+
+                ScrollPanel_setContent(ssp, sDoc);
+            }
+            Panel_add(stickySec, ssp);
+        }
+        FlexPanel_add(flow, stickySec);
+    }
+
     return page;
 }
 
@@ -531,4 +714,24 @@ ScrollPanel *ScrollPage_outerScroll(const ScrollPage *page)
 ScrollPanel *ScrollPage_innerScroll(const ScrollPage *page)
 {
     return scrGetInner(page);
+}
+
+ScrollPanel *ScrollPage_stickyScroll(const ScrollPage *page)
+{
+    return scrGetSticky(page);
+}
+
+Panel *ScrollPage_pinnedHeader(const ScrollPage *page)
+{
+    return scrGetPinnedHeader(page);
+}
+
+Panel *ScrollPage_pinnedFab(const ScrollPage *page)
+{
+    return scrGetPinnedFab(page);
+}
+
+Panel *ScrollPage_firstStickyRow(const ScrollPage *page)
+{
+    return scrGetFirstStickyRow(page);
 }
