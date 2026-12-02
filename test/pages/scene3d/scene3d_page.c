@@ -217,14 +217,57 @@ static fn sceneSyncReadout(Scene3dPage *page)
     utf8 *buf = sceneGetBuf(page);
     if (ro && buf) {
         u64 ver = ScenePanel_publishedVersion(sp);
+        f32 gpuFps = ScenePanel_fps(sp);
+        f32 cap = ScenePanel_fpsCap(sp);
         MeldView *mv = ScenePanel_meldView(sp);
         u32 vw = meldViewWidth(mv);
         u32 vh = meldViewHeight(mv);
-        snprintf(buf, 192u,
-                 "SceneImage Ring v%" PRIu64 " | MeldView %ux%u | Auto-Spin: %s | Shading: %s",
-                 ver, vw, vh, spinning ? "ON" : "OFF", wire ? "WIREFRAME" : "SHADED");
+        if (cap > 0.0f) {
+            snprintf(buf, 192u,
+                     "GPU %.1f fps (cap %.0f) | v%" PRIu64 " | %ux%u | Spin: %s | %s",
+                     (d64) gpuFps, (d64) cap, ver, vw, vh,
+                     spinning ? "ON" : "OFF", wire ? "WIRE" : "SHADED");
+        } else {
+            snprintf(buf, 192u,
+                     "GPU %.1f fps (UNCAPPED 1000Hz) | v%" PRIu64 " | %ux%u | Spin: %s | %s",
+                     (d64) gpuFps, ver, vw, vh,
+                     spinning ? "ON" : "OFF", wire ? "WIRE" : "SHADED");
+        }
         Label_setText(ro, (string) buf);
     }
+}
+
+static fn onCap60([[maybe_unused]] Button *btn, any ud)
+{
+    Scene3dPage *page = (Scene3dPage*) ud;
+    ScenePanel *sp = sceneGetPanel(page);
+    if (!sp)
+        return;
+
+    ScenePanel_setFPSCap(sp, 60.0f);
+    sceneSyncReadout(page);
+}
+
+static fn onCap120([[maybe_unused]] Button *btn, any ud)
+{
+    Scene3dPage *page = (Scene3dPage*) ud;
+    ScenePanel *sp = sceneGetPanel(page);
+    if (!sp)
+        return;
+
+    ScenePanel_setFPSCap(sp, 120.0f);
+    sceneSyncReadout(page);
+}
+
+static fn onCapUncapped([[maybe_unused]] Button *btn, any ud)
+{
+    Scene3dPage *page = (Scene3dPage*) ud;
+    ScenePanel *sp = sceneGetPanel(page);
+    if (!sp)
+        return;
+
+    ScenePanel_setFPSCap(sp, 0.0f);
+    sceneSyncReadout(page);
 }
 
 static bool onSceneReadoutTick([[maybe_unused]] Panel *panel, [[maybe_unused]] f32 dtSeconds, any ud)
@@ -366,6 +409,9 @@ Scene3dPage *Scene3dPage_3(const DemoTheme *theme, f32 width, f32 height)
             Button *bWire = makeSceneBtn("Wireframe", onToggleWire, page);
             Button *bReset = makeSceneBtn("Reset Orbit", onResetOrbit, page);
             Button *bStep = makeSceneBtn("Render Step", onRenderStep, page);
+            Button *b60 = makeSceneBtn("60 FPS", onCap60, page);
+            Button *b120 = makeSceneBtn("120 FPS", onCap120, page);
+            Button *bUncap = makeSceneBtn("Uncapped", onCapUncapped, page);
 
             sceneSetSpinBtn(page, bSpin);
             sceneSetWireBtn(page, bWire);
@@ -377,6 +423,12 @@ Scene3dPage *Scene3dPage_3(const DemoTheme *theme, f32 width, f32 height)
                 FlexPanel_add(row, bReset);
             if (bStep)
                 FlexPanel_add(row, bStep);
+            if (b60)
+                FlexPanel_add(row, b60);
+            if (b120)
+                FlexPanel_add(row, b120);
+            if (bUncap)
+                FlexPanel_add(row, bUncap);
 
             Panel_add(toolbar, rowPanel);
         }

@@ -34,6 +34,9 @@ typedef struct Scene3dPage {
     ScenePanel *scene;
     Button *spinBtn;
     Button *wireBtn;
+    Button *fps60Btn;
+    Button *fps120Btn;
+    Button *fpsUncappedBtn;
     Label *readout;
     utf8 readoutBuf[192];
 } Scene3dPage;
