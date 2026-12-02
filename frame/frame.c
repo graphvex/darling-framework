@@ -179,6 +179,22 @@ static fn Frame_setLastStepDtField(Frame *f, f32 dt)
     (*f).lastStepDt = dt;
 }
 ;;GETTER
+static u64 Frame_lastStepNsField(const Frame *f)
+{
+    if (!f)
+        return 0ULL;
+
+    return (*f).lastStepNs;
+}
+;;SETTER
+static fn Frame_setLastStepNsField(Frame *f, u64 ns)
+{
+    if (!f)
+        return;
+
+    (*f).lastStepNs = ns;
+}
+;;GETTER
 static FrameImmediateFn Frame_immediateCbField(const Frame *f)
 {
     if (!f)
@@ -1142,6 +1158,8 @@ static fn frameWinWake()
 }
 
 static fn frameOnWinResizePaint(any userdata, u32 widthPx, u32 heightPx, f32 displayScale);
+static fn frameOnWinLiveResizeTick(any userdata);
+static fn frameOnWinScaleChanged(any userdata, const WindowDisplayMetrics *metrics);
 static fn frameOnWinOcclusion(any userdata, bool visible);
 static fn frameOnWinMinimized(any userdata, bool minimized);
 static fn frameOnWinClosed(any userdata);
@@ -1228,6 +1246,8 @@ bool Frame_initInPlace(Frame *f, string title, i32 widthPx, i32 heightPx)
     memset(&cb, 0, sizeof(WindowEventCallbacks));
     cb.userdata = f;
     cb.onResizePaint = frameOnWinResizePaint;
+    cb.onLiveResizeTick = frameOnWinLiveResizeTick;
+    cb.onScaleChanged = frameOnWinScaleChanged;
     cb.onOcclusionChanged = frameOnWinOcclusion;
     cb.onMinimizedChanged = frameOnWinMinimized;
     cb.onClosed = frameOnWinClosed;
@@ -1988,15 +2008,78 @@ Panel *Frame_panel(const Frame *frame, i32 index) {
  * @param frame target frame
  * @return positive scale multiplier (defaults to 1.0 in headless mode)
  */
-static f32 frameWinPhysicalScale(const Frame *frame)
+;;GETTER
+static FrameScaleChangedFn Frame_onScaleChangedCbField(const Frame *frame)
 {
+    if(!frame)
+        return nullptr;
+
+    return (*frame).onScaleChangedCb;
+}
+
+;;SETTER
+static fn Frame_setOnScaleChangedCbField(Frame *frame, FrameScaleChangedFn cb)
+{
+    if(!frame)
+        return;
+
+    (*frame).onScaleChangedCb = cb;
+}
+
+;;GETTER
+static any Frame_onScaleChangedUdField(const Frame *frame)
+{
+    if(!frame)
+        return nullptr;
+
+    return (*frame).onScaleChangedUd;
+}
+
+;;SETTER
+static fn Frame_setOnScaleChangedUdField(Frame *frame, any ud)
+{
+    if(!frame)
+        return;
+
+    (*frame).onScaleChangedUd = ud;
+}
+
+WindowDisplayMetrics Frame_displayMetrics(const Frame *frame)
+{
+    if(!frame)
+        return WindowDisplayMetrics();
+
 #if defined(VEX_PLATFORM_APPLE)
-    f32 p = macOSWindow_physicalScale(Frame_platformWindowField(frame));
-    return p > 0.0f ? p : 1.0f;
+    return macOSWindow_displayMetrics(Frame_platformWindowField(frame));
+#elif defined(VEX_PLATFORM_WINDOWS)
+    return win32Window_displayMetrics(Frame_platformWindowField(frame));
+#elif defined(VEX_PLATFORM_LINUX)
+    return waylandWindow_displayMetrics(Frame_platformWindowField(frame));
 #else
-    (discard) frame;
-    return 1.0f;
+    return WindowDisplayMetrics();
 #endif
+}
+
+static fn frameNotifyScaleChanged(Frame *frame, const WindowDisplayMetrics *metrics)
+{
+    if(!frame)
+        return;
+
+    FrameScaleChangedFn cb = Frame_onScaleChangedCbField(frame);
+    if(!cb)
+        return;
+
+    WindowDisplayMetrics snap = metrics ? *metrics : Frame_displayMetrics(frame);
+    cb(frame, &snap, Frame_scale(frame), Frame_onScaleChangedUdField(frame));
+}
+
+fn Frame_onScaleChanged(Frame *frame, FrameScaleChangedFn cb, any userdata)
+{
+    if(!frame)
+        return;
+
+    Frame_setOnScaleChangedCbField(frame, cb);
+    Frame_setOnScaleChangedUdField(frame, userdata);
 }
 
 f32 Frame_scale(const Frame *frame)
@@ -2008,8 +2091,12 @@ f32 Frame_scale(const Frame *frame)
     if(custom > 0.0f)
         return custom;
 
+    WindowDisplayMetrics metrics = Frame_displayMetrics(frame);
+    if(WindowDisplayMetrics_validate(&metrics))
+        return WindowDisplayMetrics_effectiveScale(&metrics, Frame_scaleAgnosticField(frame));
+
     if(Frame_scaleAgnosticField(frame))
-        return frameWinPhysicalScale(frame);
+        return 1.0f;
 
     f32 disp = Frame_displayScale(frame);
     return disp > 0.0f ? disp : 1.0f;
@@ -2047,8 +2134,13 @@ fn Frame_setScaleAgnostic(Frame *frame, bool agnostic)
     if(!frame)
         return;
 
+    f32 before = Frame_scale(frame);
     Frame_setScaleAgnosticField(frame, agnostic);
     Frame_invalidate(frame);
+
+    f32 after = Frame_scale(frame);
+    if(fabsf(after - before) > 0.0005f)
+        frameNotifyScaleChanged(frame, nullptr);
 }
 
 bool Frame_isScaleAgnostic(const Frame *frame)
@@ -2071,8 +2163,13 @@ fn Frame_setScale(Frame *frame, f32 scale)
     if(!frame)
         return;
 
+    f32 before = Frame_scale(frame);
     Frame_setCustomScaleField(frame, scale > 0.0f ? scale : 0.0f);
     Frame_invalidate(frame);
+
+    f32 after = Frame_scale(frame);
+    if(fabsf(after - before) > 0.0005f)
+        frameNotifyScaleChanged(frame, nullptr);
 }
 
 Rect Frame_root(const Frame *frame)
@@ -3046,13 +3143,7 @@ bool Frame_isWireframe(const Frame *frame)
     return Frame_wireframeField(frame);
 }
 
-/**
- * Synchronizes all reactive-bound Labels across the Frame's panel tree and
- * overlay whenever the global atomic RCell_epoch() has advanced.
- * @param frame target Frame
- * @return true if any reactive Label updated and invalidated the Frame
- */
-bool Frame_syncReactives(Frame *frame)
+static bool frameSyncReactives(Frame *frame, bool wakeOnChange)
 {
     if (!frame)
         return false;
@@ -3073,25 +3164,33 @@ bool Frame_syncReactives(Frame *frame)
     if (ov && Panel_syncReactiveTree(OverlayRoot_panel(ov)))
         changed = true;
 
-    if (changed)
+    if (changed && wakeOnChange)
         Frame_invalidate(frame);
 
     return changed;
 }
 
 /**
- * Advances all Panel_onTick callbacks (such as ScrollPanel inertia and stretch
- * spring-back) and reactive label sync across the frame's panel tree by dtSeconds.
- * @param frame     target Frame
- * @param dtSeconds elapsed clock seconds (> 0)
- * @return true if any panel animated or immediate continuous pass demanded redraw
+ * Synchronizes all reactive-bound Labels across the Frame's panel tree and
+ * overlay whenever the global atomic RCell_epoch() has advanced.
+ * @param frame target Frame
+ * @return true if any reactive Label updated and invalidated the Frame
  */
-bool Frame_step(Frame *frame, f32 dtSeconds) {
+bool Frame_syncReactives(Frame *frame)
+{
+    return frameSyncReactives(frame, true);
+}
+
+static bool frameStepTree(Frame *frame, f32 dtSeconds, bool wakeOnActive)
+{
     if (!frame || !isfinite(dtSeconds) || dtSeconds <= 0.0f)
         return false;
 
     Frame_setLastStepDtField(frame, dtSeconds);
-    bool active = Frame_syncReactives(frame);
+    if (Key_eventHeldCount() > 0u)
+        Key_pollEventHolds(NanoTime_now());
+
+    bool active = frameSyncReactives(frame, wakeOnActive);
     i32 n = Frame_panelCountField(frame);
     Panel **panels = Frame_panelsField(frame);
     for (i32 i = 0; i < n; i++) {
@@ -3101,20 +3200,36 @@ bool Frame_step(Frame *frame, f32 dtSeconds) {
     OverlayRoot *ov = Frame_overlayField(frame);
     if (ov && OverlayRoot_count(ov) > 0u && OverlayRoot_pruneHiddenOwners(ov, panels, n))
         active = true;
+
     if (ov && Panel_tickTree(OverlayRoot_panel(ov), dtSeconds))
         active = true;
+
     if (Frame_immediateCbField(frame) != nullptr && Frame_immediateContinuousField(frame))
         active = true;
-    if (active)
+
+    if (active && wakeOnActive)
         Frame_invalidate(frame);
+
     return active;
+}
+
+/**
+ * Advances all Panel_onTick callbacks (such as ScrollPanel inertia and stretch
+ * spring-back) and reactive label sync across the frame's panel tree by dtSeconds.
+ * @param frame     target Frame
+ * @param dtSeconds elapsed clock seconds (> 0)
+ * @return true if any panel animated or immediate continuous pass demanded redraw
+ */
+bool Frame_step(Frame *frame, f32 dtSeconds)
+{
+    return frameStepTree(frame, dtSeconds, true);
 }
 
 bool Frame_renderInto(Frame *frame, u32 width, u32 height, GraphicsImage *outImage) {
     if (!frame || !outImage || width == 0u || height == 0u)
         return false;
 
-    (discard) Frame_syncReactives(frame);
+    (discard) frameSyncReactives(frame, false);
     f32 s = Frame_scale(frame);
     frameResolveAllLayouts(frame, (f32) width / s, (f32) height / s);
 
@@ -3202,7 +3317,7 @@ bool Frame_present(Frame *frame, bool sync)
 static bool frameRenderDirect(Frame *frame, u32 w, u32 h,
                               u32 backingW, u32 backingH, f32 s, bool sync)
 {
-    (discard) Frame_syncReactives(frame);
+    (discard) frameSyncReactives(frame, false);
     frameResolveAllLayouts(frame, (f32) w / s, (f32) h / s);
 
     CompositeSurface *cs = Frame_compositeSurface(frame);
@@ -3370,15 +3485,92 @@ static bool framePaintAtSize(Frame *frame, u32 widthPx, u32 heightPx,
     return true;
 }
 
+;;INTENTION("Runs strictly on Thread 0 inside AppKit/OS resize transaction: steps animations and media without calling Frame_invalidate/wake (no synthetic NSEvent post inside setFrameSize:), then paints synchronously into the open resize transaction.")
 static fn frameOnWinResizePaint(any userdata, u32 widthPx, u32 heightPx, f32 displayScale)
 {
     Frame *frame = (Frame*) userdata;
     if(!frame)
         return;
 
+    u64 nowNs = NanoTime_now();
+    u64 prevNs = Frame_lastStepNsField(frame);
+    f32 dt = 0.0f;
+    if(prevNs > 0ULL && nowNs > prevNs)
+    {
+        dt = (f32) (nowNs - prevNs) / 1e9f;
+        if(dt > 0.05f)
+            dt = 0.05f;
+    }
+    Frame_setLastStepNsField(frame, nowNs);
+
+    if(dt > 0.0005f)
+    {
+        Clock *clk = Frame_clockPtr(frame);
+        Clock_tick(clk);
+        Frame_setLastTickMs(frame, Clock_virtualTimeMillis(clk));
+        (discard) frameStepTree(frame, dt, false);
+    }
+
     CompositeSurface_markDirty(Frame_compositeSurface(frame));
     bool inDrag = frameWinIsInDragResize(frame);
     (discard) framePaintAtSize(frame, widthPx, heightPx, displayScale, inDrag);
+}
+
+;;INTENTION("Runs on Thread 0 during live resize only on vsyncs where window size did not change. Steps animations/media without waking NSApp and skips GPU work completely when nothing moved; when active, swaps layer.contents at the committed size with no CATransaction flush so Core Animation commits cleanly on the vsync boundary.")
+static fn frameOnWinLiveResizeTick(any userdata)
+{
+    Frame *frame = (Frame*) userdata;
+    if(!frame || Frame_occludedField(frame) || Frame_minimizedField(frame) || frameWinShouldClose(frame))
+        return;
+
+    u64 nowNs = NanoTime_now();
+    u64 prevNs = Frame_lastStepNsField(frame);
+    f32 dt = 0.0f;
+    if(prevNs > 0ULL && nowNs > prevNs)
+    {
+        dt = (f32) (nowNs - prevNs) / 1e9f;
+        if(dt > 0.05f)
+            dt = 0.05f;
+    }
+    Frame_setLastStepNsField(frame, nowNs);
+
+    bool active = false;
+    if(dt > 0.0005f)
+    {
+        Clock *clk = Frame_clockPtr(frame);
+        Clock_tick(clk);
+        Frame_setLastTickMs(frame, Clock_virtualTimeMillis(clk));
+        active = frameStepTree(frame, dt, false);
+    }
+
+    if(RCell_epoch() != Frame_lastReactiveEpochField(frame))
+    {
+        if(frameSyncReactives(frame, false))
+            active = true;
+    }
+
+    bool immCont = Frame_immediateCbField(frame) != nullptr && Frame_immediateContinuousField(frame);
+    bool needsDraw = active || immCont || Frame_dirtyField(frame)
+        || CompositeSurface_needsComposite(Frame_compositeSurface(frame));
+    if(!needsDraw)
+        return;
+
+    u32 w = frameWinWidthPx(frame);
+    u32 h = frameWinHeightPx(frame);
+    if(w == 0u || h == 0u)
+        return;
+
+    (discard) framePaintAtSize(frame, w, h, Frame_displayScale(frame), true);
+}
+
+static fn frameOnWinScaleChanged(any userdata, const WindowDisplayMetrics *metrics)
+{
+    Frame *frame = (Frame*) userdata;
+    if(!frame)
+        return;
+
+    Frame_invalidate(frame);
+    frameNotifyScaleChanged(frame, metrics);
 }
 
 static fn frameOnWinOcclusion(any userdata, bool visible)
@@ -3854,6 +4046,58 @@ bool Frame_handleChar(Frame *frame, u32 codepoint)
     return false;
 }
 
+bool Frame_addKeyEvent(Frame *frame, i32 keyCode, KeyEventFn cb, any userdata)
+{
+    if (!frame || !cb)
+        return false;
+
+    return Key_addEvent(keyCode, cb, userdata);
+}
+
+bool Frame_removeKeyEvent(Frame *frame, i32 keyCode, KeyEventFn cb, any userdata)
+{
+    if (!frame || !cb)
+        return false;
+
+    return Key_removeEvent(keyCode, cb, userdata);
+}
+
+bool Frame_addKeyLiveEvent(Frame *frame, i32 keyCode, KeyLiveEventFn cb, any userdata)
+{
+    if (!frame || !cb)
+        return false;
+
+    bool ok = Key_addLiveEvent(keyCode, cb, userdata);
+#if defined(VEX_PLATFORM_APPLE)
+    if (ok)
+        macOSWindow_syncLiveKeyHid();
+#endif
+    return ok;
+}
+
+bool Frame_removeKeyLiveEvent(Frame *frame, i32 keyCode, KeyLiveEventFn cb, any userdata)
+{
+    if (!frame || !cb)
+        return false;
+
+    bool ok = Key_removeLiveEvent(keyCode, cb, userdata);
+#if defined(VEX_PLATFORM_APPLE)
+    if (ok)
+        macOSWindow_syncLiveKeyHid();
+#endif
+    return ok;
+}
+
+KeyLiveState Frame_keyLiveState(const Frame *frame, i32 keyCode)
+{
+    KeyLiveState empty;
+    memset(&empty, 0, sizeof(KeyLiveState));
+    if (!frame)
+        return empty;
+
+    return Key_liveState(keyCode);
+}
+
 bool Frame_openChildWindow(Frame *child, Frame *parent, bool modal)
 {
     if(!child || !parent || child == parent)
@@ -3963,11 +4207,13 @@ bool Frame_run(Frame *frame)
     (discard) Frame_render(frame);
 
     u64 prevNs = NanoTime_now();
+    Frame_setLastStepNsField(frame, prevNs);
     bool continuous = frameTickAndPaint(frame, 0.0f);
 
     while(!frameWinShouldClose(frame))
     {
         i32 pollMs = Frame_pollIntervalMsField(frame);
+        bool wokeFromIdle = false;
         if(continuous)
         {
             frameWinPump(8000000ULL);
@@ -3975,21 +4221,30 @@ bool Frame_run(Frame *frame)
         else if(pollMs > 0)
         {
             frameWinPump((u64) pollMs * 1000000ULL);
+            wokeFromIdle = true;
         }
         else
         {
             frameWinWaitEvents();
+            wokeFromIdle = true;
         }
 
         if(frameWinShouldClose(frame))
             break;
 
         u64 nowNs = NanoTime_now();
+        u64 lastNs = Frame_lastStepNsField(frame);
+        if(lastNs > prevNs)
+            prevNs = lastNs;
+
         f32 dt = nowNs > prevNs ? (f32) (nowNs - prevNs) / 1e9f : 0.0f;
-        if(dt > 0.1f)
+        if(wokeFromIdle && dt > 0.008333f)
+            dt = 0.008333f;
+        else if(dt > 0.1f)
             dt = 0.1f;
 
         prevNs = nowNs;
+        Frame_setLastStepNsField(frame, nowNs);
         Clock_tick(clk);
         Frame_setLastTickMs(frame, Clock_virtualTimeMillis(clk));
 

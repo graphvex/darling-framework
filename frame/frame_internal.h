@@ -65,6 +65,7 @@ typedef fn (*FrameChildClosedFn)(Frame *child, any userdata);
  * u64 lastHotPollUs             - monotonic microsecond timestamp of last hot poll
  * u64 lastReactiveEpoch         - last observed global Reactive_epoch() value
  * f32 lastStepDt                - last Frame_step dtSeconds forwarded to immediate pass
+ * u64 lastStepNs                - monotonic nanosecond timestamp of last simulation step
  * FrameImmediateFn immediateCb  - optional immediate-mode draw pass after retained tree
  * any immediateUd               - immediate-mode callback userdata
  * bool immediateContinuous      - true when immediate pass demands continuous redraw
@@ -73,6 +74,8 @@ typedef fn (*FrameChildClosedFn)(Frame *child, any userdata);
  * bool childModal               - true when attached as modal child dialog
  * FrameChildClosedFn onChildClosed - child close notification hook
  * any onChildClosedUd           - child close hook userdata
+ * FrameScaleChangedFn onScaleChangedCb - scaling update notification hook
+ * any onScaleChangedUd          - scaling update hook userdata
  */
 struct Frame {
     CompositeSurface base;
@@ -142,6 +145,7 @@ struct Frame {
     u64 lastHotPollUs;
     u64 lastReactiveEpoch;
     f32 lastStepDt;
+    u64 lastStepNs;
     FrameImmediateFn immediateCb;
     any immediateUd;
     bool immediateContinuous;
@@ -150,6 +154,8 @@ struct Frame {
     bool childModal;
     FrameChildClosedFn onChildClosed;
     any onChildClosedUd;
+    FrameScaleChangedFn onScaleChangedCb;
+    any onScaleChangedUd;
 };
 
 _Static_assert(offsetof(Frame, base) == 0, "Frame must inherit CompositeSurface at offset 0");

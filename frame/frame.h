@@ -17,6 +17,7 @@
 #include "dumb_window.h"
 #include "panel/panel.h"
 #include "time/clock.h"
+#include "vexspoke/input/key.h"
 
 ;;CLASSNAME("FrameDecoration")
 
@@ -183,19 +184,35 @@ fn Frame_setPasteHandler(Frame *frame, FramePasteFn cb, any userdata);
 bool Frame_copySelection(Frame *frame);
 bool Frame_selectAllInScope(Frame *frame);
 
+/** Discrete event-driven key gestures (press, double-click, triple-click, hold, release; zero polling) */
+bool Frame_addKeyEvent(Frame *frame, i32 keyCode, KeyEventFn cb, any userdata);
+bool Frame_removeKeyEvent(Frame *frame, i32 keyCode, KeyEventFn cb, any userdata);
+
+/** High-precision live per-key watcher (rhythm games, GD CBF, KeyOverlay; shared interrupt source) */
+bool Frame_addKeyLiveEvent(Frame *frame, i32 keyCode, KeyLiveEventFn cb, any userdata);
+bool Frame_removeKeyLiveEvent(Frame *frame, i32 keyCode, KeyLiveEventFn cb, any userdata);
+KeyLiveState Frame_keyLiveState(const Frame *frame, i32 keyCode);
+
 /**
- * Scaling policy
- * true  (default): scale-agnostic, anchored to true physical monitor pixels
+ * Scaling policy (3-layer pass: UI units to physical LCD glass to backing IOSurface)
+ * true  (default): scale-agnostic, anchored to true physical LCD glass pixels
  *                  (ignores macOS More Space / Larger Text scaling)
- * false          : follows OS display scaling (backingScaleFactor)
+ * false          : follows OS software display scaling (backingScaleFactor)
  * Frame_setScale : explicit custom scale override (> 0.0f); <= 0.0f returns to automatic mode
+ * Frame_onScaleChanged : scaling update hook fired on OS Display preset changes,
+ *                        monitor switches, scaleAgnostic toggles, or custom scale overrides
  */
+typedef fn (*FrameScaleChangedFn)(Frame *frame, const WindowDisplayMetrics *metrics,
+                                  f32 effectiveScale, any userdata);
+
 fn Frame_setScaleAgnostic(Frame *frame, bool agnostic);
 bool Frame_isScaleAgnostic(const Frame *frame);
 fn Frame_setScalingAgnostic(Frame *frame, bool agnostic);
 bool Frame_isScalingAgnostic(const Frame *frame);
 fn Frame_setScale(Frame *frame, f32 scale);
 f32 Frame_scale(const Frame *frame);
+WindowDisplayMetrics Frame_displayMetrics(const Frame *frame);
+fn Frame_onScaleChanged(Frame *frame, FrameScaleChangedFn cb, any userdata);
 
 /** Hot-reload tool hookup (opaque seam for hotcwap; darling never links tools) */
 typedef i32 (*FrameHotPollFn)(any hot, u32 *loaded);
