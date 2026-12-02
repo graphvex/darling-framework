@@ -6,6 +6,7 @@
 #include "vex.h"
 #include "pages/events/events_page.h"
 #include "panel/grid_panel.h"
+#include "panel/flex_panel.h"
 #include "nio/darling_memory.h"
 
 #include <stdio.h>
@@ -415,6 +416,306 @@ static fn onCardDrag([[maybe_unused]] Panel *panel, [[maybe_unused]] f32 dx, [[m
     eventsUpdateDrag(page);
 }
 
+;;GETTER
+static Label *eventsGetKeyBadge(const EventsPage *p)
+{
+    if (!p)
+        return nullptr;
+
+    return (*p).keyEventBadge;
+}
+
+;;SETTER
+static fn eventsSetKeyBadge(EventsPage *p, Label *l)
+{
+    if (!p)
+        return;
+
+    (*p).keyEventBadge = l;
+}
+
+;;GETTER
+static Label *eventsGetKeyStats(const EventsPage *p)
+{
+    if (!p)
+        return nullptr;
+
+    return (*p).keyEventStats;
+}
+
+;;SETTER
+static fn eventsSetKeyStats(EventsPage *p, Label *l)
+{
+    if (!p)
+        return;
+
+    (*p).keyEventStats = l;
+}
+
+;;GETTER
+static KeyOverlayPanel *eventsGetKeyOverlay(const EventsPage *p)
+{
+    if (!p)
+        return nullptr;
+
+    return (*p).keyOverlay;
+}
+
+;;SETTER
+static fn eventsSetKeyOverlay(EventsPage *p, KeyOverlayPanel *ko)
+{
+    if (!p)
+        return;
+
+    (*p).keyOverlay = ko;
+}
+
+;;GETTER
+static bool eventsGetKeyEventBound(const EventsPage *p)
+{
+    if (!p)
+        return false;
+
+    return (*p).keyEventBound;
+}
+
+;;SETTER
+static fn eventsSetKeyEventBound(EventsPage *p, bool bound)
+{
+    if (!p)
+        return;
+
+    (*p).keyEventBound = bound;
+}
+
+;;GETTER
+static utf8 *eventsGetKeyBadgeBuf(EventsPage *p)
+{
+    if (!p)
+        return nullptr;
+
+    return (*p).keyBadgeText;
+}
+
+;;GETTER
+static utf8 *eventsGetKeyStatsBuf(EventsPage *p)
+{
+    if (!p)
+        return nullptr;
+
+    return (*p).keyStatsText;
+}
+
+;;GETTER
+static u32 eventsGetKeyPresses(const EventsPage *p)
+{
+    if (!p)
+        return 0u;
+
+    return (*p).keyPressCount;
+}
+
+;;GETTER
+static u32 eventsGetKeyDoubles(const EventsPage *p)
+{
+    if (!p)
+        return 0u;
+
+    return (*p).keyDoubleCount;
+}
+
+;;GETTER
+static u32 eventsGetKeyTriples(const EventsPage *p)
+{
+    if (!p)
+        return 0u;
+
+    return (*p).keyTripleCount;
+}
+
+;;GETTER
+static u32 eventsGetKeyHolds(const EventsPage *p)
+{
+    if (!p)
+        return 0u;
+
+    return (*p).keyHoldCount;
+}
+
+;;GETTER
+static u32 eventsGetKeyReleases(const EventsPage *p)
+{
+    if (!p)
+        return 0u;
+
+    return (*p).keyReleaseCount;
+}
+
+;;SETTER
+static fn eventsBumpKeyKind(EventsPage *p, KeyEventKind kind)
+{
+    if (!p)
+        return;
+
+    if (kind == KEY_EVENT_PRESS)
+        (*p).keyPressCount = eventsGetKeyPresses(p) + 1u;
+    else if (kind == KEY_EVENT_DOUBLE_CLICK)
+        (*p).keyDoubleCount = eventsGetKeyDoubles(p) + 1u;
+    else if (kind == KEY_EVENT_TRIPLE_CLICK)
+        (*p).keyTripleCount = eventsGetKeyTriples(p) + 1u;
+    else if (kind == KEY_EVENT_HOLD)
+        (*p).keyHoldCount = eventsGetKeyHolds(p) + 1u;
+    else if (kind == KEY_EVENT_RELEASE)
+        (*p).keyReleaseCount = eventsGetKeyReleases(p) + 1u;
+}
+
+;;SETTER
+static fn eventsResetKeyCounts(EventsPage *p)
+{
+    if (!p)
+        return;
+
+    (*p).keyPressCount = 0u;
+    (*p).keyDoubleCount = 0u;
+    (*p).keyTripleCount = 0u;
+    (*p).keyHoldCount = 0u;
+    (*p).keyReleaseCount = 0u;
+}
+
+;;GETTER
+static i32 keyEvCode(const KeyEvent *ev)
+{
+    if (!ev)
+        return -1;
+
+    return (*ev).keyCode;
+}
+
+;;GETTER
+static KeyEventKind keyEvKind(const KeyEvent *ev)
+{
+    if (!ev)
+        return KEY_EVENT_PRESS;
+
+    return (*ev).kind;
+}
+
+;;GETTER
+static u32 keyEvClicks(const KeyEvent *ev)
+{
+    if (!ev)
+        return 0u;
+
+    return (*ev).clickCount;
+}
+
+;;GETTER
+static u64 keyEvHoldNs(const KeyEvent *ev)
+{
+    if (!ev)
+        return 0ULL;
+
+    return (*ev).holdDurationNs;
+}
+
+static string keyEventKindName(KeyEventKind kind)
+{
+    if (kind == KEY_EVENT_PRESS)
+        return "PRESS";
+    if (kind == KEY_EVENT_DOUBLE_CLICK)
+        return "DOUBLE-CLICK";
+    if (kind == KEY_EVENT_TRIPLE_CLICK)
+        return "TRIPLE-CLICK";
+    if (kind == KEY_EVENT_HOLD)
+        return "HOLD";
+    if (kind == KEY_EVENT_RELEASE)
+        return "RELEASE";
+    return "UNKNOWN";
+}
+
+static fn eventsSyncKeyLabels(EventsPage *page, string lastLine)
+{
+    if (!page)
+        return;
+
+    Label *badge = eventsGetKeyBadge(page);
+    utf8 *badgeBuf = eventsGetKeyBadgeBuf(page);
+    if (badge && badgeBuf && lastLine) {
+        snprintf(badgeBuf, 128u, "%s", lastLine);
+        Label_setText(badge, (string) badgeBuf);
+    }
+
+    Label *stats = eventsGetKeyStats(page);
+    utf8 *statsBuf = eventsGetKeyStatsBuf(page);
+    if (stats && statsBuf) {
+        snprintf(statsBuf, 160u,
+                 "Press: %u | Double: %u | Triple: %u | Hold: %u | Release: %u",
+                 eventsGetKeyPresses(page),
+                 eventsGetKeyDoubles(page),
+                 eventsGetKeyTriples(page),
+                 eventsGetKeyHolds(page),
+                 eventsGetKeyReleases(page));
+        Label_setText(stats, (string) statsBuf);
+    }
+}
+
+static fn onDiscreteKeyEvent(const KeyEvent *ev, any ud)
+{
+    EventsPage *page = (EventsPage*) ud;
+    if (!page || !ev)
+        return;
+
+    KeyEventKind kind = keyEvKind(ev);
+    eventsBumpKeyKind(page, kind);
+    string kname = Key_name(keyEvCode(ev));
+    if (!kname || kname[0] == 0)
+        kname = "Key";
+
+    d64 holdMs = (d64) keyEvHoldNs(ev) / 1000000.0;
+    utf8 line[128];
+    snprintf(line, sizeof(line), "Last: %s [%s]  clicks=%u  hold=%.1f ms",
+             keyEventKindName(kind), kname, keyEvClicks(ev), holdMs);
+    eventsSyncKeyLabels(page, (string) line);
+}
+
+static fn onResetDiscreteKeys([[maybe_unused]] Button *btn, any ud)
+{
+    EventsPage *page = (EventsPage*) ud;
+    if (!page)
+        return;
+
+    eventsResetKeyCounts(page);
+    eventsSyncKeyLabels(page, "Press, double-tap, triple-tap, hold (400ms), or release any key");
+}
+
+static fn onOverlaySlow([[maybe_unused]] Button *btn, any ud)
+{
+    KeyOverlayPanel *ko = eventsGetKeyOverlay((EventsPage*) ud);
+    if (ko)
+        KeyOverlayPanel_setBarSpeed(ko, 220.0f);
+}
+
+static fn onOverlayNormal([[maybe_unused]] Button *btn, any ud)
+{
+    KeyOverlayPanel *ko = eventsGetKeyOverlay((EventsPage*) ud);
+    if (ko)
+        KeyOverlayPanel_setBarSpeed(ko, 340.0f);
+}
+
+static fn onOverlayFast([[maybe_unused]] Button *btn, any ud)
+{
+    KeyOverlayPanel *ko = eventsGetKeyOverlay((EventsPage*) ud);
+    if (ko)
+        KeyOverlayPanel_setBarSpeed(ko, 540.0f);
+}
+
+static fn onOverlayReset([[maybe_unused]] Button *btn, any ud)
+{
+    KeyOverlayPanel *ko = eventsGetKeyOverlay((EventsPage*) ud);
+    if (ko)
+        KeyOverlayPanel_reset(ko);
+}
+
 ;;CONSTRUCTOR
 EventsPage *EventsPage_3(const DemoTheme *theme, f32 width, f32 height)
 {
@@ -425,7 +726,7 @@ EventsPage *EventsPage_3(const DemoTheme *theme, f32 width, f32 height)
     memset(page, 0, sizeof(EventsPage));
 
     f32 w = width > 320.0f ? width : 860.0f;
-    f32 h = height > 680.0f ? height : 680.0f;
+    f32 h = height > 1390.0f ? height : 1390.0f;
     Panel *root = Panel(w, h);
     if (!root) {
         EventsPage_destroy(page);
@@ -584,11 +885,11 @@ EventsPage *EventsPage_3(const DemoTheme *theme, f32 width, f32 height)
         }
     }
 
-    Panel *arena = Panel(innerW, 330.0f);
+    Panel *arena = Panel(innerW, 210.0f);
     if (arena) {
-        Panel_setStickiness(arena, true, true, true, true);
-        Panel_setPaddingEdges(arena, 298.0f, 24.0f, 24.0f, 24.0f);
-        Panel_setLocation(arena, 0.0f, 0.0f);
+        Panel_setStickiness(arena, true, true, false, false);
+        Panel_setPaddingEdges(arena, 0.0f, 24.0f, 0.0f, 24.0f);
+        Panel_setLocation(arena, 0.0f, 294.0f);
         Panel_setBackgroundColor(arena, 11u, 16u, 26u, 255u);
         Panel_setBorderColor(arena, 45u, 64u, 96u, 255u);
         Panel_setBorderWidth(arena, 1.5f);
@@ -632,14 +933,177 @@ EventsPage *EventsPage_3(const DemoTheme *theme, f32 width, f32 height)
         Panel_add(root, arena);
     }
 
+    GridPanel *keyRow = GridPanel(2u, innerW, 830.0f);
+    if (keyRow) {
+        Panel_setStickiness(keyRow, true, true, false, false);
+        Panel_setPaddingEdges(keyRow, 0.0f, 24.0f, 0.0f, 24.0f);
+        Panel_setLocation(keyRow, 0.0f, 524.0f);
+        GridPanel_setGap(keyRow, 16.0f, 0.0f);
+        GridPanel_setRowHeight(keyRow, 822.0f);
+        Panel_add(root, keyRow);
+
+        f32 halfW = (innerW - 16.0f) * 0.5f;
+        if (halfW < 280.0f)
+            halfW = 280.0f;
+
+        Panel *keyEvCard = Panel(halfW, 822.0f);
+        if (keyEvCard) {
+            Panel_setBackgroundColor(keyEvCard, 18u, 25u, 40u, 255u);
+            Panel_setBorderColor(keyEvCard, 56u, 189u, 248u, 200u);
+            Panel_setBorderWidth(keyEvCard, 1.5f);
+            Panel_setRadius(keyEvCard, 8.0f);
+
+            Label *kt = Label("KeyEvent (Discrete Gestures)", ColorRGBA_pack(241u, 245u, 249u, 255u));
+            if (kt) {
+                Label_setFont(kt, "Helvetica Neue", 18.0f, true);
+                Label_setOffset(kt, 16.0f, 14.0f);
+                Panel_addLabel(keyEvCard, kt);
+            }
+
+            Label *ks = Label("Event-driven press, double-click, triple-click, hold (400ms), and release -- zero polling, no live thread.",
+                              ColorRGBA_pack(148u, 163u, 184u, 255u));
+            if (ks) {
+                Label_setFont(ks, "Helvetica Neue", 13.0f, false);
+                Label_setWrap(ks, LABEL_WRAP_WORD);
+                Label_setMaxWidth(ks, halfW - 32.0f);
+                Label_setOffset(ks, 16.0f, 44.0f);
+                Panel_addLabel(keyEvCard, ks);
+            }
+
+            Panel *badgeBox = Panel(halfW - 32.0f, 64.0f);
+            if (badgeBox) {
+                Panel_setLocation(badgeBox, 16.0f, 96.0f);
+                Panel_setBackgroundColor(badgeBox, 11u, 16u, 28u, 255u);
+                Panel_setBorderColor(badgeBox, 51u, 65u, 85u, 220u);
+                Panel_setBorderWidth(badgeBox, 1.0f);
+                Panel_setRadius(badgeBox, 6.0f);
+
+                Label *kb = Label("Press, double-tap, triple-tap, hold (400ms), or release any key",
+                                  ColorRGBA_pack(94u, 234u, 212u, 255u));
+                if (kb) {
+                    Label_setFont(kb, "Menlo", 13.0f, false);
+                    Label_setWrap(kb, LABEL_WRAP_WORD);
+                    Label_setMaxWidth(kb, halfW - 56.0f);
+                    Label_setOffset(kb, 12.0f, 14.0f);
+                    Panel_addLabel(badgeBox, kb);
+                    eventsSetKeyBadge(page, kb);
+                }
+                Panel_add(keyEvCard, badgeBox);
+            }
+
+            Label *kstats = Label("Press: 0 | Double: 0 | Triple: 0 | Hold: 0 | Release: 0",
+                                  ColorRGBA_pack(186u, 230u, 253u, 255u));
+            if (kstats) {
+                Label_setFont(kstats, "Menlo", 12.0f, false);
+                Label_setWrap(kstats, LABEL_WRAP_WORD);
+                Label_setMaxWidth(kstats, halfW - 32.0f);
+                Label_setOffset(kstats, 16.0f, 178.0f);
+                Panel_addLabel(keyEvCard, kstats);
+                eventsSetKeyStats(page, kstats);
+            }
+
+            Button *kReset = Button("Reset Key Counters", 170.0f, 36.0f);
+            if (kReset) {
+                Panel_setLocation(kReset, 16.0f, 230.0f);
+                Button_setFont(kReset, "Menlo", 13.0f, true);
+                Button_onClick(kReset, onResetDiscreteKeys, page);
+                Panel_add(keyEvCard, kReset);
+            }
+
+            if (Key_addEvent(KEY_ANY, onDiscreteKeyEvent, page))
+                eventsSetKeyEventBound(page, true);
+
+            GridPanel_add(keyRow, keyEvCard);
+        }
+
+        Panel *liveCard = Panel(halfW, 822.0f);
+        if (liveCard) {
+            Panel_setBackgroundColor(liveCard, 18u, 25u, 40u, 255u);
+            Panel_setBorderColor(liveCard, 167u, 139u, 250u, 200u);
+            Panel_setBorderWidth(liveCard, 1.5f);
+            Panel_setRadius(liveCard, 8.0f);
+
+            Label *lt = Label("KeyLiveEvent -- Live Key Overlay (D F J K)",
+                              ColorRGBA_pack(241u, 245u, 249u, 255u));
+            if (lt) {
+                Label_setFont(lt, "Helvetica Neue", 18.0f, true);
+                Label_setOffset(lt, 16.0f, 14.0f);
+                Panel_addLabel(liveCard, lt);
+            }
+
+            Label *ls = Label("Press and hold D / F / J / K for live rising bars and KPS powered by Key_addLiveEvent.",
+                              ColorRGBA_pack(148u, 163u, 184u, 255u));
+            if (ls) {
+                Label_setFont(ls, "Helvetica Neue", 13.0f, false);
+                Label_setOffset(ls, 16.0f, 44.0f);
+                Panel_addLabel(liveCard, ls);
+            }
+
+            KeyOverlayPanel *ko = KeyOverlayPanel(halfW - 32.0f, 682.0f);
+            if (ko) {
+                Panel *koPanel = KeyOverlayPanel_panel(ko);
+                Panel_setLocation(koPanel, 16.0f, 74.0f);
+                (discard) KeyOverlayPanel_addKey(ko, KEY_D, "D", ColorRGBA_pack(56u, 189u, 248u, 255u));
+                (discard) KeyOverlayPanel_addKey(ko, KEY_F, "F", ColorRGBA_pack(167u, 139u, 250u, 255u));
+                (discard) KeyOverlayPanel_addKey(ko, KEY_J, "J", ColorRGBA_pack(244u, 114u, 182u, 255u));
+                (discard) KeyOverlayPanel_addKey(ko, KEY_K, "K", ColorRGBA_pack(251u, 191u, 36u, 255u));
+                Panel_add(liveCard, koPanel);
+                eventsSetKeyOverlay(page, ko);
+            }
+
+            FlexPanel *spRow = FlexPanel(FLEX_ROW, halfW - 32.0f, 34.0f);
+            if (spRow) {
+                Panel_setLocation(spRow, 16.0f, 770.0f);
+                Panel_setBackground(spRow, ColorRGBA_pack(0u, 0u, 0u, 0u));
+                FlexPanel_setGap(spRow, 8.0f);
+                FlexPanel_setAlign(spRow, FLEX_CENTER);
+
+                Button *bSlow = Button("Slow", SIZE_AUTO, 32.0f);
+                Button *bNorm = Button("Normal", SIZE_AUTO, 32.0f);
+                Button *bFast = Button("Fast", SIZE_AUTO, 32.0f);
+                Button *bClr = Button("Reset", SIZE_AUTO, 32.0f);
+                if (bSlow) {
+                    Button_setFont(bSlow, "Menlo", 12.0f, true);
+                    Button_onClick(bSlow, onOverlaySlow, page);
+                    FlexPanel_add(spRow, bSlow);
+                }
+                if (bNorm) {
+                    Button_setFont(bNorm, "Menlo", 12.0f, true);
+                    Button_onClick(bNorm, onOverlayNormal, page);
+                    FlexPanel_add(spRow, bNorm);
+                }
+                if (bFast) {
+                    Button_setFont(bFast, "Menlo", 12.0f, true);
+                    Button_onClick(bFast, onOverlayFast, page);
+                    FlexPanel_add(spRow, bFast);
+                }
+                if (bClr) {
+                    Button_setFont(bClr, "Menlo", 12.0f, true);
+                    Button_onClick(bClr, onOverlayReset, page);
+                    FlexPanel_add(spRow, bClr);
+                }
+                Panel_add(liveCard, spRow);
+            }
+
+            GridPanel_add(keyRow, liveCard);
+        }
+    }
+
     return page;
 }
 
 ;;DECONSTRUCT
 fn EventsPage_destroy(EventsPage *page)
 {
-    if (page)
-        MemoryArena_free(Darling_arena(), page);
+    if (!page)
+        return;
+
+    if (eventsGetKeyEventBound(page)) {
+        (discard) Key_removeEvent(KEY_ANY, onDiscreteKeyEvent, page);
+        eventsSetKeyEventBound(page, false);
+    }
+
+    MemoryArena_free(Darling_arena(), page);
 }
 
 Panel *EventsPage_panel(const EventsPage *page)
@@ -660,6 +1124,11 @@ Panel *EventsPage_clickButtonPanel(const EventsPage *page)
 Panel *EventsPage_resetButtonPanel(const EventsPage *page)
 {
     return eventsGetResetBtn(page) ? Button_panel(eventsGetResetBtn(page)) : nullptr;
+}
+
+KeyOverlayPanel *EventsPage_keyOverlay(const EventsPage *page)
+{
+    return eventsGetKeyOverlay(page);
 }
 
 u32 EventsPage_clickCount(const EventsPage *page)

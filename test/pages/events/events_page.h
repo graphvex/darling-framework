@@ -9,9 +9,11 @@
 #include "vex.h"
 #include "panel/panel.h"
 #include "panel/card_panel.h"
+#include "pages/events/key_overlay_panel.h"
 #include "button/button.h"
 #include "label/label.h"
 #include "app/demo_shell.h"
+#include "vexspoke/input/key.h"
 
 ;;CLASSNAME("EventsPage")
 
@@ -52,10 +54,19 @@ typedef struct EventsPage {
     Panel *dragArena;
     CardPanel *dragCard;
     Label *dragStatus;
+    Label *keyEventBadge;
+    Label *keyEventStats;
+    KeyOverlayPanel *keyOverlay;
     u32 clicks;
     u32 hoverCount;
     u32 releaseCount;
+    u32 keyPressCount;
+    u32 keyDoubleCount;
+    u32 keyTripleCount;
+    u32 keyHoldCount;
+    u32 keyReleaseCount;
     bool holding;
+    bool keyEventBound;
     f32 holdSeconds;
     f32 lastReleaseX;
     f32 lastReleaseY;
@@ -63,6 +74,8 @@ typedef struct EventsPage {
     utf8 clickText[32];
     utf8 holdText[96];
     utf8 dragText[96];
+    utf8 keyBadgeText[128];
+    utf8 keyStatsText[160];
 } EventsPage;
 
 EventsPage *EventsPage_3(const DemoTheme *theme, f32 width, f32 height);
@@ -72,6 +85,7 @@ Panel *EventsPage_panel(const EventsPage *page);
 Panel *EventsPage_dragCard(const EventsPage *page);
 Panel *EventsPage_clickButtonPanel(const EventsPage *page);
 Panel *EventsPage_resetButtonPanel(const EventsPage *page);
+KeyOverlayPanel *EventsPage_keyOverlay(const EventsPage *page);
 u32 EventsPage_clickCount(const EventsPage *page);
 
 #endif
