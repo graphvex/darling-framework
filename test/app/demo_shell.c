@@ -7,6 +7,7 @@
 #include "label/label.h"
 #include "event/hit.h"
 #include "nio/darling_memory.h"
+#include "vexspoke/time/nanotime.h"
 
 #include <stdio.h>
 
@@ -1007,6 +1008,7 @@ DemoShell *DemoShell_1(Frame *frame)
     AnchoringPage *p1 = AnchoringPage(theme, pw, ph);
     RotationPage *p2 = RotationPage(theme, pw, ph);
     ScalePage *p3 = ScalePage(theme, pw, ph);
+    ScalePage_bindFrame(p3, frame);
     PanelsPage *p4 = PanelsPage(theme, pw, ph);
     RadiusPage *p5 = RadiusPage(theme, pw, ph);
     BordersPage *p6 = BordersPage(theme, pw, ph);
@@ -1135,6 +1137,15 @@ DemoShell *DemoShell_1(Frame *frame)
         return nullptr;
     }
 
+    WindowDisplayMetrics dm = Frame_displayMetrics(frame);
+    Scene3dPage *s3dInit = shellGetScene3d(shell);
+    if (s3dInit && WindowDisplayMetrics_validate(&dm)) {
+        u32 glassW = WindowDisplayMetrics_glassWidth(&dm);
+        u32 glassH = WindowDisplayMetrics_glassHeight(&dm);
+        if (glassW >= 640u && glassH >= 480u)
+            ScenePanel_setRenderResolution(Scene3dPage_scenePanel(s3dInit), glassW, glassH);
+    }
+
     for (u32 i = 0u; i < DEMO_PAGE_COUNT; i++)
         Panel_setVisible(shellGetPagePanel(shell, i), false);
     DemoShell_selectPage(shell, DEMO_PAGE_WINDOW_CHROME);
@@ -1213,6 +1224,14 @@ fn DemoShell_selectPage(DemoShell *shell, u32 index)
         Button_setActive(shellGetNavBtn(shell, i), i == index);
 
     (discard) ScrollPanel_setContent(shellGetPageScroll(shell), shellGetPagePanel(shell, index));
+
+    Scene3dPage *s3d = shellGetScene3d(shell);
+    if (s3d)
+        ScenePanel_setDemand(Scene3dPage_scenePanel(s3d), index == DEMO_PAGE_SCENE3D);
+
+    VideoPage *vp = shellGetVideo(shell);
+    if (vp)
+        VideoPanel_setDemand(VideoPage_videoPanel(vp), index == DEMO_PAGE_VIDEO);
 }
 
 fn DemoShell_setChromeBackdrop(DemoShell *shell, bool translucent)
@@ -1273,6 +1292,20 @@ static i32 demoFakeHotPoll(any hot, u32 *loaded)
     *counter = *counter + 1u;
     *loaded = (*counter == 1u) ? 2u : 0u;
     return 0;
+}
+
+static fn demoOnScaleChanged([[maybe_unused]] Frame *frame,
+                             const WindowDisplayMetrics *metrics,
+                             f32 effectiveScale, any userdata)
+{
+    if(!userdata || !metrics || !WindowDisplayMetrics_validate(metrics))
+        return;
+
+    if(!(effectiveScale > 0.0f))
+        return;
+
+    u32 *count = (u32*) userdata;
+    *count = *count + 1u;
 }
 
 static fn demoOnHotReload([[maybe_unused]] Frame *frame, u32 loaded, any ud)
@@ -1472,6 +1505,114 @@ static bool verifyNestedScrollEdgeLatch(DemoShell *shell, Frame *frame)
     if (ScrollPanel_getOffsetY(outer) >= outerBeforeUp)
         return false;
 
+    ScrollPanel *stickySp = ScrollPage_stickyScroll(spPage);
+    Panel *pinHdr = ScrollPage_pinnedHeader(spPage);
+    Panel *pinFab = ScrollPage_pinnedFab(spPage);
+    Panel *row0 = ScrollPage_firstStickyRow(spPage);
+    if (!stickySp || !pinHdr || !pinFab || !row0)
+        return false;
+
+    ScrollPanel_setOffset(stickySp, 0.0f, 0.0f);
+    if (!Frame_renderInto(frame, DEMO_WINDOW_W, DEMO_WINDOW_H, &board))
+        return false;
+
+    Rect hdrR0 = Panel_resolvedRect(pinHdr);
+    Rect fabR0 = Panel_resolvedRect(pinFab);
+    Rect rowR0 = Panel_resolvedRect(row0);
+    f32 hdrY0 = rectGetY(&hdrR0);
+    f32 fabY0 = rectGetY(&fabR0);
+    f32 rowY0 = rectGetY(&rowR0);
+
+    ScrollPanel_setOffset(stickySp, 0.0f, 220.0f);
+    if (!Frame_renderInto(frame, DEMO_WINDOW_W, DEMO_WINDOW_H, &board))
+        return false;
+
+    Rect hdrR1 = Panel_resolvedRect(pinHdr);
+    Rect fabR1 = Panel_resolvedRect(pinFab);
+    Rect rowR1 = Panel_resolvedRect(row0);
+    f32 dHdr = rectGetY(&hdrR1) - hdrY0;
+    f32 dFab = rectGetY(&fabR1) - fabY0;
+    f32 dRow = rectGetY(&rowR1) - rowY0;
+    if ((dHdr < 0.0f ? -dHdr : dHdr) > 0.5f ||
+        (dFab < 0.0f ? -dFab : dFab) > 0.5f ||
+        dRow > -180.0f) {
+        fprint(stderr, "verify: FAIL scroll overridePlacement dHdr=", dHdr,
+               " dFab=", dFab, " dRow=", dRow);
+        return false;
+    }
+
+    ScrollPanel_setOffset(stickySp, 0.0f, 0.0f);
+    for (u32 ti = 0u; ti < 12u; ti++)
+        (discard) ScrollPanel_applyWheelAt(stickySp, 0.0f, 0.6f, 3000u + ti * 8u);
+
+    f32 tinyOver = ScrollPanel_overshootY(stickySp);
+    Panel *vpBase = ScrollPanel_panel(stickySp);
+    Panel *host = Panel_child(vpBase, 0);
+    if (tinyOver >= -1.0f || !host || Panel_scaleY(host) != 1.0f ||
+        !Panel_clipsChildren(vpBase) || Panel_clipsChildren(host)) {
+        fprint(stderr, "verify: FAIL scroll overscroll/clip contract over=", tinyOver,
+               " scaleY=", host ? Panel_scaleY(host) : 0.0f);
+        return false;
+    }
+
+    (discard) ScrollPanel_applyWheelAt(stickySp, 0.0f, 60.0f, 3200u);
+    f32 pulledOut = ScrollPanel_overshootY(stickySp);
+    (discard) ScrollPanel_applyWheelAt(stickySp, 0.0f, -10.0f, 3216u);
+    f32 pulledBack = ScrollPanel_overshootY(stickySp);
+    f32 recovered = pulledBack - pulledOut;
+    if (recovered < 19.5f) {
+        fprint(stderr, "verify: FAIL stretch 2x backward return recovered=", recovered);
+        return false;
+    }
+    (discard) ScrollPanel_step(stickySp, 0.016f);
+    if (ScrollPanel_overshootY(stickySp) <= pulledBack) {
+        fprint(stderr, "verify: FAIL stretch immediate retract after backward pull");
+        return false;
+    }
+    for (u32 step = 0u; step < 80u; step++)
+        (discard) ScrollPanel_step(stickySp, 0.016f);
+
+    if (ScrollPanel_overshootY(stickySp) != 0.0f) {
+        fprint(stderr, "verify: FAIL stretch retract reset");
+        return false;
+    }
+
+    ScrollPanel_setHorizontalScroll(stickySp, SCROLL_AXIS_OFF);
+    ScrollPanel_setVerticalScroll(stickySp, SCROLL_AXIS_OFF);
+    if (ScrollPanel_canScrollX(stickySp) || ScrollPanel_canScrollY(stickySp) ||
+        ScrollPanel_horizontalScroll(stickySp) != SCROLL_AXIS_OFF ||
+        ScrollPanel_verticalScroll(stickySp) != SCROLL_AXIS_OFF) {
+        fprint(stderr, "verify: FAIL scroll axis OFF policy");
+        return false;
+    }
+    ScrollPanel_setHorizontalScroll(stickySp, SCROLL_AXIS_ON);
+    if (!ScrollPanel_canScrollX(stickySp) ||
+        ScrollPanel_horizontalScroll(stickySp) != SCROLL_AXIS_ON) {
+        fprint(stderr, "verify: FAIL scroll axis ON policy");
+        return false;
+    }
+    ScrollPanel_setHorizontalScroll(stickySp, SCROLL_AXIS_AUTO);
+    ScrollPanel_setVerticalScroll(stickySp, SCROLL_AXIS_AUTO);
+    if (!ScrollPanel_canScrollY(stickySp) || !ScrollPanel_physics(stickySp)) {
+        fprint(stderr, "verify: FAIL scroll axis AUTO / ramon physics restore");
+        return false;
+    }
+
+    ScrollPanel_setOffset(stickySp, 0.0f, 40.0f);
+    (discard) ScrollPanel_applyWheelAt(stickySp, 0.0f, 20.0f, 4000u);
+    for (u32 step = 0u; step < 12u; step++) {
+        (discard) ScrollPanel_step(stickySp, 0.016f);
+        if (ScrollPanel_overshootY(stickySp) < -0.5f)
+            break;
+    }
+    if (ScrollPanel_overshootY(stickySp) >= -0.5f) {
+        fprint(stderr, "verify: FAIL inertia-into-edge stretch bounce");
+        return false;
+    }
+    for (u32 step = 0u; step < 80u; step++)
+        (discard) ScrollPanel_step(stickySp, 0.016f);
+
+    ScrollPanel_setOffset(stickySp, 0.0f, 0.0f);
     return true;
 }
 
@@ -1915,6 +2056,40 @@ bool DemoShell_verifyAllPages(DemoShell *shell, Frame *frame)
                 fprint(stderr, "verify: FAIL events reset");
                 return false;
             }
+            KeyOverlayPanel *ko = EventsPage_keyOverlay(ev);
+            if (!ko || KeyOverlayPanel_keyCount(ko) != 4u) {
+                fprint(stderr, "verify: FAIL events key overlay columns");
+                return false;
+            }
+            u64 nowNs = NanoTime_now();
+            u64 tPress = nowNs > 50000000ULL ? (nowNs - 50000000ULL) : 1ULL;
+            u64 tRel = nowNs > 15000000ULL ? (nowNs - 15000000ULL) : tPress + 1000000ULL;
+            Key_pushEventAt(1u, KEY_D, KEY_ACTION_DOWN, 250000000ULL, tPress);
+            Key_pushEventAt(1u, KEY_D, KEY_ACTION_UP, 250000000ULL, tRel);
+            (discard) Frame_step(frame, 0.016f);
+            KeyLiveState stD = Frame_keyLiveState(frame, KEY_D);
+            if (KeyOverlayPanel_totalPresses(ko) < 1u || stD.pressCount < 1u || stD.lastHoldDurationNs < 30000000ULL) {
+                fprint(stderr, "verify: FAIL events live key timing");
+                return false;
+            }
+            KeyOverlayPanel_reset(ko);
+            ScalePage *sc = shellGetScale(shell);
+            if (sc && ScalePage_agnosticButtonPanel(sc)) {
+                DemoShell_selectPage(shell, DEMO_PAGE_SCALE);
+                (discard) Frame_renderInto(frame, DEMO_WINDOW_W, DEMO_WINDOW_H, &board);
+                bool beforeAg = Frame_isScaleAgnostic(frame);
+                clickPanelCenter(frame, ScalePage_agnosticButtonPanel(sc));
+                if (Frame_isScaleAgnostic(frame) == beforeAg) {
+                    fprint(stderr, "verify: FAIL scale agnostic toggle click");
+                    return false;
+                }
+                clickPanelCenter(frame, ScalePage_agnosticButtonPanel(sc));
+                if (Frame_isScaleAgnostic(frame) != beforeAg) {
+                    fprint(stderr, "verify: FAIL scale agnostic restore click");
+                    return false;
+                }
+                DemoShell_selectPage(shell, DEMO_PAGE_EVENTS);
+            }
         } else if (i == DEMO_PAGE_VIDEO) {
             VideoPanel *vp = VideoPage_videoPanel(shellGetVideo(shell));
             if (!vp) {
@@ -1951,6 +2126,21 @@ bool DemoShell_verifyAllPages(DemoShell *shell, Frame *frame)
                 return false;
             }
             ScenePanel_setWireframe(sp, false);
+            if (ScenePanel_fpsCap(sp) != 120.0f) {
+                fprint(stderr, "verify: FAIL scene3d default fps cap != 120");
+                return false;
+            }
+            ScenePanel_setFPSCap(sp, 60.0f);
+            if (ScenePanel_fpsCap(sp) != 60.0f) {
+                fprint(stderr, "verify: FAIL scene3d fps cap 60");
+                return false;
+            }
+            ScenePanel_setFPSCap(sp, 0.0f);
+            if (ScenePanel_fpsCap(sp) != 0.0f) {
+                fprint(stderr, "verify: FAIL scene3d fps cap uncapped");
+                return false;
+            }
+            ScenePanel_setFPSCap(sp, 120.0f);
             if (!Frame_renderInto(frame, DEMO_WINDOW_W, DEMO_WINDOW_H, &board)) {
                 fprint(stderr, "verify: FAIL scene3d post-orbit render");
                 return false;
@@ -2057,7 +2247,16 @@ bool DemoShell_verifyAllPages(DemoShell *shell, Frame *frame)
     Frame_setHotPoll(frame, nullptr);
     Frame_onHotReload(frame, nullptr, nullptr);
 
+    u32 scaleHookCalls = 0u;
+    Frame_onScaleChanged(frame, demoOnScaleChanged, &scaleHookCalls);
+    Frame_setScale(frame, 1.5f);
     Frame_setScale(frame, 0.0f);
+    Frame_onScaleChanged(frame, nullptr, nullptr);
+    if (scaleHookCalls < 2u) {
+        fprint(stderr, "verify: FAIL Frame_onScaleChanged hook count=", scaleHookCalls);
+        return false;
+    }
+
     Frame_setSize(frame, DEMO_WINDOW_W, DEMO_WINDOW_H);
     DemoShell_selectPage(shell, DEMO_PAGE_LOCATION);
     print("darling_demo: PASS (driver=", Graphics_driverName(g),
