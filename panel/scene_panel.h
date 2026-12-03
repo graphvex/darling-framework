@@ -73,10 +73,10 @@ fn ScenePanel_setDemand(ScenePanel *sp, bool visible);
 
 /**
  * Sets the GPU frame rate cap for the off-thread MeldSceneLane (default 120).
- * Passing <= 0.0f uncaps the lane up to 1000 Hz while still parking at 0%
- * whenever the scene is static or hidden.
+ * Passing <= 0.0f truly uncaps the lane (zero inter-frame timer sleep) while
+ * still parking at 0% whenever the scene is static or hidden.
  * @param sp     target ScenePanel
- * @param maxFps target FPS cap (> 0.0f), or <= 0.0f for uncapped (1000 Hz)
+ * @param maxFps target FPS cap (> 0.0f), or <= 0.0f for uncapped
  */
 fn ScenePanel_setFPSCap(ScenePanel *sp, f32 maxFps);
 
@@ -130,6 +130,20 @@ fn ScenePanel_setWireframe(ScenePanel *sp, bool wireframe);
  * @return true when wireframe mode is active
  */
 bool ScenePanel_wireframe(const ScenePanel *sp);
+
+/**
+ * Selects the hardware rasterization pipeline (Clustered Forward or Clustered Deferred).
+ * @param sp       target ScenePanel
+ * @param pipeline target MeldRenderPipeline mode
+ */
+fn ScenePanel_setPipeline(ScenePanel *sp, MeldRenderPipeline pipeline);
+
+/**
+ * Queries the active hardware rasterization pipeline.
+ * @param sp target ScenePanel
+ * @return active MeldRenderPipeline
+ */
+MeldRenderPipeline ScenePanel_pipeline(const ScenePanel *sp);
 
 /**
  * Synchronously renders one GPU 3D frame into the next free SceneImageRing

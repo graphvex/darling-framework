@@ -67,6 +67,7 @@ i32 main(i32 argc, utf8 **argv) {
         return 1;
 
     Frame_setScaleAgnostic(frame, true);
+    Frame_setHDR(frame, FRAME_HDR_AUTO);
     Frame_setSize(frame, DEMO_WINDOW_W, DEMO_WINDOW_H);
 
     DemoShell *shell = DemoShell(frame);

@@ -51,6 +51,21 @@ typedef enum FrameBackdrop {
     FRAME_BACKDROP_LIQUID_GLASS = 3
 } FrameBackdrop;
 
+;;CLASSNAME("FrameHDRMode")
+
+/**
+ * High dynamic range presentation policy for Frame_setHDR.
+ *
+ * FRAME_HDR_OFF  - 8-bit BGRA8 sRGB backing (lowest VRAM, default)
+ * FRAME_HDR_AUTO - 16-bit half-float Extended Linear Display P3 when display reports EDR > 1.0
+ * FRAME_HDR_EDR  - force 16-bit half-float Extended Linear Display P3 regardless of display probe
+ */
+typedef enum FrameHDRMode {
+    FRAME_HDR_OFF  = 0,
+    FRAME_HDR_AUTO = 1,
+    FRAME_HDR_EDR  = 2
+} FrameHDRMode;
+
 ;;CLASSNAME("Frame")
 ;;INHERITS(CompositeSurface)
 
@@ -213,6 +228,12 @@ fn Frame_setScale(Frame *frame, f32 scale);
 f32 Frame_scale(const Frame *frame);
 WindowDisplayMetrics Frame_displayMetrics(const Frame *frame);
 fn Frame_onScaleChanged(Frame *frame, FrameScaleChangedFn cb, any userdata);
+
+/** HDR / Extended Dynamic Range (Extended Linear Display P3) */
+fn Frame_setHDR(Frame *frame, FrameHDRMode mode);
+FrameHDRMode Frame_hdr(const Frame *frame);
+bool Frame_isHDRActive(const Frame *frame);
+f32 Frame_hdrHeadroom(const Frame *frame);
 
 /** Hot-reload tool hookup (opaque seam for hotcwap; darling never links tools) */
 typedef i32 (*FrameHotPollFn)(any hot, u32 *loaded);

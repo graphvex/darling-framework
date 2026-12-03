@@ -15,7 +15,6 @@ _Static_assert(offsetof(ScenePanel, base) == 0, "ScenePanel must inherit Panel a
 #define SCENE_PANEL_DEFAULT_GPU_W   1280u
 #define SCENE_PANEL_DEFAULT_GPU_H   720u
 #define SCENE_PANEL_DEFAULT_FPS_CAP 120.0f
-#define SCENE_PANEL_UNCAPPED_HZ     1000.0
 #define SCENE_PANEL_PI              3.1415926535f
 
 ;;INHERITS(Panel)
@@ -336,6 +335,24 @@ static fn ScenePanel_setWireframeField(ScenePanel *sp, bool wireframe)
 }
 
 ;;GETTER
+static MeldRenderPipeline ScenePanel_pipelineField(const ScenePanel *sp)
+{
+    if (!sp)
+        return MELD_PIPELINE_CLUSTERED_FORWARD;
+
+    return (*sp).pipeline;
+}
+
+;;SETTER
+static fn ScenePanel_setPipelineField(ScenePanel *sp, MeldRenderPipeline pipeline)
+{
+    if (!sp)
+        return;
+
+    (*sp).pipeline = pipeline;
+}
+
+;;GETTER
 static any ScenePanel_demandAtomPtr(ScenePanel *sp)
 {
     if (!sp)
@@ -568,7 +585,8 @@ static MeldSceneParams scenePanelSnapshotParams(ScenePanel *sp)
         ScenePanel_distanceField(sp),
         ScenePanel_spinField(sp),
         1.04719755f,
-        ScenePanel_wireframeField(sp));
+        ScenePanel_wireframeField(sp),
+        ScenePanel_pipelineField(sp));
     SpinLock_unlock(lock);
     return p;
 }
@@ -589,14 +607,14 @@ static fn sceneUpdateHud(ScenePanel *sp)
     u32 gh = gpu ? MeldSceneGpu_height(gpu) : ScenePanel_targetHField(sp);
 
     f32 liveFps = ScenePanel_fps(sp);
+    string pipeTag = (p.pipeline == MELD_PIPELINE_CLUSTERED_DEFERRED) ? "C-DEF" : "C-FWD";
     snprintf(buf, SCENE_PANEL_HUD_CAP,
-             "MELD GPU %ux%u | %.1f fps | v%llu | yaw %.0f pitch %.0f d %.1f | %s",
+             "MELD HW %ux%u | %.1f fps | %s | v%llu | d %.1f | %s",
              (unsigned) gw,
              (unsigned) gh,
              (d64) liveFps,
+             pipeTag,
              (unsigned long long) ScenePanel_latestVersionField(sp),
-             (d64) p.yawDeg,
-             (d64) p.pitchDeg,
              (d64) p.distance,
              p.wireframe ? "WIRE" : "SHADED");
     Label_setText(lbl, (string) buf);
@@ -715,7 +733,8 @@ static bool scenePanelLaneTick(MeldSceneLane *lane, d64 dtSeconds,
         ScenePanel_distanceField(sp),
         ScenePanel_spinField(sp),
         1.04719755f,
-        ScenePanel_wireframeField(sp));
+        ScenePanel_wireframeField(sp),
+        ScenePanel_pipelineField(sp));
     SpinLock_unlock(lock);
 
     u64 ver = MeldSceneGpu_render(gpu, &params);
@@ -865,6 +884,7 @@ ScenePanel *ScenePanel_2(f32 width, f32 height)
     ScenePanel_setOrbitFields(sp, 32.0f, 22.0f, 4.6f);
     ScenePanel_setAutoSpinField(sp, true);
     ScenePanel_setWireframeField(sp, false);
+    ScenePanel_setPipelineField(sp, MELD_PIPELINE_CLUSTERED_FORWARD);
     ScenePanel_setDemandField(sp, false);
     ScenePanel_setDirtyField(sp, true);
     ScenePanel_setLatestVersionField(sp, 0u);
@@ -970,8 +990,12 @@ fn ScenePanel_bindGraphics(ScenePanel *sp, Graphics *g, ImageArena *arena)
     MeldSceneLane *lane = MeldSceneLane(g, view, "meld.scene3d");
     if (lane) {
         f32 cap = ScenePanel_fpsCapField(sp);
-        d64 laneHz = (cap > 0.0f) ? (d64) cap : SCENE_PANEL_UNCAPPED_HZ;
-        MeldSceneLane_setRefreshRate(lane, laneHz);
+        if (cap > 0.0f) {
+            MeldSceneLane_setUncapped(lane, false);
+            MeldSceneLane_setRefreshRate(lane, (d64) cap);
+        } else {
+            MeldSceneLane_setUncapped(lane, true);
+        }
         MeldSceneLane_setTickCallback(lane, scenePanelLaneTick, sp);
         ScenePanel_setLaneField(sp, lane);
     }
@@ -1014,8 +1038,12 @@ fn ScenePanel_setFPSCap(ScenePanel *sp, f32 maxFps)
 
     MeldSceneLane *lane = ScenePanel_laneField(sp);
     if (lane) {
-        d64 laneHz = (cap > 0.0f) ? (d64) cap : SCENE_PANEL_UNCAPPED_HZ;
-        MeldSceneLane_setRefreshRate(lane, laneHz);
+        if (cap > 0.0f) {
+            MeldSceneLane_setUncapped(lane, false);
+            MeldSceneLane_setRefreshRate(lane, (d64) cap);
+        } else {
+            MeldSceneLane_setUncapped(lane, true);
+        }
         if (ScenePanel_demandField(sp))
             MeldSceneLane_wakeTimer(lane);
     }
@@ -1114,6 +1142,36 @@ fn ScenePanel_setWireframe(ScenePanel *sp, bool wireframe)
 bool ScenePanel_wireframe(const ScenePanel *sp)
 {
     return ScenePanel_wireframeField(sp);
+}
+
+;;SETTER
+fn ScenePanel_setPipeline(ScenePanel *sp, MeldRenderPipeline pipeline)
+{
+    if (!sp)
+        return;
+
+    MeldRenderPipeline safePipe = (pipeline == MELD_PIPELINE_CLUSTERED_DEFERRED)
+        ? MELD_PIPELINE_CLUSTERED_DEFERRED
+        : MELD_PIPELINE_CLUSTERED_FORWARD;
+    SpinLock *lock = ScenePanel_stateLockPtr(sp);
+    SpinLock_lock(lock);
+    ScenePanel_setPipelineField(sp, safePipe);
+    ScenePanel_setDirtyField(sp, true);
+    SpinLock_unlock(lock);
+
+    MeldSceneLane *lane = ScenePanel_laneField(sp);
+    if (lane && ScenePanel_demandField(sp))
+        MeldSceneLane_wakeTimer(lane);
+    else
+        ScenePanel_renderFrameNow(sp);
+
+    sceneUpdateHud(sp);
+}
+
+;;GETTER
+MeldRenderPipeline ScenePanel_pipeline(const ScenePanel *sp)
+{
+    return ScenePanel_pipelineField(sp);
 }
 
 fn ScenePanel_renderFrameNow(ScenePanel *sp)

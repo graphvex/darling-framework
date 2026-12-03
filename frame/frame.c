@@ -427,6 +427,24 @@ static fn Frame_setScaleAgnosticField(Frame *f, bool agnostic)
 }
 
 ;;GETTER
+static FrameHDRMode Frame_hdrModeField(const Frame *f)
+{
+    if(!f)
+        return FRAME_HDR_OFF;
+
+    return (*f).hdrMode;
+}
+
+;;SETTER
+static fn Frame_setHdrModeField(Frame *f, FrameHDRMode mode)
+{
+    if(!f)
+        return;
+
+    (*f).hdrMode = mode;
+}
+
+;;GETTER
 static f32 Frame_backdropBlurField(const Frame *f)
 {
     if(!f)
@@ -1228,7 +1246,8 @@ bool Frame_initInPlace(Frame *f, string title, i32 widthPx, i32 heightPx)
     Frame_setGraphicsField(f, g);
     Frame_setResizableExplicitField(f, false);
     Frame_setCustomScaleField(f, 0.0f);
-    Frame_setScaleAgnosticField(f, false);
+    Frame_setScaleAgnosticField(f, true);
+    Frame_setHdrModeField(f, FRAME_HDR_OFF);
     Frame_setBackdropBlurField(f, 0.0f);
     Frame_setPollIntervalMsField(f, -1);
     Frame_setDirtyField(f, true);
@@ -2170,6 +2189,72 @@ fn Frame_setScale(Frame *frame, f32 scale)
     f32 after = Frame_scale(frame);
     if(fabsf(after - before) > 0.0005f)
         frameNotifyScaleChanged(frame, nullptr);
+}
+
+static bool frameResolveHDR(const Frame *frame, f32 *outHeadroom)
+{
+    if(outHeadroom)
+        *outHeadroom = 1.0f;
+
+    if(!frame)
+        return false;
+
+    FrameHDRMode mode = Frame_hdrModeField(frame);
+    if(mode == FRAME_HDR_OFF)
+        return false;
+
+    WindowDisplayMetrics metrics = Frame_displayMetrics(frame);
+    f32 headroom = WindowDisplayMetrics_edrHeadroom(&metrics);
+    if(mode == FRAME_HDR_AUTO)
+    {
+        bool supported = WindowDisplayMetrics_supportsHDR(&metrics);
+        if(outHeadroom)
+            *outHeadroom = supported ? headroom : 1.0f;
+
+        return supported;
+    }
+
+    if(outHeadroom)
+        *outHeadroom = headroom > 1.0f ? headroom : 2.0f;
+
+    return true;
+}
+
+static fn frameSyncSurfaceHDR(Frame *frame)
+{
+    if(!frame)
+        return;
+
+    f32 headroom = 1.0f;
+    bool active = frameResolveHDR(frame, &headroom);
+    Surface_setHDR(Frame_surface(frame), active, headroom);
+}
+
+fn Frame_setHDR(Frame *frame, FrameHDRMode mode)
+{
+    if(!frame)
+        return;
+
+    Frame_setHdrModeField(frame, mode);
+    frameSyncSurfaceHDR(frame);
+    Frame_invalidate(frame);
+}
+
+FrameHDRMode Frame_hdr(const Frame *frame)
+{
+    return Frame_hdrModeField(frame);
+}
+
+bool Frame_isHDRActive(const Frame *frame)
+{
+    return frameResolveHDR(frame, nullptr);
+}
+
+f32 Frame_hdrHeadroom(const Frame *frame)
+{
+    f32 headroom = 1.0f;
+    (discard) frameResolveHDR(frame, &headroom);
+    return headroom;
 }
 
 Rect Frame_root(const Frame *frame)
@@ -3453,6 +3538,7 @@ static bool framePaintAtSize(Frame *frame, u32 widthPx, u32 heightPx,
     Surface_setScale(surface, disp);
     Surface_setLiveResize(surface, inDragResize);
     frameSyncSurfaceOpaque(frame);
+    frameSyncSurfaceHDR(frame);
 
     u32 backingW = frameWinBackingWidthPx(frame, widthPx);
     u32 backingH = frameWinBackingHeightPx(frame, heightPx);
@@ -3569,6 +3655,7 @@ static fn frameOnWinScaleChanged(any userdata, const WindowDisplayMetrics *metri
     if(!frame)
         return;
 
+    frameSyncSurfaceHDR(frame);
     Frame_invalidate(frame);
     frameNotifyScaleChanged(frame, metrics);
 }

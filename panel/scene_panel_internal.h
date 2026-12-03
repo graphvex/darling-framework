@@ -59,6 +59,7 @@ struct ScenePanel {
     f32 spinAngleRad;
     bool autoSpin;
     bool wireframe;
+    MeldRenderPipeline pipeline;
     _Atomic bool demandActive;
     _Atomic bool sceneDirty;
     _Atomic u64 latestVersion;

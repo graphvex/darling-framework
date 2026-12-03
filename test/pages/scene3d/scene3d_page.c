@@ -134,6 +134,38 @@ static fn sceneSetWireBtn(Scene3dPage *p, Button *b)
 }
 
 ;;GETTER
+static Button *sceneGetFwdBtn(const Scene3dPage *p)
+{
+    if (!p)
+        return nullptr;
+
+    return (*p).fwdBtn;
+}
+
+;;SETTER
+static fn sceneSetFwdBtn(Scene3dPage *p, Button *b)
+{
+    if (p)
+        (*p).fwdBtn = b;
+}
+
+;;GETTER
+static Button *sceneGetDefBtn(const Scene3dPage *p)
+{
+    if (!p)
+        return nullptr;
+
+    return (*p).defBtn;
+}
+
+;;SETTER
+static fn sceneSetDefBtn(Scene3dPage *p, Button *b)
+{
+    if (p)
+        (*p).defBtn = b;
+}
+
+;;GETTER
 static Label *sceneGetReadout(const Scene3dPage *p)
 {
     if (!p)
@@ -205,13 +237,23 @@ static fn sceneSyncReadout(Scene3dPage *page)
 
     bool spinning = ScenePanel_autoSpin(sp);
     bool wire = ScenePanel_wireframe(sp);
+    MeldRenderPipeline pipe = ScenePanel_pipeline(sp);
+    bool isDef = (pipe == MELD_PIPELINE_CLUSTERED_DEFERRED);
     Button *spinBtn = sceneGetSpinBtn(page);
     Button *wireBtn = sceneGetWireBtn(page);
+    Button *fwdBtn = sceneGetFwdBtn(page);
+    Button *defBtn = sceneGetDefBtn(page);
     if (spinBtn)
         Button_setActive(spinBtn, spinning);
 
     if (wireBtn)
         Button_setActive(wireBtn, wire);
+
+    if (fwdBtn)
+        Button_setActive(fwdBtn, !isDef);
+
+    if (defBtn)
+        Button_setActive(defBtn, isDef);
 
     Label *ro = sceneGetReadout(page);
     utf8 *buf = sceneGetBuf(page);
@@ -222,16 +264,17 @@ static fn sceneSyncReadout(Scene3dPage *page)
         MeldView *mv = ScenePanel_meldView(sp);
         u32 vw = meldViewWidth(mv);
         u32 vh = meldViewHeight(mv);
+        string pipeName = isDef ? "Clustered Deferred" : "Clustered Forward";
         if (cap > 0.0f) {
             snprintf(buf, 192u,
-                     "GPU %.1f fps (cap %.0f) | v%" PRIu64 " | %ux%u | Spin: %s | %s",
-                     (d64) gpuFps, (d64) cap, ver, vw, vh,
-                     spinning ? "ON" : "OFF", wire ? "WIRE" : "SHADED");
+                     "HW %.1f fps (cap %.0f) | %s | 16 lights | %ux%u | v%" PRIu64 " | %s",
+                     (d64) gpuFps, (d64) cap, pipeName, vw, vh, ver,
+                     wire ? "WIRE" : "SHADED");
         } else {
             snprintf(buf, 192u,
-                     "GPU %.1f fps (UNCAPPED 1000Hz) | v%" PRIu64 " | %ux%u | Spin: %s | %s",
-                     (d64) gpuFps, ver, vw, vh,
-                     spinning ? "ON" : "OFF", wire ? "WIRE" : "SHADED");
+                     "HW %.1f fps (UNCAPPED) | %s | 16 lights | %ux%u | v%" PRIu64 " | %s",
+                     (d64) gpuFps, pipeName, vw, vh, ver,
+                     wire ? "WIRE" : "SHADED");
         }
         Label_setText(ro, (string) buf);
     }
@@ -267,6 +310,28 @@ static fn onCapUncapped([[maybe_unused]] Button *btn, any ud)
         return;
 
     ScenePanel_setFPSCap(sp, 0.0f);
+    sceneSyncReadout(page);
+}
+
+static fn onPipeForward([[maybe_unused]] Button *btn, any ud)
+{
+    Scene3dPage *page = (Scene3dPage*) ud;
+    ScenePanel *sp = sceneGetPanel(page);
+    if (!sp)
+        return;
+
+    ScenePanel_setPipeline(sp, MELD_PIPELINE_CLUSTERED_FORWARD);
+    sceneSyncReadout(page);
+}
+
+static fn onPipeDeferred([[maybe_unused]] Button *btn, any ud)
+{
+    Scene3dPage *page = (Scene3dPage*) ud;
+    ScenePanel *sp = sceneGetPanel(page);
+    if (!sp)
+        return;
+
+    ScenePanel_setPipeline(sp, MELD_PIPELINE_CLUSTERED_DEFERRED);
     sceneSyncReadout(page);
 }
 
@@ -306,17 +371,6 @@ static fn onResetOrbit([[maybe_unused]] Button *btn, any ud)
         return;
 
     ScenePanel_setOrbit(sp, 32.0f, 22.0f, 4.6f);
-    ScenePanel_renderFrameNow(sp);
-    sceneSyncReadout(page);
-}
-
-static fn onRenderStep([[maybe_unused]] Button *btn, any ud)
-{
-    Scene3dPage *page = (Scene3dPage*) ud;
-    ScenePanel *sp = sceneGetPanel(page);
-    if (!sp)
-        return;
-
     ScenePanel_renderFrameNow(sp);
     sceneSyncReadout(page);
 }
@@ -374,9 +428,9 @@ Scene3dPage *Scene3dPage_3(const DemoTheme *theme, f32 width, f32 height)
     Panel *hdr = Panel(innerW, 68.0f);
     if (hdr) {
         Panel_setBackground(hdr, ColorRGBA_pack(0u, 0u, 0u, 0u));
-        Label *t = Label("3D / Meld World Engine -- Live ScenePanel",
+        Label *t = Label("3D / Meld World Engine -- Hardware Rasterizer",
                          ColorRGBA_pack(240u, 246u, 255u, 255u));
-        Label *s = Label("Live MeldView + 3-slot SceneImageRing rotating cube & octahedron with ground grid (drag to orbit, scroll to zoom)",
+        Label *s = Label("Clustered Forward & Clustered Deferred on vthread + vfn + GraphicsCompute (16 dynamic lights, 16x9x8 clusters)",
                          ColorRGBA_pack(146u, 174u, 214u, 255u));
         if (t) {
             Label_setFont(t, "Helvetica Neue", 28.0f, true);
@@ -405,24 +459,29 @@ Scene3dPage *Scene3dPage_3(const DemoTheme *theme, f32 width, f32 height)
             FlexPanel_setGap(row, 10.0f);
             FlexPanel_setAlign(row, FLEX_CENTER);
 
-            Button *bSpin = makeSceneBtn("Auto-Spin", onToggleSpin, page);
-            Button *bWire = makeSceneBtn("Wireframe", onToggleWire, page);
-            Button *bReset = makeSceneBtn("Reset Orbit", onResetOrbit, page);
-            Button *bStep = makeSceneBtn("Render Step", onRenderStep, page);
-            Button *b60 = makeSceneBtn("60 FPS", onCap60, page);
-            Button *b120 = makeSceneBtn("120 FPS", onCap120, page);
-            Button *bUncap = makeSceneBtn("Uncapped", onCapUncapped, page);
+            Button *bFwd = makeSceneBtn("Forward", onPipeForward, page);
+            Button *bDef = makeSceneBtn("Deferred", onPipeDeferred, page);
+            Button *bSpin = makeSceneBtn("Spin", onToggleSpin, page);
+            Button *bWire = makeSceneBtn("Wire", onToggleWire, page);
+            Button *bReset = makeSceneBtn("Reset", onResetOrbit, page);
+            Button *b60 = makeSceneBtn("60", onCap60, page);
+            Button *b120 = makeSceneBtn("120", onCap120, page);
+            Button *bUncap = makeSceneBtn("Uncap", onCapUncapped, page);
 
+            sceneSetFwdBtn(page, bFwd);
+            sceneSetDefBtn(page, bDef);
             sceneSetSpinBtn(page, bSpin);
             sceneSetWireBtn(page, bWire);
+            if (bFwd)
+                FlexPanel_add(row, bFwd);
+            if (bDef)
+                FlexPanel_add(row, bDef);
             if (bSpin)
                 FlexPanel_add(row, bSpin);
             if (bWire)
                 FlexPanel_add(row, bWire);
             if (bReset)
                 FlexPanel_add(row, bReset);
-            if (bStep)
-                FlexPanel_add(row, bStep);
             if (b60)
                 FlexPanel_add(row, b60);
             if (b120)

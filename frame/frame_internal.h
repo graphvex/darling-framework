@@ -25,6 +25,7 @@ typedef fn (*FrameChildClosedFn)(Frame *child, any userdata);
  * Clock clock                   - owned frame simulation clock
  * f32 customScale               - explicit scale override (<= 0 means automatic)
  * bool scaleAgnostic            - true for 1:1 physical pixels, false for OS backingScale
+ * FrameHDRMode hdrMode          - HDR/EDR presentation mode (OFF / AUTO / EDR)
  * f32 backdropBlur              - configured backdrop blur radius hint
  * i32 pollIntervalMs            - hot-reload poll interval in ms (-1 disables)
  * bool dirty                    - true when Thread 0 needs an on-demand repaint
@@ -98,6 +99,7 @@ struct Frame {
     Clock clock;
     f32 customScale;
     bool scaleAgnostic;
+    FrameHDRMode hdrMode;
     f32 backdropBlur;
     i32 pollIntervalMs;
     bool dirty;
