@@ -25,7 +25,7 @@
  * FileDialogSelectFn onSelectCb - optional selection callback
  * any onSelectUd               - caller context forwarded to onSelectCb
  */
-struct FileDialog {
+struct FileDialogData {
     FileDialogMode mode;
     utf8 title[FILE_DIALOG_TITLE_CAP];
     utf8 defaultName[FILE_DIALOG_NAME_CAP];

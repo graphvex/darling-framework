@@ -30,79 +30,77 @@
  *
  * --FUNCTIONS----------------------------
  * public   FiltersPage_destroy(...) frees ElementFilters, page, unmounted root
- * public   FiltersPage_panel(...)   returns root Panel
- * public   FiltersPage_labTarget    returns interactive target Panel
- * ============================================================================
+ * public   FiltersPage_panel(...)   returns root Panel  public   FiltersPage_labTarget    returns interactive target Panel  ============================================================================
  */
 
 ;;GETTER
-static Panel *fltGetRoot(const FiltersPage *p)
+static Panel fltGetRoot(const FiltersPage *p)
 {
-    return p ? (*p).root : nullptr;
+    return p ? (*p).root : Panel_zero();
 }
 ;;SETTER
-static fn fltSetRoot(FiltersPage *p, Panel *r)
+static fn fltSetRoot(FiltersPage *p, Panel r)
 {
     if (p)
         (*p).root = r;
 }
 ;;SETTER
-static fn fltSetFlow(FiltersPage *p, FlexPanel *f)
+static fn fltSetFlow(FiltersPage *p, FlexPanel f)
 {
     if (p)
         (*p).flow = f;
 }
 ;;GETTER
-static ElementFilter *fltGetGallery(const FiltersPage *p, u32 i)
+static ElementFilter fltGetGallery(const FiltersPage *p, u32 i)
 {
-    return (p && i < 8u) ? (*p).gallery[i] : nullptr;
+    return (p && i < 8u) ? (*p).gallery[i] : ElementFilter_zero();
 }
 ;;SETTER
-static fn fltSetGallery(FiltersPage *p, u32 i, ElementFilter *f)
+static fn fltSetGallery(FiltersPage *p, u32 i, ElementFilter f)
 {
     if (p && i < 8u)
         (*p).gallery[i] = f;
 }
 ;;GETTER
-static ElementFilter *fltGetLab(const FiltersPage *p)
+static ElementFilter fltGetLab(const FiltersPage *p)
 {
-    return p ? (*p).labFilter : nullptr;
+    return p ? (*p).labFilter : ElementFilter_zero();
 }
 ;;SETTER
-static fn fltSetLab(FiltersPage *p, ElementFilter *f)
+static fn fltSetLab(FiltersPage *p, ElementFilter f)
 {
     if (p)
         (*p).labFilter = f;
 }
 ;;GETTER
-static Panel *fltGetTarget(const FiltersPage *p)
+static Panel fltGetTarget(const FiltersPage *p)
 {
-    return p ? (*p).labTarget : nullptr;
+    return p ? (*p).labTarget : Panel_zero();
 }
 ;;SETTER
-static fn fltSetTarget(FiltersPage *p, Panel *t)
+static fn fltSetTarget(FiltersPage *p, Panel t)
 {
     if (p)
         (*p).labTarget = t;
 }
 ;;GETTER
-static Label *fltGetReadout(const FiltersPage *p)
+static Label fltGetReadout(const FiltersPage *p)
 {
-    return p ? (*p).labReadout : nullptr;
+    return p ? (*p).labReadout : Label_zero();
 }
 ;;SETTER
-static fn fltSetReadout(FiltersPage *p, Label *l)
+static fn fltSetReadout(FiltersPage *p, Label l)
 {
     if (p)
         (*p).labReadout = l;
 }
 ;;GETTER
-static Button *fltGetScopeBtn(const FiltersPage *p, u32 i)
+static Button fltGetScopeBtn(const FiltersPage *p, u32 i)
 {
-    return (p && i < 3u) ? (*p).scopeBtns[i] : nullptr;
+    return (p && i < 3u) ? (*p).scopeBtns[i] : Button_zero();
 }
 ;;SETTER
-static fn fltSetScopeBtn(FiltersPage *p, u32 i, Button *b)
+static fn fltSetScopeBtn(FiltersPage *p, u32 i, Button b)
 {
     if (p && i < 3u)
         (*p).scopeBtns[i] = b;
@@ -119,15 +117,15 @@ static fn fltSetScope(FiltersPage *p, u32 s)
         (*p).scopeIndex = s % 3u;
 }
 ;;GETTER
-static Button *fltGetBlurBtn(const FiltersPage *p, u32 i)
+static Button fltGetBlurBtn(const FiltersPage *p, u32 i)
 {
     if (!p || i >= 4u)
-        return nullptr;
+        return Button_zero();
 
     return (*p).blurModeBtns[i];
 }
 ;;SETTER
-static fn fltSetBlurBtn(FiltersPage *p, u32 i, Button *b)
+static fn fltSetBlurBtn(FiltersPage *p, u32 i, Button b)
 {
     if (!p || i >= 4u)
         return;
@@ -216,8 +214,8 @@ static fn fltSyncLab(FiltersPage *page)
     if (!page)
         return;
 
-    ElementFilter *ef = fltGetLab(page);
-    if (ef) {
+    ElementFilter ef = fltGetLab(page);
+    if (ef.pointer) {
         ElementFilter_setBlurMode(ef, fltGetBlurMode(page));
         ElementFilter_setBlur(ef, fltGetBlur(page));
         ElementFilter_setBrightness(ef, fltGetBright(page));
@@ -230,8 +228,8 @@ static fn fltSyncLab(FiltersPage *page)
     }
 
     u32 sc = fltGetScope(page);
-    Panel *target = fltGetTarget(page);
-    if (target) {
+    Panel target = fltGetTarget(page);
+    if (target.pointer) {
         Panel_clearFilters(target);
         if (sc == 0u) {
             Panel_setBackgroundColor(target, 28u, 42u, 70u, 255u);
@@ -254,9 +252,9 @@ static fn fltSyncLab(FiltersPage *page)
     static string scopeNames[3] = { "ElementFilter", "BackdropFilter", "ChildFilter" };
     static string blurNames[4] = { "DualKawase", "Gaussian", "Kawase", "Box" };
     u32 bmIdx = (u32) bm < 4u ? (u32) bm : 0u;
-    Label *ro = fltGetReadout(page);
+    Label ro = fltGetReadout(page);
     utf8 *buf = fltGetBuf(page);
-    if (ro && buf) {
+    if (ro.pointer && buf) {
         snprintf(buf, 200u,
                  "Scope=%s | Mode=%s | blur=%.0f bright=%.2f contrast=%.2f sat=%.2f gray=%.1f hue=%.0f inv=%.1f sepia=%.1f",
                  scopeNames[sc], blurNames[bmIdx],
@@ -267,49 +265,49 @@ static fn fltSyncLab(FiltersPage *page)
     }
 }
 
-static fn onScopeElem([[maybe_unused]] Button *b, any ud)
+static fn onScopeElem([[maybe_unused]] Button b, any ud)
 {
     FiltersPage *p = (FiltersPage*) ud;
     fltSetScope(p, 0u);
     fltSyncLab(p);
 }
-static fn onScopeBackdrop([[maybe_unused]] Button *b, any ud)
+static fn onScopeBackdrop([[maybe_unused]] Button b, any ud)
 {
     FiltersPage *p = (FiltersPage*) ud;
     fltSetScope(p, 1u);
     fltSyncLab(p);
 }
-static fn onScopeChild([[maybe_unused]] Button *b, any ud)
+static fn onScopeChild([[maybe_unused]] Button b, any ud)
 {
     FiltersPage *p = (FiltersPage*) ud;
     fltSetScope(p, 2u);
     fltSyncLab(p);
 }
-static fn onBlurModeDualKawase([[maybe_unused]] Button *b, any ud)
+static fn onBlurModeDualKawase([[maybe_unused]] Button b, any ud)
 {
     FiltersPage *p = (FiltersPage*) ud;
     fltSetBlurMode(p, BLUR_DUAL_KAWASE);
     fltSyncLab(p);
 }
-static fn onBlurModeGaussian([[maybe_unused]] Button *b, any ud)
+static fn onBlurModeGaussian([[maybe_unused]] Button b, any ud)
 {
     FiltersPage *p = (FiltersPage*) ud;
     fltSetBlurMode(p, BLUR_GAUSSIAN);
     fltSyncLab(p);
 }
-static fn onBlurModeKawase([[maybe_unused]] Button *b, any ud)
+static fn onBlurModeKawase([[maybe_unused]] Button b, any ud)
 {
     FiltersPage *p = (FiltersPage*) ud;
     fltSetBlurMode(p, BLUR_KAWASE);
     fltSyncLab(p);
 }
-static fn onBlurModeBox([[maybe_unused]] Button *b, any ud)
+static fn onBlurModeBox([[maybe_unused]] Button b, any ud)
 {
     FiltersPage *p = (FiltersPage*) ud;
     fltSetBlurMode(p, BLUR_BOX);
     fltSyncLab(p);
 }
-static fn onBlurStep([[maybe_unused]] Button *b, any ud)
+static fn onBlurStep([[maybe_unused]] Button b, any ud)
 {
     FiltersPage *p = (FiltersPage*) ud;
     f32 v = fltGetBlur(p) + 4.0f;
@@ -319,7 +317,7 @@ static fn onBlurStep([[maybe_unused]] Button *b, any ud)
                  fltGetGray(p), fltGetHue(p), fltGetInv(p), fltGetSep(p));
     fltSyncLab(p);
 }
-static fn onBrightStep([[maybe_unused]] Button *b, any ud)
+static fn onBrightStep([[maybe_unused]] Button b, any ud)
 {
     FiltersPage *p = (FiltersPage*) ud;
     f32 v = fltGetBright(p) + 0.25f;
@@ -329,7 +327,7 @@ static fn onBrightStep([[maybe_unused]] Button *b, any ud)
                  fltGetGray(p), fltGetHue(p), fltGetInv(p), fltGetSep(p));
     fltSyncLab(p);
 }
-static fn onContrastStep([[maybe_unused]] Button *b, any ud)
+static fn onContrastStep([[maybe_unused]] Button b, any ud)
 {
     FiltersPage *p = (FiltersPage*) ud;
     f32 v = fltGetContrast(p) + 0.35f;
@@ -339,7 +337,7 @@ static fn onContrastStep([[maybe_unused]] Button *b, any ud)
                  fltGetGray(p), fltGetHue(p), fltGetInv(p), fltGetSep(p));
     fltSyncLab(p);
 }
-static fn onSatStep([[maybe_unused]] Button *b, any ud)
+static fn onSatStep([[maybe_unused]] Button b, any ud)
 {
     FiltersPage *p = (FiltersPage*) ud;
     f32 v = fltGetSat(p) + 0.50f;
@@ -349,7 +347,7 @@ static fn onSatStep([[maybe_unused]] Button *b, any ud)
                  fltGetGray(p), fltGetHue(p), fltGetInv(p), fltGetSep(p));
     fltSyncLab(p);
 }
-static fn onHueStep([[maybe_unused]] Button *b, any ud)
+static fn onHueStep([[maybe_unused]] Button b, any ud)
 {
     FiltersPage *p = (FiltersPage*) ud;
     f32 v = fltGetHue(p) + 45.0f;
@@ -359,7 +357,7 @@ static fn onHueStep([[maybe_unused]] Button *b, any ud)
                  fltGetGray(p), v, fltGetInv(p), fltGetSep(p));
     fltSyncLab(p);
 }
-static fn onGrayToggle([[maybe_unused]] Button *b, any ud)
+static fn onGrayToggle([[maybe_unused]] Button b, any ud)
 {
     FiltersPage *p = (FiltersPage*) ud;
     f32 v = fltGetGray(p) > 0.5f ? 0.0f : 1.0f;
@@ -367,7 +365,7 @@ static fn onGrayToggle([[maybe_unused]] Button *b, any ud)
                  v, fltGetHue(p), fltGetInv(p), fltGetSep(p));
     fltSyncLab(p);
 }
-static fn onInvertToggle([[maybe_unused]] Button *b, any ud)
+static fn onInvertToggle([[maybe_unused]] Button b, any ud)
 {
     FiltersPage *p = (FiltersPage*) ud;
     f32 v = fltGetInv(p) > 0.5f ? 0.0f : 1.0f;
@@ -375,7 +373,7 @@ static fn onInvertToggle([[maybe_unused]] Button *b, any ud)
                  fltGetGray(p), fltGetHue(p), v, fltGetSep(p));
     fltSyncLab(p);
 }
-static fn onSepiaToggle([[maybe_unused]] Button *b, any ud)
+static fn onSepiaToggle([[maybe_unused]] Button b, any ud)
 {
     FiltersPage *p = (FiltersPage*) ud;
     f32 v = fltGetSep(p) > 0.5f ? 0.0f : 1.0f;
@@ -383,18 +381,18 @@ static fn onSepiaToggle([[maybe_unused]] Button *b, any ud)
                  fltGetGray(p), fltGetHue(p), fltGetInv(p), v);
     fltSyncLab(p);
 }
-static fn onFltReset([[maybe_unused]] Button *b, any ud)
+static fn onFltReset([[maybe_unused]] Button b, any ud)
 {
     FiltersPage *p = (FiltersPage*) ud;
     fltSetParams(p, 0.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f);
     fltSyncLab(p);
 }
 
-static Button *makeFltBtn(string text, ButtonClickFn cb, any ud)
+static Button makeFltBtn(string text, ButtonClickFn cb, any ud)
 {
-    Button *b = Button(text, SIZE_AUTO, 34.0f);
-    if (!b)
-        return nullptr;
+    Button b = Button(text, SIZE_AUTO, 34.0f);
+    if (!b.pointer)
+        return Button_zero();
 
     Button_setFont(b, "Helvetica Neue", 16.0f, true);
     Button_onClick(b, cb, ud);
@@ -416,11 +414,11 @@ FiltersPage *FiltersPage_3(const DemoTheme *theme, f32 width, f32 height)
     fltSetScope(page, 1u);
     fltSetBlurMode(page, BLUR_DUAL_KAWASE);
 
-    ElementFilter *labF = ElementFilter();
+    ElementFilter labF = ElementFilter();
     fltSetLab(page, labF);
     for (u32 i = 0u; i < 8u; i++) {
-        ElementFilter *ef = ElementFilter();
-        if (ef) {
+        ElementFilter ef = ElementFilter();
+        if (ef.pointer) {
             if (i == 0u)
                 ElementFilter_setBlur(ef, 6.0f);
             else if (i == 1u)
@@ -442,11 +440,11 @@ FiltersPage *FiltersPage_3(const DemoTheme *theme, f32 width, f32 height)
     }
 
     f32 pageH = height > 1100.0f ? height : 1100.0f;
-    Panel *root = Panel(width, pageH);
-    FlexPanel *flow = FlexPanel(FLEX_COLUMN, width, pageH);
-    if (!root || !flow) {
-        Panel_destroy(root);
-        FlexPanel_destroy(flow);
+    Panel root = Panel(width, pageH);
+    FlexPanel flow = FlexPanel(FLEX_COLUMN, width, pageH);
+    if (!root.pointer || !flow.pointer) {
+        Panel_destroy(&root);
+        FlexPanel_destroy(&flow);
         FiltersPage_destroy(page);
         return nullptr;
     }
@@ -469,19 +467,19 @@ FiltersPage *FiltersPage_3(const DemoTheme *theme, f32 width, f32 height)
     GraphicsImage fox = DemoTheme_foxPortrait(theme);
     GraphicsImage forest = DemoTheme_foxForest(theme);
 
-    Panel *hdr = Panel(innerW, 70.0f);
-    if (hdr) {
+    Panel hdr = Panel(innerW, 70.0f);
+    if (hdr.pointer) {
         Panel_setBackground(hdr, ColorRGBA_pack(0u, 0u, 0u, 0u));
-        Label *t = Label("Filters -- Live GPU ElementFilter (8 CSS Operators)",
+        Label t = Label("Filters -- Live GPU ElementFilter (8 CSS Operators)",
                          ColorRGBA_pack(240u, 246u, 255u, 255u));
-        Label *s = Label("Real Metal compute shader passes for Blur, Brightness, Contrast, Saturation, Grayscale, Hue, Invert, and Sepia",
+        Label s = Label("Real Metal compute shader passes for Blur, Brightness, Contrast, Saturation, Grayscale, Hue, Invert, and Sepia",
                          ColorRGBA_pack(146u, 174u, 214u, 255u));
-        if (t) {
+        if (t.pointer) {
             Label_setFont(t, "Helvetica Neue", 28.0f, true);
             Label_setOffset(t, 0.0f, 0.0f);
             Panel_addLabel(hdr, t);
         }
-        if (s) {
+        if (s.pointer) {
             Label_setFont(s, "Helvetica Neue", 17.0f, false);
             Label_setOffset(s, 0.0f, 40.0f);
             Panel_addLabel(hdr, s);
@@ -489,73 +487,73 @@ FiltersPage *FiltersPage_3(const DemoTheme *theme, f32 width, f32 height)
         FlexPanel_add(flow, hdr);
     }
 
-    Panel *lab = Panel(innerW, 398.0f);
-    if (lab) {
+    Panel lab = Panel(innerW, 398.0f);
+    if (lab.pointer) {
         Panel_setRadius(lab, 6.0f);
         Panel_setBackground(lab, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(lab, ColorRGBA_pack(56u, 78u, 118u, 255u), 1.5f);
 
-        FlexPanel *row1 = FlexPanel(FLEX_ROW, innerW - 32.0f, 40.0f);
-        if (row1) {
+        FlexPanel row1 = FlexPanel(FLEX_ROW, innerW - 32.0f, 40.0f);
+        if (row1.pointer) {
             Panel_setLocation(row1, 16.0f, 12.0f);
             Panel_setBackground(row1, ColorRGBA_pack(0u, 0u, 0u, 0u));
             FlexPanel_setGap(row1, 8.0f);
             FlexPanel_setAlign(row1, FLEX_CENTER);
-            Button *s0 = makeFltBtn("Element Scope", onScopeElem, page);
-            Button *s1 = makeFltBtn("Backdrop Scope", onScopeBackdrop, page);
-            Button *s2 = makeFltBtn("Child Scope", onScopeChild, page);
+            Button s0 = makeFltBtn("Element Scope", onScopeElem, page);
+            Button s1 = makeFltBtn("Backdrop Scope", onScopeBackdrop, page);
+            Button s2 = makeFltBtn("Child Scope", onScopeChild, page);
             fltSetScopeBtn(page, 0u, s0);
             fltSetScopeBtn(page, 1u, s1);
             fltSetScopeBtn(page, 2u, s2);
-            Button *bBlur = makeFltBtn("Blur +", onBlurStep, page);
-            Button *bBri = makeFltBtn("Bright +", onBrightStep, page);
-            Button *bCon = makeFltBtn("Contrast +", onContrastStep, page);
-            Button *bSat = makeFltBtn("Sat +", onSatStep, page);
-            Button *bHue = makeFltBtn("Hue +45", onHueStep, page);
-            Button *bGray = makeFltBtn("Gray", onGrayToggle, page);
-            Button *bInv = makeFltBtn("Invert", onInvertToggle, page);
-            Button *bSep = makeFltBtn("Sepia", onSepiaToggle, page);
-            Button *bRst = makeFltBtn("Reset", onFltReset, page);
-            Button *allB[12] = { s0, s1, s2, bBlur, bBri, bCon, bSat, bHue, bGray, bInv, bSep, bRst };
+            Button bBlur = makeFltBtn("Blur +", onBlurStep, page);
+            Button bBri = makeFltBtn("Bright +", onBrightStep, page);
+            Button bCon = makeFltBtn("Contrast +", onContrastStep, page);
+            Button bSat = makeFltBtn("Sat +", onSatStep, page);
+            Button bHue = makeFltBtn("Hue +45", onHueStep, page);
+            Button bGray = makeFltBtn("Gray", onGrayToggle, page);
+            Button bInv = makeFltBtn("Invert", onInvertToggle, page);
+            Button bSep = makeFltBtn("Sepia", onSepiaToggle, page);
+            Button bRst = makeFltBtn("Reset", onFltReset, page);
+            Button allB[12] = { s0, s1, s2, bBlur, bBri, bCon, bSat, bHue, bGray, bInv, bSep, bRst };
             for (u32 i = 0u; i < 12u; i++) {
-                if (allB[i])
+                if (allB[i].pointer)
                     FlexPanel_add(row1, allB[i]);
             }
             Panel_add(lab, row1);
         }
 
-        FlexPanel *row2 = FlexPanel(FLEX_ROW, innerW - 32.0f, 38.0f);
-        if (row2) {
+        FlexPanel row2 = FlexPanel(FLEX_ROW, innerW - 32.0f, 38.0f);
+        if (row2.pointer) {
             Panel_setLocation(row2, 16.0f, 56.0f);
             Panel_setBackground(row2, ColorRGBA_pack(0u, 0u, 0u, 0u));
             FlexPanel_setGap(row2, 8.0f);
             FlexPanel_setAlign(row2, FLEX_CENTER);
-            Button *m0 = makeFltBtn("Dual Kawase", onBlurModeDualKawase, page);
-            Button *m1 = makeFltBtn("Gaussian", onBlurModeGaussian, page);
-            Button *m2 = makeFltBtn("Kawase", onBlurModeKawase, page);
-            Button *m3 = makeFltBtn("Box", onBlurModeBox, page);
+            Button m0 = makeFltBtn("Dual Kawase", onBlurModeDualKawase, page);
+            Button m1 = makeFltBtn("Gaussian", onBlurModeGaussian, page);
+            Button m2 = makeFltBtn("Kawase", onBlurModeKawase, page);
+            Button m3 = makeFltBtn("Box", onBlurModeBox, page);
             fltSetBlurBtn(page, 0u, m0);
             fltSetBlurBtn(page, 1u, m1);
             fltSetBlurBtn(page, 2u, m2);
             fltSetBlurBtn(page, 3u, m3);
-            Button *blurBtns[4] = { m0, m1, m2, m3 };
+            Button blurBtns[4] = { m0, m1, m2, m3 };
             for (u32 i = 0u; i < 4u; i++) {
-                if (blurBtns[i])
+                if (blurBtns[i].pointer)
                     FlexPanel_add(row2, blurBtns[i]);
             }
             Panel_add(lab, row2);
         }
 
-        Label *ro = Label("", ColorRGBA_pack(94u, 234u, 212u, 255u));
-        if (ro) {
+        Label ro = Label("", ColorRGBA_pack(94u, 234u, 212u, 255u));
+        if (ro.pointer) {
             Label_setFont(ro, "Menlo", 15.0f, false);
             Label_setOffset(ro, 18.0f, 102.0f);
             Panel_addLabel(lab, ro);
             fltSetReadout(page, ro);
         }
 
-        Panel *backdropBox = Panel(innerW - 36.0f, 248.0f);
-        if (backdropBox) {
+        Panel backdropBox = Panel(innerW - 36.0f, 248.0f);
+        if (backdropBox.pointer) {
             Panel_setStickiness(backdropBox, true, true, false, false);
             Panel_setPaddingEdges(backdropBox, 0.0f, 18.0f, 0.0f, 18.0f);
             Panel_setLocation(backdropBox, 0.0f, 130.0f);
@@ -566,8 +564,8 @@ FiltersPage *FiltersPage_3(const DemoTheme *theme, f32 width, f32 height)
                                      IMAGE_FIT_COVER, 1.0f, true);
             }
 
-            Panel *target = Panel(380.0f, 178.0f);
-            if (target) {
+            Panel target = Panel(380.0f, 178.0f);
+            if (target.pointer) {
                 Panel_setAnchor(target, PART_CENTER);
                 Panel_setPivot(target, PART_CENTER);
                 Panel_setRadius(target, 6.0f);
@@ -576,8 +574,8 @@ FiltersPage *FiltersPage_3(const DemoTheme *theme, f32 width, f32 height)
                 Panel_setBorderWidth(target, 2.0f);
                 Panel_setDraggable(target, true);
 
-                Panel *innerChild = Panel(132.0f, 132.0f);
-                if (innerChild) {
+                Panel innerChild = Panel(132.0f, 132.0f);
+                if (innerChild.pointer) {
                     Panel_setLocation(innerChild, 18.0f, 22.0f);
                     Panel_setRadius(innerChild, 6.0f);
                     Panel_setBackground(innerChild, ColorRGBA_pack(16u, 22u, 36u, 255u));
@@ -588,15 +586,15 @@ FiltersPage *FiltersPage_3(const DemoTheme *theme, f32 width, f32 height)
                     Panel_add(target, innerChild);
                 }
 
-                Label *tl = Label("Live Filter Target", ColorRGBA_pack(255u, 255u, 255u, 255u));
-                Label *ts = Label("Toggle Element / Backdrop / Child\nand drag over the forest!",
+                Label tl = Label("Live Filter Target", ColorRGBA_pack(255u, 255u, 255u, 255u));
+                Label ts = Label("Toggle Element / Backdrop / Child\nand drag over the forest!",
                                   ColorRGBA_pack(226u, 238u, 255u, 240u));
-                if (tl) {
+                if (tl.pointer) {
                     Label_setFont(tl, "Helvetica Neue", 18.0f, true);
                     Label_setOffset(tl, 166.0f, 44.0f);
                     Panel_addLabel(target, tl);
                 }
-                if (ts) {
+                if (ts.pointer) {
                     Label_setFont(ts, "Helvetica Neue", 16.0f, false);
                     Label_setOffset(ts, 166.0f, 78.0f);
                     Panel_addLabel(target, ts);
@@ -609,8 +607,8 @@ FiltersPage *FiltersPage_3(const DemoTheme *theme, f32 width, f32 height)
         FlexPanel_add(flow, lab);
     }
 
-    GridPanel *grid = GridPanel(4u, innerW, 540.0f);
-    if (grid) {
+    GridPanel grid = GridPanel(4u, innerW, 540.0f);
+    if (grid.pointer) {
         Panel_setBackground(grid, ColorRGBA_pack(0u, 0u, 0u, 0u));
         GridPanel_setGap(grid, 16.0f, 16.0f);
 
@@ -624,15 +622,15 @@ FiltersPage *FiltersPage_3(const DemoTheme *theme, f32 width, f32 height)
         };
 
         for (u32 i = 0u; i < 8u; i++) {
-            Panel *frame = Panel(226.0f, 256.0f);
-            if (!frame)
+            Panel frame = Panel(226.0f, 256.0f);
+            if (!frame.pointer)
                 continue;
             Panel_setRadius(frame, 6.0f);
             Panel_setBackground(frame, ColorRGBA_pack(19u, 26u, 42u, 255u));
             Panel_setBorder(frame, gCols[i], 1.5f);
 
-            Panel *photoCard = Panel(194.0f, 186.0f);
-            if (photoCard) {
+            Panel photoCard = Panel(194.0f, 186.0f);
+            if (photoCard.pointer) {
                 Panel_setStickiness(photoCard, true, true, false, false);
                 Panel_setPaddingEdges(photoCard, 0.0f, 16.0f, 0.0f, 16.0f);
                 Panel_setLocation(photoCard, 0.0f, 14.0f);
@@ -646,8 +644,8 @@ FiltersPage *FiltersPage_3(const DemoTheme *theme, f32 width, f32 height)
                 Panel_add(frame, photoCard);
             }
 
-            Label *gl = Label(gNames[i], ColorRGBA_pack(240u, 246u, 255u, 255u));
-            if (gl) {
+            Label gl = Label(gNames[i], ColorRGBA_pack(240u, 246u, 255u, 255u));
+            if (gl.pointer) {
                 Label_setFont(gl, "Helvetica Neue", 17.0f, true);
                 Label_setOffset(gl, 16.0f, 214.0f);
                 Panel_addLabel(frame, gl);
@@ -667,22 +665,26 @@ fn FiltersPage_destroy(FiltersPage *page)
     if (!page)
         return;
 
-    Panel *root = fltGetRoot(page);
-    if (root && !Panel_parent(root) && !Panel_isOwnedByFrame(root))
-        Panel_destroy(root);
+    Panel root = fltGetRoot(page);
+    if (root.pointer && !Panel_parent(root).pointer && !Panel_isOwnedByFrame(root))
+        Panel_destroy(&root);
 
     for (u32 i = 0u; i < 8u; i++)
-        ElementFilter_destroy(fltGetGallery(page, i));
-    ElementFilter_destroy(fltGetLab(page));
+    {
+        ElementFilter _gf = fltGetGallery(page, i);
+        ElementFilter_destroy(&_gf);
+    }
+    ElementFilter _lf = fltGetLab(page);
+    ElementFilter_destroy(&_lf);
     MemoryArena_free(Darling_arena(), page);
 }
 
-Panel *FiltersPage_panel(const FiltersPage *page)
+Panel FiltersPage_panel(const FiltersPage *page)
 {
     return fltGetRoot(page);
 }
 
-Panel *FiltersPage_labTarget(const FiltersPage *page)
+Panel FiltersPage_labTarget(const FiltersPage *page)
 {
     return fltGetTarget(page);
 }

@@ -1,4 +1,5 @@
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "pages/events/key_overlay_panel_internal.h"
 #include "nio/darling_memory.h"
 #include "vexspoke/time/nanotime.h"
@@ -79,34 +80,42 @@ _Static_assert(offsetof(KeyOverlayPanel, base) == 0,
                "KeyOverlayPanel must inherit ContentPanel at offset 0");
 
 ;;GETTER
-static Panel *koBaseMut(KeyOverlayPanel *ko)
+static Panel koBaseMut(KeyOverlayPanel *ko)
 {
     if (!ko)
-        return nullptr;
+        return Panel_zero();
 
-    return (Panel*) &(*ko).base;
+    Panel out = Panel_zero();
+    out.id = TYPE_BYTE_ARRAY;
+    ContentPanelData *base = &(*ko).base;
+    out.pointer = &(*base).base;
+    return out;
 }
 
 ;;GETTER
-static const Panel *koBaseConst(const KeyOverlayPanel *ko)
+static Panel koBaseConst(const KeyOverlayPanel *ko)
 {
     if (!ko)
-        return nullptr;
+        return Panel_zero();
 
-    return (const Panel*) &(*ko).base;
+    Panel out = Panel_zero();
+    out.id = TYPE_BYTE_ARRAY;
+    const ContentPanelData *base = &(*ko).base;
+    out.pointer = (PanelData*) &(*base).base;
+    return out;
 }
 
 ;;GETTER
-static Panel *koTrackPanel(const KeyOverlayPanel *ko)
+static Panel koTrackPanel(const KeyOverlayPanel *ko)
 {
     if (!ko)
-        return nullptr;
+        return Panel_zero();
 
     return (*ko).trackPanel;
 }
 
 ;;SETTER
-static fn koSetTrackPanel(KeyOverlayPanel *ko, Panel *track)
+static fn koSetTrackPanel(KeyOverlayPanel *ko, Panel track)
 {
     if (!ko)
         return;
@@ -115,16 +124,16 @@ static fn koSetTrackPanel(KeyOverlayPanel *ko, Panel *track)
 }
 
 ;;GETTER
-static Label *koHudLabel(const KeyOverlayPanel *ko)
+static Label koHudLabel(const KeyOverlayPanel *ko)
 {
     if (!ko)
-        return nullptr;
+        return Label_zero();
 
     return (*ko).hudLabel;
 }
 
 ;;SETTER
-static fn koSetHudLabel(KeyOverlayPanel *ko, Label *lbl)
+static fn koSetHudLabel(KeyOverlayPanel *ko, Label lbl)
 {
     if (!ko)
         return;
@@ -457,43 +466,43 @@ static fn colSetSubscribed(KeyOverlayCol *c, bool sub)
 }
 
 ;;GETTER
-static Panel *colCapPanel(const KeyOverlayCol *c)
+static Panel colCapPanel(const KeyOverlayCol *c)
 {
     if (!c)
-        return nullptr;
+        return Panel_zero();
 
     return (*c).capPanel;
 }
 
 ;;GETTER
-static Label *colNameLabel(const KeyOverlayCol *c)
+static Label colNameLabel(const KeyOverlayCol *c)
 {
     if (!c)
-        return nullptr;
+        return Label_zero();
 
     return (*c).nameLabel;
 }
 
 ;;GETTER
-static Label *colCountLabel(const KeyOverlayCol *c)
+static Label colCountLabel(const KeyOverlayCol *c)
 {
     if (!c)
-        return nullptr;
+        return Label_zero();
 
     return (*c).countLabel;
 }
 
 ;;GETTER
-static Panel *colBarPanelAt(const KeyOverlayCol *c, u32 idx)
+static Panel colBarPanelAt(const KeyOverlayCol *c, u32 idx)
 {
     if (!c || idx >= KEY_OVERLAY_BARS_PER_COL)
-        return nullptr;
+        return Panel_zero();
 
     return (*c).barPanels[idx];
 }
 
 ;;SETTER
-static fn colSetBarPanelAt(KeyOverlayCol *c, u32 idx, Panel *bar)
+static fn colSetBarPanelAt(KeyOverlayCol *c, u32 idx, Panel bar)
 {
     if (!c || idx >= KEY_OVERLAY_BARS_PER_COL)
         return;
@@ -532,7 +541,7 @@ static utf8 *colCaptionBuf(KeyOverlayCol *c)
 
 ;;SETTER
 static fn colInitMeta(KeyOverlayCol *c, i32 keyCode, u32 color, string caption,
-                      Panel *cap, Label *nameLbl, Label *cntLbl)
+                      Panel cap, Label nameLbl, Label cntLbl)
 {
     if (!c)
         return;
@@ -693,8 +702,8 @@ static fn keyOverlayLayoutCols(KeyOverlayPanel *ko, f32 width, f32 height)
     if (trackH < 24.0f)
         trackH = 24.0f;
 
-    Panel *track = koTrackPanel(ko);
-    if (track) {
+    Panel track = koTrackPanel(ko);
+    if (track.pointer) {
         Panel_setLocation(track, KEY_OVERLAY_PAD, trackY);
         Panel_setSize(track, innerW, trackH);
     }
@@ -712,17 +721,17 @@ static fn keyOverlayLayoutCols(KeyOverlayPanel *ko, f32 width, f32 height)
     for (u32 i = 0u; i < n; i++) {
         KeyOverlayCol *c = koColAtMut(ko, i);
         f32 colX = KEY_OVERLAY_PAD + (f32) i * (colW + KEY_OVERLAY_GAP);
-        Panel *cap = colCapPanel(c);
-        if (cap) {
+        Panel cap = colCapPanel(c);
+        if (cap.pointer) {
             Panel_setLocation(cap, colX, capY);
             Panel_setSize(cap, colW, KEY_OVERLAY_CAP_H);
         }
-        Label *nameLbl = colNameLabel(c);
-        if (nameLbl)
+        Label nameLbl = colNameLabel(c);
+        if (nameLbl.pointer)
             Label_setOffset(nameLbl, colW * 0.5f - 6.0f, 9.0f);
 
-        Label *cntLbl = colCountLabel(c);
-        if (cntLbl)
+        Label cntLbl = colCountLabel(c);
+        if (cntLbl.pointer)
             Label_setOffset(cntLbl, colW * 0.5f - 10.0f, 32.0f);
     }
 }
@@ -732,8 +741,8 @@ static bool keyOverlaySyncVisuals(KeyOverlayPanel *ko)
     if (!ko)
         return false;
 
-    Panel *track = koTrackPanel(ko);
-    if (!track)
+    Panel track = koTrackPanel(ko);
+    if (!track.pointer)
         return false;
 
     f32 trackW = Panel_width(track);
@@ -783,8 +792,8 @@ static bool keyOverlaySyncVisuals(KeyOverlayPanel *ko)
         if (down)
             anyActive = true;
 
-        Panel *cap = colCapPanel(c);
-        if (cap) {
+        Panel cap = colCapPanel(c);
+        if (cap.pointer) {
             if (down) {
                 Panel_setBackground(cap, colorWithAlpha(colTint, 0.92f));
                 Panel_setBorder(cap, ColorRGBA_pack(255u, 255u, 255u, 235u), 1.8f);
@@ -794,16 +803,16 @@ static bool keyOverlaySyncVisuals(KeyOverlayPanel *ko)
             }
         }
 
-        Label *nameLbl = colNameLabel(c);
-        if (nameLbl) {
+        Label nameLbl = colNameLabel(c);
+        if (nameLbl.pointer) {
             u32 txtCol = down
                 ? ColorRGBA_pack(11u, 15u, 26u, 255u)
                 : ColorRGBA_pack(226u, 232u, 240u, 255u);
             Label_setColor(nameLbl, txtCol);
         }
 
-        Label *cntLbl = colCountLabel(c);
-        if (cntLbl) {
+        Label cntLbl = colCountLabel(c);
+        if (cntLbl.pointer) {
             Label_setText(cntLbl, hits);
             u32 cntCol = down
                 ? ColorRGBA_pack(15u, 23u, 42u, 220u)
@@ -813,8 +822,8 @@ static bool keyOverlaySyncVisuals(KeyOverlayPanel *ko)
 
         for (u32 b = 0u; b < KEY_OVERLAY_BARS_PER_COL; b++) {
             KeyOverlayBar bar = colBarAt(c, b);
-            Panel *barPanel = colBarPanelAt(c, b);
-            if (!barPanel)
+            Panel barPanel = colBarPanelAt(c, b);
+            if (!barPanel.pointer)
                 continue;
 
             if (!bar.active || bar.startTimeNs == 0ULL) {
@@ -865,8 +874,8 @@ static bool keyOverlaySyncVisuals(KeyOverlayPanel *ko)
     koSetDirtyField(ko, false);
     SpinLock_unlock(lk);
 
-    Label *hud = koHudLabel(ko);
-    if (hud) {
+    Label hud = koHudLabel(ko);
+    if (hud.pointer) {
         string src = fromRaw ? "RAW HID" : "HW-TS";
         Label_setText(hud, "KPS ", kpsNow, " | MAX ", peak,
                       " | TOTAL ", total, " | ", src, " ", latUs, "us");
@@ -875,20 +884,20 @@ static bool keyOverlaySyncVisuals(KeyOverlayPanel *ko)
     return anyActive || (kpsNow > 0u);
 }
 
-static fn keyOverlayLayoutHook(Panel *panel, Rect resolvedRect, any ud)
+static fn keyOverlayLayoutHook(Panel panel, Rect resolvedRect, any ud)
 {
     KeyOverlayPanel *ko = (KeyOverlayPanel*) ud;
-    if (!ko || koBaseConst(ko) != panel)
+    if (!ko || koBaseConst(ko).pointer != panel.pointer)
         return;
 
     keyOverlayLayoutCols(ko, resolvedRect.width, resolvedRect.height);
     (discard) keyOverlaySyncVisuals(ko);
 }
 
-static bool keyOverlayTickHook(Panel *panel, [[maybe_unused]] f32 dtSeconds, any ud)
+static bool keyOverlayTickHook(Panel panel, [[maybe_unused]] f32 dtSeconds, any ud)
 {
     KeyOverlayPanel *ko = (KeyOverlayPanel*) ud;
-    if (!ko || koBaseConst(ko) != panel)
+    if (!ko || koBaseConst(ko).pointer != panel.pointer)
         return false;
 
     if (!Panel_isVisible(panel))
@@ -897,7 +906,7 @@ static bool keyOverlayTickHook(Panel *panel, [[maybe_unused]] f32 dtSeconds, any
     return keyOverlaySyncVisuals(ko);
 }
 
-static fn keyOverlayCleanupHook(Panel *panel, any ud)
+static fn keyOverlayCleanupHook(Panel panel, any ud)
 {
     (discard) panel;
     KeyOverlayPanel *ko = (KeyOverlayPanel*) ud;
@@ -924,13 +933,13 @@ KeyOverlayPanel *KeyOverlayPanel_2(f32 width, f32 height)
     f32 safeH = (isfinite(height) && height >= 120.0f) ? height : KEY_OVERLAY_DEFAULT_H;
 
     KeyOverlayPanel *ko = (KeyOverlayPanel*) MemoryArena_alloc(
-        Darling_arena(), 0, sizeof(KeyOverlayPanel));
+        Darling_arena(), TYPE_BYTE_ARRAY, sizeof(KeyOverlayPanel));
     if (!ko)
         return nullptr;
 
     memset(ko, 0, sizeof(KeyOverlayPanel));
-    Panel *base = koBaseMut(ko);
-    if (!ContentPanel_initBase((ContentPanel*) base, safeW, safeH,
+    Panel base = koBaseMut(ko);
+    if (!ContentPanel_initBase(ContentPanel_fromPanel(base), safeW, safeH,
                                PanelHandler_fromPanel(base))) {
         MemoryArena_free(Darling_arena(), ko);
         return nullptr;
@@ -945,18 +954,18 @@ KeyOverlayPanel *KeyOverlayPanel_2(f32 width, f32 height)
     Panel_setRadius(base, 12.0f);
     Panel_setClipsChildren(base, true);
 
-    Label *hud = Label("KPS 0 | MAX 0 | TOTAL 0 | HW-TS 0us",
+    Label hud = Label("KPS 0 | MAX 0 | TOTAL 0 | HW-TS 0us",
                        ColorRGBA_pack(148u, 163u, 184u, 240u));
-    if (hud) {
+    if (hud.pointer) {
         Label_setFont(hud, "Menlo", 11.0f, false);
         Label_setOffset(hud, 12.0f, 8.0f);
         Panel_addLabel(base, hud);
         koSetHudLabel(ko, hud);
     }
 
-    Panel *track = Panel(safeW - KEY_OVERLAY_PAD * 2.0f,
+    Panel track = Panel(safeW - KEY_OVERLAY_PAD * 2.0f,
                          safeH - KEY_OVERLAY_HUD_H - KEY_OVERLAY_CAP_H - KEY_OVERLAY_PAD - 6.0f);
-    if (track) {
+    if (track.pointer) {
         Panel_setLocation(track, KEY_OVERLAY_PAD, KEY_OVERLAY_HUD_H);
         Panel_setBackground(track, ColorRGBA_pack(5u, 8u, 15u, 235u));
         Panel_setBorder(track, ColorRGBA_pack(30u, 41u, 59u, 180u), 1.0f);
@@ -984,16 +993,17 @@ fn KeyOverlayPanel_destroy(KeyOverlayPanel *ko)
     if (!ko)
         return;
 
-    Panel_destroy(koBaseMut(ko));
+    Panel _kp = koBaseMut(ko);
+    Panel_destroy(&_kp);
 }
 
 ;;GETTER
-Panel *KeyOverlayPanel_panel(const KeyOverlayPanel *ko)
+Panel KeyOverlayPanel_panel(const KeyOverlayPanel *ko)
 {
     if (!ko)
-        return nullptr;
+        return Panel_zero();
 
-    return (Panel*) koBaseConst(ko);
+    return (Panel ) koBaseConst(ko);
 }
 
 bool KeyOverlayPanel_addKey(KeyOverlayPanel *ko, i32 keyCode, string label, u32 color)
@@ -1005,29 +1015,29 @@ bool KeyOverlayPanel_addKey(KeyOverlayPanel *ko, i32 keyCode, string label, u32 
     if (idx >= KEY_OVERLAY_MAX_KEYS)
         return false;
 
-    Panel *base = koBaseMut(ko);
-    Panel *track = koTrackPanel(ko);
-    if (!base || !track)
+    Panel base = koBaseMut(ko);
+    Panel track = koTrackPanel(ko);
+    if (!base.pointer || !track.pointer)
         return false;
 
     string capText = (label && label[0] != 0) ? label : Key_name(keyCode);
-    Panel *cap = Panel(56.0f, KEY_OVERLAY_CAP_H);
-    if (!cap)
+    Panel cap = Panel(56.0f, KEY_OVERLAY_CAP_H);
+    if (!cap.pointer)
         return false;
 
     Panel_setBackground(cap, ColorRGBA_pack(18u, 24u, 39u, 235u));
     Panel_setBorder(cap, colorWithAlpha(color, 0.55f), 1.2f);
     Panel_setRadius(cap, 8.0f);
 
-    Label *nameLbl = Label(capText, ColorRGBA_pack(226u, 232u, 240u, 255u));
-    if (nameLbl) {
+    Label nameLbl = Label(capText, ColorRGBA_pack(226u, 232u, 240u, 255u));
+    if (nameLbl.pointer) {
         Label_setFont(nameLbl, "Menlo", 15.0f, true);
         Label_setOffset(nameLbl, 20.0f, 9.0f);
         Panel_addLabel(cap, nameLbl);
     }
 
-    Label *cntLbl = Label("0", ColorRGBA_pack(148u, 163u, 184u, 230u));
-    if (cntLbl) {
+    Label cntLbl = Label("0", ColorRGBA_pack(148u, 163u, 184u, 230u));
+    if (cntLbl.pointer) {
         Label_setFont(cntLbl, "Menlo", 11.0f, false);
         Label_setOffset(cntLbl, 20.0f, 32.0f);
         Panel_addLabel(cap, cntLbl);
@@ -1039,8 +1049,8 @@ bool KeyOverlayPanel_addKey(KeyOverlayPanel *ko, i32 keyCode, string label, u32 
     colInitMeta(c, keyCode, color, capText, cap, nameLbl, cntLbl);
 
     for (u32 b = 0u; b < KEY_OVERLAY_BARS_PER_COL; b++) {
-        Panel *barPanel = Panel(36.0f, 12.0f);
-        if (barPanel) {
+        Panel barPanel = Panel(36.0f, 12.0f);
+        if (barPanel.pointer) {
             Panel_setBackground(barPanel, colorWithAlpha(color, 0.85f));
             Panel_setRadius(barPanel, 4.0f);
             Panel_setVisible(barPanel, false);

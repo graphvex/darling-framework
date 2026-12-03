@@ -26,33 +26,33 @@ typedef enum ListOrientation {
 
 ;;CLASSNAME("ListPanel")
 
-typedef struct ListPanel ListPanel;
 
-typedef fn (*ListSelectFn)(ListPanel *list, i32 index, any userdata);
 
-ListPanel *ListPanel_0();
-ListPanel *ListPanel_2(f32 width, f32 height);
+typedef fn (*ListSelectFn)(ListPanel list, i32 index, any userdata);
+
+ListPanel ListPanel_0();
+ListPanel ListPanel_2(f32 width, f32 height);
 #define ListPanel(...) CONSTRUCTOR_DISPATCH(ListPanel, __VA_ARGS__)
 fn ListPanel_destroy(ListPanel *list);
 
-Panel *ListPanel_panel(const ListPanel *list);
+Panel ListPanel_panel(ListPanel list);
 
-fn ListPanel_setListSpacing(ListPanel *list, f32 height, f32 width);
-fn ListPanel_setPadding(ListPanel *list, f32 padX, f32 padY);
-fn ListPanel_setOrientation(ListPanel *list, ListOrientation orient);
+fn ListPanel_setListSpacing(ListPanel list, f32 height, f32 width);
+fn ListPanel_setPadding(ListPanel list, f32 padX, f32 padY);
+fn ListPanel_setOrientation(ListPanel list, ListOrientation orient);
 
-bool ListPanel_addItemRaw(ListPanel *list, Panel *item);
+bool ListPanel_addItemRaw(ListPanel list, Panel item);
 #define ListPanel_addItem(list, itemLike) ListPanel_addItemRaw((list), Panel_as(itemLike))
-i32 ListPanel_addTextItem(ListPanel *list, string text);
-fn ListPanel_clear(ListPanel *list);
+i32 ListPanel_addTextItem(ListPanel list, string text);
+fn ListPanel_clear(ListPanel list);
 
-u32 ListPanel_count(const ListPanel *list);
-Panel *ListPanel_item(const ListPanel *list, u32 index);
+u32 ListPanel_count(ListPanel list);
+Panel ListPanel_item(ListPanel list, u32 index);
 
-fn ListPanel_setSelectedIndex(ListPanel *list, i32 index);
-i32 ListPanel_selectedIndex(const ListPanel *list);
-fn ListPanel_onSelect(ListPanel *list, ListSelectFn cb, any userdata);
+fn ListPanel_setSelectedIndex(ListPanel list, i32 index);
+i32 ListPanel_selectedIndex(ListPanel list);
+fn ListPanel_onSelect(ListPanel list, ListSelectFn cb, any userdata);
 
-fn ListPanel_onResolveLayout(ListPanel *list, Rect resolvedRect);
+fn ListPanel_onResolveLayout(ListPanel list, Rect resolvedRect);
 
 #endif

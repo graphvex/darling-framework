@@ -21,26 +21,26 @@
 /**
  * State container for the MarkdownPanel exhibit.
  *
- * Panel *root                  - scrollable root panel
- * FlexPanel *flow              - vertical page flow
- * MarkdownPanel *md            - live MarkdownPanel widget
- * Button *flavorBtns[3]        - flavor switcher buttons (Default/GitHub/Discord)
- * Label *flavorReadout         - active flavor badge label
+ * Panel root                  - scrollable root panel
+ * FlexPanel flow              - vertical page flow
+ * MarkdownPanel md            - live MarkdownPanel widget
+ * Button flavorBtns[3]        - flavor switcher buttons (Default/GitHub/Discord)
+ * Label flavorReadout         - active flavor badge label
  * MarkdownFlavor activeFlavor  - currently active MarkdownFlavor
  */
 typedef struct MarkdownPage {
-    Panel *root;
-    FlexPanel *flow;
-    MarkdownPanel *md;
-    Button *flavorBtns[3];
-    Label *flavorReadout;
+    Panel root;
+    FlexPanel flow;
+    MarkdownPanel md;
+    Button flavorBtns[3];
+    Label flavorReadout;
     MarkdownFlavor activeFlavor;
 } MarkdownPage;
 
 MarkdownPage *MarkdownPage_3(const DemoTheme *theme, f32 width, f32 height);
 #define MarkdownPage(theme, width, height) MarkdownPage_3((theme), (width), (height))
 fn MarkdownPage_destroy(MarkdownPage *page);
-Panel *MarkdownPage_panel(const MarkdownPage *page);
-MarkdownPanel *MarkdownPage_markdownPanel(const MarkdownPage *page);
+Panel MarkdownPage_panel(const MarkdownPage *page);
+MarkdownPanel MarkdownPage_markdownPanel(const MarkdownPage *page);
 
 #endif

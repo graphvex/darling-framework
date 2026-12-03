@@ -31,7 +31,7 @@ typedef struct HistoryEntry {
  * u32 cursor            - active snapshot index
  * u32 capacity          - maximum retained history entries
  */
-struct History {
+struct HistoryData {
     HistoryEntry *entries;
     u32 count;
     u32 cursor;

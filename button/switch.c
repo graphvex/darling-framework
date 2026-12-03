@@ -1,6 +1,7 @@
 /** darling/button/switch.c -- animated pill Switch inheriting Panel. */
 
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "button/switch_internal.h"
 #include "nio/darling_memory.h"
 #include "input/key.h"
@@ -17,7 +18,7 @@
 #define SWITCH_PAD_Y         4.0f
 #define SWITCH_ANIM_SPEED    12.0f
 
-_Static_assert(offsetof(Switch, base) == 0, "Switch must inherit Panel at offset 0");
+_Static_assert(offsetof(SwitchData, base) == 0, "Switch must inherit Panel at offset 0");
 
 ;;INHERITS(Panel)
 ;;DEFINITION
@@ -46,9 +47,9 @@ _Static_assert(offsetof(Switch, base) == 0, "Switch must inherit Panel at offset
  *
  * --FIELDS-------------------------------
  * public   Panel base              embedded host Panel at offset 0
- * private  Panel *track            owns pill track Panel, 1:1
- * private  Panel *thumb            owns circular thumb Panel, 1:1
- * private  Label *label            owns caption Label, 1:1
+ * private  Panel track            owns pill track Panel, 1:1
+ * private  Panel thumb            owns circular thumb Panel, 1:1
+ * private  Label label            owns caption Label, 1:1
  * private  f32 rawWidth            requested width or SIZE_AUTO
  * private  f32 rawHeight           requested height or SIZE_AUTO
  * private  bool on                 logical on/off toggle state
@@ -60,15 +61,11 @@ _Static_assert(offsetof(Switch, base) == 0, "Switch must inherit Panel at offset
  * public   Switch(...)             0/1/3-arity constructors
  *
  * --FUNCTIONS----------------------------
- * public   Switch_destroy          destroys detached Switch
- * public   Switch_toggle           toggles state and starts thumb animation
+ * public   Switch_destroy          destroys detached Switch  public   Switch_toggle           toggles state and starts thumb animation
  *
  * --GETTERS------------------------------
  * public   Switch_panel            returns base Panel pointer
- * public   Switch_track            returns pill track Panel
- * public   Switch_thumb            returns sliding thumb Panel
- * public   Switch_label            returns caption Label
- * public   Switch_isOn             returns current boolean state
+ * public   Switch_track            returns pill track Panel  public   Switch_thumb            returns sliding thumb Panel  public   Switch_label            returns caption Label  public   Switch_isOn             returns current boolean state
  * public   Switch_text             returns caption text
  *
  * --SETTERS------------------------------
@@ -79,158 +76,179 @@ _Static_assert(offsetof(Switch, base) == 0, "Switch must inherit Panel at offset
  */
 
 ;;GETTER
-static Panel *Switch_baseMut(Switch *sw)
+static Panel Switch_baseMut(Switch sw)
 {
-    if (!sw)
-        return nullptr;
+    SwitchData *_d = sw.pointer;
+    if (!_d || _d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*sw).base;
+    Panel out = Panel_zero();
+    out.id = TYPE_BYTE_ARRAY;
+    ContentPanelData *base = &(*_d).base;
+    out.pointer = &(*base).base;
+    return out;
 }
 
 ;;GETTER
-static Panel *Switch_trackField(const Switch *sw)
+static Panel Switch_trackField(Switch sw)
 {
-    if (!sw)
-        return nullptr;
+    SwitchData *_d = sw.pointer;
+    if (!_d || _d == FREED)
+        return Panel_zero();
 
-    return (*sw).track;
+    return (*_d).track;
 }
 
 ;;SETTER
-static fn Switch_setTrackField(Switch *sw, Panel *track)
+static fn Switch_setTrackField(Switch sw, Panel track)
 {
-    if (!sw)
+    SwitchData *_d = sw.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*sw).track = track;
+    (*_d).track = track;
 }
 
 ;;GETTER
-static Panel *Switch_thumbField(const Switch *sw)
+static Panel Switch_thumbField(Switch sw)
 {
-    if (!sw)
-        return nullptr;
+    SwitchData *_d = sw.pointer;
+    if (!_d || _d == FREED)
+        return Panel_zero();
 
-    return (*sw).thumb;
+    return (*_d).thumb;
 }
 
 ;;SETTER
-static fn Switch_setThumbField(Switch *sw, Panel *thumb)
+static fn Switch_setThumbField(Switch sw, Panel thumb)
 {
-    if (!sw)
+    SwitchData *_d = sw.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*sw).thumb = thumb;
+    (*_d).thumb = thumb;
 }
 
 ;;GETTER
-static Label *Switch_labelField(const Switch *sw)
+static Label Switch_labelField(Switch sw)
 {
-    if (!sw)
-        return nullptr;
+    SwitchData *_d = sw.pointer;
+    if (!_d || _d == FREED)
+        return Label_zero();
 
-    return (*sw).label;
+    return (*_d).label;
 }
 
 ;;SETTER
-static fn Switch_setLabelField(Switch *sw, Label *label)
+static fn Switch_setLabelField(Switch sw, Label label)
 {
-    if (!sw)
+    SwitchData *_d = sw.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*sw).label = label;
+    (*_d).label = label;
 }
 
 ;;GETTER
-static f32 Switch_rawWidthField(const Switch *sw)
+static f32 Switch_rawWidthField(Switch sw)
 {
-    if (!sw)
+    SwitchData *_d = sw.pointer;
+    if (!_d || _d == FREED)
         return SIZE_AUTO;
 
-    return (*sw).rawWidth;
+    return (*_d).rawWidth;
 }
 
 ;;GETTER
-static f32 Switch_rawHeightField(const Switch *sw)
+static f32 Switch_rawHeightField(Switch sw)
 {
-    if (!sw)
+    SwitchData *_d = sw.pointer;
+    if (!_d || _d == FREED)
         return SIZE_AUTO;
 
-    return (*sw).rawHeight;
+    return (*_d).rawHeight;
 }
 
 ;;SETTER
-static fn Switch_setRawSizeFields(Switch *sw, f32 width, f32 height)
+static fn Switch_setRawSizeFields(Switch sw, f32 width, f32 height)
 {
-    if (!sw)
+    SwitchData *_d = sw.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*sw).rawWidth = width;
-    (*sw).rawHeight = height;
+    (*_d).rawWidth = width;
+    (*_d).rawHeight = height;
 }
 
 ;;GETTER
-static bool Switch_onField(const Switch *sw)
+static bool Switch_onField(Switch sw)
 {
-    if (!sw)
+    SwitchData *_d = sw.pointer;
+    if (!_d || _d == FREED)
         return false;
 
-    return (*sw).on;
+    return (*_d).on;
 }
 
 ;;SETTER
-static fn Switch_setOnField(Switch *sw, bool on)
+static fn Switch_setOnField(Switch sw, bool on)
 {
-    if (!sw)
+    SwitchData *_d = sw.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*sw).on = on;
+    (*_d).on = on;
 }
 
 ;;GETTER
-static f32 Switch_animPosField(const Switch *sw)
+static f32 Switch_animPosField(Switch sw)
 {
-    if (!sw)
+    SwitchData *_d = sw.pointer;
+    if (!_d || _d == FREED)
         return 0.0f;
 
-    return (*sw).animPos;
+    return (*_d).animPos;
 }
 
 ;;SETTER
-static fn Switch_setAnimPosField(Switch *sw, f32 animPos)
+static fn Switch_setAnimPosField(Switch sw, f32 animPos)
 {
-    if (!sw)
+    SwitchData *_d = sw.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*sw).animPos = animPos;
+    (*_d).animPos = animPos;
 }
 
 ;;GETTER
-static SwitchChangeFn Switch_onChangeFnField(const Switch *sw)
+static SwitchChangeFn Switch_onChangeFnField(Switch sw)
 {
-    if (!sw)
+    SwitchData *_d = sw.pointer;
+    if (!_d || _d == FREED)
         return nullptr;
 
-    return (*sw).onChangeCb;
+    return (*_d).onChangeCb;
 }
 
 ;;GETTER
-static any Switch_onChangeUdField(const Switch *sw)
+static any Switch_onChangeUdField(Switch sw)
 {
-    if (!sw)
+    SwitchData *_d = sw.pointer;
+    if (!_d || _d == FREED)
         return nullptr;
 
-    return (*sw).onChangeUd;
+    return (*_d).onChangeUd;
 }
 
 ;;SETTER
-static fn Switch_setOnChangeFields(Switch *sw, SwitchChangeFn cb, any userdata)
+static fn Switch_setOnChangeFields(Switch sw, SwitchChangeFn cb, any userdata)
 {
-    if (!sw)
+    SwitchData *_d = sw.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*sw).onChangeCb = cb;
-    (*sw).onChangeUd = userdata;
+    (*_d).onChangeCb = cb;
+    (*_d).onChangeUd = userdata;
 }
 
 static u32 switchLerpRGBA(u32 a, u32 b, f32 t)
@@ -258,12 +276,12 @@ static u32 switchLerpRGBA(u32 a, u32 b, f32 t)
     return ColorRGBA_pack(rr, rg, rb, ra);
 }
 
-static fn switchSyncVisual(Switch *sw)
+static fn switchSyncVisual(Switch sw)
 {
-    Panel *p = Switch_baseMut(sw);
-    Panel *track = Switch_trackField(sw);
-    Panel *thumb = Switch_thumbField(sw);
-    if (!p || !track || !thumb)
+    Panel p = Switch_baseMut(sw);
+    Panel track = Switch_trackField(sw);
+    Panel thumb = Switch_thumbField(sw);
+    if (!p.pointer || !track.pointer || !thumb.pointer)
         return;
 
     f32 t = Switch_animPosField(sw);
@@ -288,18 +306,18 @@ static fn switchSyncVisual(Switch *sw)
     Panel_setBorder(track, border, 1.5f);
 }
 
-static fn switchSyncLayout(Switch *sw, f32 height)
+static fn switchSyncLayout(Switch sw, f32 height)
 {
-    Panel *track = Switch_trackField(sw);
-    Label *lbl = Switch_labelField(sw);
+    Panel track = Switch_trackField(sw);
+    Label lbl = Switch_labelField(sw);
     f32 h = height > SWITCH_TRACK_HEIGHT ? height : SWITCH_TRACK_HEIGHT;
     f32 trackX = SWITCH_PAD_X * 0.5f;
     f32 trackY = (h - SWITCH_TRACK_HEIGHT) * 0.5f;
 
-    if (track)
+    if (track.pointer)
         Panel_setLocation(track, trackX, trackY);
 
-    if (lbl) {
+    if (lbl.pointer) {
         string text = Label_text(lbl);
         bool hasText = text && text[0] != '\0';
         Label_setVisible(lbl, hasText);
@@ -312,16 +330,16 @@ static fn switchSyncLayout(Switch *sw, f32 height)
     }
 }
 
-static fn switchSyncGeometry(Switch *sw)
+static fn switchSyncGeometry(Switch sw)
 {
-    Panel *p = Switch_baseMut(sw);
-    Label *lbl = Switch_labelField(sw);
-    if (!p)
+    Panel p = Switch_baseMut(sw);
+    Label lbl = Switch_labelField(sw);
+    if (!p.pointer)
         return;
 
     f32 lw = 0.0f;
     f32 lh = 0.0f;
-    if (lbl) {
+    if (lbl.pointer) {
         string text = Label_text(lbl);
         if (text && text[0] != '\0') {
             lw = Label_width(lbl);
@@ -340,10 +358,12 @@ static fn switchSyncGeometry(Switch *sw)
     switchSyncLayout(sw, ph);
 }
 
-static bool switchOnTick([[maybe_unused]] Panel *panel, f32 dtSeconds, any ud)
+static bool switchOnTick([[maybe_unused]] Panel panel, f32 dtSeconds, any ud)
 {
-    Switch *sw = (Switch*) ud;
-    if (!sw || dtSeconds <= 0.0f || !isfinite(dtSeconds))
+    Switch sw = Switch_zero();
+    sw.id = TYPE_BYTE_ARRAY;
+    sw.pointer = (SwitchData*) ud;
+    if (!sw.pointer || dtSeconds <= 0.0f || !isfinite(dtSeconds))
         return false;
 
     f32 target = Switch_onField(sw) ? 1.0f : 0.0f;
@@ -371,15 +391,20 @@ static bool switchOnTick([[maybe_unused]] Panel *panel, f32 dtSeconds, any ud)
     return next != target;
 }
 
-static fn switchOnHover([[maybe_unused]] Panel *panel, [[maybe_unused]] bool hovered, any ud)
+static fn switchOnHover([[maybe_unused]] Panel panel, [[maybe_unused]] bool hovered, any ud)
 {
-    switchSyncVisual((Switch*) ud);
+    Switch sw = Switch_zero();
+    sw.id = TYPE_BYTE_ARRAY;
+    sw.pointer = (SwitchData*) ud;
+    switchSyncVisual(sw);
 }
 
-static fn switchOnRelease(Panel *panel, f32 lx, f32 ly, any ud)
+static fn switchOnRelease(Panel panel, f32 lx, f32 ly, any ud)
 {
-    Switch *sw = (Switch*) ud;
-    if (!sw || !panel)
+    Switch sw = Switch_zero();
+    sw.id = TYPE_BYTE_ARRAY;
+    sw.pointer = (SwitchData*) ud;
+    if (!sw.pointer || !panel.pointer)
         return;
 
     f32 w = Panel_width(panel);
@@ -389,11 +414,13 @@ static fn switchOnRelease(Panel *panel, f32 lx, f32 ly, any ud)
         Switch_toggle(sw);
 }
 
-static bool switchOnKey(Panel *panel, i32 keyCode, [[maybe_unused]] u32 modifiers,
+static bool switchOnKey(Panel panel, i32 keyCode, [[maybe_unused]] u32 modifiers,
                         bool isRepeat, any ud)
 {
-    Switch *sw = (Switch*) ud;
-    if (!sw || !panel || isRepeat || !Panel_isEnabled(panel))
+    Switch sw = Switch_zero();
+    sw.id = TYPE_BYTE_ARRAY;
+    sw.pointer = (SwitchData*) ud;
+    if (!sw.pointer || !panel.pointer || isRepeat || !Panel_isEnabled(panel))
         return false;
 
     if (keyCode == KEY_SPACE || keyCode == KEY_ENTER) {
@@ -404,37 +431,42 @@ static bool switchOnKey(Panel *panel, i32 keyCode, [[maybe_unused]] u32 modifier
     return false;
 }
 
-static fn switchOnLayout([[maybe_unused]] Panel *panel, Rect resolvedRect, any ud)
+static fn switchOnLayout([[maybe_unused]] Panel panel, Rect resolvedRect, any ud)
 {
-    Switch *sw = (Switch*) ud;
-    if (!sw || resolvedRect.height <= 0.0f)
+    Switch sw = Switch_zero();
+    sw.id = TYPE_BYTE_ARRAY;
+    sw.pointer = (SwitchData*) ud;
+    if (!sw.pointer || resolvedRect.height <= 0.0f)
         return;
 
     switchSyncLayout(sw, resolvedRect.height);
 }
 
-static Switch *Switch_init(string label, f32 width, f32 height)
+static Switch Switch_init(string label, f32 width, f32 height)
 {
-    Switch *sw = (Switch*) MemoryArena_alloc(Darling_arena(), 0, sizeof(Switch));
-    if (!sw)
-        return nullptr;
+    SwitchData *d = (SwitchData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(SwitchData));
+    if (!d)
+        return Switch_zero();
 
-    memset(sw, 0, sizeof(Switch));
-    Panel *p = Switch_baseMut(sw);
-    if (!ContentPanel_initBase((ContentPanel*) p, 0.0f, 0.0f, PanelHandler_fromPanel(p))) {
-        MemoryArena_free(Darling_arena(), sw);
-        return nullptr;
+    memset(d, 0, sizeof(SwitchData));
+    Switch sw = Switch_zero();
+    sw.id = TYPE_BYTE_ARRAY;
+    sw.pointer = d;
+    Panel p = Switch_baseMut(sw);
+    if (!ContentPanel_initBase(ContentPanel_fromPanel(Panel_as(p)), 0.0f, 0.0f, PanelHandler_fromPanel(p))) {
+        MemoryArena_free(Darling_arena(), sw.pointer);
+        return Switch_zero();
     }
 
-    Panel *track = Panel(SWITCH_TRACK_WIDTH, SWITCH_TRACK_HEIGHT);
-    Panel *thumb = Panel(SWITCH_THUMB_SIZE, SWITCH_THUMB_SIZE);
-    Label *lbl = Label(label ? label : "", ColorRGBA_pack(226u, 236u, 255u, 255u));
-    if (!track || !thumb || !lbl) {
-        Label_destroy(lbl);
-        Panel_destroy(thumb);
-        Panel_destroy(track);
-        Panel_destroy(p);
-        return nullptr;
+    Panel track = Panel(SWITCH_TRACK_WIDTH, SWITCH_TRACK_HEIGHT);
+    Panel thumb = Panel(SWITCH_THUMB_SIZE, SWITCH_THUMB_SIZE);
+    Label lbl = Label(label ? label : "", ColorRGBA_pack(226u, 236u, 255u, 255u));
+    if (!track.pointer || !thumb.pointer || !lbl.pointer) {
+        Label_destroy(&lbl);
+        Panel_destroy(&thumb);
+        Panel_destroy(&track);
+        Panel_destroy(&p);
+        return Switch_zero();
     }
 
     Panel_setRadius(track, SWITCH_TRACK_HEIGHT * 0.5f);
@@ -446,13 +478,13 @@ static Switch *Switch_init(string label, f32 width, f32 height)
     Panel_setPointerEvents(thumb, PANEL_POINTER_NONE);
 
     if (!Panel_add(track, thumb) || !Panel_add(p, track) || !Panel_addLabel(p, lbl)) {
-        if (!Panel_parent(thumb))
-            Panel_destroy(thumb);
-        if (!Panel_parent(track))
-            Panel_destroy(track);
-        Label_destroy(lbl);
-        Panel_destroy(p);
-        return nullptr;
+        if (!Panel_parent(thumb).pointer)
+            Panel_destroy(&thumb);
+        if (!Panel_parent(track).pointer)
+            Panel_destroy(&track);
+        Label_destroy(&lbl);
+        Panel_destroy(&p);
+        return Switch_zero();
     }
 
     Panel_setBackground(p, ColorRGBA_pack(0u, 0u, 0u, 0u));
@@ -465,11 +497,11 @@ static Switch *Switch_init(string label, f32 width, f32 height)
     Switch_setOnField(sw, false);
     Switch_setAnimPosField(sw, 0.0f);
 
-    Panel_onHover(p, switchOnHover, sw);
-    Panel_onRelease(p, switchOnRelease, sw);
-    Panel_onTick(p, switchOnTick, sw);
-    Panel_setOnKey(p, switchOnKey, sw);
-    Panel_setOnLayout(p, switchOnLayout, sw);
+    Panel_onHover(p, switchOnHover, sw.pointer);
+    Panel_onRelease(p, switchOnRelease, sw.pointer);
+    Panel_onTick(p, switchOnTick, sw.pointer);
+    Panel_setOnKey(p, switchOnKey, sw.pointer);
+    Panel_setOnLayout(p, switchOnLayout, sw.pointer);
 
     switchSyncGeometry(sw);
     switchSyncVisual(sw);
@@ -477,19 +509,19 @@ static Switch *Switch_init(string label, f32 width, f32 height)
 }
 
 ;;CONSTRUCTOR
-Switch *Switch_0()
+Switch Switch_0()
 {
     return Switch_init("", SIZE_AUTO, SIZE_AUTO);
 }
 
 ;;CONSTRUCTOR
-Switch *Switch_1(string label)
+Switch Switch_1(string label)
 {
     return Switch_init(label, SIZE_AUTO, SIZE_AUTO);
 }
 
 ;;CONSTRUCTOR
-Switch *Switch_3(string label, f32 width, f32 height)
+Switch Switch_3(string label, f32 width, f32 height)
 {
     return Switch_init(label, width, height);
 }
@@ -500,38 +532,43 @@ fn Switch_destroy(Switch *sw)
     if (!sw)
         return;
 
-    Panel *p = Switch_panel(sw);
-    if (p && !Panel_parent(p) && !Panel_isOwnedByFrame(p))
-        Panel_destroy(p);
+    Panel p = Switch_panel(*sw);
+    if (p.pointer && !Panel_parent(p).pointer && !Panel_isOwnedByFrame(p))
+        Panel_destroy(&p);
 }
 
 ;;GETTER
-Panel *Switch_panel(const Switch *sw)
+Panel Switch_panel(Switch sw)
 {
-    if (!sw)
-        return nullptr;
+    SwitchData *_d = sw.pointer;
+    if (!_d || _d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*sw).base;
+    Panel out = Panel_zero();
+    out.id = TYPE_BYTE_ARRAY;
+    ContentPanelData *base = &(*_d).base;
+    out.pointer = &(*base).base;
+    return out;
 }
 
-Panel *Switch_track(const Switch *sw)
+Panel Switch_track(Switch sw)
 {
     return Switch_trackField(sw);
 }
 
-Panel *Switch_thumb(const Switch *sw)
+Panel Switch_thumb(Switch sw)
 {
     return Switch_thumbField(sw);
 }
 
-Label *Switch_label(const Switch *sw)
+Label Switch_label(Switch sw)
 {
     return Switch_labelField(sw);
 }
 
-fn Switch_setOn(Switch *sw, bool on)
+fn Switch_setOn(Switch sw, bool on)
 {
-    if (!sw)
+    if (!sw.pointer)
         return;
 
     Switch_setOnField(sw, on);
@@ -539,14 +576,14 @@ fn Switch_setOn(Switch *sw, bool on)
     switchSyncVisual(sw);
 }
 
-bool Switch_isOn(const Switch *sw)
+bool Switch_isOn(Switch sw)
 {
     return Switch_onField(sw);
 }
 
-fn Switch_toggle(Switch *sw)
+fn Switch_toggle(Switch sw)
 {
-    if (!sw)
+    if (!sw.pointer)
         return;
 
     bool next = !Switch_onField(sw);
@@ -558,34 +595,34 @@ fn Switch_toggle(Switch *sw)
         cb(sw, next, Switch_onChangeUdField(sw));
 }
 
-fn (Switch_setText)(Switch *sw, string label)
+fn (Switch_setText)(Switch sw, string label)
 {
-    if (!sw)
+    if (!sw.pointer)
         return;
 
     Label_setText(Switch_labelField(sw), label ? label : "");
     switchSyncGeometry(sw);
 }
 
-fn Switch_setTextArgs(Switch *sw, const PrintArg *args, bytes count)
+fn Switch_setTextArgs(Switch sw, const PrintArg *args, bytes count)
 {
-    if (!sw)
+    if (!sw.pointer)
         return;
 
     Label_setTextArgs(Switch_labelField(sw), args, count);
     switchSyncGeometry(sw);
 }
 
-string Switch_text(const Switch *sw)
+string Switch_text(Switch sw)
 {
-    Label *lbl = Switch_labelField(sw);
-    if (!lbl)
+    Label lbl = Switch_labelField(sw);
+    if (!lbl.pointer)
         return "";
 
     return Label_text(lbl);
 }
 
-fn Switch_onChange(Switch *sw, SwitchChangeFn callback, any userdata)
+fn Switch_onChange(Switch sw, SwitchChangeFn callback, any userdata)
 {
     Switch_setOnChangeFields(sw, callback, userdata);
 }

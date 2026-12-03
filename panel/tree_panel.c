@@ -1,4 +1,5 @@
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "panel/tree_panel.h"
 
 

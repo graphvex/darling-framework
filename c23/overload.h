@@ -12,8 +12,8 @@
  * dispatched by the count alone.
  *
  * // ops/add.h
- * Panel *Panel_add_2(Panel *parent, Panel *child);
- * Panel *Panel_add_3(Panel *parent, Panel *child, i32 index);
+ * Panel Panel_add_2(Panel parent, Panel child);
+ * Panel Panel_add_3(Panel parent, Panel child, i32 index);
  * #define Panel_add(...) OVERLOAD_DISPATCH(Panel_add, __VA_ARGS__)
  *
  * Panel_add(root, child);        //  to  Panel_add_2(root, child)

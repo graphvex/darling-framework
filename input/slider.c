@@ -1,6 +1,7 @@
 /** darling/input/slider.c -- interactive Slider inheriting ProgressBar. */
 
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "re/reactive/reactive.h"
 #include "input/slider_internal.h"
 #include "nio/darling_memory.h"
@@ -13,7 +14,7 @@
 #define SLIDER_HANDLE_SIZE     18.0f
 #define SLIDER_SCROLL_FRACTION 0.05f
 
-_Static_assert(offsetof(Slider, base) == 0, "Slider must inherit ProgressBar at offset 0");
+_Static_assert(offsetof(SliderData, base) == 0, "Slider must inherit ProgressBar at offset 0");
 
 ;;INHERITS(ProgressBar)
 ;;DEFINITION
@@ -40,7 +41,7 @@ _Static_assert(offsetof(Slider, base) == 0, "Slider must inherit ProgressBar at 
  *
  * --FIELDS-------------------------------
  * public   ProgressBar base       embedded ProgressBar at offset 0
- * private  Panel *handle          owns handle child Panel, 1:1
+ * private  Panel handle          owns handle child Panel, 1:1
  * private  f32 minVal             minimum range value
  * private  f32 maxVal             maximum range value
  * private  f32 step               snap step (0.0 = continuous)
@@ -56,8 +57,7 @@ _Static_assert(offsetof(Slider, base) == 0, "Slider must inherit ProgressBar at 
  * public   Slider(...)            0/2-arity constructors
  *
  * --FUNCTIONS----------------------------
- * public   Slider_destroy         destroys detached Slider
- * public   Slider_onResolveLayout delegates to ProgressBar and positions handle
+ * public   Slider_destroy         destroys detached Slider public   Slider_onResolveLayout delegates to ProgressBar and positions handle
  *
  * --GETTERS------------------------------
  * public   Slider_progressBar     returns base ProgressBar pointer
@@ -67,247 +67,272 @@ _Static_assert(offsetof(Slider, base) == 0, "Slider must inherit ProgressBar at 
  * public   Slider_max             returns maximum range value
  * public   Slider_step            returns step increment
  * public   Slider_showsHandle     returns handle visibility state
- * public   Slider_handle          returns owned handle Panel
- *
- * --SETTERS------------------------------
+ * public   Slider_handle          returns owned handle Panel * --SETTERS------------------------------
  * public   Slider_setRange        sets min/max range with sanitization
  * public   Slider_setStep         sets snap step with sanitization
  * public   Slider_setValue        clamps, snaps, and updates progress fill
  * public   Slider_setOrientation  sets horizontal/vertical orientation
  * public   Slider_setShowHandle   toggles handle visibility and clipping
- * public   Slider_setHandle       swaps in a custom handle Panel
- * public   Slider_onChange        binds value change callback
+ * public   Slider_setHandle       swaps in a custom handle Panel public   Slider_onChange        binds value change callback
  * ============================================================================
  */
 
 ;;GETTER
-static ProgressBar *Slider_baseMut(Slider *s)
+static ProgressBar Slider_baseMut(Slider s)
 {
-    if (!s)
-        return nullptr;
+    SliderData *d = s.pointer;
+    if (!d || d == FREED)
+        return ProgressBar_zero();
 
-    return &(*s).base;
+    ProgressBar out = ProgressBar_zero();
+    out.id = TYPE_BYTE_ARRAY;
+    out.pointer = &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static Panel *Slider_handleField(const Slider *s)
+static Panel Slider_handleField(Slider s)
 {
-    if (!s)
-        return nullptr;
+    SliderData *d = s.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (*s).handle;
+    return (*d).handle;
 }
 
 ;;SETTER
-static fn Slider_setHandleField(Slider *s, Panel *handle)
+static fn Slider_setHandleField(Slider s, Panel handle)
 {
-    if (!s)
+    SliderData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).handle = handle;
+    (*d).handle = handle;
 }
 
 ;;GETTER
-static f32 Slider_minField(const Slider *s)
+static f32 Slider_minField(Slider s)
 {
-    if (!s)
+    SliderData *d = s.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*s).minVal;
+    return (*d).minVal;
 }
 
 ;;GETTER
-static f32 Slider_maxField(const Slider *s)
+static f32 Slider_maxField(Slider s)
 {
-    if (!s)
+    SliderData *d = s.pointer;
+    if (!d || d == FREED)
         return 1.0f;
 
-    return (*s).maxVal;
+    return (*d).maxVal;
 }
 
 ;;SETTER
-static fn Slider_setRangeFields(Slider *s, f32 minVal, f32 maxVal)
+static fn Slider_setRangeFields(Slider s, f32 minVal, f32 maxVal)
 {
-    if (!s)
+    SliderData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).minVal = minVal;
-    (*s).maxVal = maxVal;
+    (*d).minVal = minVal;
+    (*d).maxVal = maxVal;
 }
 
 ;;GETTER
-static f32 Slider_stepField(const Slider *s)
+static f32 Slider_stepField(Slider s)
 {
-    if (!s)
+    SliderData *d = s.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*s).step;
+    return (*d).step;
 }
 
 ;;SETTER
-static fn Slider_setStepField(Slider *s, f32 step)
+static fn Slider_setStepField(Slider s, f32 step)
 {
-    if (!s)
+    SliderData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).step = step;
+    (*d).step = step;
 }
 
 ;;GETTER
-static f32 Slider_valueField(const Slider *s)
+static f32 Slider_valueField(Slider s)
 {
-    if (!s)
+    SliderData *d = s.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*s).currentVal;
+    return (*d).currentVal;
 }
 
 ;;SETTER
-static fn Slider_setValueField(Slider *s, f32 val)
+static fn Slider_setValueField(Slider s, f32 val)
 {
-    if (!s)
+    SliderData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).currentVal = val;
+    (*d).currentVal = val;
 }
 
 ;;GETTER
-static bool Slider_showHandleField(const Slider *s)
+static bool Slider_showHandleField(Slider s)
 {
-    if (!s)
+    SliderData *d = s.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*s).showHandle;
+    return (*d).showHandle;
 }
 
 ;;SETTER
-static fn Slider_setShowHandleField(Slider *s, bool show)
+static fn Slider_setShowHandleField(Slider s, bool show)
 {
-    if (!s)
+    SliderData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).showHandle = show;
+    (*d).showHandle = show;
 }
 
 ;;GETTER
-static bool Slider_draggingField(const Slider *s)
+static bool Slider_draggingField(Slider s)
 {
-    if (!s)
+    SliderData *d = s.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*s).dragging;
+    return (*d).dragging;
 }
 
 ;;SETTER
-static fn Slider_setDraggingField(Slider *s, bool dragging)
+static fn Slider_setDraggingField(Slider s, bool dragging)
 {
-    if (!s)
+    SliderData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).dragging = dragging;
+    (*d).dragging = dragging;
 }
 
 ;;GETTER
-static f32 Slider_dragScreenXField(const Slider *s)
+static f32 Slider_dragScreenXField(Slider s)
 {
-    if (!s)
+    SliderData *d = s.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*s).dragScreenX;
+    return (*d).dragScreenX;
 }
 
 ;;GETTER
-static f32 Slider_dragScreenYField(const Slider *s)
+static f32 Slider_dragScreenYField(Slider s)
 {
-    if (!s)
+    SliderData *d = s.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*s).dragScreenY;
+    return (*d).dragScreenY;
 }
 
 ;;SETTER
-static fn Slider_setDragScreenPos(Slider *s, f32 sx, f32 sy)
+static fn Slider_setDragScreenPos(Slider s, f32 sx, f32 sy)
 {
-    if (!s)
+    SliderData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).dragScreenX = sx;
-    (*s).dragScreenY = sy;
+    (*d).dragScreenX = sx;
+    (*d).dragScreenY = sy;
 }
 
 ;;GETTER
-static SliderChangeFn Slider_onChangeFnField(const Slider *s)
+static SliderChangeFn Slider_onChangeFnField(Slider s)
 {
-    if (!s)
+    SliderData *d = s.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*s).onChangeCb;
+    return (*d).onChangeCb;
 }
 
 ;;GETTER
-static any Slider_onChangeUdField(const Slider *s)
+static any Slider_onChangeUdField(Slider s)
 {
-    if (!s)
+    SliderData *d = s.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*s).onChangeUd;
+    return (*d).onChangeUd;
 }
 
 ;;SETTER
-static fn Slider_setOnChangeFields(Slider *s, SliderChangeFn cb, any ud)
+static fn Slider_setOnChangeFields(Slider s, SliderChangeFn cb, any ud)
 {
-    if (!s)
+    SliderData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).onChangeCb = cb;
-    (*s).onChangeUd = ud;
+    (*d).onChangeCb = cb;
+    (*d).onChangeUd = ud;
 }
 
 ;;GETTER
-static rf32 *Slider_boundField(const Slider *s)
+static rf32 *Slider_boundField(Slider s)
 {
-    if (!s)
+    SliderData *d = s.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*s).boundValue;
+    return (*d).boundValue;
 }
 
 ;;GETTER
-static u64 Slider_boundVerField(const Slider *s)
+static u64 Slider_boundVerField(Slider s)
 {
-    if (!s)
+    SliderData *d = s.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*s).boundVersion;
+    return (*d).boundVersion;
 }
 
 ;;GETTER
-static bool Slider_ownsBoundField(const Slider *s)
+static bool Slider_ownsBoundField(Slider s)
 {
-    if (!s)
+    SliderData *d = s.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*s).ownsBound;
+    return (*d).ownsBound;
 }
 
 ;;SETTER
-static fn Slider_setBoundFields(Slider *s, rf32 *target, u64 ver, bool owns)
+static fn Slider_setBoundFields(Slider s, rf32 *target, u64 ver, bool owns)
 {
-    if (!s)
+    SliderData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).boundValue = target;
-    (*s).boundVersion = ver;
-    (*s).ownsBound = owns;
+    (*d).boundValue = target;
+    (*d).boundVersion = ver;
+    (*d).ownsBound = owns;
 }
 
 ;;SETTER
-static fn Slider_setBoundVerField(Slider *s, u64 ver)
+static fn Slider_setBoundVerField(Slider s, u64 ver)
 {
-    if (!s)
+    SliderData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).boundVersion = ver;
+    (*d).boundVersion = ver;
 }
 
 static bool sliderBoundAlive(const rf32 *r)
@@ -319,9 +344,9 @@ static bool sliderBoundAlive(const rf32 *r)
     return (RCell_flags(cell) & REACTIVE_FLAG_FREED) == 0u;
 }
 
-static fn sliderReleaseBound(Slider *s)
+static fn sliderReleaseBound(Slider s)
 {
-    if (!s)
+    if (!s.pointer)
         return;
 
     rf32 *prev = Slider_boundField(s);
@@ -333,14 +358,13 @@ static fn sliderReleaseBound(Slider *s)
 
 /**
  * Positions the handle Panel along the active track axis from normalized value.
- * @param s      target Slider
- * @param width  track width in Frame units
+ * @param s      target Slider @param width  track width in Frame units
  * @param height track height in Frame units
  */
-static fn sliderSyncHandle(Slider *s, f32 width, f32 height)
+static fn sliderSyncHandle(Slider s, f32 width, f32 height)
 {
-    Panel *handle = Slider_handleField(s);
-    if (!handle)
+    Panel handle = Slider_handleField(s);
+    if (!handle.pointer)
         return;
 
     f32 w = width > 0.0f ? width : 0.0f;
@@ -374,10 +398,10 @@ static fn sliderSyncHandle(Slider *s, f32 width, f32 height)
  * Syncs handle position using current Panel resolved or logical dimensions.
  * @param s target Slider
  */
-static fn sliderSyncHandleCurrent(Slider *s)
+static fn sliderSyncHandleCurrent(Slider s)
 {
-    Panel *p = Slider_panel(s);
-    if (!p)
+    Panel p = Slider_panel(s);
+    if (!p.pointer)
         return;
 
     Rect r = (Panel_resolvedRect)(p);
@@ -388,11 +412,10 @@ static fn sliderSyncHandleCurrent(Slider *s)
 
 /**
  * Sanitizes, clamps, and snaps a raw value to [minVal, maxVal] and step.
- * @param s   target Slider
- * @param val raw candidate value
+ * @param s   target Slider @param val raw candidate value
  * @return clamped and stepped value
  */
-static f32 sliderClampAndSnap(const Slider *s, f32 val)
+static f32 sliderClampAndSnap(Slider s, f32 val)
 {
     f32 minV = Slider_minField(s);
     f32 maxV = Slider_maxField(s);
@@ -420,13 +443,12 @@ static f32 sliderClampAndSnap(const Slider *s, f32 val)
 
 /**
  * Applies a new value and fires onChange if the snapped value changed.
- * @param s          target Slider
- * @param val        candidate value
+ * @param s          target Slider @param val        candidate value
  * @param fireChange true to invoke onChange callback when value changes
  */
-static fn sliderApplyValue(Slider *s, f32 val, bool fireChange)
+static fn sliderApplyValue(Slider s, f32 val, bool fireChange)
 {
-    if (!s)
+    if (!s.pointer)
         return;
 
     f32 prev = Slider_valueField(s);
@@ -459,14 +481,13 @@ static fn sliderApplyValue(Slider *s, f32 val, bool fireChange)
 
 /**
  * Converts a local-space coordinate into a slider value along the active axis.
- * @param s      target Slider
- * @param localX local X coordinate inside track
+ * @param s      target Slider @param localX local X coordinate inside track
  * @param localY local Y coordinate inside track
  */
-static fn sliderSetFromLocalPoint(Slider *s, f32 localX, f32 localY)
+static fn sliderSetFromLocalPoint(Slider s, f32 localX, f32 localY)
 {
-    Panel *p = Slider_panel(s);
-    if (!p)
+    Panel p = Slider_panel(s);
+    if (!p.pointer)
         return;
 
     Rect r = (Panel_resolvedRect)(p);
@@ -497,10 +518,12 @@ static fn sliderSetFromLocalPoint(Slider *s, f32 localX, f32 localY)
     sliderApplyValue(s, minV + t * (maxV - minV), true);
 }
 
-static fn sliderOnPress(Panel *panel, f32 localX, f32 localY, any userdata)
+static fn sliderOnPress(Panel panel, f32 localX, f32 localY, any userdata)
 {
-    Slider *s = (Slider*) userdata;
-    if (!s)
+    Slider s = Slider_zero();
+    s.id = TYPE_BYTE_ARRAY;
+    s.pointer = (SliderData*) userdata;
+    if (!s.pointer)
         return;
 
     f32 sx = 0.0f;
@@ -516,10 +539,12 @@ static fn sliderOnPress(Panel *panel, f32 localX, f32 localY, any userdata)
     sliderSetFromLocalPoint(s, localX, localY);
 }
 
-static fn sliderOnDrag(Panel *panel, f32 dx, f32 dy, any userdata)
+static fn sliderOnDrag(Panel panel, f32 dx, f32 dy, any userdata)
 {
-    Slider *s = (Slider*) userdata;
-    if (!s)
+    Slider s = Slider_zero();
+    s.id = TYPE_BYTE_ARRAY;
+    s.pointer = (SliderData*) userdata;
+    if (!s.pointer)
         return;
 
     (Panel_moveBy)(panel, -dx, -dy);
@@ -552,22 +577,26 @@ static fn sliderOnDrag(Panel *panel, f32 dx, f32 dy, any userdata)
         sliderSetFromLocalPoint(s, localX, localY);
 }
 
-static fn sliderOnRelease([[maybe_unused]] Panel *panel,
+static fn sliderOnRelease([[maybe_unused]] Panel panel,
                           [[maybe_unused]] f32 localX,
                           [[maybe_unused]] f32 localY,
                           any userdata)
 {
-    Slider *s = (Slider*) userdata;
-    if (!s)
+    Slider s = Slider_zero();
+    s.id = TYPE_BYTE_ARRAY;
+    s.pointer = (SliderData*) userdata;
+    if (!s.pointer)
         return;
 
     Slider_setDraggingField(s, false);
 }
 
-static bool sliderOnScroll([[maybe_unused]] Panel *panel, f32 dx, f32 dy, any userdata)
+static bool sliderOnScroll([[maybe_unused]] Panel panel, f32 dx, f32 dy, any userdata)
 {
-    Slider *s = (Slider*) userdata;
-    if (!s)
+    Slider s = Slider_zero();
+    s.id = TYPE_BYTE_ARRAY;
+    s.pointer = (SliderData*) userdata;
+    if (!s.pointer)
         return false;
 
     ProgressOrientation orient = ProgressBar_orientation(Slider_progressBar(s));
@@ -583,35 +612,41 @@ static bool sliderOnScroll([[maybe_unused]] Panel *panel, f32 dx, f32 dy, any us
     return true;
 }
 
-static fn sliderLayoutHook([[maybe_unused]] Panel *panel, Rect resolvedRect, any userdata)
+static fn sliderLayoutHook([[maybe_unused]] Panel panel, Rect resolvedRect, any userdata)
 {
-    Slider_onResolveLayout((Slider*) userdata, resolvedRect);
+    Slider _h = Slider_zero();
+    _h.id = TYPE_BYTE_ARRAY;
+    _h.pointer = (SliderData*) userdata;
+    Slider_onResolveLayout(_h, resolvedRect);
 }
 
-static Slider *Slider_init(f32 width, f32 height)
+static Slider Slider_init(f32 width, f32 height)
 {
-    Slider *s = (Slider*) MemoryArena_alloc(Darling_arena(), 0, sizeof(Slider));
-    if (!s)
-        return nullptr;
+    SliderData *d = (SliderData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(SliderData));
+    if (!d)
+        return Slider_zero();
 
-    memset(s, 0, sizeof(Slider));
-    Panel *p = Slider_panel(s);
+    memset(d, 0, sizeof(SliderData));
+    Slider s = Slider_zero();
+    s.id = TYPE_BYTE_ARRAY;
+    s.pointer = d;
+    Panel p = Slider_panel(s);
 
     PanelHandler handler;
     memset(&handler, 0, sizeof(PanelHandler));
     handler.panel = p;
-    handler.instance = s;
+    handler.instance = s.pointer;
     handler.kind = PANEL_KIND_SLIDER;
 
     if (!ProgressBar_initInPlace(Slider_baseMut(s), width, height, handler)) {
-        MemoryArena_free(Darling_arena(), s);
-        return nullptr;
+        MemoryArena_free(Darling_arena(), s.pointer);
+        return Slider_zero();
     }
 
-    Panel *handle = Panel(SLIDER_HANDLE_SIZE, SLIDER_HANDLE_SIZE);
-    if (!handle) {
-        Panel_destroy(p);
-        return nullptr;
+    Panel handle = Panel(SLIDER_HANDLE_SIZE, SLIDER_HANDLE_SIZE);
+    if (!handle.pointer) {
+        Panel_destroy(&p);
+        return Slider_zero();
     }
 
     (Panel_setBackground)(handle, ColorRGBA_pack(245u, 248u, 255u, 255u));
@@ -621,9 +656,9 @@ static Slider *Slider_init(f32 width, f32 height)
     (Panel_setVisible)(handle, false);
 
     if (!(Panel_add)(p, handle)) {
-        Panel_destroy(handle);
-        Panel_destroy(p);
-        return nullptr;
+        Panel_destroy(&handle);
+        Panel_destroy(&p);
+        return Slider_zero();
     }
 
     Slider_setHandleField(s, handle);
@@ -633,24 +668,24 @@ static Slider *Slider_init(f32 width, f32 height)
     Slider_setShowHandleField(s, false);
 
     (Panel_setDraggable)(p, true);
-    (Panel_onPress)(p, sliderOnPress, s);
-    (Panel_onDrag)(p, sliderOnDrag, s);
-    (Panel_onRelease)(p, sliderOnRelease, s);
-    (Panel_onScroll)(p, sliderOnScroll, s);
-    (Panel_setOnLayout)(p, sliderLayoutHook, s);
+    (Panel_onPress)(p, sliderOnPress, s.pointer);
+    (Panel_onDrag)(p, sliderOnDrag, s.pointer);
+    (Panel_onRelease)(p, sliderOnRelease, s.pointer);
+    (Panel_onScroll)(p, sliderOnScroll, s.pointer);
+    (Panel_setOnLayout)(p, sliderLayoutHook, s.pointer);
 
     sliderSyncHandle(s, width, height);
     return s;
 }
 
 ;;CONSTRUCTOR
-Slider *Slider_0()
+Slider Slider_0()
 {
     return Slider_init(SLIDER_DEFAULT_WIDTH, SLIDER_DEFAULT_HEIGHT);
 }
 
 ;;CONSTRUCTOR
-Slider *Slider_2(f32 width, f32 height)
+Slider Slider_2(f32 width, f32 height)
 {
     return Slider_init(width, height);
 }
@@ -661,33 +696,41 @@ fn Slider_destroy(Slider *s)
     if (!s)
         return;
 
-    sliderReleaseBound(s);
-    Panel *p = Slider_panel(s);
-    if (!(Panel_parent)(p) && !(Panel_isOwnedByFrame)(p))
-        Panel_destroy(p);
+    sliderReleaseBound(*s);
+    Panel p = Slider_panel(*s);
+    if (!(Panel_parent)(p).pointer && !(Panel_isOwnedByFrame)(p))
+        Panel_destroy(&p);
 }
 
 ;;GETTER
-ProgressBar *Slider_progressBar(const Slider *s)
+ProgressBar Slider_progressBar(Slider s)
 {
-    if (!s)
-        return nullptr;
+    SliderData *d = s.pointer;
+    if (!d || d == FREED)
+        return ProgressBar_zero();
 
-    return (ProgressBar*) &(*s).base;
+    ProgressBar out = ProgressBar_zero();
+    out.id = TYPE_BYTE_ARRAY;
+    out.pointer = &(*d).base;
+    return out;
 }
 
 ;;GETTER
-Panel *Slider_panel(const Slider *s)
+Panel Slider_panel(Slider s)
 {
-    if (!s)
-        return nullptr;
+    SliderData *d = s.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return ProgressBar_panel(&(*s).base);
+    ProgressBar out = ProgressBar_zero();
+    out.id = TYPE_BYTE_ARRAY;
+    out.pointer = &(*d).base;
+    return ProgressBar_panel(out);
 }
 
-fn Slider_setRange(Slider *s, f32 minVal, f32 maxVal)
+fn Slider_setRange(Slider s, f32 minVal, f32 maxVal)
 {
-    if (!s)
+    if (!s.pointer)
         return;
 
     f32 lo = isfinite(minVal) ? minVal : 0.0f;
@@ -699,9 +742,9 @@ fn Slider_setRange(Slider *s, f32 minVal, f32 maxVal)
     sliderApplyValue(s, Slider_valueField(s), false);
 }
 
-fn Slider_setStep(Slider *s, f32 step)
+fn Slider_setStep(Slider s, f32 step)
 {
-    if (!s)
+    if (!s.pointer)
         return;
 
     f32 st = (isfinite(step) && step > 0.0f) ? step : 0.0f;
@@ -709,19 +752,19 @@ fn Slider_setStep(Slider *s, f32 step)
     sliderApplyValue(s, Slider_valueField(s), false);
 }
 
-fn Slider_setValue(Slider *s, f32 val)
+fn Slider_setValue(Slider s, f32 val)
 {
     sliderApplyValue(s, val, false);
 }
 
-f32 Slider_value(const Slider *s)
+f32 Slider_value(Slider s)
 {
     return Slider_valueField(s);
 }
 
-rf32 *Slider_reactive(Slider *s)
+rf32 *Slider_reactive(Slider s)
 {
-    if (!s)
+    if (!s.pointer)
         return nullptr;
 
     rf32 *bound = Slider_boundField(s);
@@ -736,9 +779,9 @@ rf32 *Slider_reactive(Slider *s)
     return created;
 }
 
-fn Slider_bind(Slider *s, rf32 *target)
+fn Slider_bind(Slider s, rf32 *target)
 {
-    if (!s)
+    if (!s.pointer)
         return;
 
     if (Slider_boundField(s) == target)
@@ -760,9 +803,9 @@ fn Slider_bind(Slider *s, rf32 *target)
     sliderSyncHandleCurrent(s);
 }
 
-bool Slider_syncReactive(Slider *s)
+bool Slider_syncReactive(Slider s)
 {
-    if (!s)
+    if (!s.pointer)
         return false;
 
     rf32 *bound = Slider_boundField(s);
@@ -791,73 +834,73 @@ bool Slider_syncReactive(Slider *s)
     return true;
 }
 
-f32 Slider_min(const Slider *s)
+f32 Slider_min(Slider s)
 {
     return Slider_minField(s);
 }
 
-f32 Slider_max(const Slider *s)
+f32 Slider_max(Slider s)
 {
     return Slider_maxField(s);
 }
 
-f32 Slider_step(const Slider *s)
+f32 Slider_step(Slider s)
 {
     return Slider_stepField(s);
 }
 
-fn Slider_setOrientation(Slider *s, ProgressOrientation orient)
+fn Slider_setOrientation(Slider s, ProgressOrientation orient)
 {
-    if (!s)
+    if (!s.pointer)
         return;
 
     ProgressBar_setOrientation(Slider_baseMut(s), orient);
     sliderSyncHandleCurrent(s);
 }
 
-fn Slider_setShowHandle(Slider *s, bool show)
+fn Slider_setShowHandle(Slider s, bool show)
 {
-    if (!s)
+    if (!s.pointer)
         return;
 
     Slider_setShowHandleField(s, show);
-    Panel *handle = Slider_handleField(s);
-    if (handle)
+    Panel handle = Slider_handleField(s);
+    if (handle.pointer)
         (Panel_setVisible)(handle, show);
 
     (Panel_setClipsChildren)(Slider_panel(s), !show);
     sliderSyncHandleCurrent(s);
 }
 
-bool Slider_showsHandle(const Slider *s)
+bool Slider_showsHandle(Slider s)
 {
     return Slider_showHandleField(s);
 }
 
-Panel *Slider_handle(const Slider *s)
+Panel Slider_handle(Slider s)
 {
     return Slider_handleField(s);
 }
 
-fn Slider_setHandle(Slider *s, Panel *customHandle)
+fn Slider_setHandle(Slider s, Panel customHandle)
 {
-    if (!s || !customHandle)
+    if (!s.pointer || !customHandle.pointer)
         return;
 
-    Panel *oldHandle = Slider_handleField(s);
-    if (oldHandle == customHandle)
+    Panel oldHandle = Slider_handleField(s);
+    if (oldHandle.pointer == customHandle.pointer)
         return;
 
-    Panel *p = Slider_panel(s);
-    if (oldHandle) {
+    Panel p = Slider_panel(s);
+    if (oldHandle.pointer) {
         (Panel_remove)(p, oldHandle);
-        Panel_destroy(oldHandle);
+        Panel_destroy(&oldHandle);
     }
 
     (Panel_setPointerEvents)(customHandle, PANEL_POINTER_NONE);
     (Panel_setVisible)(customHandle, Slider_showHandleField(s));
     if (!(Panel_add)(p, customHandle)) {
-        Slider_setHandleField(s, nullptr);
+        Slider_setHandleField(s, Panel_zero());
         return;
     }
 
@@ -865,14 +908,14 @@ fn Slider_setHandle(Slider *s, Panel *customHandle)
     sliderSyncHandleCurrent(s);
 }
 
-fn Slider_onChange(Slider *s, SliderChangeFn cb, any userdata)
+fn Slider_onChange(Slider s, SliderChangeFn cb, any userdata)
 {
     Slider_setOnChangeFields(s, cb, userdata);
 }
 
-fn Slider_onResolveLayout(Slider *s, Rect resolvedRect)
+fn Slider_onResolveLayout(Slider s, Rect resolvedRect)
 {
-    if (!s)
+    if (!s.pointer)
         return;
 
     ProgressBar_onResolveLayout(Slider_baseMut(s), resolvedRect);

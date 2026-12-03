@@ -1,6 +1,7 @@
 /** darling/label/rich_label.c -- multi-span RichLabel inheriting Panel. */
 
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "label/rich_label_internal.h"
 #include "theme/theme.h"
 #include "window/window.h"
@@ -14,7 +15,7 @@
 #define RICH_INIT_SPANS     8u
 #define RICH_INIT_FRAGS     16u
 
-_Static_assert(offsetof(RichLabel, base) == 0, "RichLabel must inherit Panel at offset 0");
+_Static_assert(offsetof(RichLabelData, base) == 0, "RichLabel must inherit Panel at offset 0");
 
 ;;INHERITS(Panel)
 ;;DEFINITION
@@ -64,8 +65,7 @@ _Static_assert(offsetof(RichLabel, base) == 0, "RichLabel must inherit Panel at 
  * public   RichLabel(...)      0/2-arity constructors
  *
  * --FUNCTIONS----------------------------
- * public   RichLabel_destroy   destroys detached RichLabel
- * public   RichLabel_clear     frees all spans, fragments, and child panels
+ * public   RichLabel_destroy   destroys detached RichLabel public   RichLabel_clear     frees all spans, fragments, and child panels
  * public   RichLabel_addSpan   appends styled span and reflows
  * public   RichLabel_relayout  reflows inline fragments within current width
  * public   RichLabel_hitSpanAt hit-tests span index at local point
@@ -93,259 +93,293 @@ _Static_assert(offsetof(RichLabel, base) == 0, "RichLabel must inherit Panel at 
  */
 
 ;;GETTER
-static Panel *RichLabel_baseMut(RichLabel *rl)
+static Panel RichLabel_baseMut(RichLabel rl)
 {
-    if (!rl)
-        return nullptr;
+    RichLabelData *d = rl.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*rl).base;
+    Panel out = Panel_zero();
+    out.id = rl.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static const Panel *RichLabel_baseConst(const RichLabel *rl)
+static Panel RichLabel_baseConst(RichLabel rl)
 {
-    if (!rl)
-        return nullptr;
+    RichLabelData *d = rl.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*rl).base;
+    Panel out = Panel_zero();
+    out.id = rl.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static RichSpan *RichLabel_spansField(const RichLabel *rl)
+static RichSpan *RichLabel_spansField(RichLabel rl)
 {
-    if (!rl)
+    RichLabelData *d = rl.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*rl).spans;
+    return (*d).spans;
 }
 
 ;;GETTER
-static u32 RichLabel_spanCountField(const RichLabel *rl)
+static u32 RichLabel_spanCountField(RichLabel rl)
 {
-    if (!rl)
+    RichLabelData *d = rl.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*rl).spanCount;
+    return (*d).spanCount;
 }
 
 ;;SETTER
-static fn RichLabel_setSpanCountField(RichLabel *rl, u32 n)
+static fn RichLabel_setSpanCountField(RichLabel rl, u32 n)
 {
-    if (!rl)
+    RichLabelData *d = rl.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*rl).spanCount = n;
+    (*d).spanCount = n;
 }
 
 ;;GETTER
-static u32 RichLabel_spanCapField(const RichLabel *rl)
+static u32 RichLabel_spanCapField(RichLabel rl)
 {
-    if (!rl)
+    RichLabelData *d = rl.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*rl).spanCap;
+    return (*d).spanCap;
 }
 
 ;;SETTER
-static fn RichLabel_setSpanStorage(RichLabel *rl, RichSpan *spans, u32 cap)
+static fn RichLabel_setSpanStorage(RichLabel rl, RichSpan *spans, u32 cap)
 {
-    if (!rl)
+    RichLabelData *d = rl.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*rl).spans = spans;
-    (*rl).spanCap = cap;
+    (*d).spans = spans;
+    (*d).spanCap = cap;
 }
 
 ;;GETTER
-static RichFrag *RichLabel_fragsField(const RichLabel *rl)
+static RichFrag *RichLabel_fragsField(RichLabel rl)
 {
-    if (!rl)
+    RichLabelData *d = rl.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*rl).frags;
+    return (*d).frags;
 }
 
 ;;GETTER
-static u32 RichLabel_fragCountField(const RichLabel *rl)
+static u32 RichLabel_fragCountField(RichLabel rl)
 {
-    if (!rl)
+    RichLabelData *d = rl.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*rl).fragCount;
+    return (*d).fragCount;
 }
 
 ;;SETTER
-static fn RichLabel_setFragCountField(RichLabel *rl, u32 n)
+static fn RichLabel_setFragCountField(RichLabel rl, u32 n)
 {
-    if (!rl)
+    RichLabelData *d = rl.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*rl).fragCount = n;
+    (*d).fragCount = n;
 }
 
 ;;GETTER
-static u32 RichLabel_fragCapField(const RichLabel *rl)
+static u32 RichLabel_fragCapField(RichLabel rl)
 {
-    if (!rl)
+    RichLabelData *d = rl.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*rl).fragCap;
+    return (*d).fragCap;
 }
 
 ;;SETTER
-static fn RichLabel_setFragStorage(RichLabel *rl, RichFrag *frags, u32 cap)
+static fn RichLabel_setFragStorage(RichLabel rl, RichFrag *frags, u32 cap)
 {
-    if (!rl)
+    RichLabelData *d = rl.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*rl).frags = frags;
-    (*rl).fragCap = cap;
+    (*d).frags = frags;
+    (*d).fragCap = cap;
 }
 
 ;;GETTER
-static string RichLabel_fontFamilyField(const RichLabel *rl)
+static string RichLabel_fontFamilyField(RichLabel rl)
 {
-    if (!rl)
+    RichLabelData *d = rl.pointer;
+    if (!d || d == FREED)
         return "Helvetica";
 
-    return (*rl).fontFamily;
+    return (*d).fontFamily;
 }
 
 ;;GETTER
-static utf8 *RichLabel_fontFamilyBuf(RichLabel *rl)
+static utf8 *RichLabel_fontFamilyBuf(RichLabel rl)
 {
-    if (!rl)
+    RichLabelData *d = rl.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*rl).fontFamily;
+    return (*d).fontFamily;
 }
 
 ;;GETTER
-static string RichLabel_monoFamilyField(const RichLabel *rl)
+static string RichLabel_monoFamilyField(RichLabel rl)
 {
-    if (!rl)
+    RichLabelData *d = rl.pointer;
+    if (!d || d == FREED)
         return "Menlo";
 
-    return (*rl).monoFamily;
+    return (*d).monoFamily;
 }
 
 ;;GETTER
-static utf8 *RichLabel_monoFamilyBuf(RichLabel *rl)
+static utf8 *RichLabel_monoFamilyBuf(RichLabel rl)
 {
-    if (!rl)
+    RichLabelData *d = rl.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*rl).monoFamily;
+    return (*d).monoFamily;
 }
 
 ;;GETTER
-static f32 RichLabel_fontSizeField(const RichLabel *rl)
+static f32 RichLabel_fontSizeField(RichLabel rl)
 {
-    if (!rl)
+    RichLabelData *d = rl.pointer;
+    if (!d || d == FREED)
         return 14.0f;
 
-    return (*rl).fontSize;
+    return (*d).fontSize;
 }
 
 ;;SETTER
-static fn RichLabel_setFontSizeField(RichLabel *rl, f32 px)
+static fn RichLabel_setFontSizeField(RichLabel rl, f32 px)
 {
-    if (!rl)
+    RichLabelData *d = rl.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*rl).fontSize = px;
+    (*d).fontSize = px;
 }
 
 ;;GETTER
-static f32 RichLabel_contentHField(const RichLabel *rl)
+static f32 RichLabel_contentHField(RichLabel rl)
 {
-    if (!rl)
+    RichLabelData *d = rl.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*rl).contentHeight;
+    return (*d).contentHeight;
 }
 
 ;;SETTER
-static fn RichLabel_setContentHField(RichLabel *rl, f32 h)
+static fn RichLabel_setContentHField(RichLabel rl, f32 h)
 {
-    if (!rl)
+    RichLabelData *d = rl.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*rl).contentHeight = h;
+    (*d).contentHeight = h;
 }
 
 ;;GETTER
-static f32 RichLabel_lastWField(const RichLabel *rl)
+static f32 RichLabel_lastWField(RichLabel rl)
 {
-    if (!rl)
+    RichLabelData *d = rl.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*rl).lastLayoutW;
+    return (*d).lastLayoutW;
 }
 
 ;;SETTER
-static fn RichLabel_setLastWField(RichLabel *rl, f32 w)
+static fn RichLabel_setLastWField(RichLabel rl, f32 w)
 {
-    if (!rl)
+    RichLabelData *d = rl.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*rl).lastLayoutW = w;
+    (*d).lastLayoutW = w;
 }
 
 ;;GETTER
-static RichLinkClickFn RichLabel_onLinkFn(const RichLabel *rl)
+static RichLinkClickFn RichLabel_onLinkFn(RichLabel rl)
 {
-    if (!rl)
+    RichLabelData *d = rl.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*rl).onLinkCb;
+    return (*d).onLinkCb;
 }
 
 ;;GETTER
-static any RichLabel_onLinkData(const RichLabel *rl)
+static any RichLabel_onLinkData(RichLabel rl)
 {
-    if (!rl)
+    RichLabelData *d = rl.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*rl).onLinkUd;
+    return (*d).onLinkUd;
 }
 
 ;;SETTER
-static fn RichLabel_setOnLinkFields(RichLabel *rl, RichLinkClickFn cb, any ud)
+static fn RichLabel_setOnLinkFields(RichLabel rl, RichLinkClickFn cb, any ud)
 {
-    if (!rl)
+    RichLabelData *d = rl.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*rl).onLinkCb = cb;
-    (*rl).onLinkUd = ud;
+    (*d).onLinkCb = cb;
+    (*d).onLinkUd = ud;
 }
 
 ;;GETTER
-static RichSpoilerToggleFn RichLabel_onSpoilerFn(const RichLabel *rl)
+static RichSpoilerToggleFn RichLabel_onSpoilerFn(RichLabel rl)
 {
-    if (!rl)
+    RichLabelData *d = rl.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*rl).onSpoilerCb;
+    return (*d).onSpoilerCb;
 }
 
 ;;GETTER
-static any RichLabel_onSpoilerData(const RichLabel *rl)
+static any RichLabel_onSpoilerData(RichLabel rl)
 {
-    if (!rl)
+    RichLabelData *d = rl.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*rl).onSpoilerUd;
+    return (*d).onSpoilerUd;
 }
 
 ;;SETTER
-static fn RichLabel_setOnSpoilerFields(RichLabel *rl, RichSpoilerToggleFn cb, any ud)
+static fn RichLabel_setOnSpoilerFields(RichLabel rl, RichSpoilerToggleFn cb, any ud)
 {
-    if (!rl)
+    RichLabelData *d = rl.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*rl).onSpoilerCb = cb;
-    (*rl).onSpoilerUd = ud;
+    (*d).onSpoilerCb = cb;
+    (*d).onSpoilerUd = ud;
 }
 
 ;;GETTER
@@ -427,10 +461,10 @@ static fn RichSpan_clearOwned(RichSpan *sp)
 }
 
 ;;GETTER
-static RichLabel *RichFrag_ownerField(const RichFrag *f)
+static RichLabel RichFrag_ownerField(const RichFrag *f)
 {
     if (!f)
-        return nullptr;
+        return RichLabel_zero();
 
     return (*f).owner;
 }
@@ -445,19 +479,19 @@ static u32 RichFrag_spanIdxField(const RichFrag *f)
 }
 
 ;;GETTER
-static Panel *RichFrag_panelField(const RichFrag *f)
+static Panel RichFrag_panelField(const RichFrag *f)
 {
     if (!f)
-        return nullptr;
+        return Panel_zero();
 
     return (*f).panel;
 }
 
 ;;GETTER
-static Label *RichFrag_labelField(const RichFrag *f)
+static Label RichFrag_labelField(const RichFrag *f)
 {
     if (!f)
-        return nullptr;
+        return Label_zero();
 
     return (*f).label;
 }
@@ -481,8 +515,8 @@ static Rect RichFrag_boundsField(const RichFrag *f)
 }
 
 ;;SETTER
-static fn RichFrag_initRecord(RichFrag *f, RichLabel *owner, u32 spanIdx,
-                              Panel *p, Label *l, utf8 *txt, Rect bounds)
+static fn RichFrag_initRecord(RichFrag *f, RichLabel owner, u32 spanIdx,
+                              Panel p, Label l, utf8 *txt, Rect bounds)
 {
     if (!f)
         return;
@@ -533,10 +567,10 @@ static fn richCopyFamily(utf8 *dst, string src)
     dst[n] = '\0';
 }
 
-static fn richFreeFrags(RichLabel *rl)
+static fn richFreeFrags(RichLabel rl)
 {
-    Panel *base = RichLabel_baseMut(rl);
-    if (base)
+    Panel base = RichLabel_baseMut(rl);
+    if (base.pointer)
         Panel_clearChildren(base);
 
     RichFrag *frags = RichLabel_fragsField(rl);
@@ -573,7 +607,7 @@ static u32 richSpanColor(const RichSpan *sp)
     return Theme_color(THEME_COLOR_TEXT);
 }
 
-static fn richSyncSpoilerSpan(RichLabel *rl, u32 spanIndex)
+static fn richSyncSpoilerSpan(RichLabel rl, u32 spanIndex)
 {
     RichSpan *spans = RichLabel_spansField(rl);
     if (!spans || spanIndex >= RichLabel_spanCountField(rl))
@@ -589,22 +623,22 @@ static fn richSyncSpoilerSpan(RichLabel *rl, u32 spanIndex)
         if (RichFrag_spanIdxField(&frags[i]) != spanIndex)
             continue;
 
-        Panel *fp = RichFrag_panelField(&frags[i]);
-        Label *fl = RichFrag_labelField(&frags[i]);
-        if (fp)
+        Panel fp = RichFrag_panelField(&frags[i]);
+        Label fl = RichFrag_labelField(&frags[i]);
+        if (fp.pointer)
             (Panel_setBackground)(fp, bg);
 
-        if (fl) {
+        if (fl.pointer) {
             Label_setVisible(fl, rev);
             Label_setColor(fl, fg);
         }
     }
 }
 
-static fn richActivateSpan(RichLabel *rl, u32 spanIndex)
+static fn richActivateSpan(RichLabel rl, u32 spanIndex)
 {
     RichSpan *spans = RichLabel_spansField(rl);
-    if (!rl || !spans || spanIndex >= RichLabel_spanCountField(rl))
+    if (!rl.pointer || !spans || spanIndex >= RichLabel_spanCountField(rl))
         return;
 
     RichSpan *sp = &spans[spanIndex];
@@ -627,10 +661,10 @@ static fn richActivateSpan(RichLabel *rl, u32 spanIndex)
     }
 }
 
-static fn richOnFragRelease(Panel *panel, f32 lx, f32 ly, any ud)
+static fn richOnFragRelease(Panel panel, f32 lx, f32 ly, any ud)
 {
     RichFrag *f = (RichFrag*) ud;
-    if (!f || !panel)
+    if (!f || !panel.pointer)
         return;
 
     f32 w = (Panel_width)(panel);
@@ -641,7 +675,7 @@ static fn richOnFragRelease(Panel *panel, f32 lx, f32 ly, any ud)
     richActivateSpan(RichFrag_ownerField(f), RichFrag_spanIdxField(f));
 }
 
-static bool richPushFragRecord(RichLabel *rl, u32 spanIdx, Panel *fp, Label *fl,
+static bool richPushFragRecord(RichLabel rl, u32 spanIdx, Panel fp, Label fl,
                                utf8 *txt, Rect bounds)
 {
     u32 count = RichLabel_fragCountField(rl);
@@ -670,7 +704,7 @@ static bool richPushFragRecord(RichLabel *rl, u32 spanIdx, Panel *fp, Label *fl,
     return true;
 }
 
-static fn richBindFragCallbacks(RichLabel *rl)
+static fn richBindFragCallbacks(RichLabel rl)
 {
     RichSpan *spans = RichLabel_spansField(rl);
     RichFrag *frags = RichLabel_fragsField(rl);
@@ -683,8 +717,8 @@ static fn richBindFragCallbacks(RichLabel *rl)
             continue;
 
         RichSpanKind kind = RichSpan_kindField(&spans[sIdx]);
-        Panel *fp = RichFrag_panelField(&frags[i]);
-        if (!fp)
+        Panel fp = RichFrag_panelField(&frags[i]);
+        if (!fp.pointer)
             continue;
 
         if (kind == RICH_SPAN_LINK || kind == RICH_SPAN_SPOILER) {
@@ -696,10 +730,10 @@ static fn richBindFragCallbacks(RichLabel *rl)
     }
 }
 
-static fn richEmitFragment(RichLabel *rl, u32 spanIdx, string slice, bytes sliceLen,
+static fn richEmitFragment(RichLabel rl, u32 spanIdx, string slice, bytes sliceLen,
                            f32 availW, f32 *curX, f32 *curY, f32 *lineH)
 {
-    if (!rl || !slice || sliceLen == 0u)
+    if (!rl.pointer || !slice || sliceLen == 0u)
         return;
 
     RichSpan *spans = RichLabel_spansField(rl);
@@ -715,8 +749,8 @@ static fn richEmitFragment(RichLabel *rl, u32 spanIdx, string slice, bytes slice
     if (!owned)
         return;
 
-    Label *lbl = Label(owned, fg);
-    if (!lbl) {
+    Label lbl = Label(owned, fg);
+    if (!lbl.pointer) {
         MemoryArena_free(Darling_arena(), owned);
         return;
     }
@@ -745,9 +779,9 @@ static fn richEmitFragment(RichLabel *rl, u32 spanIdx, string slice, bytes slice
         *lineH = fs * 1.4f;
     }
 
-    Panel *fp = Panel(fw, fh);
-    if (!fp) {
-        Label_destroy(lbl);
+    Panel fp = Panel(fw, fh);
+    if (!fp.pointer) {
+        Label_destroy(&lbl);
         MemoryArena_free(Darling_arena(), owned);
         return;
     }
@@ -771,26 +805,26 @@ static fn richEmitFragment(RichLabel *rl, u32 spanIdx, string slice, bytes slice
     Label_setOffset(lbl, padX, padY);
 
     if (!(Panel_addLabel)(fp, lbl)) {
-        Label_destroy(lbl);
-        Panel_destroy(fp);
+        Label_destroy(&lbl);
+        Panel_destroy(&fp);
         MemoryArena_free(Darling_arena(), owned);
         return;
     }
 
     if (kind == RICH_SPAN_STRIKE) {
-        Panel *strikeBar = Panel(lw > 2.0f ? lw : 2.0f, 1.5f);
-        if (strikeBar) {
+        Panel strikeBar = Panel(lw > 2.0f ? lw : 2.0f, 1.5f);
+        if (strikeBar.pointer) {
             (Panel_setLocation)(strikeBar, padX, padY + lh * 0.5f);
             (Panel_setBackground)(strikeBar, fg);
             (Panel_setPointerEvents)(strikeBar, PANEL_POINTER_NONE);
             if (!(Panel_add)(fp, strikeBar))
-                Panel_destroy(strikeBar);
+                Panel_destroy(&strikeBar);
         }
     }
 
-    Panel *base = RichLabel_baseMut(rl);
+    Panel base = RichLabel_baseMut(rl);
     if (!(Panel_add)(base, fp)) {
-        Panel_destroy(fp);
+        Panel_destroy(&fp);
         MemoryArena_free(Darling_arena(), owned);
         return;
     }
@@ -798,7 +832,7 @@ static fn richEmitFragment(RichLabel *rl, u32 spanIdx, string slice, bytes slice
     Rect bounds = Rect_4(*curX, *curY, fw, fh);
     if (!richPushFragRecord(rl, spanIdx, fp, lbl, owned, bounds)) {
         (Panel_remove)(base, fp);
-        Panel_destroy(fp);
+        Panel_destroy(&fp);
         MemoryArena_free(Darling_arena(), owned);
         return;
     }
@@ -811,9 +845,9 @@ static fn richEmitFragment(RichLabel *rl, u32 spanIdx, string slice, bytes slice
         *lineH = fh;
 }
 
-static fn richRelayoutWidth(RichLabel *rl, f32 availW)
+static fn richRelayoutWidth(RichLabel rl, f32 availW)
 {
-    if (!rl)
+    if (!rl.pointer)
         return;
 
     richFreeFrags(rl);
@@ -880,23 +914,27 @@ static fn richRelayoutWidth(RichLabel *rl, f32 availW)
     RichLabel_setLastWField(rl, useW);
 }
 
-static fn richLayoutHook([[maybe_unused]] Panel *panel, Rect resolvedRect, any ud)
+static fn richLayoutHook([[maybe_unused]] Panel panel, Rect resolvedRect, any ud)
 {
-    RichLabel *rl = (RichLabel*) ud;
-    if (!rl || resolvedRect.width < 1.0f)
+    RichLabel rl = RichLabel_zero();
+    rl.id = TYPE_BYTE_ARRAY;
+    rl.pointer = (RichLabelData*) ud;
+    if (!rl.pointer || resolvedRect.width < 1.0f)
         return;
 
     if (fabsf(resolvedRect.width - RichLabel_lastWField(rl)) > 0.5f)
         richRelayoutWidth(rl, resolvedRect.width);
 }
 
-static fn richCleanupHook(Panel *panel, any ud)
+static fn richCleanupHook(Panel panel, any ud)
 {
-    RichLabel *rl = (RichLabel*) ud;
-    if (panel)
+    RichLabel rl = RichLabel_zero();
+    rl.id = TYPE_BYTE_ARRAY;
+    rl.pointer = (RichLabelData*) ud;
+    if (panel.pointer)
         Panel_clearChildren(panel);
 
-    if (!rl)
+    if (!rl.pointer)
         return;
 
     richFreeFrags(rl);
@@ -927,32 +965,35 @@ static fn richCleanupHook(Panel *panel, any ud)
 }
 
 ;;CONSTRUCTOR
-RichLabel *RichLabel_2(f32 width, f32 height)
+RichLabel RichLabel_2(f32 width, f32 height)
 {
-    RichLabel *rl = (RichLabel*) MemoryArena_alloc(Darling_arena(), 0, sizeof(RichLabel));
-    if (!rl)
-        return nullptr;
+    RichLabelData *d = (RichLabelData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(RichLabelData));
+    if (!d)
+        return RichLabel_zero();
 
-    memset(rl, 0, sizeof(RichLabel));
+    memset(d, 0, sizeof(RichLabelData));
+    RichLabel rl = RichLabel_zero();
+    rl.id = TYPE_BYTE_ARRAY;
+    rl.pointer = d;
     f32 w = width > 0.0f ? width : RICH_DEFAULT_WIDTH;
     f32 h = height > 0.0f ? height : RICH_DEFAULT_HEIGHT;
-    Panel *base = RichLabel_baseMut(rl);
-    if (!ContentPanel_initBase((ContentPanel*) base, w, h, PanelHandler_fromPanel(base))) {
-        MemoryArena_free(Darling_arena(), rl);
-        return nullptr;
+    Panel base = RichLabel_baseMut(rl);
+    if (!ContentPanel_initBase(ContentPanel_fromPanel(Panel_as(base)), w, h, PanelHandler_fromPanel(base))) {
+        MemoryArena_free(Darling_arena(), rl.pointer);
+        return RichLabel_zero();
     }
 
     richCopyFamily(RichLabel_fontFamilyBuf(rl), "Helvetica");
     richCopyFamily(RichLabel_monoFamilyBuf(rl), "Menlo");
     RichLabel_setFontSizeField(rl, 14.0f);
     (Panel_setBackground)(base, 0u);
-    (Panel_setOnCleanup)(base, richCleanupHook, rl);
-    (Panel_setOnLayout)(base, richLayoutHook, rl);
+    (Panel_setOnCleanup)(base, richCleanupHook, rl.pointer);
+    (Panel_setOnLayout)(base, richLayoutHook, rl.pointer);
     return rl;
 }
 
 ;;CONSTRUCTOR
-RichLabel *RichLabel_0()
+RichLabel RichLabel_0()
 {
     return RichLabel_2(RICH_DEFAULT_WIDTH, RICH_DEFAULT_HEIGHT);
 }
@@ -963,20 +1004,20 @@ fn RichLabel_destroy(RichLabel *rl)
     if (!rl)
         return;
 
-    Panel *p = RichLabel_panel(rl);
-    if (p && !(Panel_parent)(p) && !(Panel_isOwnedByFrame)(p))
-        Panel_destroy(p);
+    Panel p = RichLabel_panel(*rl);
+    if (p.pointer && !(Panel_parent)(p).pointer && !(Panel_isOwnedByFrame)(p))
+        Panel_destroy(&p);
 }
 
 ;;GETTER
-Panel *RichLabel_panel(const RichLabel *rl)
+Panel RichLabel_panel(RichLabel rl)
 {
-    return (Panel*) RichLabel_baseConst(rl);
+    return (Panel ) RichLabel_baseConst(rl);
 }
 
-fn RichLabel_clear(RichLabel *rl)
+fn RichLabel_clear(RichLabel rl)
 {
-    if (!rl)
+    if (!rl.pointer)
         return;
 
     richFreeFrags(rl);
@@ -997,9 +1038,9 @@ fn RichLabel_clear(RichLabel *rl)
     RichLabel_setContentHField(rl, 0.0f);
 }
 
-i32 RichLabel_addSpan(RichLabel *rl, RichSpanKind kind, string text, string url, u32 colorRGBA)
+i32 RichLabel_addSpan(RichLabel rl, RichSpanKind kind, string text, string url, u32 colorRGBA)
 {
-    if (!rl)
+    if (!rl.pointer)
         return -1;
 
     u32 count = RichLabel_spanCountField(rl);
@@ -1043,65 +1084,65 @@ i32 RichLabel_addSpan(RichLabel *rl, RichSpanKind kind, string text, string url,
     return (i32) count;
 }
 
-u32 RichLabel_spanCount(const RichLabel *rl)
+u32 RichLabel_spanCount(RichLabel rl)
 {
     return RichLabel_spanCountField(rl);
 }
 
-fn RichLabel_setSpoilerRevealed(RichLabel *rl, u32 spanIndex, bool revealed)
+fn RichLabel_setSpoilerRevealed(RichLabel rl, u32 spanIndex, bool revealed)
 {
     RichSpan *spans = RichLabel_spansField(rl);
-    if (!rl || !spans || spanIndex >= RichLabel_spanCountField(rl))
+    if (!rl.pointer || !spans || spanIndex >= RichLabel_spanCountField(rl))
         return;
 
     RichSpan_setRevealedField(&spans[spanIndex], revealed);
     richSyncSpoilerSpan(rl, spanIndex);
 }
 
-bool RichLabel_isSpoilerRevealed(const RichLabel *rl, u32 spanIndex)
+bool RichLabel_isSpoilerRevealed(RichLabel rl, u32 spanIndex)
 {
     RichSpan *spans = RichLabel_spansField(rl);
-    if (!rl || !spans || spanIndex >= RichLabel_spanCountField(rl))
+    if (!rl.pointer || !spans || spanIndex >= RichLabel_spanCountField(rl))
         return false;
 
     return RichSpan_revealedField(&spans[spanIndex]);
 }
 
-fn RichLabel_setFontFamily(RichLabel *rl, string family)
+fn RichLabel_setFontFamily(RichLabel rl, string family)
 {
-    if (!rl || !family)
+    if (!rl.pointer || !family)
         return;
 
     richCopyFamily(RichLabel_fontFamilyBuf(rl), family);
     RichLabel_relayout(rl);
 }
 
-fn RichLabel_setMonoFamily(RichLabel *rl, string family)
+fn RichLabel_setMonoFamily(RichLabel rl, string family)
 {
-    if (!rl || !family)
+    if (!rl.pointer || !family)
         return;
 
     richCopyFamily(RichLabel_monoFamilyBuf(rl), family);
     RichLabel_relayout(rl);
 }
 
-fn RichLabel_setFontSize(RichLabel *rl, f32 px)
+fn RichLabel_setFontSize(RichLabel rl, f32 px)
 {
-    if (!rl || !isfinite(px) || px < 6.0f)
+    if (!rl.pointer || !isfinite(px) || px < 6.0f)
         return;
 
     RichLabel_setFontSizeField(rl, px);
     RichLabel_relayout(rl);
 }
 
-f32 RichLabel_contentHeight(const RichLabel *rl)
+f32 RichLabel_contentHeight(RichLabel rl)
 {
     return RichLabel_contentHField(rl);
 }
 
-fn RichLabel_relayout(RichLabel *rl)
+fn RichLabel_relayout(RichLabel rl)
 {
-    if (!rl)
+    if (!rl.pointer)
         return;
 
     f32 w = (Panel_width)(RichLabel_baseConst(rl));
@@ -1109,9 +1150,9 @@ fn RichLabel_relayout(RichLabel *rl)
         richRelayoutWidth(rl, w);
 }
 
-i32 RichLabel_hitSpanAt(const RichLabel *rl, f32 localX, f32 localY)
+i32 RichLabel_hitSpanAt(RichLabel rl, f32 localX, f32 localY)
 {
-    if (!rl || !isfinite(localX) || !isfinite(localY))
+    if (!rl.pointer || !isfinite(localX) || !isfinite(localY))
         return -1;
 
     RichFrag *frags = RichLabel_fragsField(rl);
@@ -1126,7 +1167,7 @@ i32 RichLabel_hitSpanAt(const RichLabel *rl, f32 localX, f32 localY)
     return -1;
 }
 
-bool RichLabel_clickAt(RichLabel *rl, f32 localX, f32 localY)
+bool RichLabel_clickAt(RichLabel rl, f32 localX, f32 localY)
 {
     i32 idx = RichLabel_hitSpanAt(rl, localX, localY);
     if (idx < 0)
@@ -1136,12 +1177,12 @@ bool RichLabel_clickAt(RichLabel *rl, f32 localX, f32 localY)
     return true;
 }
 
-fn RichLabel_onLinkClick(RichLabel *rl, RichLinkClickFn cb, any userdata)
+fn RichLabel_onLinkClick(RichLabel rl, RichLinkClickFn cb, any userdata)
 {
     RichLabel_setOnLinkFields(rl, cb, userdata);
 }
 
-fn RichLabel_onSpoilerToggle(RichLabel *rl, RichSpoilerToggleFn cb, any userdata)
+fn RichLabel_onSpoilerToggle(RichLabel rl, RichSpoilerToggleFn cb, any userdata)
 {
     RichLabel_setOnSpoilerFields(rl, cb, userdata);
 }

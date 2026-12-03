@@ -2,8 +2,7 @@
 #define DARLING_LIST_LIST_PANEL_INTERNAL_H
 
 /**
- * darling/list/list_panel_internal.h -- internal storage for ListPanel
- * embedding Panel at offset 0.
+ * darling/list/list_panel_internal.h -- internal storage for ListPanel embedding Panel at offset 0.
  */
 
 #include "vex.h"
@@ -13,8 +12,7 @@
 /**
  * ListPanel storage inheriting Panel at offset 0.
  *
- * Panel base               - embedded host Panel
- * ListOrientation orient   - LIST_VERTICAL, LIST_HORIZONTAL, or LIST_WRAP
+ * Panel base               - embedded host Panel ListOrientation orient   - LIST_VERTICAL, LIST_HORIZONTAL, or LIST_WRAP
  * f32 spacingHeight        - vertical gap between rows/items
  * f32 spacingWidth         - horizontal gap between items/columns
  * f32 padX                 - horizontal container padding
@@ -23,8 +21,8 @@
  * ListSelectFn onSelectCb  - optional selection callback
  * any onSelectUd           - caller context forwarded to onSelectCb
  */
-struct ListPanel {
-    ContentPanel base;
+struct ListPanelData {
+    ContentPanelData base;
     ListOrientation orient;
     f32 spacingHeight;
     f32 spacingWidth;

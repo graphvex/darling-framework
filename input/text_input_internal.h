@@ -2,8 +2,7 @@
 #define DARLING_INPUT_TEXT_INPUT_INTERNAL_H
 
 /**
- * darling/input/text_input_internal.h -- internal storage layout for TextInput
- * inheriting Panel at offset 0.
+ * darling/input/text_input_internal.h -- internal storage layout for TextInput inheriting Panel at offset 0.
  */
 
 #include "vex.h"
@@ -13,17 +12,17 @@
 
 #define TEXT_INPUT_FONT_FAMILY_CAP 64u
 
-typedef fn (*TextInputStateFn)(TextInput *ti, any userdata);
+typedef fn (*TextInputStateFn)(TextInput ti, any userdata);
 
 /**
  * TextInput storage inheriting Panel at offset 0.
  *
  * Panel base                      - embedded host Panel at offset 0
- * Panel *viewport                 - clipped inner Panel hosting labels and caret
- * Label *textLabel                - rendered text Label (owned by viewport)
- * Label *placeholderLabel         - placeholder Label (owned by viewport)
- * Panel *caretPanel               - blinking caret bar Panel (owned by viewport)
- * History *history                - undo/redo text snapshot stack
+ * Panel viewport                 - clipped inner Panel hosting labels and caret
+ * Label textLabel                - rendered text Label (owned by viewport)
+ * Label placeholderLabel         - placeholder Label (owned by viewport)
+ * Panel caretPanel               - blinking caret bar Panel (owned by viewport)
+ * History history                - undo/redo text snapshot stack
  * utf8 *textBuf                   - owned NUL-terminated UTF-8 text buffer
  * u32 textLen                     - byte length excluding NUL
  * u32 textCap                     - allocated byte capacity of textBuf
@@ -59,13 +58,13 @@ typedef fn (*TextInputStateFn)(TextInput *ti, any userdata);
  * TextInputStateFn observerStateCb - subclass caret/scroll observer
  * any observerUd                  - subclass observer userdata
  */
-struct TextInput {
-    ContentPanel base;
-    Panel *viewport;
-    Label *textLabel;
-    Label *placeholderLabel;
-    Panel *caretPanel;
-    History *history;
+struct TextInputData {
+    ContentPanelData base;
+    Panel viewport;
+    Label textLabel;
+    Label placeholderLabel;
+    Panel caretPanel;
+    History history;
     utf8 *textBuf;
     u32 textLen;
     u32 textCap;
@@ -103,17 +102,17 @@ struct TextInput {
     any observerUd;
 };
 
-bool TextInput_initInPlace(TextInput *ti, TextInputMode mode, f32 width, f32 height, PanelHandler handler);
-fn TextInput_cleanup(TextInput *ti);
-fn TextInput_onResolveLayout(TextInput *ti, Rect resolvedRect);
-fn TextInput_setContentInsets(TextInput *ti, f32 leftInset, f32 rightInset);
-fn TextInput_setFrameless(TextInput *ti, bool frameless);
-fn TextInput_setObserver(TextInput *ti, TextInputChangeFn onChange,
+bool TextInput_initInPlace(TextInput ti, TextInputMode mode, f32 width, f32 height, PanelHandler handler);
+fn TextInput_cleanup(TextInput ti);
+fn TextInput_onResolveLayout(TextInput ti, Rect resolvedRect);
+fn TextInput_setContentInsets(TextInput ti, f32 leftInset, f32 rightInset);
+fn TextInput_setFrameless(TextInput ti, bool frameless);
+fn TextInput_setObserver(TextInput ti, TextInputChangeFn onChange,
                          TextInputSubmitFn onSubmit, TextInputStateFn onState, any ud);
-f32 TextInput_scrollY(const TextInput *ti);
-f32 TextInput_lineHeight(const TextInput *ti);
-f32 TextInput_padY(const TextInput *ti);
-u32 TextInput_caretLine(const TextInput *ti);
-u32 TextInput_caretCol(const TextInput *ti);
+f32 TextInput_scrollY(TextInput ti);
+f32 TextInput_lineHeight(TextInput ti);
+f32 TextInput_padY(TextInput ti);
+u32 TextInput_caretLine(TextInput ti);
+u32 TextInput_caretCol(TextInput ti);
 
 #endif

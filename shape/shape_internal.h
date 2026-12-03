@@ -126,7 +126,7 @@ typedef struct ShapeFlatCtx {
  * f32 startY                - subpath start Y for close
  * bool hasCurrent           - true after initial moveTo
  */
-struct Shape {
+struct ShapeData {
     ShapeCmd *cmds;
     u32 cmdCount;
     u32 cmdCap;
@@ -201,16 +201,16 @@ typedef struct SvgStyle {
  *
  * Rect viewBox             - parsed viewBox (or width/height fallback)
  * bool hasViewBox          - true if viewBox or dimensions were parsed
- * Shape **shapes           - arena-owned array of Shape pointers
+ * Shape *shapes           - arena-owned array of Shape pointers
  * u32 shapeCount           - active shape count
  * u32 shapeCap             - allocated shape pointer capacity
  * SvgGradDef gradients[]   - parsed <defs> gradients
  * u32 gradCount            - active gradient count
  */
-struct SvgDocument {
+struct SvgDocumentData {
     Rect viewBox;
     bool hasViewBox;
-    Shape **shapes;
+    Shape *shapes;
     u32 shapeCount;
     u32 shapeCap;
     SvgGradDef gradients[SVG_MAX_GRADIENTS];

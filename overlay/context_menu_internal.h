@@ -6,14 +6,14 @@
 /**
  * Internal storage for ContextMenu.
  *
- * Menu *menu       - owned underlying Menu overlay
- * Frame *hostFrame - borrowed Frame bound during attach or openAt
- * Panel *target    - borrowed target Panel wired via Panel_setOnContextMenu
+ * Menu menu       - owned underlying Menu overlay
+ * Frame hostFrame - borrowed Frame bound during attach or openAt
+ * Panel target    - borrowed target Panel wired via Panel_setOnContextMenu
  */
-struct ContextMenu {
-    Menu *menu;
-    Frame *hostFrame;
-    Panel *target;
+struct ContextMenuData {
+    Menu menu;
+    Frame hostFrame;
+    Panel target;
 };
 
 #endif

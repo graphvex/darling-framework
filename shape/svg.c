@@ -1,6 +1,7 @@
 /** darling/shape/svg.c -- SVG 1.1 subset parser and GraphicsImage rasterizer. */
 
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "shape/svg.h"
 #include "shape/shape_internal.h"
 #include "nio/darling_memory.h"
@@ -38,7 +39,7 @@
  * --FIELDS-------------------------------
  * private  Rect viewBox         parsed viewBox or width/height bounds
  * private  bool hasViewBox      true when viewBox was parsed
- * private  Shape **shapes       arena-owned Shape pointer array
+ * private  Shape *shapes       arena-owned Shape pointer array
  * private  u32 shapeCount       active shape count
  * private  u32 shapeCap         allocated shape pointer capacity
  * private  SvgGradDef gradients[] parsed <defs> gradients
@@ -47,8 +48,7 @@
  * --CONSTRUCTORS-------------------------
  * public   Svg_parse            parses an SVG XML string
  * public   Svg_loadFile         loads and parses an SVG file from disk
- * public   Svg_destroy          frees all Shapes and the SvgDocument
- *
+ * public   Svg_destroy          frees all Shapes and the SvgDocument 
  * --FUNCTIONS----------------------------
  * public   Svg_rasterize        rasterizes all Shapes into a GraphicsImage
  *
@@ -60,131 +60,145 @@
  */
 
 ;;GETTER
-static Rect SvgDoc_viewBoxField(const SvgDocument *doc)
+static Rect SvgDoc_viewBoxField(SvgDocument doc)
 {
-    if (!doc)
+    SvgDocumentData *_d = doc.pointer;
+    if (!_d || _d == FREED)
         return Rect(0.0f, 0.0f, 0.0f, 0.0f);
 
-    return (*doc).viewBox;
+    return (*_d).viewBox;
 }
 
 ;;SETTER
-static fn SvgDoc_setViewBoxField(SvgDocument *doc, Rect v)
+static fn SvgDoc_setViewBoxField(SvgDocument doc, Rect v)
 {
-    if (!doc)
+    SvgDocumentData *_d = doc.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*doc).viewBox = v;
+    (*_d).viewBox = v;
 }
 
 ;;GETTER
-static bool SvgDoc_hasViewBoxField(const SvgDocument *doc)
+static bool SvgDoc_hasViewBoxField(SvgDocument doc)
 {
-    if (!doc)
+    SvgDocumentData *_d = doc.pointer;
+    if (!_d || _d == FREED)
         return false;
 
-    return (*doc).hasViewBox;
+    return (*_d).hasViewBox;
 }
 
 ;;SETTER
-static fn SvgDoc_setHasViewBoxField(SvgDocument *doc, bool v)
+static fn SvgDoc_setHasViewBoxField(SvgDocument doc, bool v)
 {
-    if (!doc)
+    SvgDocumentData *_d = doc.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*doc).hasViewBox = v;
+    (*_d).hasViewBox = v;
 }
 
 ;;GETTER
-static Shape **SvgDoc_shapesField(const SvgDocument *doc)
+static Shape *SvgDoc_shapesField(SvgDocument doc)
 {
-    if (!doc)
+    SvgDocumentData *_d = doc.pointer;
+    if (!_d || _d == FREED)
         return nullptr;
 
-    return (*doc).shapes;
+    return (*_d).shapes;
 }
 
 ;;SETTER
-static fn SvgDoc_setShapesField(SvgDocument *doc, Shape **v)
+static fn SvgDoc_setShapesField(SvgDocument doc, Shape *v)
 {
-    if (!doc)
+    SvgDocumentData *_d = doc.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*doc).shapes = v;
+    (*_d).shapes = v;
 }
 
 ;;GETTER
-static u32 SvgDoc_shapeCountField(const SvgDocument *doc)
+static u32 SvgDoc_shapeCountField(SvgDocument doc)
 {
-    if (!doc)
+    SvgDocumentData *_d = doc.pointer;
+    if (!_d || _d == FREED)
         return 0u;
 
-    return (*doc).shapeCount;
+    return (*_d).shapeCount;
 }
 
 ;;SETTER
-static fn SvgDoc_setShapeCountField(SvgDocument *doc, u32 v)
+static fn SvgDoc_setShapeCountField(SvgDocument doc, u32 v)
 {
-    if (!doc)
+    SvgDocumentData *_d = doc.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*doc).shapeCount = v;
+    (*_d).shapeCount = v;
 }
 
 ;;GETTER
-static u32 SvgDoc_shapeCapField(const SvgDocument *doc)
+static u32 SvgDoc_shapeCapField(SvgDocument doc)
 {
-    if (!doc)
+    SvgDocumentData *_d = doc.pointer;
+    if (!_d || _d == FREED)
         return 0u;
 
-    return (*doc).shapeCap;
+    return (*_d).shapeCap;
 }
 
 ;;SETTER
-static fn SvgDoc_setShapeCapField(SvgDocument *doc, u32 v)
+static fn SvgDoc_setShapeCapField(SvgDocument doc, u32 v)
 {
-    if (!doc)
+    SvgDocumentData *_d = doc.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*doc).shapeCap = v;
+    (*_d).shapeCap = v;
 }
 
 ;;GETTER
-static u32 SvgDoc_gradCountField(const SvgDocument *doc)
+static u32 SvgDoc_gradCountField(SvgDocument doc)
 {
-    if (!doc)
+    SvgDocumentData *_d = doc.pointer;
+    if (!_d || _d == FREED)
         return 0u;
 
-    return (*doc).gradCount;
+    return (*_d).gradCount;
 }
 
 ;;SETTER
-static fn SvgDoc_setGradCountField(SvgDocument *doc, u32 v)
+static fn SvgDoc_setGradCountField(SvgDocument doc, u32 v)
 {
-    if (!doc)
+    SvgDocumentData *_d = doc.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*doc).gradCount = v;
+    (*_d).gradCount = v;
 }
 
 ;;GETTER
-static SvgGradDef SvgDoc_gradAtField(const SvgDocument *doc, u32 idx)
+static SvgGradDef SvgDoc_gradAtField(SvgDocument doc, u32 idx)
 {
+    SvgDocumentData *_d = doc.pointer;
     SvgGradDef zero;
     memset(&zero, 0, sizeof(SvgGradDef));
-    if (!doc || idx >= SVG_MAX_GRADIENTS)
+    if (!doc.pointer || idx >= SVG_MAX_GRADIENTS)
         return zero;
 
-    return (*doc).gradients[idx];
+    return (*_d).gradients[idx];
 }
 
 ;;SETTER
-static fn SvgDoc_setGradAtField(SvgDocument *doc, u32 idx, SvgGradDef def)
+static fn SvgDoc_setGradAtField(SvgDocument doc, u32 idx, SvgGradDef def)
 {
-    if (!doc || idx >= SVG_MAX_GRADIENTS)
+    SvgDocumentData *_d = doc.pointer;
+    if (!doc.pointer || idx >= SVG_MAX_GRADIENTS)
         return;
 
-    (*doc).gradients[idx] = def;
+    (*_d).gradients[idx] = def;
 }
 
 static bool svgIsSpace(utf8 c)
@@ -558,7 +572,7 @@ static bool svgParseColor(string s, bytes len, u32 *outRGBA, bool *outIsNone)
     return svgLookupNamedColor(s, len, outRGBA);
 }
 
-static bool svgFindGradient(const SvgDocument *doc, string id, bytes idLen, Gradient *outGrad)
+static bool svgFindGradient(SvgDocument doc, string id, bytes idLen, Gradient *outGrad)
 {
     u32 count = SvgDoc_gradCountField(doc);
     for (u32 i = 0u; i < count; i++) {
@@ -599,24 +613,24 @@ static bool svgParseUrlRef(string s, bytes len, string *outId, bytes *outIdLen)
     return true;
 }
 
-static bool svgDocAddShape(SvgDocument *doc, Shape *shape)
+static bool svgDocAddShape(SvgDocument doc, Shape shape)
 {
-    if (!doc || !shape)
+    if (!doc.pointer || !shape.pointer)
         return false;
 
     u32 count = SvgDoc_shapeCountField(doc);
     u32 cap = SvgDoc_shapeCapField(doc);
-    Shape **shapes = SvgDoc_shapesField(doc);
+    Shape *shapes = SvgDoc_shapesField(doc);
 
     if (count >= cap) {
         u32 nextCap = cap > 0u ? cap * 2u : SVG_INITIAL_SHAPES;
-        Shape **next = (Shape**) MemoryArena_alloc(
-            Darling_arena(), 0, (bytes) nextCap * sizeof(Shape*));
+        Shape *next = (Shape*) MemoryArena_alloc(
+            Darling_arena(), 0, (bytes) nextCap * sizeof(Shape));
         if (!next)
             return false;
 
         if (shapes && count > 0u)
-            memcpy(next, shapes, (bytes) count * sizeof(Shape*));
+            memcpy(next, shapes, (bytes) count * sizeof(Shape));
 
         if (shapes)
             MemoryArena_free(Darling_arena(), shapes);
@@ -631,9 +645,9 @@ static bool svgDocAddShape(SvgDocument *doc, Shape *shape)
     return true;
 }
 
-static fn svgApplyStyle(Shape *shape, SvgStyle style)
+static fn svgApplyStyle(Shape shape, SvgStyle style)
 {
-    if (!shape)
+    if (!shape.pointer)
         return;
 
     Shape_setFillRule(shape, style.fillRule);
@@ -654,9 +668,9 @@ static fn svgApplyStyle(Shape *shape, SvgStyle style)
     }
 }
 
-static fn svgParsePathData(Shape *shape, string d, bytes dLen)
+static fn svgParsePathData(Shape shape, string d, bytes dLen)
 {
-    if (!shape || !d || dLen == 0u)
+    if (!shape.pointer || !d || dLen == 0u)
         return;
 
     bytes p = 0u;
@@ -956,7 +970,7 @@ static f32 svgAttrPercentOrFloat(string body, bytes bodyLen, string attr, f32 fa
     return out;
 }
 
-static SvgStyle svgUpdateStyleFromAttrs(const SvgDocument *doc, string body, bytes bodyLen, SvgStyle style)
+static SvgStyle svgUpdateStyleFromAttrs(SvgDocument doc, string body, bytes bodyLen, SvgStyle style)
 {
     string val = nullptr;
     bytes valLen = 0u;
@@ -1031,9 +1045,9 @@ static SvgStyle svgUpdateStyleFromAttrs(const SvgDocument *doc, string body, byt
     return style;
 }
 
-static fn svgParsePoints(Shape *shape, string ptsStr, bytes ptsLen, bool closed)
+static fn svgParsePoints(Shape shape, string ptsStr, bytes ptsLen, bool closed)
 {
-    if (!shape || !ptsStr || ptsLen == 0u)
+    if (!shape.pointer || !ptsStr || ptsLen == 0u)
         return;
 
     bytes pos = 0u;
@@ -1057,16 +1071,19 @@ static fn svgParsePoints(Shape *shape, string ptsStr, bytes ptsLen, bool closed)
 }
 
 ;;CONSTRUCTOR
-SvgDocument *Svg_parse(string xml)
+SvgDocument Svg_parse(string xml)
 {
     if (!xml)
-        return nullptr;
+        return SvgDocument_zero();
 
-    SvgDocument *doc = (SvgDocument*) MemoryArena_alloc(Darling_arena(), 0, sizeof(SvgDocument));
-    if (!doc)
-        return nullptr;
+    SvgDocumentData *_sd = (SvgDocumentData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(SvgDocumentData));
+    SvgDocument doc = SvgDocument_zero();
+    doc.id = TYPE_BYTE_ARRAY;
+    doc.pointer = _sd;
+    if (!doc.pointer)
+        return SvgDocument_zero();
 
-    memset(doc, 0, sizeof(SvgDocument));
+    memset(doc.pointer, 0, sizeof(SvgDocumentData));
 
     SvgStyle stack[SVG_MAX_STYLE_DEPTH];
     memset(stack, 0, sizeof(stack));
@@ -1276,12 +1293,12 @@ SvgDocument *Svg_parse(string xml)
             string dStr = nullptr;
             bytes dLen = 0u;
             if (svgFindAttr(body, bodyLen, "d", &dStr, &dLen)) {
-                Shape *sh = Shape();
-                if (sh) {
+                Shape sh = Shape();
+                if (sh.pointer) {
                     svgApplyStyle(sh, elemStyle);
                     svgParsePathData(sh, dStr, dLen);
                     if (!svgDocAddShape(doc, sh))
-                        Shape_destroy(sh);
+                        Shape_destroy(&sh);
                 }
             }
         } else if (svgStrEqSpan(tagName, tagLen, "rect")) {
@@ -1292,12 +1309,12 @@ SvgDocument *Svg_parse(string xml)
             f32 rx = svgAttrFloat(body, bodyLen, "rx", 0.0f);
             f32 ry = svgAttrFloat(body, bodyLen, "ry", rx);
             if (w > 0.0f && h > 0.0f) {
-                Shape *sh = Shape();
-                if (sh) {
+                Shape sh = Shape();
+                if (sh.pointer) {
                     svgApplyStyle(sh, elemStyle);
                     Shape_addRect(sh, x, y, w, h, rx, ry);
                     if (!svgDocAddShape(doc, sh))
-                        Shape_destroy(sh);
+                        Shape_destroy(&sh);
                 }
             }
         } else if (svgStrEqSpan(tagName, tagLen, "circle")) {
@@ -1305,12 +1322,12 @@ SvgDocument *Svg_parse(string xml)
             f32 cy = svgAttrFloat(body, bodyLen, "cy", 0.0f);
             f32 r = svgAttrFloat(body, bodyLen, "r", 0.0f);
             if (r > 0.0f) {
-                Shape *sh = Shape();
-                if (sh) {
+                Shape sh = Shape();
+                if (sh.pointer) {
                     svgApplyStyle(sh, elemStyle);
                     Shape_addCircle(sh, cx, cy, r);
                     if (!svgDocAddShape(doc, sh))
-                        Shape_destroy(sh);
+                        Shape_destroy(&sh);
                 }
             }
         } else if (svgStrEqSpan(tagName, tagLen, "ellipse")) {
@@ -1319,12 +1336,12 @@ SvgDocument *Svg_parse(string xml)
             f32 rx = svgAttrFloat(body, bodyLen, "rx", 0.0f);
             f32 ry = svgAttrFloat(body, bodyLen, "ry", 0.0f);
             if (rx > 0.0f && ry > 0.0f) {
-                Shape *sh = Shape();
-                if (sh) {
+                Shape sh = Shape();
+                if (sh.pointer) {
                     svgApplyStyle(sh, elemStyle);
                     Shape_addEllipse(sh, cx, cy, rx, ry);
                     if (!svgDocAddShape(doc, sh))
-                        Shape_destroy(sh);
+                        Shape_destroy(&sh);
                 }
             }
         } else if (svgStrEqSpan(tagName, tagLen, "line")) {
@@ -1332,27 +1349,27 @@ SvgDocument *Svg_parse(string xml)
             f32 y1 = svgAttrFloat(body, bodyLen, "y1", 0.0f);
             f32 x2 = svgAttrFloat(body, bodyLen, "x2", 0.0f);
             f32 y2 = svgAttrFloat(body, bodyLen, "y2", 0.0f);
-            Shape *sh = Shape();
-            if (sh) {
+            Shape sh = Shape();
+            if (sh.pointer) {
                 elemStyle.fillNone = true;
                 svgApplyStyle(sh, elemStyle);
                 Shape_moveTo(sh, x1, y1);
                 Shape_lineTo(sh, x2, y2);
                 if (!svgDocAddShape(doc, sh))
-                    Shape_destroy(sh);
+                    Shape_destroy(&sh);
             }
         } else if (svgStrEqSpan(tagName, tagLen, "polyline") ||
                    svgStrEqSpan(tagName, tagLen, "polygon")) {
             string pts = nullptr;
             bytes ptsLen = 0u;
             if (svgFindAttr(body, bodyLen, "points", &pts, &ptsLen)) {
-                Shape *sh = Shape();
-                if (sh) {
+                Shape sh = Shape();
+                if (sh.pointer) {
                     bool closed = svgStrEqSpan(tagName, tagLen, "polygon");
                     svgApplyStyle(sh, elemStyle);
                     svgParsePoints(sh, pts, ptsLen, closed);
                     if (!svgDocAddShape(doc, sh))
-                        Shape_destroy(sh);
+                        Shape_destroy(&sh);
                 }
             }
         }
@@ -1362,66 +1379,68 @@ SvgDocument *Svg_parse(string xml)
 }
 
 ;;CONSTRUCTOR
-SvgDocument *Svg_loadFile(string path)
+SvgDocument Svg_loadFile(string path)
 {
     if (!path)
-        return nullptr;
+        return SvgDocument_zero();
 
     FILE *fp = fopen(path, "rb");
     if (!fp)
-        return nullptr;
+        return SvgDocument_zero();
 
     if (fseek(fp, 0, SEEK_END) != 0) {
         fclose(fp);
-        return nullptr;
+        return SvgDocument_zero();
     }
     i64 rawLen = (i64) ftell(fp);
     if (rawLen <= 0 || (u64) rawLen > SVG_MAX_FILE_BYTES) {
         fclose(fp);
-        return nullptr;
+        return SvgDocument_zero();
     }
     if (fseek(fp, 0, SEEK_SET) != 0) {
         fclose(fp);
-        return nullptr;
+        return SvgDocument_zero();
     }
 
     bytes fileBytes = (bytes) rawLen;
     utf8 *buf = (utf8*) MemoryArena_alloc(Darling_arena(), 0, fileBytes + 1u);
     if (!buf) {
         fclose(fp);
-        return nullptr;
+        return SvgDocument_zero();
     }
 
     bytes got = (bytes) fread(buf, 1u, fileBytes, fp);
     fclose(fp);
     buf[got] = '\0';
 
-    SvgDocument *doc = Svg_parse(buf);
+    SvgDocument doc = Svg_parse(buf);
     MemoryArena_free(Darling_arena(), buf);
     return doc;
 }
 
 ;;DECONSTRUCT
-fn Svg_destroy(SvgDocument *doc)
+fn Svg_destroy(SvgDocument doc)
 {
-    if (!doc)
+    if (!doc.pointer)
         return;
 
-    Shape **shapes = SvgDoc_shapesField(doc);
+    Shape *shapes = SvgDoc_shapesField(doc);
     u32 count = SvgDoc_shapeCountField(doc);
     for (u32 i = 0u; i < count; i++) {
-        if (shapes[i])
-            Shape_destroy(shapes[i]);
+        if (shapes[i].pointer)
+        {
+            Shape_destroy(&shapes[i]);
+        }
     }
     if (shapes)
         MemoryArena_free(Darling_arena(), shapes);
 
-    MemoryArena_free(Darling_arena(), doc);
+    MemoryArena_free(Darling_arena(), doc.pointer);
 }
 
-Rect Svg_viewBox(const SvgDocument *doc)
+Rect Svg_viewBox(SvgDocument doc)
 {
-    if (!doc)
+    if (!doc.pointer)
         return Rect(0.0f, 0.0f, 0.0f, 0.0f);
 
     if (SvgDoc_hasViewBoxField(doc))
@@ -1431,7 +1450,7 @@ Rect Svg_viewBox(const SvgDocument *doc)
     if (count == 0u)
         return Rect(0.0f, 0.0f, 0.0f, 0.0f);
 
-    Shape **shapes = SvgDoc_shapesField(doc);
+    Shape *shapes = SvgDoc_shapesField(doc);
     Rect merged = Shape_bounds(shapes[0]);
     for (u32 i = 1u; i < count; i++)
         merged = Rect_union(merged, Shape_bounds(shapes[i]));
@@ -1439,31 +1458,31 @@ Rect Svg_viewBox(const SvgDocument *doc)
     return merged;
 }
 
-u32 Svg_shapeCount(const SvgDocument *doc)
+u32 Svg_shapeCount(SvgDocument doc)
 {
     return SvgDoc_shapeCountField(doc);
 }
 
-const Shape *Svg_shapeAt(const SvgDocument *doc, u32 idx)
+Shape Svg_shapeAt(SvgDocument doc, u32 idx)
 {
-    if (!doc || idx >= SvgDoc_shapeCountField(doc))
-        return nullptr;
+    if (!doc.pointer || idx >= SvgDoc_shapeCountField(doc))
+        return Shape_zero();
 
-    Shape **shapes = SvgDoc_shapesField(doc);
-    return shapes ? shapes[idx] : nullptr;
+    Shape *shapes = SvgDoc_shapesField(doc);
+    return shapes ? shapes[idx] : Shape_zero();
 }
 
-bool Svg_rasterize(const SvgDocument *doc, Graphics *g, ImageArena *arena,
+bool Svg_rasterize(SvgDocument doc, Graphics g, ImageArena arena,
                    u32 w, u32 h, GraphicsImage *outImage)
 {
-    if (!doc || !g || !arena || !outImage || w == 0u || h == 0u)
+    if (!doc.pointer || !g.pointer || !arena.pointer || !outImage || w == 0u || h == 0u)
         return false;
 
     GraphicsImage img = GraphicsImage(g, arena, w, h, PIXEL_FORMAT_RGBA8_UNORM);
     if (!GraphicsImage_isValid(&img))
         return false;
 
-    const ImagePool *pool = Graphics_pool(g);
+    ImagePool pool = Graphics_pool(g);
     u8 *dst = (u8*) ImageMemory_map(pool, GraphicsImage_data(&img));
     if (!dst)
         return false;
@@ -1486,9 +1505,9 @@ bool Svg_rasterize(const SvgDocument *doc, Graphics *g, ImageArena *arena,
     f32 offY = ((f32) h - vbH * scale) * 0.5f - vb.y * scale;
 
     u32 count = SvgDoc_shapeCountField(doc);
-    Shape **shapes = SvgDoc_shapesField(doc);
+    Shape *shapes = SvgDoc_shapesField(doc);
     for (u32 i = 0u; i < count; i++) {
-        if (shapes[i])
+        if (shapes[i].pointer)
             Shape_rasterize(shapes[i], scratch, w, h, scale, scale, offX, offY);
     }
 

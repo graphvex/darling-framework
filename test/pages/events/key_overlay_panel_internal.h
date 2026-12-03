@@ -37,10 +37,10 @@ typedef struct KeyOverlayBar {
  * bool          subscribed      - true while registered with Key_addLiveEvent
  * u8            _pad[2]         - alignment padding
  * utf8          caption[16]     - short keycap label text
- * Panel        *capPanel        - bottom keycap visual panel
- * Label        *nameLabel       - keycap letter label
- * Label        *countLabel      - per-key press counter label
- * Panel        *barPanels[]     - pre-allocated rising-bar panels (zero hot allocs)
+ * Panel capPanel        - bottom keycap visual panel
+ * Label nameLabel       - keycap letter label
+ * Label countLabel      - per-key press counter label
+ * Panel barPanels[]     - pre-allocated rising-bar panels (zero hot allocs)
  * KeyOverlayBar bars[]          - hardware-timestamped bar time spans
  */
 typedef struct KeyOverlayCol {
@@ -53,10 +53,10 @@ typedef struct KeyOverlayCol {
     bool subscribed;
     u8 _pad[2];
     utf8 caption[16];
-    Panel *capPanel;
-    Label *nameLabel;
-    Label *countLabel;
-    Panel *barPanels[KEY_OVERLAY_BARS_PER_COL];
+    Panel capPanel;
+    Label nameLabel;
+    Label countLabel;
+    Panel barPanels[KEY_OVERLAY_BARS_PER_COL];
     KeyOverlayBar bars[KEY_OVERLAY_BARS_PER_COL];
 } KeyOverlayCol;
 
@@ -65,8 +65,8 @@ typedef struct KeyOverlayCol {
  * bottom keycaps, and lock-protected ring buffers fed directly by KeyLiveEvent.
  *
  * ContentPanel  base            - inherited Panel root at offset 0
- * Panel        *trackPanel      - clipped rising-note lane container
- * Label        *hudLabel        - top KPS / MAX / TOTAL / source readout
+ * Panel trackPanel      - clipped rising-note lane container
+ * Label hudLabel        - top KPS / MAX / TOTAL / source readout
  * SpinLock      lock            - protects cross-thread KeyLiveEvent writes
  * f32           barSpeed        - upward scroll speed in Frame units per second
  * u32           colCount        - active column count (0..KEY_OVERLAY_MAX_KEYS)
@@ -83,9 +83,9 @@ typedef struct KeyOverlayCol {
  * KeyOverlayCol cols[]          - configured key columns
  */
 struct KeyOverlayPanel {
-    ContentPanel base;
-    Panel *trackPanel;
-    Label *hudLabel;
+    ContentPanelData base;
+    Panel trackPanel;
+    Label hudLabel;
     SpinLock lock;
     f32 barSpeed;
     u32 colCount;

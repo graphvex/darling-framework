@@ -1,6 +1,7 @@
 /** darling/label/kbd.c -- keyboard shortcut keycap Kbd inheriting Panel. */
 
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "label/kbd_internal.h"
 #include "theme/theme.h"
 #include "nio/darling_memory.h"
@@ -12,7 +13,7 @@
 #define KBD_FONT_SIZE  12.0f
 #define KBD_MIN_HEIGHT 22.0f
 
-_Static_assert(offsetof(Kbd, base) == 0, "Kbd must inherit Panel at offset 0");
+_Static_assert(offsetof(KbdData, base) == 0, "Kbd must inherit Panel at offset 0");
 
 ;;INHERITS(Panel)
 ;;DEFINITION
@@ -41,17 +42,14 @@ _Static_assert(offsetof(Kbd, base) == 0, "Kbd must inherit Panel at offset 0");
  *
  * --FIELDS-------------------------------
  * public   Panel base          embedded Panel at offset 0
- * private  Label *label        owned Menlo Label
- * private  utf8 keys[]         owned NUL-terminated key string buffer
+ * private  Label label        owned Menlo Label private  utf8 keys[]         owned NUL-terminated key string buffer
  *
  * --CONSTRUCTORS-------------------------
  * public   Kbd(...)            0/1-arity constructors
  *
  * --FUNCTIONS----------------------------
- * public   Kbd_destroy         destroys detached Kbd
- * private  kbdCopyKeys         copies bounded shortcut string
- * private  kbdSyncLayout       sizes Panel and centers keycap Label
- * private  kbdLayoutHook       Panel_setOnLayout callback
+ * public   Kbd_destroy         destroys detached Kbd private  kbdCopyKeys         copies bounded shortcut string
+ * private  kbdSyncLayout       sizes Panel and centers keycap Label private  kbdLayoutHook       Panel_setOnLayout callback
  *
  * --GETTERS------------------------------
  * public   Kbd_panel           returns base Panel pointer
@@ -63,60 +61,72 @@ _Static_assert(offsetof(Kbd, base) == 0, "Kbd must inherit Panel at offset 0");
  */
 
 ;;GETTER
-static Panel *Kbd_baseMut(Kbd *k)
+static Panel Kbd_baseMut(Kbd k)
 {
-    if (!k)
-        return nullptr;
+    KbdData *d = k.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*k).base;
+    Panel out = Panel_zero();
+    out.id = k.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static const Panel *Kbd_baseConst(const Kbd *k)
+static Panel Kbd_baseConst(Kbd k)
 {
-    if (!k)
-        return nullptr;
+    KbdData *d = k.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*k).base;
+    Panel out = Panel_zero();
+    out.id = k.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static Label *Kbd_labelField(const Kbd *k)
+static Label Kbd_labelField(Kbd k)
 {
-    if (!k)
-        return nullptr;
+    KbdData *d = k.pointer;
+    if (!d || d == FREED)
+        return Label_zero();
 
-    return (*k).label;
+    return (*d).label;
 }
 
 ;;SETTER
-static fn Kbd_setLabelField(Kbd *k, Label *l)
+static fn Kbd_setLabelField(Kbd k, Label l)
 {
-    if (!k)
+    KbdData *d = k.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*k).label = l;
+    (*d).label = l;
 }
 
 ;;GETTER
-static string Kbd_keysPtr(const Kbd *k)
+static string Kbd_keysPtr(Kbd k)
 {
-    if (!k)
+    KbdData *d = k.pointer;
+    if (!d || d == FREED)
         return "";
 
-    return (*k).keys;
+    return (*d).keys;
 }
 
 ;;GETTER
-static utf8 *Kbd_keysBuf(Kbd *k)
+static utf8 *Kbd_keysBuf(Kbd k)
 {
-    if (!k)
+    KbdData *d = k.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*k).keys;
+    return (*d).keys;
 }
 
-static fn kbdCopyKeys(Kbd *k, string keys)
+static fn kbdCopyKeys(Kbd k, string keys)
 {
     utf8 *dst = Kbd_keysBuf(k);
     if (!dst)
@@ -137,10 +147,10 @@ static fn kbdCopyKeys(Kbd *k, string keys)
     dst[n] = '\0';
 }
 
-static fn kbdCenterLabel(Kbd *k, f32 w, f32 h)
+static fn kbdCenterLabel(Kbd k, f32 w, f32 h)
 {
-    Label *l = Kbd_labelField(k);
-    if (!l)
+    Label l = Kbd_labelField(k);
+    if (!l.pointer)
         return;
 
     f32 lw = 0.0f;
@@ -151,11 +161,11 @@ static fn kbdCenterLabel(Kbd *k, f32 w, f32 h)
     Label_setOffset(l, ox, oy);
 }
 
-static fn kbdSyncLayout(Kbd *k)
+static fn kbdSyncLayout(Kbd k)
 {
-    Panel *p = Kbd_baseMut(k);
-    Label *l = Kbd_labelField(k);
-    if (!p || !l)
+    Panel p = Kbd_baseMut(k);
+    Label l = Kbd_labelField(k);
+    if (!p.pointer || !l.pointer)
         return;
 
     f32 lw = 0.0f;
@@ -178,46 +188,51 @@ static fn kbdSyncLayout(Kbd *k)
     kbdCenterLabel(k, w, h);
 }
 
-static fn kbdLayoutHook([[maybe_unused]] Panel *panel, Rect resolvedRect, any ud)
+static fn kbdLayoutHook([[maybe_unused]] Panel panel, Rect resolvedRect, any ud)
 {
-    Kbd *k = (Kbd*) ud;
-    if (!k || resolvedRect.width <= 0.0f || resolvedRect.height <= 0.0f)
+    Kbd k = Kbd_zero();
+    k.id = TYPE_BYTE_ARRAY;
+    k.pointer = (KbdData*) ud;
+    if (!k.pointer || resolvedRect.width <= 0.0f || resolvedRect.height <= 0.0f)
         return;
 
     kbdCenterLabel(k, resolvedRect.width, resolvedRect.height);
 }
 
 ;;CONSTRUCTOR
-Kbd *Kbd_1(string keys)
+Kbd Kbd_1(string keys)
 {
-    Kbd *k = (Kbd*) MemoryArena_alloc(Darling_arena(), 0, sizeof(Kbd));
-    if (!k)
-        return nullptr;
+    KbdData *d = (KbdData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(KbdData));
+    if (!d)
+        return Kbd_zero();
 
-    memset(k, 0, sizeof(Kbd));
-    Panel *p = Kbd_baseMut(k);
-    if (!ContentPanel_initBase((ContentPanel*) p, 36.0f, KBD_MIN_HEIGHT, PanelHandler_fromPanel(p))) {
-        MemoryArena_free(Darling_arena(), k);
-        return nullptr;
+    memset(d, 0, sizeof(KbdData));
+    Kbd k = Kbd_zero();
+    k.id = TYPE_BYTE_ARRAY;
+    k.pointer = d;
+    Panel p = Kbd_baseMut(k);
+    if (!ContentPanel_initBase(ContentPanel_fromPanel(Panel_as(p)), 36.0f, KBD_MIN_HEIGHT, PanelHandler_fromPanel(p))) {
+        MemoryArena_free(Darling_arena(), k.pointer);
+        return Kbd_zero();
     }
 
     kbdCopyKeys(k, keys);
-    Label *l = Label(Kbd_keysPtr(k), Theme_color(THEME_COLOR_TEXT));
-    if (!l || !(Panel_addLabel)(p, l)) {
-        Label_destroy(l);
-        Panel_destroy(p);
-        return nullptr;
+    Label l = Label(Kbd_keysPtr(k), Theme_color(THEME_COLOR_TEXT));
+    if (!l.pointer || !(Panel_addLabel)(p, l)) {
+        Label_destroy(&l);
+        Panel_destroy(&p);
+        return Kbd_zero();
     }
 
     Label_setFont(l, "Menlo", KBD_FONT_SIZE, true);
     Kbd_setLabelField(k, l);
-    (Panel_setOnLayout)(p, kbdLayoutHook, k);
+    (Panel_setOnLayout)(p, kbdLayoutHook, k.pointer);
     kbdSyncLayout(k);
     return k;
 }
 
 ;;CONSTRUCTOR
-Kbd *Kbd_0()
+Kbd Kbd_0()
 {
     return Kbd_1("");
 }
@@ -228,31 +243,31 @@ fn Kbd_destroy(Kbd *kbd)
     if (!kbd)
         return;
 
-    Panel *p = Kbd_panel(kbd);
-    if (p && !(Panel_parent)(p) && !(Panel_isOwnedByFrame)(p))
-        Panel_destroy(p);
+    Panel p = Kbd_panel(*kbd);
+    if (p.pointer && !(Panel_parent)(p).pointer && !(Panel_isOwnedByFrame)(p))
+        Panel_destroy(&p);
 }
 
 ;;GETTER
-Panel *Kbd_panel(const Kbd *kbd)
+Panel Kbd_panel(Kbd kbd)
 {
-    return (Panel*) Kbd_baseConst(kbd);
+    return (Panel ) Kbd_baseConst(kbd);
 }
 
-fn Kbd_setKeys(Kbd *kbd, string keys)
+fn Kbd_setKeys(Kbd kbd, string keys)
 {
-    if (!kbd)
+    if (!kbd.pointer)
         return;
 
     kbdCopyKeys(kbd, keys);
-    Label *l = Kbd_labelField(kbd);
-    if (l)
+    Label l = Kbd_labelField(kbd);
+    if (l.pointer)
         Label_setText(l, Kbd_keysPtr(kbd));
 
     kbdSyncLayout(kbd);
 }
 
-string Kbd_keys(const Kbd *kbd)
+string Kbd_keys(Kbd kbd)
 {
     return Kbd_keysPtr(kbd);
 }

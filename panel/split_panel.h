@@ -41,71 +41,71 @@ typedef enum SplitOrientation {
 
 ;;CLASSNAME("SplitPanel")
 
-typedef struct SplitPanel SplitPanel;
+
 
 /**
  * Interactive draggable divider handle state for one split seam in SplitPanel.
  *
- * SplitPanel *owner - owning SplitPanel container
- * Panel *handle     - draggable divider Panel child
+ * SplitPanel owner - owning SplitPanel container
+ * Panel handle     - draggable divider Panel child
  * u32 dividerIndex  - seam index between pane[dividerIndex] and pane[dividerIndex + 1]
  * bool active       - true when this divider is placed in the current layout
  */
 typedef struct SplitDivider {
-    SplitPanel *owner;
-    Panel *handle;
+    SplitPanel owner;
+    Panel handle;
     u32 dividerIndex;
     bool active;
 } SplitDivider;
 
-SplitPanel *SplitPanel_0();
-SplitPanel *SplitPanel_1(SplitOrientation orientation);
-SplitPanel *SplitPanel_3(SplitOrientation orientation, f32 width, f32 height);
+SplitPanel SplitPanel_0();
+SplitPanel SplitPanel_1(SplitOrientation orientation);
+SplitPanel SplitPanel_3(SplitOrientation orientation, f32 width, f32 height);
 #define SplitPanel(...) CONSTRUCTOR_DISPATCH(SplitPanel, __VA_ARGS__)
 fn SplitPanel_destroy(SplitPanel *split);
 
-Panel *SplitPanel_panel(const SplitPanel *split);
-ContentPanel *SplitPanel_contentPanel(const SplitPanel *split);
+Panel SplitPanel_panel(SplitPanel split);
+ContentPanel SplitPanel_contentPanel(SplitPanel split);
 
-fn SplitPanel_setOrientation(SplitPanel *split, SplitOrientation orientation);
-SplitOrientation SplitPanel_orientation(const SplitPanel *split);
+fn SplitPanel_setOrientation(SplitPanel split, SplitOrientation orientation);
+SplitOrientation SplitPanel_orientation(SplitPanel split);
 
-bool SplitPanel_addPanel(SplitPanel *split, Panel *child);
-bool SplitPanel_setPanePanel(SplitPanel *split, u32 index, Panel *child);
-bool SplitPanel_removePanel(SplitPanel *split, Panel *child);
-bool SplitPanel_removeAt(SplitPanel *split, u32 index);
+bool SplitPanel_addPanel(SplitPanel split, Panel child);
+bool SplitPanel_setPanePanel(SplitPanel split, u32 index, Panel child);
+bool SplitPanel_removePanel(SplitPanel split, Panel child);
+bool SplitPanel_removeAt(SplitPanel split, u32 index);
 #define SplitPanel_add(split, panelLike) \
     SplitPanel_addPanel((split), Panel_as(panelLike))
 #define SplitPanel_setPane(split, index, panelLike) \
     SplitPanel_setPanePanel((split), (index), Panel_as(panelLike))
 #define SplitPanel_remove(split, panelLike) \
     SplitPanel_removePanel((split), Panel_as(panelLike))
-u32 SplitPanel_paneCount(const SplitPanel *split);
-Panel *SplitPanel_pane(const SplitPanel *split, u32 index);
+u32 SplitPanel_paneCount(SplitPanel split);
+Panel SplitPanel_pane(SplitPanel split, u32 index);
 
-bool SplitPanel_setAnchor(SplitPanel *split, u32 index, bool anchored);
-bool SplitPanel_isAnchored(const SplitPanel *split, u32 index);
-bool SplitPanel_setFixedSize(SplitPanel *split, u32 index, f32 sizePx);
-f32 SplitPanel_fixedSize(const SplitPanel *split, u32 index);
+bool SplitPanel_setAnchor(SplitPanel split, u32 index, bool anchored);
+bool SplitPanel_isAnchored(SplitPanel split, u32 index);
+bool SplitPanel_setFixedSize(SplitPanel split, u32 index, f32 sizePx);
+f32 SplitPanel_fixedSize(SplitPanel split, u32 index);
 
-bool SplitPanel_setResizable(SplitPanel *split, u32 index, bool resizable);
-bool SplitPanel_isResizable(const SplitPanel *split, u32 index);
+bool SplitPanel_setResizable(SplitPanel split, u32 index, bool resizable);
+bool SplitPanel_isResizable(SplitPanel split, u32 index);
 
-bool SplitPanel_setDividerRatio(SplitPanel *split, u32 dividerIndex, f32 ratio);
-bool SplitPanel_setDividerRatios(SplitPanel *split, const f32 *ratios, u32 count);
-f32 SplitPanel_dividerRatio(const SplitPanel *split, u32 dividerIndex);
+bool SplitPanel_setDividerRatio(SplitPanel split, u32 dividerIndex, f32 ratio);
+bool SplitPanel_setDividerRatios(SplitPanel split, const f32 *ratios, u32 count);
+f32 SplitPanel_dividerRatio(SplitPanel split, u32 dividerIndex);
 
-fn SplitPanel_setGap(SplitPanel *split, f32 gap);
-fn SplitPanel_setPadding(SplitPanel *split, f32 padX, f32 padY);
-fn SplitPanel_setMinPaneSize(SplitPanel *split, f32 minSize);
-f32 SplitPanel_minPaneSize(const SplitPanel *split);
-fn SplitPanel_setDividersEnabled(SplitPanel *split, bool enabled);
-bool SplitPanel_dividersEnabled(const SplitPanel *split);
-fn SplitPanel_setDividerThickness(SplitPanel *split, f32 thickness);
-f32 SplitPanel_dividerThickness(const SplitPanel *split);
-fn SplitPanel_setDividerColor(SplitPanel *split, u32 normalRGBA, u32 hoverRGBA);
-u32 SplitPanel_dividerCount(const SplitPanel *split);
-Panel *SplitPanel_divider(const SplitPanel *split, u32 index);
-fn SplitPanel_layout(SplitPanel *split);
+fn SplitPanel_setGap(SplitPanel split, f32 gap);
+fn SplitPanel_setPadding(SplitPanel split, f32 padX, f32 padY);
+fn SplitPanel_setMinPaneSize(SplitPanel split, f32 minSize);
+f32 SplitPanel_minPaneSize(SplitPanel split);
+fn SplitPanel_setDividersEnabled(SplitPanel split, bool enabled);
+bool SplitPanel_dividersEnabled(SplitPanel split);
+fn SplitPanel_setDividerThickness(SplitPanel split, f32 thickness);
+f32 SplitPanel_dividerThickness(SplitPanel split);
+fn SplitPanel_setDividerColor(SplitPanel split, u32 normalRGBA, u32 hoverRGBA);
+u32 SplitPanel_dividerCount(SplitPanel split);
+Panel SplitPanel_divider(SplitPanel split, u32 index);
+fn SplitPanel_layout(SplitPanel split);
 
 #endif

@@ -1,5 +1,7 @@
 #define DARLING_PANEL_IMPL
 #include "vex.h"
+#include "re/type/re_type.h"
+#include "frame/frame.h"
 #include "panel/scene_panel_internal.h"
 #include "nio/darling_memory.h"
 #include "vexspoke/time/nanotime.h"
@@ -8,7 +10,7 @@
 #include <stdio.h>
 #include <string.h>
 
-_Static_assert(offsetof(ScenePanel, base) == 0, "ScenePanel must inherit Panel at offset 0");
+_Static_assert(offsetof(ScenePanelData, base) == 0, "ScenePanel must inherit Panel at offset 0");
 
 #define SCENE_PANEL_DEFAULT_W       520.0f
 #define SCENE_PANEL_DEFAULT_H       360.0f
@@ -24,8 +26,7 @@ _Static_assert(offsetof(ScenePanel, base) == 0, "ScenePanel must inherit Panel a
  * DEFINITION: ScenePanel (graphvex/darling/panel/scene_panel.c)
  * ============================================================================
  * Interactive 3D viewport widget inheriting Panel at offset 0. Delegates all
- * 3D rendering to meld's hardware GPU MeldSceneGpu + off-Thread-0 MeldSceneLane
- * backed by a triple-buffered SceneImageRing allocated once at fixed monitor
+ * 3D rendering to meld's hardware GPU MeldSceneGpu + off-Thread-0 MeldSceneLane backed by a triple-buffered SceneImageRing allocated once at fixed monitor
  * physical LCD glass resolution. Thread 0 never runs CPU rasterization and
  * never reallocates GPU textures during resize; instead, collage naturally
  * middle-center scissors the full-resolution SceneImage into the panel bounds.
@@ -51,10 +52,10 @@ _Static_assert(offsetof(ScenePanel, base) == 0, "ScenePanel must inherit Panel a
  * --FIELDS-------------------------------
  * private  LeafPanel      base                   embedded Panel at offset 0
  * private  MeldView       view                   embedded meld view + 3-slot ring
- * private  MeldSceneGpu  *gpu                    owns MeldSceneGpu, 1:1
- * private  MeldSceneLane *lane                   owns MeldSceneLane, 1:1
+ * private  MeldSceneGpu gpu                    owns MeldSceneGpu, 1:1
+ * private  MeldSceneLane lane                   owns MeldSceneLane, 1:1
  * private  const SceneImage *heldImage           pinned ring slot on Thread 0
- * private  Graphics      *hostGraphics           borrows host Graphics, 1:1
+ * private  Graphics hostGraphics           borrows host Graphics, 1:1
  * private  u32            targetW / targetH      fixed GPU ring dimensions
  * private  SpinLock       stateLock              guards orbit/spin/wireframe params
  * private  f32            yawDeg / pitchDeg / distance / spinAngleRad
@@ -62,14 +63,11 @@ _Static_assert(offsetof(ScenePanel, base) == 0, "ScenePanel must inherit Panel a
  * private  _Atomic bool   demandActive / sceneDirty
  * private  _Atomic u64    latestVersion
  * private  u64            heldVersion
- * private  Label         *hudLabel
+ * private  Label hudLabel
  *
  * --CONSTRUCTORS-------------------------
- * public   ScenePanel_0 / _2                     allocates ScenePanel
- *
- * --FUNCTIONS----------------------------
- * public   ScenePanel_destroy                    destroys detached ScenePanel
- * public   ScenePanel_setRenderResolution        sets fixed GPU ring resolution
+ * public   ScenePanel_0 / _2                     allocates ScenePanel * --FUNCTIONS----------------------------
+ * public   ScenePanel_destroy                    destroys detached ScenePanel public   ScenePanel_setRenderResolution        sets fixed GPU ring resolution
  * public   ScenePanel_bindGraphics               attaches ScenePool + starts GPU ring
  * public   ScenePanel_setDemand                  parks or wakes off-thread GPU lane
  * public   ScenePanel_renderFrameNow             renders 1 GPU frame immediately
@@ -89,444 +87,513 @@ _Static_assert(offsetof(ScenePanel, base) == 0, "ScenePanel must inherit Panel a
  */
 
 ;;GETTER
-static Panel *ScenePanel_baseMut(ScenePanel *sp)
+static Panel ScenePanel_baseMut(ScenePanel sp)
 {
-    if (!sp)
-        return nullptr;
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*sp).base;
+    Panel out = Panel_zero();
+    out.id = sp.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static const Panel *ScenePanel_baseConst(const ScenePanel *sp)
+static Panel ScenePanel_baseConst(ScenePanel sp)
 {
-    if (!sp)
-        return nullptr;
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*sp).base;
+    Panel out = Panel_zero();
+    out.id = sp.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static MeldView *ScenePanel_viewMut(ScenePanel *sp)
+static MeldView *ScenePanel_viewMut(ScenePanel sp)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return &(*sp).view;
+    return &(*d).view;
 }
 
 ;;SETTER
-static fn ScenePanel_setViewField(ScenePanel *sp, MeldView view)
+static fn ScenePanel_setViewField(ScenePanel sp, MeldView view)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*sp).view = view;
+    (*d).view = view;
 }
 
 ;;GETTER
-static MeldSceneGpu *ScenePanel_gpuField(const ScenePanel *sp)
+static MeldSceneGpu ScenePanel_gpuField(ScenePanel sp)
 {
-    if (!sp)
-        return nullptr;
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
+    {
+        MeldSceneGpu emptyG;
+        emptyG.id = 0;
+        emptyG.pointer = nullptr;
+        return emptyG;
+    }
 
-    return (*sp).gpu;
+    return (*d).gpu;
 }
 
 ;;SETTER
-static fn ScenePanel_setGpuField(ScenePanel *sp, MeldSceneGpu *gpu)
+static fn ScenePanel_setGpuField(ScenePanel sp, MeldSceneGpu gpu)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*sp).gpu = gpu;
+    (*d).gpu = gpu;
 }
 
 ;;GETTER
-static MeldSceneLane *ScenePanel_laneField(const ScenePanel *sp)
+static MeldSceneLane ScenePanel_laneField(ScenePanel sp)
 {
-    if (!sp)
-        return nullptr;
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
+    {
+        MeldSceneLane emptyL;
+        emptyL.id = 0;
+        emptyL.pointer = nullptr;
+        return emptyL;
+    }
 
-    return (*sp).lane;
+    return (*d).lane;
 }
 
 ;;SETTER
-static fn ScenePanel_setLaneField(ScenePanel *sp, MeldSceneLane *lane)
+static fn ScenePanel_setLaneField(ScenePanel sp, MeldSceneLane lane)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*sp).lane = lane;
+    (*d).lane = lane;
 }
 
 ;;GETTER
-static const SceneImage *ScenePanel_heldImageField(const ScenePanel *sp)
+static const SceneImage *ScenePanel_heldImageField(ScenePanel sp)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*sp).heldImage;
+    return (*d).heldImage;
 }
 
 ;;SETTER
-static fn ScenePanel_setHeldImageField(ScenePanel *sp, const SceneImage *held)
+static fn ScenePanel_setHeldImageField(ScenePanel sp, const SceneImage *held)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*sp).heldImage = held;
+    (*d).heldImage = held;
 }
 
 ;;GETTER
-static Graphics *ScenePanel_hostGraphicsField(const ScenePanel *sp)
+static Graphics ScenePanel_hostGraphicsField(ScenePanel sp)
 {
-    if (!sp)
-        return nullptr;
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
+    {
+        Graphics emptyGr;
+        emptyGr.id = 0;
+        emptyGr.pointer = nullptr;
+        return emptyGr;
+    }
 
-    return (*sp).hostGraphics;
+    return (*d).hostGraphics;
 }
 
 ;;SETTER
-static fn ScenePanel_setHostGraphicsField(ScenePanel *sp, Graphics *g)
+static fn ScenePanel_setHostGraphicsField(ScenePanel sp, Graphics g)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*sp).hostGraphics = g;
+    (*d).hostGraphics = g;
 }
 
 ;;GETTER
-static u32 ScenePanel_targetWField(const ScenePanel *sp)
+static u32 ScenePanel_targetWField(ScenePanel sp)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return SCENE_PANEL_DEFAULT_GPU_W;
 
-    return (*sp).targetW;
+    return (*d).targetW;
 }
 
 ;;GETTER
-static u32 ScenePanel_targetHField(const ScenePanel *sp)
+static u32 ScenePanel_targetHField(ScenePanel sp)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return SCENE_PANEL_DEFAULT_GPU_H;
 
-    return (*sp).targetH;
+    return (*d).targetH;
 }
 
 ;;SETTER
-static fn ScenePanel_setTargetSizeFields(ScenePanel *sp, u32 w, u32 h)
+static fn ScenePanel_setTargetSizeFields(ScenePanel sp, u32 w, u32 h)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*sp).targetW = w;
-    (*sp).targetH = h;
+    (*d).targetW = w;
+    (*d).targetH = h;
 }
 
 ;;GETTER
-static SpinLock *ScenePanel_stateLockPtr(ScenePanel *sp)
+static SpinLock *ScenePanel_stateLockPtr(ScenePanel sp)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return &(*sp).stateLock;
+    return &(*d).stateLock;
 }
 
 ;;SETTER
-static fn ScenePanel_initStateLock(ScenePanel *sp)
+static fn ScenePanel_initStateLock(ScenePanel sp)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return;
 
     memset(ScenePanel_stateLockPtr(sp), 0, sizeof(SpinLock));
 }
 
 ;;GETTER
-static f32 ScenePanel_yawField(const ScenePanel *sp)
+static f32 ScenePanel_yawField(ScenePanel sp)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return 32.0f;
 
-    return (*sp).yawDeg;
+    return (*d).yawDeg;
 }
 
 ;;GETTER
-static f32 ScenePanel_pitchField(const ScenePanel *sp)
+static f32 ScenePanel_pitchField(ScenePanel sp)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return 22.0f;
 
-    return (*sp).pitchDeg;
+    return (*d).pitchDeg;
 }
 
 ;;GETTER
-static f32 ScenePanel_distanceField(const ScenePanel *sp)
+static f32 ScenePanel_distanceField(ScenePanel sp)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return 4.6f;
 
-    return (*sp).distance;
+    return (*d).distance;
 }
 
 ;;SETTER
-static fn ScenePanel_setOrbitFields(ScenePanel *sp, f32 yaw, f32 pitch, f32 dist)
+static fn ScenePanel_setOrbitFields(ScenePanel sp, f32 yaw, f32 pitch, f32 dist)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*sp).yawDeg = yaw;
-    (*sp).pitchDeg = pitch;
-    (*sp).distance = dist;
+    (*d).yawDeg = yaw;
+    (*d).pitchDeg = pitch;
+    (*d).distance = dist;
 }
 
 ;;GETTER
-static f32 ScenePanel_spinField(const ScenePanel *sp)
+static f32 ScenePanel_spinField(ScenePanel sp)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*sp).spinAngleRad;
+    return (*d).spinAngleRad;
 }
 
 ;;SETTER
-static fn ScenePanel_setSpinField(ScenePanel *sp, f32 angle)
+static fn ScenePanel_setSpinField(ScenePanel sp, f32 angle)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*sp).spinAngleRad = angle;
+    (*d).spinAngleRad = angle;
 }
 
 ;;GETTER
-static bool ScenePanel_autoSpinField(const ScenePanel *sp)
+static bool ScenePanel_autoSpinField(ScenePanel sp)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*sp).autoSpin;
+    return (*d).autoSpin;
 }
 
 ;;SETTER
-static fn ScenePanel_setAutoSpinField(ScenePanel *sp, bool enabled)
+static fn ScenePanel_setAutoSpinField(ScenePanel sp, bool enabled)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*sp).autoSpin = enabled;
+    (*d).autoSpin = enabled;
 }
 
 ;;GETTER
-static bool ScenePanel_wireframeField(const ScenePanel *sp)
+static bool ScenePanel_wireframeField(ScenePanel sp)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*sp).wireframe;
+    return (*d).wireframe;
 }
 
 ;;SETTER
-static fn ScenePanel_setWireframeField(ScenePanel *sp, bool wireframe)
+static fn ScenePanel_setWireframeField(ScenePanel sp, bool wireframe)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*sp).wireframe = wireframe;
+    (*d).wireframe = wireframe;
 }
 
 ;;GETTER
-static MeldRenderPipeline ScenePanel_pipelineField(const ScenePanel *sp)
+static MeldRenderPipeline ScenePanel_pipelineField(ScenePanel sp)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return MELD_PIPELINE_CLUSTERED_FORWARD;
 
-    return (*sp).pipeline;
+    return (*d).pipeline;
 }
 
 ;;SETTER
-static fn ScenePanel_setPipelineField(ScenePanel *sp, MeldRenderPipeline pipeline)
+static fn ScenePanel_setPipelineField(ScenePanel sp, MeldRenderPipeline pipeline)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*sp).pipeline = pipeline;
+    (*d).pipeline = pipeline;
 }
 
 ;;GETTER
-static any ScenePanel_demandAtomPtr(ScenePanel *sp)
+static any ScenePanel_demandAtomPtr(ScenePanel sp)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return &(*sp).demandActive;
+    return &(*d).demandActive;
 }
 
 ;;GETTER
-static bool ScenePanel_demandField(const ScenePanel *sp)
+static bool ScenePanel_demandField(ScenePanel sp)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return atomic_load(&(*sp).demandActive);
+    return atomic_load(&(*d).demandActive);
 }
 
 ;;SETTER
-static fn ScenePanel_setDemandField(ScenePanel *sp, bool active)
+static fn ScenePanel_setDemandField(ScenePanel sp, bool active)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return;
 
     atomic_store((_Atomic bool*) ScenePanel_demandAtomPtr(sp), active);
 }
 
 ;;GETTER
-static any ScenePanel_dirtyAtomPtr(ScenePanel *sp)
+static any ScenePanel_dirtyAtomPtr(ScenePanel sp)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return &(*sp).sceneDirty;
+    return &(*d).sceneDirty;
 }
 
 ;;GETTER
-static bool ScenePanel_dirtyField(const ScenePanel *sp)
+static bool ScenePanel_dirtyField(ScenePanel sp)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return atomic_load(&(*sp).sceneDirty);
+    return atomic_load(&(*d).sceneDirty);
 }
 
 ;;SETTER
-static fn ScenePanel_setDirtyField(ScenePanel *sp, bool dirty)
+static fn ScenePanel_setDirtyField(ScenePanel sp, bool dirty)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return;
 
     atomic_store((_Atomic bool*) ScenePanel_dirtyAtomPtr(sp), dirty);
 }
 
 ;;GETTER
-static any ScenePanel_latestVersionAtomPtr(ScenePanel *sp)
+static any ScenePanel_latestVersionAtomPtr(ScenePanel sp)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return &(*sp).latestVersion;
+    return &(*d).latestVersion;
 }
 
 ;;GETTER
-static u64 ScenePanel_latestVersionField(const ScenePanel *sp)
+static u64 ScenePanel_latestVersionField(ScenePanel sp)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return atomic_load(&(*sp).latestVersion);
+    return atomic_load(&(*d).latestVersion);
 }
 
 ;;SETTER
-static fn ScenePanel_setLatestVersionField(ScenePanel *sp, u64 ver)
+static fn ScenePanel_setLatestVersionField(ScenePanel sp, u64 ver)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return;
 
     atomic_store((_Atomic u64*) ScenePanel_latestVersionAtomPtr(sp), ver);
 }
 
 ;;GETTER
-static u64 ScenePanel_heldVersionField(const ScenePanel *sp)
+static u64 ScenePanel_heldVersionField(ScenePanel sp)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*sp).heldVersion;
+    return (*d).heldVersion;
 }
 
 ;;SETTER
-static fn ScenePanel_setHeldVersionField(ScenePanel *sp, u64 ver)
+static fn ScenePanel_setHeldVersionField(ScenePanel sp, u64 ver)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*sp).heldVersion = ver;
+    (*d).heldVersion = ver;
 }
 
 ;;GETTER
-static f32 ScenePanel_fpsCapField(const ScenePanel *sp)
+static f32 ScenePanel_fpsCapField(ScenePanel sp)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return SCENE_PANEL_DEFAULT_FPS_CAP;
 
-    return (*sp).fpsCap;
+    return (*d).fpsCap;
 }
 
 ;;SETTER
-static fn ScenePanel_setFpsCapField(ScenePanel *sp, f32 cap)
+static fn ScenePanel_setFpsCapField(ScenePanel sp, f32 cap)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*sp).fpsCap = cap;
+    (*d).fpsCap = cap;
 }
 
 ;;GETTER
-static any ScenePanel_fpsAtomPtr(ScenePanel *sp)
+static any ScenePanel_fpsAtomPtr(ScenePanel sp)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return &(*sp).measuredFpsX10;
+    return &(*d).measuredFpsX10;
 }
 
 ;;GETTER
-static u32 ScenePanel_fpsX10Field(const ScenePanel *sp)
+static u32 ScenePanel_fpsX10Field(ScenePanel sp)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return atomic_load(&(*sp).measuredFpsX10);
+    return atomic_load(&(*d).measuredFpsX10);
 }
 
 ;;SETTER
-static fn ScenePanel_setFpsX10Field(ScenePanel *sp, u32 fpsX10)
+static fn ScenePanel_setFpsX10Field(ScenePanel sp, u32 fpsX10)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return;
 
     atomic_store((_Atomic u32*) ScenePanel_fpsAtomPtr(sp), fpsX10);
 }
 
 ;;GETTER
-static u64 ScenePanel_fpsWindowStartField(const ScenePanel *sp)
+static u64 ScenePanel_fpsWindowStartField(ScenePanel sp)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*sp).fpsWindowStartNs;
+    return (*d).fpsWindowStartNs;
 }
 
 ;;GETTER
-static u32 ScenePanel_fpsWindowFramesField(const ScenePanel *sp)
+static u32 ScenePanel_fpsWindowFramesField(ScenePanel sp)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*sp).fpsWindowFrames;
+    return (*d).fpsWindowFrames;
 }
 
 ;;SETTER
-static fn ScenePanel_setFpsWindowFields(ScenePanel *sp, u64 startNs, u32 frames)
+static fn ScenePanel_setFpsWindowFields(ScenePanel sp, u64 startNs, u32 frames)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*sp).fpsWindowStartNs = startNs;
-    (*sp).fpsWindowFrames = frames;
+    (*d).fpsWindowStartNs = startNs;
+    (*d).fpsWindowFrames = frames;
 }
 
-static fn scenePanelRecordGpuFrameFps(ScenePanel *sp)
+static fn scenePanelRecordGpuFrameFps(ScenePanel sp)
 {
-    if (!sp)
+    if (!sp.pointer)
         return;
 
     u64 nowNs = NanoTime_now();
@@ -549,33 +616,36 @@ static fn scenePanelRecordGpuFrameFps(ScenePanel *sp)
 }
 
 ;;GETTER
-static Label *ScenePanel_hudLabelField(const ScenePanel *sp)
+static Label ScenePanel_hudLabelField(ScenePanel sp)
 {
-    if (!sp)
-        return nullptr;
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
+        return Label_zero();
 
-    return (*sp).hudLabel;
+    return (*d).hudLabel;
 }
 
 ;;SETTER
-static fn ScenePanel_setHudLabelField(ScenePanel *sp, Label *lbl)
+static fn ScenePanel_setHudLabelField(ScenePanel sp, Label lbl)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*sp).hudLabel = lbl;
+    (*d).hudLabel = lbl;
 }
 
 ;;GETTER
-static utf8 *ScenePanel_hudTextBuf(ScenePanel *sp)
+static utf8 *ScenePanel_hudTextBuf(ScenePanel sp)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*sp).hudText;
+    return (*d).hudText;
 }
 
-static MeldSceneParams scenePanelSnapshotParams(ScenePanel *sp)
+static MeldSceneParams scenePanelSnapshotParams(ScenePanel sp)
 {
     SpinLock *lock = ScenePanel_stateLockPtr(sp);
     SpinLock_lock(lock);
@@ -591,24 +661,25 @@ static MeldSceneParams scenePanelSnapshotParams(ScenePanel *sp)
     return p;
 }
 
-static fn sceneUpdateHud(ScenePanel *sp)
+static fn sceneUpdateHud(ScenePanel sp)
 {
-    if (!sp)
+    if (!sp.pointer)
         return;
 
-    Label *lbl = ScenePanel_hudLabelField(sp);
+    Label lbl = ScenePanel_hudLabelField(sp);
     utf8 *buf = ScenePanel_hudTextBuf(sp);
-    if (!lbl || !buf)
+    if (!lbl.pointer || !buf)
         return;
 
     MeldSceneParams p = scenePanelSnapshotParams(sp);
-    MeldSceneGpu *gpu = ScenePanel_gpuField(sp);
-    u32 gw = gpu ? MeldSceneGpu_width(gpu) : ScenePanel_targetWField(sp);
-    u32 gh = gpu ? MeldSceneGpu_height(gpu) : ScenePanel_targetHField(sp);
+    MeldSceneGpu gpu = ScenePanel_gpuField(sp);
+    u32 gw = gpu.pointer ? MeldSceneGpu_width(gpu) : ScenePanel_targetWField(sp);
+    u32 gh = gpu.pointer ? MeldSceneGpu_height(gpu) : ScenePanel_targetHField(sp);
 
     f32 liveFps = ScenePanel_fps(sp);
     string pipeTag = (p.pipeline == MELD_PIPELINE_CLUSTERED_DEFERRED) ? "C-DEF" : "C-FWD";
-    snprintf(buf, SCENE_PANEL_HUD_CAP,
+    utf8 nextText[SCENE_PANEL_HUD_CAP];
+    snprintf(nextText, sizeof(nextText),
              "MELD HW %ux%u | %.1f fps | %s | v%llu | d %.1f | %s",
              (unsigned) gw,
              (unsigned) gh,
@@ -617,15 +688,29 @@ static fn sceneUpdateHud(ScenePanel *sp)
              (unsigned long long) ScenePanel_latestVersionField(sp),
              (d64) p.distance,
              p.wireframe ? "WIRE" : "SHADED");
+
+    bool diff = false;
+    for (u32 i = 0u; i < SCENE_PANEL_HUD_CAP; i++) {
+        if (buf[i] != nextText[i]) {
+            diff = true;
+            break;
+        }
+        if (nextText[i] == '\0')
+            break;
+    }
+    if (!diff)
+        return;
+
+    snprintf(buf, SCENE_PANEL_HUD_CAP, "%s", (string) nextText);
     Label_setText(lbl, (string) buf);
 }
 
-static fn scenePanelAttachHeld(ScenePanel *sp, f32 panelW, f32 panelH)
+static fn scenePanelAttachHeld(ScenePanel sp, f32 panelW, f32 panelH)
 {
-    if (!sp || panelW < 1.0f || panelH < 1.0f)
+    if (!sp.pointer || panelW < 1.0f || panelH < 1.0f)
         return;
 
-    Panel *base = ScenePanel_baseMut(sp);
+    Panel base = ScenePanel_baseMut(sp);
     const SceneImage *held = ScenePanel_heldImageField(sp);
     if (!held)
         return;
@@ -639,13 +724,13 @@ static fn scenePanelAttachHeld(ScenePanel *sp, f32 panelW, f32 panelH)
                             IMAGE_FIT_COVER, 1.0f, true);
 }
 
-static bool scenePanelSwapNewest(ScenePanel *sp)
+static bool scenePanelSwapNewest(ScenePanel sp)
 {
-    if (!sp)
+    if (!sp.pointer)
         return false;
 
-    MeldSceneGpu *gpu = ScenePanel_gpuField(sp);
-    if (!gpu)
+    MeldSceneGpu gpu = ScenePanel_gpuField(sp);
+    if (!gpu.pointer)
         return false;
 
     u64 latest = ScenePanel_latestVersionField(sp);
@@ -666,7 +751,7 @@ static bool scenePanelSwapNewest(ScenePanel *sp)
     ScenePanel_setHeldImageField(sp, newest);
     ScenePanel_setHeldVersionField(sp, ver);
 
-    Panel *base = ScenePanel_baseMut(sp);
+    Panel base = ScenePanel_baseMut(sp);
     Rect r = Panel_resolvedRect(base);
     f32 pw = r.width >= 1.0f ? r.width : Panel_width(base);
     f32 ph = r.height >= 1.0f ? r.height : Panel_height(base);
@@ -679,17 +764,19 @@ static bool scenePanelSwapNewest(ScenePanel *sp)
     return true;
 }
 
-static bool scenePanelLaneTick(MeldSceneLane *lane, d64 dtSeconds,
+static bool scenePanelLaneTick(MeldSceneLane lane, d64 dtSeconds,
                                u64 tickIndex, any userdata)
 {
     (discard) lane;
     (discard) tickIndex;
-    ScenePanel *sp = (ScenePanel*) userdata;
-    if (!sp)
+    ScenePanel sp = ScenePanel_zero();
+    sp.id = TYPE_BYTE_ARRAY;
+    sp.pointer = (ScenePanelData*) userdata;
+    if (!sp.pointer)
         return false;
 
-    MeldSceneGpu *gpu = ScenePanel_gpuField(sp);
-    if (!gpu)
+    MeldSceneGpu gpu = ScenePanel_gpuField(sp);
+    if (!gpu.pointer)
         return false;
 
     if (!ScenePanel_demandField(sp))
@@ -741,58 +828,72 @@ static bool scenePanelLaneTick(MeldSceneLane *lane, d64 dtSeconds,
     if (ver > 0u) {
         ScenePanel_setLatestVersionField(sp, ver);
         scenePanelRecordGpuFrameFps(sp);
+        Frame_wake();
     }
 
     return spinning || ScenePanel_dirtyField(sp);
 }
 
-static fn scenePanelTeardownGpu(ScenePanel *sp)
+static fn scenePanelTeardownGpu(ScenePanel sp)
 {
-    if (!sp)
+    if (!sp.pointer)
         return;
 
     ScenePanel_setDemandField(sp, false);
 
-    MeldSceneLane *lane = ScenePanel_laneField(sp);
-    ScenePanel_setLaneField(sp, nullptr);
-    if (lane)
-        MeldSceneLane_destroy(lane);
+    MeldSceneLane lane = ScenePanel_laneField(sp);
+    MeldSceneLane emptyL;
+    emptyL.id = 0;
+    emptyL.pointer = nullptr;
+    ScenePanel_setLaneField(sp, emptyL);
+    if (lane.pointer)
+        MeldSceneLane_destroy(&lane);
 
     Panel_clearImages(ScenePanel_baseMut(sp));
 
-    MeldSceneGpu *gpu = ScenePanel_gpuField(sp);
+    MeldSceneGpu gpu = ScenePanel_gpuField(sp);
     const SceneImage *held = ScenePanel_heldImageField(sp);
-    if (held && gpu)
+    if (held && gpu.pointer)
         MeldSceneGpu_release(gpu, held);
 
     ScenePanel_setHeldImageField(sp, nullptr);
     ScenePanel_setHeldVersionField(sp, 0u);
 
-    Graphics *hostG = ScenePanel_hostGraphicsField(sp);
-    if (hostG && gpu)
+    Graphics hostG = ScenePanel_hostGraphicsField(sp);
+    if (hostG.pointer && gpu.pointer)
         Graphics_detachPool(hostG, MeldSceneGpu_pool(gpu));
 
-    ScenePanel_setGpuField(sp, nullptr);
-    if (gpu)
-        MeldSceneGpu_destroy(gpu);
+    MeldSceneGpu emptyG;
+    emptyG.id = 0;
+    emptyG.pointer = nullptr;
+    ScenePanel_setGpuField(sp, emptyG);
+    if (gpu.pointer)
+        MeldSceneGpu_destroy(&gpu);
 
-    ScenePanel_setHostGraphicsField(sp, nullptr);
+    Graphics emptyGr;
+    emptyGr.id = 0;
+    emptyGr.pointer = nullptr;
+    ScenePanel_setHostGraphicsField(sp, emptyGr);
 }
 
-static fn scenePanelCleanupHook(Panel *panel, any ud)
+static fn scenePanelCleanupHook(Panel panel, any ud)
 {
     (discard) panel;
-    ScenePanel *sp = (ScenePanel*) ud;
-    if (!sp)
+    ScenePanel sp = ScenePanel_zero();
+    sp.id = TYPE_BYTE_ARRAY;
+    sp.pointer = (ScenePanelData*) ud;
+    if (!sp.pointer)
         return;
 
     scenePanelTeardownGpu(sp);
 }
 
-static fn scenePanelLayoutHook(Panel *panel, Rect resolvedRect, any ud)
+static fn scenePanelLayoutHook(Panel panel, Rect resolvedRect, any ud)
 {
-    ScenePanel *sp = (ScenePanel*) ud;
-    if (!sp || ScenePanel_baseConst(sp) != panel)
+    ScenePanel sp = ScenePanel_zero();
+    sp.id = TYPE_BYTE_ARRAY;
+    sp.pointer = (ScenePanelData*) ud;
+    if (!sp.pointer || ScenePanel_baseConst(sp).pointer != panel.pointer)
         return;
 
     if (!Panel_isVisible(panel)) {
@@ -813,10 +914,12 @@ static fn scenePanelLayoutHook(Panel *panel, Rect resolvedRect, any ud)
     scenePanelAttachHeld(sp, resolvedRect.width, resolvedRect.height);
 }
 
-static bool scenePanelTickHook(Panel *panel, [[maybe_unused]] f32 dtSeconds, any ud)
+static bool scenePanelTickHook(Panel panel, [[maybe_unused]] f32 dtSeconds, any ud)
 {
-    ScenePanel *sp = (ScenePanel*) ud;
-    if (!sp || ScenePanel_baseConst(sp) != panel)
+    ScenePanel sp = ScenePanel_zero();
+    sp.id = TYPE_BYTE_ARRAY;
+    sp.pointer = (ScenePanelData*) ud;
+    if (!sp.pointer || ScenePanel_baseConst(sp).pointer != panel.pointer)
         return false;
 
     if (!Panel_isVisible(panel)) {
@@ -828,13 +931,15 @@ static bool scenePanelTickHook(Panel *panel, [[maybe_unused]] f32 dtSeconds, any
         ScenePanel_setDemand(sp, true);
 
     bool swapped = scenePanelSwapNewest(sp);
-    return swapped || ScenePanel_autoSpin(sp) || ScenePanel_dirtyField(sp);
+    return swapped;
 }
 
-static fn scenePanelOnDrag(Panel *panel, f32 dx, f32 dy, any ud)
+static fn scenePanelOnDrag(Panel panel, f32 dx, f32 dy, any ud)
 {
-    ScenePanel *sp = (ScenePanel*) ud;
-    if (!sp || !panel || !isfinite(dx) || !isfinite(dy))
+    ScenePanel sp = ScenePanel_zero();
+    sp.id = TYPE_BYTE_ARRAY;
+    sp.pointer = (ScenePanelData*) ud;
+    if (!sp.pointer || !panel.pointer || !isfinite(dx) || !isfinite(dy))
         return;
 
     Panel_moveBy(panel, -dx, -dy);
@@ -842,12 +947,14 @@ static fn scenePanelOnDrag(Panel *panel, f32 dx, f32 dy, any ud)
     ScenePanel_setOrbit(sp, cur.yawDeg + dx * 0.45f, cur.pitchDeg + dy * 0.45f, cur.distance);
 }
 
-static bool scenePanelOnScroll(Panel *panel, f32 dx, f32 dy, any ud)
+static bool scenePanelOnScroll(Panel panel, f32 dx, f32 dy, any ud)
 {
     (discard) panel;
     (discard) dx;
-    ScenePanel *sp = (ScenePanel*) ud;
-    if (!sp || !isfinite(dy))
+    ScenePanel sp = ScenePanel_zero();
+    sp.id = TYPE_BYTE_ARRAY;
+    sp.pointer = (ScenePanelData*) ud;
+    if (!sp.pointer || !isfinite(dy))
         return false;
 
     MeldSceneParams cur = scenePanelSnapshotParams(sp);
@@ -856,20 +963,23 @@ static bool scenePanelOnScroll(Panel *panel, f32 dx, f32 dy, any ud)
 }
 
 ;;CONSTRUCTOR
-ScenePanel *ScenePanel_2(f32 width, f32 height)
+ScenePanel ScenePanel_2(f32 width, f32 height)
 {
     f32 safeW = (isfinite(width) && width >= 1.0f) ? width : SCENE_PANEL_DEFAULT_W;
     f32 safeH = (isfinite(height) && height >= 1.0f) ? height : SCENE_PANEL_DEFAULT_H;
 
-    ScenePanel *sp = (ScenePanel*) MemoryArena_alloc(Darling_arena(), 0, sizeof(ScenePanel));
-    if (!sp)
-        return nullptr;
+    ScenePanelData *d = (ScenePanelData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(ScenePanelData));
+    if (!d)
+        return ScenePanel_zero();
 
-    memset(sp, 0, sizeof(ScenePanel));
-    Panel *base = ScenePanel_baseMut(sp);
-    if (!LeafPanel_initBase((LeafPanel*) base, safeW, safeH, PanelHandler_fromPanel(base))) {
-        MemoryArena_free(Darling_arena(), sp);
-        return nullptr;
+    memset(d, 0, sizeof(ScenePanelData));
+    ScenePanel sp = ScenePanel_zero();
+    sp.id = TYPE_BYTE_ARRAY;
+    sp.pointer = d;
+    Panel base = ScenePanel_baseMut(sp);
+    if (!LeafPanel_initBase(LeafPanel_fromPanel(Panel_as(base)), safeW, safeH, PanelHandler_fromPanel(base))) {
+        MemoryArena_free(Darling_arena(), sp.pointer);
+        return ScenePanel_zero();
     }
 
     Panel_setBackground(base, ColorRGBA_pack(11u, 15u, 26u, 255u));
@@ -892,8 +1002,8 @@ ScenePanel *ScenePanel_2(f32 width, f32 height)
     ScenePanel_setFpsX10Field(sp, 0u);
     ScenePanel_setFpsWindowFields(sp, 0u, 0u);
 
-    Label *hud = Label("MELD GPU | init", ColorRGBA_pack(186u, 230u, 253u, 240u));
-    if (hud) {
+    Label hud = Label("MELD GPU | init", ColorRGBA_pack(186u, 230u, 253u, 240u));
+    if (hud.pointer) {
         Label_setFont(hud, "Menlo", 11.0f, false);
         Label_setOffset(hud, 12.0f, 10.0f);
         Panel_addLabel(base, hud);
@@ -907,18 +1017,18 @@ ScenePanel *ScenePanel_2(f32 width, f32 height)
     MouseAdapter ma = MouseAdapter_0();
     MouseAdapter_setMouseDragged(&ma, scenePanelOnDrag);
     MouseAdapter_setMouseScrolled(&ma, scenePanelOnScroll);
-    MouseAdapter_setUserdata(&ma, sp);
+    MouseAdapter_setUserdata(&ma, sp.pointer);
     MouseEvent_bindAdapter(base, ma);
 
-    Panel_setOnCleanup(base, scenePanelCleanupHook, sp);
-    Panel_setOnLayout(base, scenePanelLayoutHook, sp);
-    Panel_onTick(base, scenePanelTickHook, sp);
+    Panel_setOnCleanup(base, scenePanelCleanupHook, sp.pointer);
+    Panel_setOnLayout(base, scenePanelLayoutHook, sp.pointer);
+    Panel_onTick(base, scenePanelTickHook, sp.pointer);
     sceneUpdateHud(sp);
     return sp;
 }
 
 ;;CONSTRUCTOR
-ScenePanel *ScenePanel_0()
+ScenePanel ScenePanel_0()
 {
     return ScenePanel_2(SCENE_PANEL_DEFAULT_W, SCENE_PANEL_DEFAULT_H);
 }
@@ -929,34 +1039,37 @@ fn ScenePanel_destroy(ScenePanel *sp)
     if (!sp)
         return;
 
-    Panel *base = ScenePanel_baseMut(sp);
-    if (Panel_parent(base) || Panel_isOwnedByFrame(base)) {
+    Panel base = ScenePanel_baseMut(*sp);
+    if (Panel_parent(base).pointer || Panel_isOwnedByFrame(base)) {
         THROW("ScenePanel_destroy: panel is still attached to parent or Frame");
         return;
     }
 
-    Panel_destroy(base);
+    Panel_destroy(&base);
 }
 
 ;;GETTER
-Panel *ScenePanel_panel(const ScenePanel *sp)
+Panel ScenePanel_panel(ScenePanel sp)
 {
-    return (Panel*) ScenePanel_baseConst(sp);
+    return (Panel ) ScenePanel_baseConst(sp);
 }
 
-fn ScenePanel_setRenderResolution(ScenePanel *sp, u32 width, u32 height)
+fn ScenePanel_setRenderResolution(ScenePanel sp, u32 width, u32 height)
 {
-    if (!sp || width < 2u || height < 2u)
+    if (!sp.pointer || width < 2u || height < 2u)
         return;
 
     if (width == ScenePanel_targetWField(sp) && height == ScenePanel_targetHField(sp))
         return;
 
     ScenePanel_setTargetSizeFields(sp, width, height);
-    Graphics *hostG = ScenePanel_hostGraphicsField(sp);
-    if (hostG) {
+    Graphics hostG = ScenePanel_hostGraphicsField(sp);
+    if (hostG.pointer) {
         bool wasDemand = ScenePanel_demandField(sp);
-        ScenePanel_bindGraphics(sp, hostG, nullptr);
+        ImageArena emptyA;
+        emptyA.id = 0;
+        emptyA.pointer = nullptr;
+        ScenePanel_bindGraphics(sp, hostG, emptyA);
         if (wasDemand)
             ScenePanel_setDemand(sp, true);
     } else {
@@ -964,14 +1077,14 @@ fn ScenePanel_setRenderResolution(ScenePanel *sp, u32 width, u32 height)
     }
 }
 
-fn ScenePanel_bindGraphics(ScenePanel *sp, Graphics *g, ImageArena *arena)
+fn ScenePanel_bindGraphics(ScenePanel sp, Graphics g, ImageArena arena)
 {
     (discard) arena;
-    if (!sp)
+    if (!sp.pointer)
         return;
 
     scenePanelTeardownGpu(sp);
-    if (!g)
+    if (!g.pointer)
         return;
 
     u32 w = ScenePanel_targetWField(sp);
@@ -979,16 +1092,16 @@ fn ScenePanel_bindGraphics(ScenePanel *sp, Graphics *g, ImageArena *arena)
     MeldView *view = ScenePanel_viewMut(sp);
     ScenePanel_setViewField(sp, MeldView_2(w, h));
 
-    MeldSceneGpu *gpu = MeldSceneGpu(view, w, h);
-    if (!gpu)
+    MeldSceneGpu gpu = MeldSceneGpu(view, w, h);
+    if (!gpu.pointer)
         return;
 
     (discard) Graphics_attachPool(g, MeldSceneGpu_pool(gpu));
     ScenePanel_setHostGraphicsField(sp, g);
     ScenePanel_setGpuField(sp, gpu);
 
-    MeldSceneLane *lane = MeldSceneLane(g, view, "meld.scene3d");
-    if (lane) {
+    MeldSceneLane lane = MeldSceneLane(g, view, "meld.scene3d");
+    if (lane.pointer) {
         f32 cap = ScenePanel_fpsCapField(sp);
         if (cap > 0.0f) {
             MeldSceneLane_setUncapped(lane, false);
@@ -996,23 +1109,23 @@ fn ScenePanel_bindGraphics(ScenePanel *sp, Graphics *g, ImageArena *arena)
         } else {
             MeldSceneLane_setUncapped(lane, true);
         }
-        MeldSceneLane_setTickCallback(lane, scenePanelLaneTick, sp);
+        MeldSceneLane_setTickCallback(lane, scenePanelLaneTick, sp.pointer);
         ScenePanel_setLaneField(sp, lane);
     }
 
     ScenePanel_renderFrameNow(sp);
 }
 
-fn ScenePanel_setDemand(ScenePanel *sp, bool visible)
+fn ScenePanel_setDemand(ScenePanel sp, bool visible)
 {
-    if (!sp)
+    if (!sp.pointer)
         return;
 
     bool prev = ScenePanel_demandField(sp);
     ScenePanel_setDemandField(sp, visible);
 
-    MeldSceneLane *lane = ScenePanel_laneField(sp);
-    if (!lane)
+    MeldSceneLane lane = ScenePanel_laneField(sp);
+    if (!lane.pointer)
         return;
 
     if (visible) {
@@ -1028,16 +1141,17 @@ fn ScenePanel_setDemand(ScenePanel *sp, bool visible)
 }
 
 ;;SETTER
-fn ScenePanel_setFPSCap(ScenePanel *sp, f32 maxFps)
+fn ScenePanel_setFPSCap(ScenePanel sp, f32 maxFps)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return;
 
     f32 cap = (isfinite(maxFps) && maxFps > 0.0f) ? maxFps : 0.0f;
     ScenePanel_setFpsCapField(sp, cap);
 
-    MeldSceneLane *lane = ScenePanel_laneField(sp);
-    if (lane) {
+    MeldSceneLane lane = ScenePanel_laneField(sp);
+    if (lane.pointer) {
         if (cap > 0.0f) {
             MeldSceneLane_setUncapped(lane, false);
             MeldSceneLane_setRefreshRate(lane, (d64) cap);
@@ -1050,55 +1164,61 @@ fn ScenePanel_setFPSCap(ScenePanel *sp, f32 maxFps)
 }
 
 ;;GETTER
-f32 ScenePanel_fpsCap(const ScenePanel *sp)
+f32 ScenePanel_fpsCap(ScenePanel sp)
 {
     return ScenePanel_fpsCapField(sp);
 }
 
 ;;GETTER
-f32 ScenePanel_fps(const ScenePanel *sp)
+f32 ScenePanel_fps(ScenePanel sp)
 {
     return (f32) ScenePanel_fpsX10Field(sp) * 0.1f;
 }
 
 ;;SETTER
-fn ScenePanel_setOrbit(ScenePanel *sp, f32 yawDeg, f32 pitchDeg, f32 distance)
+fn ScenePanel_setOrbit(ScenePanel sp, f32 yawDeg, f32 pitchDeg, f32 distance)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return;
 
     SpinLock *lock = ScenePanel_stateLockPtr(sp);
     SpinLock_lock(lock);
     f32 y = isfinite(yawDeg) ? yawDeg : ScenePanel_yawField(sp);
     f32 p = isfinite(pitchDeg) ? pitchDeg : ScenePanel_pitchField(sp);
-    f32 d = isfinite(distance) ? distance : ScenePanel_distanceField(sp);
+    f32 dist = isfinite(distance) ? distance : ScenePanel_distanceField(sp);
     if (p < -85.0f)
         p = -85.0f;
 
     if (p > 85.0f)
         p = 85.0f;
 
-    if (d < 1.8f)
-        d = 1.8f;
+    if (dist < 1.8f)
+    {
+        dist = 1.8f;
+    }
 
-    if (d > 32.0f)
-        d = 32.0f;
+    if (dist > 32.0f)
+    {
+        dist = 32.0f;
+    }
 
-    ScenePanel_setOrbitFields(sp, y, p, d);
+    ScenePanel_setOrbitFields(sp, y, p, dist);
     ScenePanel_setDirtyField(sp, true);
     SpinLock_unlock(lock);
 
-    MeldSceneLane *lane = ScenePanel_laneField(sp);
-    if (lane && ScenePanel_demandField(sp))
+    MeldSceneLane lane = ScenePanel_laneField(sp);
+    if (lane.pointer && ScenePanel_demandField(sp))
         MeldSceneLane_wakeTimer(lane);
 
     sceneUpdateHud(sp);
 }
 
 ;;SETTER
-fn ScenePanel_setAutoSpin(ScenePanel *sp, bool enabled)
+fn ScenePanel_setAutoSpin(ScenePanel sp, bool enabled)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return;
 
     SpinLock *lock = ScenePanel_stateLockPtr(sp);
@@ -1108,21 +1228,22 @@ fn ScenePanel_setAutoSpin(ScenePanel *sp, bool enabled)
         ScenePanel_setDirtyField(sp, true);
     SpinLock_unlock(lock);
 
-    MeldSceneLane *lane = ScenePanel_laneField(sp);
-    if (lane && enabled && ScenePanel_demandField(sp))
+    MeldSceneLane lane = ScenePanel_laneField(sp);
+    if (lane.pointer && enabled && ScenePanel_demandField(sp))
         MeldSceneLane_wakeTimer(lane);
 }
 
 ;;GETTER
-bool ScenePanel_autoSpin(const ScenePanel *sp)
+bool ScenePanel_autoSpin(ScenePanel sp)
 {
     return ScenePanel_autoSpinField(sp);
 }
 
 ;;SETTER
-fn ScenePanel_setWireframe(ScenePanel *sp, bool wireframe)
+fn ScenePanel_setWireframe(ScenePanel sp, bool wireframe)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return;
 
     SpinLock *lock = ScenePanel_stateLockPtr(sp);
@@ -1131,23 +1252,24 @@ fn ScenePanel_setWireframe(ScenePanel *sp, bool wireframe)
     ScenePanel_setDirtyField(sp, true);
     SpinLock_unlock(lock);
 
-    MeldSceneLane *lane = ScenePanel_laneField(sp);
-    if (lane && ScenePanel_demandField(sp))
+    MeldSceneLane lane = ScenePanel_laneField(sp);
+    if (lane.pointer && ScenePanel_demandField(sp))
         MeldSceneLane_wakeTimer(lane);
     else
         ScenePanel_renderFrameNow(sp);
 }
 
 ;;GETTER
-bool ScenePanel_wireframe(const ScenePanel *sp)
+bool ScenePanel_wireframe(ScenePanel sp)
 {
     return ScenePanel_wireframeField(sp);
 }
 
 ;;SETTER
-fn ScenePanel_setPipeline(ScenePanel *sp, MeldRenderPipeline pipeline)
+fn ScenePanel_setPipeline(ScenePanel sp, MeldRenderPipeline pipeline)
 {
-    if (!sp)
+    ScenePanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return;
 
     MeldRenderPipeline safePipe = (pipeline == MELD_PIPELINE_CLUSTERED_DEFERRED)
@@ -1159,8 +1281,8 @@ fn ScenePanel_setPipeline(ScenePanel *sp, MeldRenderPipeline pipeline)
     ScenePanel_setDirtyField(sp, true);
     SpinLock_unlock(lock);
 
-    MeldSceneLane *lane = ScenePanel_laneField(sp);
-    if (lane && ScenePanel_demandField(sp))
+    MeldSceneLane lane = ScenePanel_laneField(sp);
+    if (lane.pointer && ScenePanel_demandField(sp))
         MeldSceneLane_wakeTimer(lane);
     else
         ScenePanel_renderFrameNow(sp);
@@ -1169,18 +1291,18 @@ fn ScenePanel_setPipeline(ScenePanel *sp, MeldRenderPipeline pipeline)
 }
 
 ;;GETTER
-MeldRenderPipeline ScenePanel_pipeline(const ScenePanel *sp)
+MeldRenderPipeline ScenePanel_pipeline(ScenePanel sp)
 {
     return ScenePanel_pipelineField(sp);
 }
 
-fn ScenePanel_renderFrameNow(ScenePanel *sp)
+fn ScenePanel_renderFrameNow(ScenePanel sp)
 {
-    if (!sp)
+    if (!sp.pointer)
         return;
 
-    MeldSceneGpu *gpu = ScenePanel_gpuField(sp);
-    if (!gpu)
+    MeldSceneGpu gpu = ScenePanel_gpuField(sp);
+    if (!gpu.pointer)
         return;
 
     MeldSceneParams params = scenePanelSnapshotParams(sp);
@@ -1192,13 +1314,13 @@ fn ScenePanel_renderFrameNow(ScenePanel *sp)
 }
 
 ;;GETTER
-u64 ScenePanel_publishedVersion(const ScenePanel *sp)
+u64 ScenePanel_publishedVersion(ScenePanel sp)
 {
     return ScenePanel_latestVersionField(sp);
 }
 
 ;;GETTER
-MeldView *ScenePanel_meldView(ScenePanel *sp)
+MeldView *ScenePanel_meldView(ScenePanel sp)
 {
     return ScenePanel_viewMut(sp);
 }

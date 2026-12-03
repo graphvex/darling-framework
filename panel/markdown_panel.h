@@ -27,21 +27,21 @@ typedef enum MarkdownFlavor {
 
 ;;CLASSNAME("MarkdownPanel")
 
-typedef struct MarkdownPanel MarkdownPanel;
 
-MarkdownPanel *MarkdownPanel_0();
-MarkdownPanel *MarkdownPanel_2(f32 width, f32 height);
+
+MarkdownPanel MarkdownPanel_0();
+MarkdownPanel MarkdownPanel_2(f32 width, f32 height);
 #define MarkdownPanel(...) CONSTRUCTOR_DISPATCH(MarkdownPanel, __VA_ARGS__)
 fn MarkdownPanel_destroy(MarkdownPanel *mp);
 
-Panel *MarkdownPanel_panel(const MarkdownPanel *mp);
+Panel MarkdownPanel_panel(MarkdownPanel mp);
 
-fn MarkdownPanel_setMarkdown(MarkdownPanel *mp, string md);
-fn MarkdownPanel_setFlavor(MarkdownPanel *mp, MarkdownFlavor flavor);
-MarkdownFlavor MarkdownPanel_flavor(const MarkdownPanel *mp);
-fn MarkdownPanel_setFontFamily(MarkdownPanel *mp, string family);
-fn MarkdownPanel_setMonoFamily(MarkdownPanel *mp, string family);
-fn MarkdownPanel_setBaseFontSize(MarkdownPanel *mp, f32 px);
-f32 MarkdownPanel_contentHeight(const MarkdownPanel *mp);
+fn MarkdownPanel_setMarkdown(MarkdownPanel mp, string md);
+fn MarkdownPanel_setFlavor(MarkdownPanel mp, MarkdownFlavor flavor);
+MarkdownFlavor MarkdownPanel_flavor(MarkdownPanel mp);
+fn MarkdownPanel_setFontFamily(MarkdownPanel mp, string family);
+fn MarkdownPanel_setMonoFamily(MarkdownPanel mp, string family);
+fn MarkdownPanel_setBaseFontSize(MarkdownPanel mp, f32 px);
+f32 MarkdownPanel_contentHeight(MarkdownPanel mp);
 
 #endif

@@ -1,6 +1,7 @@
 /** darling/history/history.c -- arena-backed undo/redo text snapshot stack. */
 
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "history/history_internal.h"
 #include "nio/darling_memory.h"
 
@@ -12,8 +13,7 @@
 ;;DEFINITION
 /**
  * ============================================================================
- * DEFINITION: History
- * ============================================================================
+ * DEFINITION: History ============================================================================
  * Bounded snapshot undo/redo stack for unified TextInput, CodeField, and form
  * editors. Allocates snapshot buffers in Darling_arena(), drops oldest entries
  * on overflow, and clears future redo branches when a new edit is committed.
@@ -44,48 +44,68 @@
  */
 
 ;;GETTER
-static HistoryEntry *historyEntries(const History *h)
+static HistoryEntry *historyEntries(History h)
 {
-    return h ? (*h).entries : nullptr;
+    HistoryData *d = h.pointer;
+    if (!d || d == FREED)
+        return nullptr;
+
+    return (*d).entries;
 }
 ;;SETTER
-static fn historySetEntries(History *h, HistoryEntry *e)
+static fn historySetEntries(History h, HistoryEntry *e)
 {
-    if (h)
-        (*h).entries = e;
+    HistoryData *d = h.pointer;
+    if (d && d != FREED)
+        (*d).entries = e;
 }
 ;;GETTER
-static u32 historyCountField(const History *h)
+static u32 historyCountField(History h)
 {
-    return h ? (*h).count : 0u;
+    HistoryData *d = h.pointer;
+    if (!d || d == FREED)
+        return 0u;
+
+    return (*d).count;
 }
 ;;SETTER
-static fn historySetCountField(History *h, u32 v)
+static fn historySetCountField(History h, u32 v)
 {
-    if (h)
-        (*h).count = v;
+    HistoryData *d = h.pointer;
+    if (d && d != FREED)
+        (*d).count = v;
 }
 ;;GETTER
-static u32 historyCursorField(const History *h)
+static u32 historyCursorField(History h)
 {
-    return h ? (*h).cursor : 0u;
+    HistoryData *d = h.pointer;
+    if (!d || d == FREED)
+        return 0u;
+
+    return (*d).cursor;
 }
 ;;SETTER
-static fn historySetCursorField(History *h, u32 v)
+static fn historySetCursorField(History h, u32 v)
 {
-    if (h)
-        (*h).cursor = v;
+    HistoryData *d = h.pointer;
+    if (d && d != FREED)
+        (*d).cursor = v;
 }
 ;;GETTER
-static u32 historyCapField(const History *h)
+static u32 historyCapField(History h)
 {
-    return h ? (*h).capacity : 0u;
+    HistoryData *d = h.pointer;
+    if (!d || d == FREED)
+        return 0u;
+
+    return (*d).capacity;
 }
 ;;SETTER
-static fn historySetCapField(History *h, u32 v)
+static fn historySetCapField(History h, u32 v)
 {
-    if (h)
-        (*h).capacity = v;
+    HistoryData *d = h.pointer;
+    if (d && d != FREED)
+        (*d).capacity = v;
 }
 
 ;;GETTER
@@ -110,28 +130,31 @@ static fn freeEntry(HistoryEntry *e)
 }
 
 ;;CONSTRUCTOR
-History *History_0()
+History History_0()
 {
     return History_1(HISTORY_DEFAULT_CAP);
 }
 
 ;;CONSTRUCTOR
-History *History_1(u32 capacity)
+History History_1(u32 capacity)
 {
     u32 cap = capacity > 0u ? capacity : HISTORY_DEFAULT_CAP;
     if (cap > HISTORY_MAX_CAP)
         cap = HISTORY_MAX_CAP;
 
-    History *h = (History*) MemoryArena_alloc(Darling_arena(), 0, sizeof(History));
-    if (!h)
-        return nullptr;
+    HistoryData *d = (HistoryData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(HistoryData));
+    if (!d)
+        return History_zero();
 
-    memset(h, 0, sizeof(History));
+    memset(d, 0, sizeof(HistoryData));
+    History h = History_zero();
+    h.id = TYPE_BYTE_ARRAY;
+    h.pointer = d;
     HistoryEntry *arr = (HistoryEntry*) MemoryArena_alloc(
         Darling_arena(), 0, (bytes) cap * sizeof(HistoryEntry));
     if (!arr) {
-        MemoryArena_free(Darling_arena(), h);
-        return nullptr;
+        MemoryArena_free(Darling_arena(), h.pointer);
+        return History_zero();
     }
 
     memset(arr, 0, (bytes) cap * sizeof(HistoryEntry));
@@ -145,18 +168,21 @@ fn History_destroy(History *history)
 {
     if (!history)
         return;
+    History _h = *history;
+    if (!_h.pointer)
+        return;
 
-    History_clear(history);
-    HistoryEntry *arr = historyEntries(history);
+    History_clear(*history);
+    HistoryEntry *arr = historyEntries(*history);
     if (arr)
         MemoryArena_free(Darling_arena(), arr);
 
-    MemoryArena_free(Darling_arena(), history);
+    (discard) Object_free(*history);
 }
 
-fn History_clear(History *history)
+fn History_clear(History history)
 {
-    if (!history)
+    if (!history.pointer)
         return;
 
     HistoryEntry *arr = historyEntries(history);
@@ -168,9 +194,9 @@ fn History_clear(History *history)
     historySetCursorField(history, 0u);
 }
 
-bool History_push(History *history, string text, u32 caretStart, u32 caretEnd)
+bool History_push(History history, string text, u32 caretStart, u32 caretEnd)
 {
-    if (!history || !text)
+    if (!history.pointer || !text)
         return false;
 
     HistoryEntry *arr = historyEntries(history);
@@ -221,14 +247,14 @@ bool History_push(History *history, string text, u32 caretStart, u32 caretEnd)
     return true;
 }
 
-bool History_canUndo(const History *history)
+bool History_canUndo(History history)
 {
-    return history && historyCountField(history) > 1u && historyCursorField(history) > 0u;
+    return history.pointer && historyCountField(history) > 1u && historyCursorField(history) > 0u;
 }
 
-bool History_canRedo(const History *history)
+bool History_canRedo(History history)
 {
-    if (!history)
+    if (!history.pointer)
         return false;
 
     u32 n = historyCountField(history);
@@ -236,7 +262,7 @@ bool History_canRedo(const History *history)
     return n > 0u && cur + 1u < n;
 }
 
-string History_undo(History *history, u32 *outCaretStart, u32 *outCaretEnd)
+string History_undo(History history, u32 *outCaretStart, u32 *outCaretEnd)
 {
     if (!History_canUndo(history))
         return nullptr;
@@ -251,7 +277,7 @@ string History_undo(History *history, u32 *outCaretStart, u32 *outCaretEnd)
     return (string) entry.text;
 }
 
-string History_redo(History *history, u32 *outCaretStart, u32 *outCaretEnd)
+string History_redo(History history, u32 *outCaretStart, u32 *outCaretEnd)
 {
     if (!History_canRedo(history))
         return nullptr;
@@ -266,7 +292,7 @@ string History_redo(History *history, u32 *outCaretStart, u32 *outCaretEnd)
     return (string) entry.text;
 }
 
-u32 History_count(const History *history)
+u32 History_count(History history)
 {
     return historyCountField(history);
 }

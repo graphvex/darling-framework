@@ -12,15 +12,15 @@
 
 ;;CLASSNAME("Kbd")
 
-typedef struct Kbd Kbd;
 
-Kbd *Kbd_0();
-Kbd *Kbd_1(string keys);
+
+Kbd Kbd_0();
+Kbd Kbd_1(string keys);
 #define Kbd(...) CONSTRUCTOR_DISPATCH(Kbd, __VA_ARGS__)
 fn Kbd_destroy(Kbd *kbd);
 
-Panel *Kbd_panel(const Kbd *kbd);
-fn Kbd_setKeys(Kbd *kbd, string keys);
-string Kbd_keys(const Kbd *kbd);
+Panel Kbd_panel(Kbd kbd);
+fn Kbd_setKeys(Kbd kbd, string keys);
+string Kbd_keys(Kbd kbd);
 
 #endif

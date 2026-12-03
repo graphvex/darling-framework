@@ -2,8 +2,7 @@
 #define DARLING_LABEL_RICH_LABEL_INTERNAL_H
 
 /**
- * darling/label/rich_label_internal.h -- internal storage layout for RichLabel
- * inheriting Panel at offset 0.
+ * darling/label/rich_label_internal.h -- internal storage layout for RichLabel inheriting Panel at offset 0.
  */
 
 #include "vex.h"
@@ -32,18 +31,17 @@ typedef struct RichSpan {
 /**
  * Single laid-out visual fragment (one word, pill, or line chunk) for a span.
  *
- * RichLabel *owner - borrowed owning RichLabel
- * u32 spanIndex    - index into RichLabel.spans
- * Panel *panel     - child fragment Panel mounted on RichLabel.base
- * Label *label     - owned Label inside panel
+ * RichLabel owner - borrowed owning RichLabel u32 spanIndex    - index into RichLabel.spans
+ * Panel panel     - child fragment Panel mounted on RichLabel.base
+ * Label label     - owned Label inside panel
  * utf8 *text       - arena-owned NUL-terminated fragment string
  * Rect bounds      - laid-out bounds in RichLabel local coordinates
  */
 typedef struct RichFrag {
-    RichLabel *owner;
+    RichLabel owner;
     u32 spanIndex;
-    Panel *panel;
-    Label *label;
+    Panel panel;
+    Label label;
     utf8 *text;
     Rect bounds;
 } RichFrag;
@@ -51,8 +49,7 @@ typedef struct RichFrag {
 /**
  * RichLabel storage inheriting Panel at offset 0.
  *
- * Panel base                 - embedded container Panel
- * RichSpan *spans            - arena-owned ordered span array
+ * Panel base                 - embedded container Panel RichSpan *spans            - arena-owned ordered span array
  * u32 spanCount              - active span count
  * u32 spanCap                - allocated span capacity
  * RichFrag *frags            - arena-owned laid-out visual fragments
@@ -68,8 +65,8 @@ typedef struct RichFrag {
  * RichSpoilerToggleFn onSpoilerCb - optional spoiler toggle callback
  * any onSpoilerUd            - spoiler callback userdata
  */
-struct RichLabel {
-    ContentPanel base;
+struct RichLabelData {
+    ContentPanelData base;
     RichSpan *spans;
     u32 spanCount;
     u32 spanCap;

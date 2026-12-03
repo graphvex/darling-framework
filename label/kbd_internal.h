@@ -15,13 +15,12 @@
 /**
  * Kbd storage inheriting Panel at offset 0.
  *
- * Panel base   - embedded keycap surface Panel
- * Label *label - owned centered monospace Label ("Menlo")
+ * Panel base   - embedded keycap surface Panel Label label - owned centered monospace Label ("Menlo")
  * utf8 keys[]  - NUL-terminated owned copy of shortcut key text
  */
-struct Kbd {
-    ContentPanel base;
-    Label *label;
+struct KbdData {
+    ContentPanelData base;
+    Label label;
     utf8 keys[KBD_TEXT_CAP];
 };
 

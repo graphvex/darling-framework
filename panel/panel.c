@@ -2,11 +2,12 @@
  * panel/panel.c -- canonical base Panel widget over collage RectBatch + TextBatch.
  * Pure geometry, layout, visual styling, filters, blend modes, Figma locks,
  * and typed PanelHandler identity. Pointer/mouse event bindings live in the
- * decoupled MouseEvent registry rather than inside struct Panel.
+ * decoupled MouseEvent registry rather than inside struct PanelData.
  */
 
 #define DARLING_PANEL_IMPL
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "panel/panel_element.h"
 #include "nio/darling_memory.h"
 #include "time/nanotime.h"
@@ -46,7 +47,7 @@
  *   - aspectRatio lock : boolean; setSize overrides both and updates ratio,
  *               while setWidth or setHeight computes the other axis.
  *   - locks   : master locked + lockLocation/Size/Rotation/Scale/AspectRatio.
- *   - filters : ElementFilter * slots for element, backdrop, and child passes.
+ *   - filters : ElementFilter  slots for element, backdrop, and child passes.
  *   - events  : MouseEvent_setMouseAdapter decouples pointer events from Panel.
  *
  * Canonical Property & Setter Surface:
@@ -100,33 +101,33 @@
 
 /** ---------------------------------------------------------------- Decoupled MouseEvent registry */
 
-static Panel **s_evPanels = nullptr;
+static Panel *s_evPanels = nullptr;
 static MouseAdapter *s_evAdapters = nullptr;
 static PanelTextDragFn *s_evTextDragFns = nullptr;
 static any *s_evTextDragUds = nullptr;
 static u32 s_evCount = 0u;
 static u32 s_evCap = 0u;
 
-static i32 mouseEventFindSlot(const Panel *panel) {
-    if (!panel)
+static i32 mouseEventFindSlot(Panel panel) {
+    if (!panel.pointer)
         return -1;
     for (u32 i = 0u; i < s_evCount; i++) {
-        if (s_evPanels[i] == panel)
+        if (s_evPanels[i].pointer == panel.pointer)
             return (i32) i;
     }
     return -1;
 }
 
-static i32 mouseEventEnsureSlot(Panel *panel) {
-    if (!panel)
+static i32 mouseEventEnsureSlot(Panel panel) {
+    if (!panel.pointer)
         return -1;
     i32 existing = mouseEventFindSlot(panel);
     if (existing >= 0)
         return existing;
     if (s_evCount == s_evCap) {
         u32 nextCap = s_evCap > 0u ? s_evCap * 2u : 32u;
-        Panel **pNext = (Panel**) MemoryArena_realloc(
-            Darling_arena(), s_evPanels, (bytes) nextCap * sizeof(Panel*));
+        Panel *pNext = (Panel*) MemoryArena_realloc(
+            Darling_arena(), s_evPanels, (bytes) nextCap * sizeof(Panel));
         MouseAdapter *aNext = (MouseAdapter*) MemoryArena_realloc(
             Darling_arena(), s_evAdapters, (bytes) nextCap * sizeof(MouseAdapter));
         PanelTextDragFn *tNext = (PanelTextDragFn*) MemoryArena_realloc(
@@ -152,10 +153,9 @@ static i32 mouseEventEnsureSlot(Panel *panel) {
 
 /**
  * Binds a MouseAdapter to panel in the decoupled MouseEvent registry.
- * @param panel   target Panel
- * @param adapter MouseAdapter callbacks and userdata
+ * @param panel   target Panel  @param adapter MouseAdapter callbacks and userdata
  */
-fn MouseEvent_bindAdapter(Panel *panel, MouseAdapter adapter) {
+fn MouseEvent_bindAdapter(Panel panel, MouseAdapter adapter) {
     i32 slot = mouseEventEnsureSlot(panel);
     if (slot >= 0)
         s_evAdapters[slot] = adapter;
@@ -165,7 +165,7 @@ fn MouseEvent_bindAdapter(Panel *panel, MouseAdapter adapter) {
  * Detaches all MouseEvent and TextDragEvent entries bound to panel.
  * @param panel target Panel being cleared or destroyed
  */
-fn MouseEvent_clearPanel(Panel *panel) {
+fn MouseEvent_clearPanel(Panel panel) {
     i32 slot = mouseEventFindSlot(panel);
     if (slot < 0)
         return;
@@ -182,1037 +182,1211 @@ fn MouseEvent_clearPanel(Panel *panel) {
 /** ---------------------------------------------------------------- ElementFilter */
 
 ;;SETTER
-static fn ElementFilter_initDefaults(ElementFilter *f) {
-    if (!f)
+static fn ElementFilter_initDefaults(ElementFilter f) {
+    ElementFilterData *_d = f.pointer;
+    if (!_d || _d == FREED)
         return;
-    memset(f, 0, sizeof(ElementFilter));
-    (*f).brightness = 1.0f;
-    (*f).contrast = 1.0f;
-    (*f).saturation = 1.0f;
+    memset(_d, 0, sizeof(ElementFilterData));
+    (*_d).brightness = 1.0f;
+    (*_d).contrast = 1.0f;
+    (*_d).saturation = 1.0f;
 }
 
 ;;CONSTRUCTOR
-ElementFilter *ElementFilter_0() {
-    ElementFilter *f = (ElementFilter*) MemoryArena_alloc(Darling_arena(), 0, sizeof(ElementFilter));
-    if (!f)
-        return nullptr;
+ElementFilter ElementFilter_0() {
+    ElementFilterData *d = (ElementFilterData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(ElementFilterData));
+    if (!d)
+        return ElementFilter_zero();
+    ElementFilter f = ElementFilter_zero();
+    f.id = TYPE_BYTE_ARRAY;
+    f.pointer = d;
     ElementFilter_initDefaults(f);
     return f;
 }
 
 ;;DECONSTRUCT
 fn ElementFilter_destroy(ElementFilter *filter) {
-    if (filter)
-        MemoryArena_free(Darling_arena(), filter);
+    if (!filter)
+        return;
+    ElementFilter f = *filter;
+    if (f.pointer)
+        (discard) Object_free(*filter);
 }
 
 ;;SETTER
-fn ElementFilter_setBlur(ElementFilter *filter, f32 radius) {
-    if (filter)
-        (*filter).blurRadius = radius >= 0.0f ? radius : 0.0f;
+fn ElementFilter_setBlur(ElementFilter filter, f32 radius) {
+    ElementFilterData *_d = filter.pointer;
+    if (_d && _d != FREED)
+        (*_d).blurRadius = radius >= 0.0f ? radius : 0.0f;
 }
 ;;SETTER
-fn ElementFilter_setBlurMode(ElementFilter *filter, PanelBlurMode mode) {
-    if (filter)
-        (*filter).blurMode = mode;
+fn ElementFilter_setBlurMode(ElementFilter filter, PanelBlurMode mode) {
+    ElementFilterData *_d = filter.pointer;
+    if (_d && _d != FREED)
+        (*_d).blurMode = mode;
 }
 ;;GETTER
-PanelBlurMode ElementFilter_blurMode(const ElementFilter *filter) {
-    return filter ? (*filter).blurMode : BLUR_DUAL_KAWASE;
+PanelBlurMode ElementFilter_blurMode(ElementFilter filter) {
+    ElementFilterData *_d = filter.pointer;
+    return (_d && _d != FREED) ? (*_d).blurMode : BLUR_DUAL_KAWASE;
 }
 ;;GETTER
-static f32 ElementFilter_blurRadiusField(const ElementFilter *filter) {
-    return filter ? (*filter).blurRadius : 0.0f;
+static f32 ElementFilter_blurRadiusField(ElementFilter filter) {
+    ElementFilterData *_d = filter.pointer;
+    return (_d && _d != FREED) ? (*_d).blurRadius : 0.0f;
 }
 ;;SETTER
-fn ElementFilter_setBrightness(ElementFilter *filter, f32 value) {
-    if (filter)
-        (*filter).brightness = value >= 0.0f ? value : 0.0f;
+fn ElementFilter_setBrightness(ElementFilter filter, f32 value) {
+    ElementFilterData *_d = filter.pointer;
+    if (_d && _d != FREED)
+        (*_d).brightness = value >= 0.0f ? value : 0.0f;
 }
 ;;SETTER
-fn ElementFilter_setContrast(ElementFilter *filter, f32 value) {
-    if (filter)
-        (*filter).contrast = value >= 0.0f ? value : 0.0f;
+fn ElementFilter_setContrast(ElementFilter filter, f32 value) {
+    ElementFilterData *_d = filter.pointer;
+    if (_d && _d != FREED)
+        (*_d).contrast = value >= 0.0f ? value : 0.0f;
 }
 ;;SETTER
-fn ElementFilter_setSaturation(ElementFilter *filter, f32 value) {
-    if (filter)
-        (*filter).saturation = value >= 0.0f ? value : 0.0f;
+fn ElementFilter_setSaturation(ElementFilter filter, f32 value) {
+    ElementFilterData *_d = filter.pointer;
+    if (_d && _d != FREED)
+        (*_d).saturation = value >= 0.0f ? value : 0.0f;
 }
 ;;SETTER
-fn ElementFilter_setGrayscale(ElementFilter *filter, f32 amount) {
-    if (filter)
-        (*filter).grayscale = amount < 0.0f ? 0.0f : (amount > 1.0f ? 1.0f : amount);
+fn ElementFilter_setGrayscale(ElementFilter filter, f32 amount) {
+    ElementFilterData *_d = filter.pointer;
+    if (_d && _d != FREED)
+        (*_d).grayscale = amount < 0.0f ? 0.0f : (amount > 1.0f ? 1.0f : amount);
 }
 ;;SETTER
-fn ElementFilter_setHueRotate(ElementFilter *filter, f32 degrees) {
-    if (filter)
-        (*filter).hueRotate = degrees;
+fn ElementFilter_setHueRotate(ElementFilter filter, f32 degrees) {
+    ElementFilterData *_d = filter.pointer;
+    if (_d && _d != FREED)
+        (*_d).hueRotate = degrees;
 }
 ;;SETTER
-fn ElementFilter_setInvert(ElementFilter *filter, f32 amount) {
-    if (filter)
-        (*filter).invert = amount < 0.0f ? 0.0f : (amount > 1.0f ? 1.0f : amount);
+fn ElementFilter_setInvert(ElementFilter filter, f32 amount) {
+    ElementFilterData *_d = filter.pointer;
+    if (_d && _d != FREED)
+        (*_d).invert = amount < 0.0f ? 0.0f : (amount > 1.0f ? 1.0f : amount);
 }
 ;;SETTER
-fn ElementFilter_setSepia(ElementFilter *filter, f32 amount) {
-    if (filter)
-        (*filter).sepia = amount < 0.0f ? 0.0f : (amount > 1.0f ? 1.0f : amount);
+fn ElementFilter_setSepia(ElementFilter filter, f32 amount) {
+    ElementFilterData *_d = filter.pointer;
+    if (_d && _d != FREED)
+        (*_d).sepia = amount < 0.0f ? 0.0f : (amount > 1.0f ? 1.0f : amount);
 }
 
 /** ---------------------------------------------------------------- Internal accessors */
 
 ;;GETTER
-static PanelHandler Panel_handlerField(const Panel *p) {
-    PanelHandler empty = { nullptr, nullptr, PANEL_KIND_NONE };
-    return p ? (*p).handler : empty;
+static PanelHandler Panel_handlerField(Panel p) {
+    PanelData *_d = p.pointer;
+    PanelHandler empty;
+    memset(&empty, 0, sizeof(empty));
+    empty.kind = PANEL_KIND_NONE;
+    return (_d && _d != FREED) ? (*_d).handler : empty;
 }
 ;;SETTER
-static fn Panel_setHandlerField(Panel *p, PanelHandler h) {
-    if (p)
-        (*p).handler = h;
+static fn Panel_setHandlerField(Panel p, PanelHandler h) {
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).handler = h;
 }
 ;;GETTER
-static u32 Panel_idField(const Panel *p)
+static u32 Panel_idField(Panel p)
 {
-    return p ? (*p).id : 0u;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).id : 0u;
 }
 ;;SETTER
-static fn Panel_setIdField(Panel *p, u32 v)
+static fn Panel_setIdField(Panel p, u32 v)
 {
-    if (p)
-        (*p).id = v;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).id = v;
 }
 ;;GETTER
-static Panel *Panel_parentField(const Panel *p)
+static Panel Panel_parentField(Panel p)
 {
-    return p ? (*p).parent : nullptr;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).parent : Panel_zero();
 }
 ;;SETTER
-static fn Panel_setParentField(Panel *p, Panel *v)
+static fn Panel_setParentField(Panel p, Panel v)
 {
-    if (p)
-        (*p).parent = v;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).parent = v;
 }
-fn ContentPanel_setParentLink(Panel *child, Panel *parent)
+fn ContentPanel_setParentLink(Panel child, Panel parent)
 {
     Panel_setParentField(child, parent);
 }
 ;;GETTER
-static string Panel_tagField(const Panel *p)
+static string Panel_tagField(Panel p)
 {
-    return p ? (*p).tag : nullptr;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).tag : nullptr;
 }
 ;;SETTER
-static fn Panel_setTagField(Panel *p, string v)
+static fn Panel_setTagField(Panel p, string v)
 {
-    if (p)
-        (*p).tag = v;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).tag = v;
 }
 ;;GETTER
-static f32 Panel_widthField(const Panel *p)
+static f32 Panel_widthField(Panel p)
 {
-    if (!p)
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return 0.0f;
 
-    return (*p).width;
+    return (*_d).width;
 }
 ;;GETTER
-static f32 Panel_heightField(const Panel *p)
+static f32 Panel_heightField(Panel p)
 {
-    if (!p)
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return 0.0f;
 
-    return (*p).height;
+    return (*_d).height;
 }
 ;;SETTER
-static fn Panel_setSizeFields(Panel *p, f32 w, f32 h)
+static fn Panel_setSizeFields(Panel p, f32 w, f32 h)
 {
-    if (!p)
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*p).width = w;
-    (*p).height = h;
+    (*_d).width = w;
+    (*_d).height = h;
 }
 ;;GETTER
-static f32 Panel_currentWidthField(const Panel *p)
+static f32 Panel_currentWidthField(Panel p)
 {
-    if (!p)
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return 0.0f;
 
-    return (*p).currentWidth;
+    return (*_d).currentWidth;
 }
 ;;GETTER
-static f32 Panel_currentHeightField(const Panel *p)
+static f32 Panel_currentHeightField(Panel p)
 {
-    if (!p)
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return 0.0f;
 
-    return (*p).currentHeight;
+    return (*_d).currentHeight;
 }
 ;;SETTER
-static fn Panel_setCurrentSizeFields(Panel *p, f32 w, f32 h)
+static fn Panel_setCurrentSizeFields(Panel p, f32 w, f32 h)
 {
-    if (!p)
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*p).currentWidth = w;
-    (*p).currentHeight = h;
+    (*_d).currentWidth = w;
+    (*_d).currentHeight = h;
 }
 ;;GETTER
-static bool Panel_hasLayoutSizeField(const Panel *p)
+static bool Panel_hasLayoutSizeField(Panel p)
 {
-    if (!p)
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return false;
 
-    return (*p).hasLayoutSize;
+    return (*_d).hasLayoutSize;
 }
 ;;GETTER
-static f32 Panel_layoutWidthField(const Panel *p)
+static f32 Panel_layoutWidthField(Panel p)
 {
-    if (!p)
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return 0.0f;
 
-    return (*p).layoutWidth;
+    return (*_d).layoutWidth;
 }
 ;;GETTER
-static f32 Panel_layoutHeightField(const Panel *p)
+static f32 Panel_layoutHeightField(Panel p)
 {
-    if (!p)
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return 0.0f;
 
-    return (*p).layoutHeight;
+    return (*_d).layoutHeight;
 }
 ;;SETTER
-static fn Panel_setLayoutSizeFields(Panel *p, f32 w, f32 h, bool active)
+static fn Panel_setLayoutSizeFields(Panel p, f32 w, f32 h, bool active)
 {
-    if (!p)
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*p).layoutWidth = w;
-    (*p).layoutHeight = h;
-    (*p).hasLayoutSize = active;
+    (*_d).layoutWidth = w;
+    (*_d).layoutHeight = h;
+    (*_d).hasLayoutSize = active;
 }
 ;;GETTER
-static f32 Panel_aspectRatioField(const Panel *p)
+static f32 Panel_aspectRatioField(Panel p)
 {
-    if (!p)
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return 1.0f;
 
-    return (*p).aspectRatio;
+    return (*_d).aspectRatio;
 }
 ;;SETTER
-static fn Panel_setAspectRatioField(Panel *p, f32 r)
+static fn Panel_setAspectRatioField(Panel p, f32 r)
 {
-    if (p && r > 0.0f)
-        (*p).aspectRatio = r;
+    PanelData *_d = p.pointer;
+    if (p.pointer && r > 0.0f)
+        (*_d).aspectRatio = r;
 }
 ;;GETTER
-static f32 Panel_locationXField(const Panel *p)
+static f32 Panel_locationXField(Panel p)
 {
-    if (!p)
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return 0.0f;
 
-    return (*p).locationX;
+    return (*_d).locationX;
 }
 ;;GETTER
-static f32 Panel_locationYField(const Panel *p)
+static f32 Panel_locationYField(Panel p)
 {
-    if (!p)
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return 0.0f;
 
-    return (*p).locationY;
+    return (*_d).locationY;
 }
 ;;SETTER
-static fn Panel_setLocationFields(Panel *p, f32 x, f32 y)
+static fn Panel_setLocationFields(Panel p, f32 x, f32 y)
 {
-    if (!p)
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*p).locationX = x;
-    (*p).locationY = y;
+    (*_d).locationX = x;
+    (*_d).locationY = y;
 }
 ;;GETTER
-static f32 Panel_currentLocationXField(const Panel *p)
+static f32 Panel_currentLocationXField(Panel p)
 {
-    if (!p)
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return 0.0f;
 
-    return (*p).currentLocationX;
+    return (*_d).currentLocationX;
 }
 ;;GETTER
-static f32 Panel_currentLocationYField(const Panel *p)
+static f32 Panel_currentLocationYField(Panel p)
 {
-    if (!p)
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return 0.0f;
 
-    return (*p).currentLocationY;
+    return (*_d).currentLocationY;
 }
 ;;SETTER
-static fn Panel_setCurrentLocationFields(Panel *p, f32 x, f32 y)
+static fn Panel_setCurrentLocationFields(Panel p, f32 x, f32 y)
 {
-    if (!p)
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*p).currentLocationX = x;
-    (*p).currentLocationY = y;
+    (*_d).currentLocationX = x;
+    (*_d).currentLocationY = y;
 }
 ;;GETTER
-static bool Panel_hasLayoutLocationField(const Panel *p)
+static bool Panel_hasLayoutLocationField(Panel p)
 {
-    if (!p)
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return false;
 
-    return (*p).hasLayoutLocation;
+    return (*_d).hasLayoutLocation;
 }
 ;;GETTER
-static f32 Panel_layoutLocationXField(const Panel *p)
+static f32 Panel_layoutLocationXField(Panel p)
 {
-    if (!p)
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return 0.0f;
 
-    return (*p).layoutLocationX;
+    return (*_d).layoutLocationX;
 }
 ;;GETTER
-static f32 Panel_layoutLocationYField(const Panel *p)
+static f32 Panel_layoutLocationYField(Panel p)
 {
-    if (!p)
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return 0.0f;
 
-    return (*p).layoutLocationY;
+    return (*_d).layoutLocationY;
 }
 ;;SETTER
-static fn Panel_setLayoutLocationFields(Panel *p, f32 x, f32 y, bool active)
+static fn Panel_setLayoutLocationFields(Panel p, f32 x, f32 y, bool active)
 {
-    if (!p)
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*p).layoutLocationX = x;
-    (*p).layoutLocationY = y;
-    (*p).hasLayoutLocation = active;
+    (*_d).layoutLocationX = x;
+    (*_d).layoutLocationY = y;
+    (*_d).hasLayoutLocation = active;
 }
 ;;GETTER
-static f32 Panel_minLocXField(const Panel *p)
+static f32 Panel_minLocXField(Panel p)
 {
-    return p ? (*p).minLocX : 0.0f;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).minLocX : 0.0f;
 }
 ;;GETTER
-static f32 Panel_minLocYField(const Panel *p)
+static f32 Panel_minLocYField(Panel p)
 {
-    return p ? (*p).minLocY : 0.0f;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).minLocY : 0.0f;
 }
 ;;GETTER
-static f32 Panel_maxLocXField(const Panel *p)
+static f32 Panel_maxLocXField(Panel p)
 {
-    return p ? (*p).maxLocX : 0.0f;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).maxLocX : 0.0f;
 }
 ;;GETTER
-static f32 Panel_maxLocYField(const Panel *p)
+static f32 Panel_maxLocYField(Panel p)
 {
-    return p ? (*p).maxLocY : 0.0f;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).maxLocY : 0.0f;
 }
 ;;GETTER
-static bool Panel_hasMinLocField(const Panel *p)
+static bool Panel_hasMinLocField(Panel p)
 {
-    return p ? (*p).hasMinLoc : false;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).hasMinLoc : false;
 }
 ;;GETTER
-static bool Panel_hasMaxLocField(const Panel *p)
+static bool Panel_hasMaxLocField(Panel p)
 {
-    return p ? (*p).hasMaxLoc : false;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).hasMaxLoc : false;
 }
 ;;SETTER
-static fn Panel_setMinLocFields(Panel *p, f32 x, f32 y, bool enabled) {
-    if (!p)
+static fn Panel_setMinLocFields(Panel p, f32 x, f32 y, bool enabled) {
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return;
-    (*p).minLocX = x;
-    (*p).minLocY = y;
-    (*p).hasMinLoc = enabled;
+    (*_d).minLocX = x;
+    (*_d).minLocY = y;
+    (*_d).hasMinLoc = enabled;
 }
 ;;SETTER
-static fn Panel_setMaxLocFields(Panel *p, f32 x, f32 y, bool enabled) {
-    if (!p)
+static fn Panel_setMaxLocFields(Panel p, f32 x, f32 y, bool enabled) {
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return;
-    (*p).maxLocX = x;
-    (*p).maxLocY = y;
-    (*p).hasMaxLoc = enabled;
+    (*_d).maxLocX = x;
+    (*_d).maxLocY = y;
+    (*_d).hasMaxLoc = enabled;
 }
 ;;GETTER
-static PanelAnchor Panel_anchorField(const Panel *p)
+static PanelAnchor Panel_anchorField(Panel p)
 {
-    return p ? (*p).anchor : PART_TOP_LEFT;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).anchor : PART_TOP_LEFT;
 }
 ;;SETTER
-static fn Panel_setAnchorField(Panel *p, PanelAnchor a)
+static fn Panel_setAnchorField(Panel p, PanelAnchor a)
 {
-    if (p)
-        (*p).anchor = a;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).anchor = a;
 }
 ;;GETTER
-static PanelAnchor Panel_pivotField(const Panel *p)
+static PanelAnchor Panel_pivotField(Panel p)
 {
-    return p ? (*p).pivot : PART_TOP_LEFT;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).pivot : PART_TOP_LEFT;
 }
 ;;SETTER
-static fn Panel_setPivotField(Panel *p, PanelAnchor a)
+static fn Panel_setPivotField(Panel p, PanelAnchor a)
 {
-    if (p)
-        (*p).pivot = a;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).pivot = a;
 }
 ;;GETTER
-static Rect Panel_resolvedRectField(const Panel *p)
+static Rect Panel_resolvedRectField(Panel p)
 {
-    return p ? (*p).resolvedRect : Rect_0();
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).resolvedRect : Rect_0();
 }
 ;;SETTER
-static fn Panel_setResolvedRectField(Panel *p, Rect r)
+static fn Panel_setResolvedRectField(Panel p, Rect r)
 {
-    if (p)
-        (*p).resolvedRect = r;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).resolvedRect = r;
 }
 ;;GETTER
-static Rect Panel_renderBoundsField(const Panel *p)
+static Rect Panel_renderBoundsField(Panel p)
 {
-    if (!p)
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return Rect_0();
 
-    return (*p).renderBounds;
+    return (*_d).renderBounds;
 }
 ;;SETTER
-static fn Panel_setRenderBoundsField(Panel *p, Rect r)
+static fn Panel_setRenderBoundsField(Panel p, Rect r)
 {
-    if (!p)
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*p).renderBounds = r;
+    (*_d).renderBounds = r;
 }
 ;;GETTER
-static Rect Panel_hitRectField(const Panel *p)
+static Rect Panel_hitRectField(Panel p)
 {
-    if (!p)
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return Rect_0();
 
-    return (*p).hitRect;
+    return (*_d).hitRect;
 }
 ;;SETTER
-static fn Panel_setHitRectField(Panel *p, Rect r)
+static fn Panel_setHitRectField(Panel p, Rect r)
 {
-    if (!p)
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*p).hitRect = r;
+    (*_d).hitRect = r;
 }
 ;;GETTER
-static mat4f Panel_worldMatrixField(const Panel *p)
+static mat4f Panel_worldMatrixField(Panel p)
 {
-    if (!p)
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return mat4f_identity();
 
-    return (*p).worldMatrix;
+    return (*_d).worldMatrix;
 }
 ;;GETTER
-static CornerRadius Panel_radiusField(const Panel *p) {
-    if (!p)
+static CornerRadius Panel_radiusField(Panel p) {
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return CornerRadius();
-    return (*p).radius;
+    return (*_d).radius;
 }
 ;;SETTER
-static fn Panel_setRadiusField(Panel *p, f32 r) {
-    if (p)
-        (*p).radius = CornerRadius(r);
+static fn Panel_setRadiusField(Panel p, f32 r) {
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).radius = CornerRadius(r);
 }
 ;;GETTER
-static u32 Panel_backgroundField(const Panel *p)
+static u32 Panel_backgroundField(Panel p)
 {
-    return p ? (*p).backgroundRGBA : 0u;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).backgroundRGBA : 0u;
 }
 ;;SETTER
-static fn Panel_setBackgroundField(Panel *p, u32 rgba)
+static fn Panel_setBackgroundField(Panel p, u32 rgba)
 {
-    if (p)
-        (*p).backgroundRGBA = rgba;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).backgroundRGBA = rgba;
 }
 ;;GETTER
-static u32 Panel_foregroundField(const Panel *p)
+static u32 Panel_foregroundField(Panel p)
 {
-    return p ? (*p).foregroundRGBA : 0xECF3FFFFu;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).foregroundRGBA : 0xECF3FFFFu;
 }
 ;;SETTER
-static fn Panel_setForegroundField(Panel *p, u32 rgba)
+static fn Panel_setForegroundField(Panel p, u32 rgba)
 {
-    if (p)
-        (*p).foregroundRGBA = rgba;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).foregroundRGBA = rgba;
 }
 ;;GETTER
-static u32 Panel_borderColorField(const Panel *p)
+static u32 Panel_borderColorField(Panel p)
 {
-    return p ? (*p).borderRGBA : 0u;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).borderRGBA : 0u;
 }
 ;;GETTER
-static f32 Panel_borderWidthField(const Panel *p)
+static f32 Panel_borderWidthField(Panel p)
 {
-    return p ? (*p).borderWidth : 0.0f;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).borderWidth : 0.0f;
 }
 ;;GETTER
-static f32 Panel_minBorderWidthField(const Panel *p)
+static f32 Panel_minBorderWidthField(Panel p)
 {
-    return p ? (*p).minBorderWidth : 0.0f;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).minBorderWidth : 0.0f;
 }
 ;;GETTER
-static f32 Panel_maxBorderWidthField(const Panel *p)
+static f32 Panel_maxBorderWidthField(Panel p)
 {
-    return p ? (*p).maxBorderWidth : 0.0f;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).maxBorderWidth : 0.0f;
 }
 ;;SETTER
-static fn Panel_setBorderColorField(Panel *p, u32 rgba)
+static fn Panel_setBorderColorField(Panel p, u32 rgba)
 {
-    if (p)
-        (*p).borderRGBA = rgba;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).borderRGBA = rgba;
 }
 ;;SETTER
-static fn Panel_setBorderWidthField(Panel *p, f32 w)
+static fn Panel_setBorderWidthField(Panel p, f32 w)
 {
-    if (p)
-        (*p).borderWidth = w;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).borderWidth = w;
 }
 ;;SETTER
-static fn Panel_setMinBorderWidthField(Panel *p, f32 w)
+static fn Panel_setMinBorderWidthField(Panel p, f32 w)
 {
-    if (p)
-        (*p).minBorderWidth = w > 0.0f ? w : 0.0f;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).minBorderWidth = w > 0.0f ? w : 0.0f;
 }
 ;;SETTER
-static fn Panel_setMaxBorderWidthField(Panel *p, f32 w)
+static fn Panel_setMaxBorderWidthField(Panel p, f32 w)
 {
-    if (p)
-        (*p).maxBorderWidth = w > 0.0f ? w : 0.0f;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).maxBorderWidth = w > 0.0f ? w : 0.0f;
 }
 ;;GETTER
-static PanelInsets Panel_borderWidthsField(const Panel *p)
+static PanelInsets Panel_borderWidthsField(Panel p)
 {
-    return p ? (*p).borderWidths : PanelInsets_0();
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).borderWidths : PanelInsets_0();
 }
 ;;SETTER
-static fn Panel_setBorderWidthsField(Panel *p, PanelInsets bw)
+static fn Panel_setBorderWidthsField(Panel p, PanelInsets bw)
 {
-    if (p)
-        (*p).borderWidths = bw;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).borderWidths = bw;
 }
 ;;GETTER
-static f32 Panel_shadowOffX(const Panel *p)
+static f32 Panel_shadowOffX(Panel p)
 {
-    return p ? (*p).shadowOffsetX : 0.0f;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).shadowOffsetX : 0.0f;
 }
 ;;GETTER
-static f32 Panel_shadowOffY(const Panel *p)
+static f32 Panel_shadowOffY(Panel p)
 {
-    return p ? (*p).shadowOffsetY : 0.0f;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).shadowOffsetY : 0.0f;
 }
 ;;GETTER
-static f32 Panel_shadowBlurField(const Panel *p)
+static f32 Panel_shadowBlurField(Panel p)
 {
-    return p ? (*p).shadowBlur : 0.0f;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).shadowBlur : 0.0f;
 }
 ;;GETTER
-static u32 Panel_shadowColorField(const Panel *p)
+static u32 Panel_shadowColorField(Panel p)
 {
-    return p ? (*p).shadowRGBA : 0u;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).shadowRGBA : 0u;
 }
 ;;SETTER
-static fn Panel_setShadowFields(Panel *p, f32 ox, f32 oy, f32 blur, u32 rgba) {
-    if (p) {
-        (*p).shadowOffsetX = ox;
-        (*p).shadowOffsetY = oy;
-        (*p).shadowBlur = blur;
-        (*p).shadowRGBA = rgba;
+static fn Panel_setShadowFields(Panel p, f32 ox, f32 oy, f32 blur, u32 rgba) {
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED) {
+        (*_d).shadowOffsetX = ox;
+        (*_d).shadowOffsetY = oy;
+        (*_d).shadowBlur = blur;
+        (*_d).shadowRGBA = rgba;
     }
 }
 ;;SETTER
-static fn Panel_setShadowColorField(Panel *p, u32 rgba)
+static fn Panel_setShadowColorField(Panel p, u32 rgba)
 {
-    if (p)
-        (*p).shadowRGBA = rgba;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).shadowRGBA = rgba;
 }
 ;;GETTER
-static bool Panel_hasBadgeField(const Panel *p)
+static bool Panel_hasBadgeField(Panel p)
 {
-    return p ? (*p).hasBadge : false;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).hasBadge : false;
 }
 ;;GETTER
-static f32 Panel_badgeOffX(const Panel *p)
+static f32 Panel_badgeOffX(Panel p)
 {
-    return p ? (*p).badgeOffsetX : 0.0f;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).badgeOffsetX : 0.0f;
 }
 ;;GETTER
-static f32 Panel_badgeOffY(const Panel *p)
+static f32 Panel_badgeOffY(Panel p)
 {
-    return p ? (*p).badgeOffsetY : 0.0f;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).badgeOffsetY : 0.0f;
 }
 ;;GETTER
-static f32 Panel_badgeRadiusField(const Panel *p)
+static f32 Panel_badgeRadiusField(Panel p)
 {
-    return p ? (*p).badgeRadius : 0.0f;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).badgeRadius : 0.0f;
 }
 ;;GETTER
-static u32 Panel_badgeFillField(const Panel *p)
+static u32 Panel_badgeFillField(Panel p)
 {
-    return p ? (*p).badgeFillRGBA : 0u;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).badgeFillRGBA : 0u;
 }
 ;;GETTER
-static u32 Panel_badgeBorderField(const Panel *p)
+static u32 Panel_badgeBorderField(Panel p)
 {
-    return p ? (*p).badgeBorderRGBA : 0u;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).badgeBorderRGBA : 0u;
 }
 ;;SETTER
-static fn Panel_setBadgeFields(Panel *p, f32 ox, f32 oy, f32 r, u32 fill, u32 border) {
-    if (!p)
+static fn Panel_setBadgeFields(Panel p, f32 ox, f32 oy, f32 r, u32 fill, u32 border) {
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return;
-    (*p).hasBadge = r > 0.0f;
-    (*p).badgeOffsetX = ox;
-    (*p).badgeOffsetY = oy;
-    (*p).badgeRadius = r;
-    (*p).badgeFillRGBA = fill;
-    (*p).badgeBorderRGBA = border;
+    (*_d).hasBadge = r > 0.0f;
+    (*_d).badgeOffsetX = ox;
+    (*_d).badgeOffsetY = oy;
+    (*_d).badgeRadius = r;
+    (*_d).badgeFillRGBA = fill;
+    (*_d).badgeBorderRGBA = border;
 }
 ;;GETTER
-static u32 Panel_imageCountField(const Panel *p)
+static u32 Panel_imageCountField(Panel p)
 {
-    return p ? (*p).imageCount : 0u;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).imageCount : 0u;
 }
 ;;GETTER
-static PanelImageSlot Panel_imageAt(const Panel *p, u32 idx) {
+static PanelImageSlot Panel_imageAt(Panel p, u32 idx) {
+    PanelData *_d = p.pointer;
     PanelImageSlot empty = { 0 };
-    return (p && idx < (*p).imageCount) ? (*p).images[idx] : empty;
+    return (_d && _d != FREED && idx < (*_d).imageCount) ? (*_d).images[idx] : empty;
 }
 ;;SETTER
-static fn Panel_setImageAtField(Panel *p, u32 idx, PanelImageSlot slot) {
-    if (p && idx < PANEL_MAX_IMAGES)
-        (*p).images[idx] = slot;
+static fn Panel_setImageAtField(Panel p, u32 idx, PanelImageSlot slot) {
+    PanelData *_d = p.pointer;
+    if (p.pointer && idx < PANEL_MAX_IMAGES)
+        (*_d).images[idx] = slot;
 }
 ;;SETTER
-static fn Panel_setImageCountField(Panel *p, u32 n)
+static fn Panel_setImageCountField(Panel p, u32 n)
 {
-    if (p)
-        (*p).imageCount = n;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).imageCount = n;
 }
 ;;GETTER
-static u32 Panel_labelCountField(const Panel *p)
+static u32 Panel_labelCountField(Panel p)
 {
-    return p ? (*p).labelCount : 0u;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).labelCount : 0u;
 }
 ;;GETTER
-static Label *Panel_labelAt(const Panel *p, u32 idx) {
-    return (p && idx < (*p).labelCount) ? (*p).labels[idx] : nullptr;
+static Label Panel_labelAt(Panel p, u32 idx) {
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED && idx < (*_d).labelCount) ? (*_d).labels[idx] : Label_zero();
 }
 ;;SETTER
-static fn Panel_setLabelAtField(Panel *p, u32 idx, Label *l) {
-    if (p && idx < PANEL_MAX_LABELS)
-        (*p).labels[idx] = l;
+static fn Panel_setLabelAtField(Panel p, u32 idx, Label l) {
+    PanelData *_d = p.pointer;
+    if (p.pointer && idx < PANEL_MAX_LABELS)
+        (*_d).labels[idx] = l;
 }
 ;;SETTER
-static fn Panel_setLabelCountField(Panel *p, u32 n)
+static fn Panel_setLabelCountField(Panel p, u32 n)
 {
-    if (p)
-        (*p).labelCount = n;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).labelCount = n;
 }
 ;;GETTER
-static bool Panel_visibleField(const Panel *p)
+static bool Panel_visibleField(Panel p)
 {
-    return p ? (*p).visible : false;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).visible : false;
 }
 ;;SETTER
-static fn Panel_setVisibleField(Panel *p, bool v)
+static fn Panel_setVisibleField(Panel p, bool v)
 {
-    if (p)
-        (*p).visible = v;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).visible = v;
 }
 ;;GETTER
-static bool Panel_clipLeftField(const Panel *p)
+static bool Panel_clipLeftField(Panel p)
 {
-    return p ? (*p).clipLeft : false;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).clipLeft : false;
 }
 ;;GETTER
-static bool Panel_clipRightField(const Panel *p)
+static bool Panel_clipRightField(Panel p)
 {
-    return p ? (*p).clipRight : false;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).clipRight : false;
 }
 ;;GETTER
-static bool Panel_clipUpField(const Panel *p)
+static bool Panel_clipUpField(Panel p)
 {
-    return p ? (*p).clipUp : false;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).clipUp : false;
 }
 ;;GETTER
-static bool Panel_clipDownField(const Panel *p)
+static bool Panel_clipDownField(Panel p)
 {
-    return p ? (*p).clipDown : false;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).clipDown : false;
 }
 ;;SETTER
-static fn Panel_setClipEdgesFields(Panel *p, bool l, bool r, bool u, bool d) {
-    if (!p)
+static fn Panel_setClipEdgesFields(Panel p, bool l, bool r, bool u, bool d) {
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return;
-    (*p).clipLeft = l;
-    (*p).clipRight = r;
-    (*p).clipUp = u;
-    (*p).clipDown = d;
+    (*_d).clipLeft = l;
+    (*_d).clipRight = r;
+    (*_d).clipUp = u;
+    (*_d).clipDown = d;
 }
 ;;GETTER
-static bool Panel_enabledField(const Panel *p)
+static bool Panel_enabledField(Panel p)
 {
-    return p ? (*p).enabled : false;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).enabled : false;
 }
 ;;SETTER
-static fn Panel_setEnabledField(Panel *p, bool v)
+static fn Panel_setEnabledField(Panel p, bool v)
 {
-    if (p)
-        (*p).enabled = v;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).enabled = v;
 }
 ;;GETTER
-static bool Panel_focusableField(const Panel *p)
+static bool Panel_focusableField(Panel p)
 {
-    return p ? (*p).focusable : false;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).focusable : false;
 }
 ;;SETTER
-static fn Panel_setFocusableField(Panel *p, bool v)
+static fn Panel_setFocusableField(Panel p, bool v)
 {
-    if (p)
-        (*p).focusable = v;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).focusable = v;
 }
 ;;GETTER
-static bool Panel_focusedField(const Panel *p)
+static bool Panel_focusedField(Panel p)
 {
-    return p ? (*p).focused : false;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).focused : false;
 }
 ;;SETTER
-static fn Panel_setFocusedField(Panel *p, bool v)
+static fn Panel_setFocusedField(Panel p, bool v)
 {
-    if (p)
-        (*p).focused = v;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).focused = v;
 }
 ;;GETTER
-static bool Panel_hideFocusRingField(const Panel *p)
+static bool Panel_hideFocusRingField(Panel p)
 {
-    if (!p)
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return false;
 
-    return (*p).hideFocusRing;
+    return (*_d).hideFocusRing;
 }
 ;;SETTER
-static fn Panel_setHideFocusRingField(Panel *p, bool v)
+static fn Panel_setHideFocusRingField(Panel p, bool v)
 {
-    if (p)
-        (*p).hideFocusRing = v;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).hideFocusRing = v;
 }
 ;;GETTER
-static bool Panel_resizableField(const Panel *p)
+static bool Panel_resizableField(Panel p)
 {
-    if (!p)
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return false;
 
-    return (*p).resizable;
+    return (*_d).resizable;
 }
 ;;SETTER
-static fn Panel_setResizableField(Panel *p, bool v)
+static fn Panel_setResizableField(Panel p, bool v)
 {
-    if (p)
-        (*p).resizable = v;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).resizable = v;
 }
 ;;GETTER
-static ElementResizeMode Panel_resizeAsField(const Panel *p)
+static ElementResizeMode Panel_resizeAsField(Panel p)
 {
-    if (!p)
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return ELEMENT_RESIZE_SIZE;
 
-    return (*p).resizeAs;
+    return (*_d).resizeAs;
 }
 ;;SETTER
-static fn Panel_setResizeAsField(Panel *p, ElementResizeMode mode)
+static fn Panel_setResizeAsField(Panel p, ElementResizeMode mode)
 {
-    if (p)
-        (*p).resizeAs = mode;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).resizeAs = mode;
 }
 ;;GETTER
-static bool Panel_lockedField(const Panel *p)
+static bool Panel_lockedField(Panel p)
 {
-    return p ? (*p).locked : false;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).locked : false;
 }
 ;;SETTER
-static fn Panel_setLockedField(Panel *p, bool v)
+static fn Panel_setLockedField(Panel p, bool v)
 {
-    if (p)
-        (*p).locked = v;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).locked = v;
 }
 ;;GETTER
-static bool Panel_lockLocationField(const Panel *p)
+static bool Panel_lockLocationField(Panel p)
 {
-    return p ? ((*p).locked || (*p).lockLocation) : false;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? ((*_d).locked || (*_d).lockLocation) : false;
 }
 ;;SETTER
-static fn Panel_setLockLocationField(Panel *p, bool v)
+static fn Panel_setLockLocationField(Panel p, bool v)
 {
-    if (p)
-        (*p).lockLocation = v;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).lockLocation = v;
 }
 ;;GETTER
-static bool Panel_lockSizeField(const Panel *p)
+static bool Panel_lockSizeField(Panel p)
 {
-    return p ? ((*p).locked || (*p).lockSize) : false;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? ((*_d).locked || (*_d).lockSize) : false;
 }
 ;;SETTER
-static fn Panel_setLockSizeField(Panel *p, bool v)
+static fn Panel_setLockSizeField(Panel p, bool v)
 {
-    if (p)
-        (*p).lockSize = v;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).lockSize = v;
 }
 ;;GETTER
-static bool Panel_lockRotationField(const Panel *p)
+static bool Panel_lockRotationField(Panel p)
 {
-    return p ? ((*p).locked || (*p).lockRotation) : false;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? ((*_d).locked || (*_d).lockRotation) : false;
 }
 ;;SETTER
-static fn Panel_setLockRotationField(Panel *p, bool v)
+static fn Panel_setLockRotationField(Panel p, bool v)
 {
-    if (p)
-        (*p).lockRotation = v;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).lockRotation = v;
 }
 ;;GETTER
-static bool Panel_lockScaleField(const Panel *p)
+static bool Panel_lockScaleField(Panel p)
 {
-    return p ? ((*p).locked || (*p).lockScale) : false;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? ((*_d).locked || (*_d).lockScale) : false;
 }
 ;;SETTER
-static fn Panel_setLockScaleField(Panel *p, bool v)
+static fn Panel_setLockScaleField(Panel p, bool v)
 {
-    if (p)
-        (*p).lockScale = v;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).lockScale = v;
 }
 ;;GETTER
-static bool Panel_lockAspectRatioField(const Panel *p)
+static bool Panel_lockAspectRatioField(Panel p)
 {
-    return p ? (*p).lockAspectRatio : false;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).lockAspectRatio : false;
 }
 ;;SETTER
-static fn Panel_setLockAspectRatioField(Panel *p, bool v)
+static fn Panel_setLockAspectRatioField(Panel p, bool v)
 {
-    if (p)
-        (*p).lockAspectRatio = v;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).lockAspectRatio = v;
 }
 ;;GETTER
-static bool Panel_draggableField(const Panel *p)
+static bool Panel_draggableField(Panel p)
 {
-    return p ? (*p).draggable : false;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).draggable : false;
 }
 ;;SETTER
-static fn Panel_setDraggableField(Panel *p, bool v)
+static fn Panel_setDraggableField(Panel p, bool v)
 {
-    if (p)
-        (*p).draggable = v;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).draggable = v;
 }
 ;;GETTER
-static bool Panel_hoveredField(const Panel *p)
+static bool Panel_hoveredField(Panel p)
 {
-    return p ? (*p).hovered : false;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).hovered : false;
 }
 ;;SETTER
-static fn Panel_setHoveredField(Panel *p, bool v)
+static fn Panel_setHoveredField(Panel p, bool v)
 {
-    if (p)
-        (*p).hovered = v;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).hovered = v;
 }
 ;;GETTER
-static bool Panel_pressedField(const Panel *p)
+static bool Panel_pressedField(Panel p)
 {
-    return p ? (*p).pressed : false;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).pressed : false;
 }
 ;;SETTER
-static fn Panel_setPressedField(Panel *p, bool v)
+static fn Panel_setPressedField(Panel p, bool v)
 {
-    if (p)
-        (*p).pressed = v;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).pressed = v;
 }
 ;;GETTER
-static bool Panel_fillParentField(const Panel *p)
+static bool Panel_fillParentField(Panel p)
 {
-    return p ? (*p).fillParent : false;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).fillParent : false;
 }
 ;;SETTER
-static fn Panel_setFillParentField(Panel *p, bool v)
+static fn Panel_setFillParentField(Panel p, bool v)
 {
-    if (p)
-        (*p).fillParent = v;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).fillParent = v;
 }
 ;;GETTER
-static bool Panel_ownedByFrameField(const Panel *p)
+static bool Panel_ownedByFrameField(Panel p)
 {
-    return p ? (*p).ownedByFrame : false;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).ownedByFrame : false;
 }
 ;;SETTER
-static fn Panel_setOwnedByFrameField(Panel *p, bool v)
+static fn Panel_setOwnedByFrameField(Panel p, bool v)
 {
-    if (p)
-        (*p).ownedByFrame = v;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).ownedByFrame = v;
 }
 ;;GETTER
-static u32 Panel_hoverBorderColor(const Panel *p)
+static u32 Panel_hoverBorderColor(Panel p)
 {
-    return p ? (*p).hoverBorderRGBA : 0u;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).hoverBorderRGBA : 0u;
 }
 ;;GETTER
-static f32 Panel_hoverBorderWidthField(const Panel *p)
+static f32 Panel_hoverBorderWidthField(Panel p)
 {
-    return p ? (*p).hoverBorderWidth : 0.0f;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).hoverBorderWidth : 0.0f;
 }
 ;;GETTER
-static f32 Panel_hoverLiftField(const Panel *p)
+static f32 Panel_hoverLiftField(Panel p)
 {
-    return p ? (*p).hoverLiftY : 0.0f;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).hoverLiftY : 0.0f;
 }
 ;;SETTER
-static fn Panel_setHoverStyleFields(Panel *p, u32 rgba, f32 bw, f32 liftY) {
-    if (!p)
+static fn Panel_setHoverStyleFields(Panel p, u32 rgba, f32 bw, f32 liftY) {
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return;
-    (*p).hoverBorderRGBA = rgba;
-    (*p).hoverBorderWidth = bw;
-    (*p).hoverLiftY = liftY;
+    (*_d).hoverBorderRGBA = rgba;
+    (*_d).hoverBorderWidth = bw;
+    (*_d).hoverLiftY = liftY;
 }
 ;;GETTER
-static f32 Panel_pressLiftField(const Panel *p)
+static f32 Panel_pressLiftField(Panel p)
 {
-    return p ? (*p).pressLiftY : 0.0f;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).pressLiftY : 0.0f;
 }
 ;;SETTER
-static fn Panel_setPressLiftField(Panel *p, f32 liftY)
+static fn Panel_setPressLiftField(Panel p, f32 liftY)
 {
-    if (p)
-        (*p).pressLiftY = liftY;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).pressLiftY = liftY;
 }
 ;;GETTER
-static PanelTickFn Panel_onTickFn(const Panel *p)
+static PanelTickFn Panel_onTickFn(Panel p)
 {
-    return p ? (*p).onTickCb : nullptr;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).onTickCb : nullptr;
 }
 ;;GETTER
-static any Panel_onTickData(const Panel *p)
+static any Panel_onTickData(Panel p)
 {
-    return p ? (*p).onTickUd : nullptr;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).onTickUd : nullptr;
 }
 ;;SETTER
-static fn Panel_setOnTickFields(Panel *p, PanelTickFn cb, any ud) {
-    if (p) {
-        (*p).onTickCb = cb;
-        (*p).onTickUd = ud;
+static fn Panel_setOnTickFields(Panel p, PanelTickFn cb, any ud) {
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED) {
+        (*_d).onTickCb = cb;
+        (*_d).onTickUd = ud;
     }
 }
 ;;GETTER
-static PanelLayoutFn Panel_onLayoutFn(const Panel *p)
+static PanelLayoutFn Panel_onLayoutFn(Panel p)
 {
-    return p ? (*p).onLayoutCb : nullptr;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).onLayoutCb : nullptr;
 }
 ;;GETTER
-static any Panel_onLayoutData(const Panel *p)
+static any Panel_onLayoutData(Panel p)
 {
-    return p ? (*p).onLayoutUd : nullptr;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).onLayoutUd : nullptr;
 }
 ;;SETTER
-static fn Panel_setOnLayoutFields(Panel *p, PanelLayoutFn cb, any ud) {
-    if (p) {
-        (*p).onLayoutCb = cb;
-        (*p).onLayoutUd = ud;
+static fn Panel_setOnLayoutFields(Panel p, PanelLayoutFn cb, any ud) {
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED) {
+        (*_d).onLayoutCb = cb;
+        (*_d).onLayoutUd = ud;
     }
 }
 ;;GETTER
-static PanelKeyFn Panel_onKeyFn(const Panel *p)
+static PanelKeyFn Panel_onKeyFn(Panel p)
 {
-    return p ? (*p).onKeyCb : nullptr;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).onKeyCb : nullptr;
 }
 ;;GETTER
-static any Panel_onKeyData(const Panel *p)
+static any Panel_onKeyData(Panel p)
 {
-    return p ? (*p).onKeyUd : nullptr;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).onKeyUd : nullptr;
 }
 ;;SETTER
-static fn Panel_setOnKeyFields(Panel *p, PanelKeyFn cb, any ud)
+static fn Panel_setOnKeyFields(Panel p, PanelKeyFn cb, any ud)
 {
-    if (!p)
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*p).onKeyCb = cb;
-    (*p).onKeyUd = ud;
+    (*_d).onKeyCb = cb;
+    (*_d).onKeyUd = ud;
 }
 ;;GETTER
-static PanelCharFn Panel_onCharFn(const Panel *p)
+static PanelCharFn Panel_onCharFn(Panel p)
 {
-    return p ? (*p).onCharCb : nullptr;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).onCharCb : nullptr;
 }
 ;;GETTER
-static any Panel_onCharData(const Panel *p)
+static any Panel_onCharData(Panel p)
 {
-    return p ? (*p).onCharUd : nullptr;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).onCharUd : nullptr;
 }
 ;;SETTER
-static fn Panel_setOnCharFields(Panel *p, PanelCharFn cb, any ud)
+static fn Panel_setOnCharFields(Panel p, PanelCharFn cb, any ud)
 {
-    if (!p)
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*p).onCharCb = cb;
-    (*p).onCharUd = ud;
+    (*_d).onCharCb = cb;
+    (*_d).onCharUd = ud;
 }
 ;;GETTER
-static PanelFocusFn Panel_onFocusFn(const Panel *p)
+static PanelFocusFn Panel_onFocusFn(Panel p)
 {
-    return p ? (*p).onFocusCb : nullptr;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).onFocusCb : nullptr;
 }
 ;;GETTER
-static any Panel_onFocusData(const Panel *p)
+static any Panel_onFocusData(Panel p)
 {
-    return p ? (*p).onFocusUd : nullptr;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).onFocusUd : nullptr;
 }
 ;;SETTER
-static fn Panel_setOnFocusFields(Panel *p, PanelFocusFn cb, any ud)
+static fn Panel_setOnFocusFields(Panel p, PanelFocusFn cb, any ud)
 {
-    if (!p)
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*p).onFocusCb = cb;
-    (*p).onFocusUd = ud;
+    (*_d).onFocusCb = cb;
+    (*_d).onFocusUd = ud;
 }
 ;;GETTER
-static PanelCleanupFn Panel_onCleanupFn(const Panel *p)
+static PanelCleanupFn Panel_onCleanupFn(Panel p)
 {
-    return p ? (*p).onCleanupCb : nullptr;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).onCleanupCb : nullptr;
 }
 ;;GETTER
-static any Panel_onCleanupData(const Panel *p)
+static any Panel_onCleanupData(Panel p)
 {
-    return p ? (*p).onCleanupUd : nullptr;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).onCleanupUd : nullptr;
 }
 ;;SETTER
-static fn Panel_setOnCleanupFields(Panel *p, PanelCleanupFn cb, any ud)
+static fn Panel_setOnCleanupFields(Panel p, PanelCleanupFn cb, any ud)
 {
-    if (!p)
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*p).onCleanupCb = cb;
-    (*p).onCleanupUd = ud;
+    (*_d).onCleanupCb = cb;
+    (*_d).onCleanupUd = ud;
 }
 ;;GETTER
-static PanelContextMenuFn Panel_onContextMenuFn(const Panel *p)
+static PanelContextMenuFn Panel_onContextMenuFn(Panel p)
 {
-    return p ? (*p).onContextMenuCb : nullptr;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).onContextMenuCb : nullptr;
 }
 ;;GETTER
-static any Panel_onContextMenuData(const Panel *p)
+static any Panel_onContextMenuData(Panel p)
 {
-    return p ? (*p).onContextMenuUd : nullptr;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).onContextMenuUd : nullptr;
 }
 ;;SETTER
-static fn Panel_setOnContextMenuFields(Panel *p, PanelContextMenuFn cb, any ud)
+static fn Panel_setOnContextMenuFields(Panel p, PanelContextMenuFn cb, any ud)
 {
-    if (!p)
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*p).onContextMenuCb = cb;
-    (*p).onContextMenuUd = ud;
+    (*_d).onContextMenuCb = cb;
+    (*_d).onContextMenuUd = ud;
 }
 
 static f32 panelClampVal(f32 v, f32 lo, f32 hi) {
@@ -1247,536 +1421,622 @@ static u32 panelScaleAlpha(u32 rgba, f32 opacity) {
 }
 
 ;;GETTER
-static f32 Panel_minWidthField(const Panel *p)
+static f32 Panel_minWidthField(Panel p)
 {
-    return p ? (*p).minWidth : 0.0f;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).minWidth : 0.0f;
 }
 ;;GETTER
-static f32 Panel_minHeightField(const Panel *p)
+static f32 Panel_minHeightField(Panel p)
 {
-    return p ? (*p).minHeight : 0.0f;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).minHeight : 0.0f;
 }
 ;;SETTER
-static fn Panel_setMinSizeFields(Panel *p, f32 w, f32 h) {
-    if (!p)
+static fn Panel_setMinSizeFields(Panel p, f32 w, f32 h) {
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return;
-    (*p).minWidth = w > 0.0f ? w : 0.0f;
-    (*p).minHeight = h > 0.0f ? h : 0.0f;
+    (*_d).minWidth = w > 0.0f ? w : 0.0f;
+    (*_d).minHeight = h > 0.0f ? h : 0.0f;
 }
 ;;GETTER
-static f32 Panel_maxWidthField(const Panel *p)
+static f32 Panel_maxWidthField(Panel p)
 {
-    return p ? (*p).maxWidth : 0.0f;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).maxWidth : 0.0f;
 }
 ;;GETTER
-static f32 Panel_maxHeightField(const Panel *p)
+static f32 Panel_maxHeightField(Panel p)
 {
-    return p ? (*p).maxHeight : 0.0f;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).maxHeight : 0.0f;
 }
 ;;SETTER
-static fn Panel_setMaxSizeFields(Panel *p, f32 w, f32 h) {
-    if (!p)
+static fn Panel_setMaxSizeFields(Panel p, f32 w, f32 h) {
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return;
-    (*p).maxWidth = w > 0.0f ? w : 0.0f;
-    (*p).maxHeight = h > 0.0f ? h : 0.0f;
+    (*_d).maxWidth = w > 0.0f ? w : 0.0f;
+    (*_d).maxHeight = h > 0.0f ? h : 0.0f;
 }
 ;;GETTER
-static f32 Panel_scaleXField(const Panel *p)
+static f32 Panel_scaleXField(Panel p)
 {
-    return p ? (*p).scaleX : 1.0f;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).scaleX : 1.0f;
 }
 ;;GETTER
-static f32 Panel_scaleYField(const Panel *p)
+static f32 Panel_scaleYField(Panel p)
 {
-    return p ? (*p).scaleY : 1.0f;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).scaleY : 1.0f;
 }
 ;;SETTER
-static fn Panel_setScaleFields(Panel *p, f32 sx, f32 sy) {
-    if (!p)
+static fn Panel_setScaleFields(Panel p, f32 sx, f32 sy) {
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return;
-    (*p).scaleX = sx;
-    (*p).scaleY = sy;
+    (*_d).scaleX = sx;
+    (*_d).scaleY = sy;
 }
 ;;GETTER
-static f32 Panel_minScaleXField(const Panel *p)
+static f32 Panel_minScaleXField(Panel p)
 {
-    return p ? (*p).minScaleX : 0.0f;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).minScaleX : 0.0f;
 }
 ;;GETTER
-static f32 Panel_minScaleYField(const Panel *p)
+static f32 Panel_minScaleYField(Panel p)
 {
-    return p ? (*p).minScaleY : 0.0f;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).minScaleY : 0.0f;
 }
 ;;SETTER
-static fn Panel_setMinScaleFields(Panel *p, f32 sx, f32 sy) {
-    if (!p)
+static fn Panel_setMinScaleFields(Panel p, f32 sx, f32 sy) {
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return;
-    (*p).minScaleX = sx > 0.0f ? sx : 0.0f;
-    (*p).minScaleY = sy > 0.0f ? sy : 0.0f;
+    (*_d).minScaleX = sx > 0.0f ? sx : 0.0f;
+    (*_d).minScaleY = sy > 0.0f ? sy : 0.0f;
 }
 ;;GETTER
-static f32 Panel_maxScaleXField(const Panel *p)
+static f32 Panel_maxScaleXField(Panel p)
 {
-    return p ? (*p).maxScaleX : 0.0f;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).maxScaleX : 0.0f;
 }
 ;;GETTER
-static f32 Panel_maxScaleYField(const Panel *p)
+static f32 Panel_maxScaleYField(Panel p)
 {
-    return p ? (*p).maxScaleY : 0.0f;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).maxScaleY : 0.0f;
 }
 ;;SETTER
-static fn Panel_setMaxScaleFields(Panel *p, f32 sx, f32 sy) {
-    if (!p)
+static fn Panel_setMaxScaleFields(Panel p, f32 sx, f32 sy) {
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return;
-    (*p).maxScaleX = sx > 0.0f ? sx : 0.0f;
-    (*p).maxScaleY = sy > 0.0f ? sy : 0.0f;
+    (*_d).maxScaleX = sx > 0.0f ? sx : 0.0f;
+    (*_d).maxScaleY = sy > 0.0f ? sy : 0.0f;
 }
 ;;GETTER
-static f32 Panel_uiScaleField(const Panel *p)
+static f32 Panel_uiScaleField(Panel p)
 {
-    return p ? (*p).uiScale : 1.0f;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).uiScale : 1.0f;
 }
 ;;SETTER
-static fn Panel_setUiScaleField(Panel *p, f32 s)
+static fn Panel_setUiScaleField(Panel p, f32 s)
 {
-    if (p)
-        (*p).uiScale = s;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).uiScale = s;
 }
 ;;GETTER
-static f32 Panel_minUiScaleField(const Panel *p)
+static f32 Panel_minUiScaleField(Panel p)
 {
-    return p ? (*p).minUiScale : 0.1f;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).minUiScale : 0.1f;
 }
 ;;SETTER
-static fn Panel_setMinUiScaleField(Panel *p, f32 s)
+static fn Panel_setMinUiScaleField(Panel p, f32 s)
 {
-    if (p)
-        (*p).minUiScale = s > 0.0f ? s : 0.1f;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).minUiScale = s > 0.0f ? s : 0.1f;
 }
 ;;GETTER
-static f32 Panel_maxUiScaleField(const Panel *p)
+static f32 Panel_maxUiScaleField(Panel p)
 {
-    return p ? (*p).maxUiScale : 0.0f;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).maxUiScale : 0.0f;
 }
 ;;SETTER
-static fn Panel_setMaxUiScaleField(Panel *p, f32 s)
+static fn Panel_setMaxUiScaleField(Panel p, f32 s)
 {
-    if (p)
-        (*p).maxUiScale = s > 0.0f ? s : 0.0f;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).maxUiScale = s > 0.0f ? s : 0.0f;
 }
 ;;GETTER
-static f32 Panel_rotationField(const Panel *p)
+static f32 Panel_rotationField(Panel p)
 {
-    return p ? (*p).rotation : 0.0f;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).rotation : 0.0f;
 }
 ;;SETTER
-static fn Panel_setRotationField(Panel *p, f32 deg)
+static fn Panel_setRotationField(Panel p, f32 deg)
 {
-    if (p)
-        (*p).rotation = deg;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).rotation = deg;
 }
 ;;GETTER
-static f32 Panel_rotationXField(const Panel *p)
+static f32 Panel_rotationXField(Panel p)
 {
-    return p ? (*p).rotationX : 0.0f;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).rotationX : 0.0f;
 }
 ;;SETTER
-static fn Panel_setRotationXField(Panel *p, f32 deg)
+static fn Panel_setRotationXField(Panel p, f32 deg)
 {
-    if (p)
-        (*p).rotationX = deg;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).rotationX = deg;
 }
 ;;GETTER
-static f32 Panel_rotationYField(const Panel *p)
+static f32 Panel_rotationYField(Panel p)
 {
-    return p ? (*p).rotationY : 0.0f;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).rotationY : 0.0f;
 }
 ;;SETTER
-static fn Panel_setRotationYField(Panel *p, f32 deg)
+static fn Panel_setRotationYField(Panel p, f32 deg)
 {
-    if (p)
-        (*p).rotationY = deg;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).rotationY = deg;
 }
 ;;GETTER
-static f32 Panel_perspectiveField(const Panel *p)
+static f32 Panel_perspectiveField(Panel p)
 {
-    if (!p)
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return 900.0f;
-    return (*p).perspective > 1.0f ? (*p).perspective : 900.0f;
+    return (*_d).perspective > 1.0f ? (*_d).perspective : 900.0f;
 }
 ;;SETTER
-static fn Panel_setPerspectiveField(Panel *p, f32 d)
+static fn Panel_setPerspectiveField(Panel p, f32 d)
 {
-    if (p)
-        (*p).perspective = (isfinite(d) && d >= 10.0f) ? d : 900.0f;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).perspective = (isfinite(d) && d >= 10.0f) ? d : 900.0f;
 }
 ;;GETTER
-static bool Panel_hasBgGradientField(const Panel *p)
+static bool Panel_hasBgGradientField(Panel p)
 {
-    return p ? (*p).hasBackgroundGradient : false;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).hasBackgroundGradient : false;
 }
 ;;GETTER
-static Gradient Panel_bgGradientField(const Panel *p)
+static Gradient Panel_bgGradientField(Panel p)
 {
+    PanelData *_d = p.pointer;
     Gradient empty;
     memset(&empty, 0, sizeof(Gradient));
-    return p ? (*p).backgroundGradient : empty;
+    return (_d && _d != FREED) ? (*_d).backgroundGradient : empty;
 }
 ;;SETTER
-static fn Panel_setBgGradientField(Panel *p, Gradient grad, bool enabled)
+static fn Panel_setBgGradientField(Panel p, Gradient grad, bool enabled)
 {
-    if (!p)
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*p).backgroundGradient = grad;
-    (*p).hasBackgroundGradient = enabled;
+    (*_d).backgroundGradient = grad;
+    (*_d).hasBackgroundGradient = enabled;
 }
 ;;GETTER
-static f32 Panel_inheritedUiScaleField(const Panel *p)
+static f32 Panel_inheritedUiScaleField(Panel p)
 {
-    if (!p)
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return 1.0f;
 
-    f32 s = (*p).inheritedUiScale;
+    f32 s = (*_d).inheritedUiScale;
     if (!isfinite(s) || s < 0.05f)
         return 1.0f;
 
     return s;
 }
 ;;SETTER
-static fn Panel_setInheritedUiScaleField(Panel *p, f32 s)
+static fn Panel_setInheritedUiScaleField(Panel p, f32 s)
 {
-    if (p)
-        (*p).inheritedUiScale = s;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).inheritedUiScale = s;
 }
 ;;GETTER
-static f32 Panel_resolvedUiScaleField(const Panel *p)
+static f32 Panel_resolvedUiScaleField(Panel p)
 {
-    if (!p)
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return 1.0f;
 
-    f32 s = (*p).resolvedUiScale;
+    f32 s = (*_d).resolvedUiScale;
     if (!isfinite(s) || s < 0.05f)
         return 1.0f;
 
     return s;
 }
 ;;SETTER
-static fn Panel_setResolvedUiScaleField(Panel *p, f32 s)
+static fn Panel_setResolvedUiScaleField(Panel p, f32 s)
 {
-    if (p)
-        (*p).resolvedUiScale = s;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).resolvedUiScale = s;
 }
 ;;SETTER
-static fn Panel_setWorldTransformFields(Panel *p, mat4f wm, const f32 wh[9],
+static fn Panel_setWorldTransformFields(Panel p, mat4f wm, const f32 wh[9],
                                         const f32 ih[9], bool hasWt, bool inv)
 {
-    if (!p)
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*p).worldMatrix = wm;
+    (*_d).worldMatrix = wm;
     for (u32 i = 0u; i < 9u; i++) {
-        (*p).worldHomography[i] = wh[i];
-        (*p).invHomography[i] = ih[i];
+        (*_d).worldHomography[i] = wh[i];
+        (*_d).invHomography[i] = ih[i];
     }
-    (*p).hasWorldTransform = hasWt;
-    (*p).homographyInvertible = inv;
+    (*_d).hasWorldTransform = hasWt;
+    (*_d).homographyInvertible = inv;
 }
 ;;GETTER
-static bool Panel_hasWorldTransformField(const Panel *p)
+static bool Panel_hasWorldTransformField(Panel p)
 {
-    return p ? (*p).hasWorldTransform : false;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).hasWorldTransform : false;
 }
 ;;GETTER
-static bool Panel_homographyInvertibleField(const Panel *p)
+static bool Panel_homographyInvertibleField(Panel p)
 {
-    return p ? (*p).homographyInvertible : true;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).homographyInvertible : true;
 }
 ;;GETTER
-static fn Panel_copyWorldHomographyField(const Panel *p, f32 outH[9])
+static fn Panel_copyWorldHomographyField(Panel p, f32 outH[9])
 {
+    PanelData *_d = p.pointer;
     if (!outH)
         return;
 
-    if (!p) {
+    if (!_d || _d == FREED) {
         for (u32 i = 0u; i < 9u; i++)
             outH[i] = (i % 4u == 0u) ? 1.0f : 0.0f;
         return;
     }
 
     for (u32 i = 0u; i < 9u; i++)
-        outH[i] = (*p).worldHomography[i];
+        outH[i] = (*_d).worldHomography[i];
 }
 ;;GETTER
-static fn Panel_copyInvHomographyField(const Panel *p, f32 outH[9])
+static fn Panel_copyInvHomographyField(Panel p, f32 outH[9])
 {
+    PanelData *_d = p.pointer;
     if (!outH)
         return;
 
-    if (!p) {
+    if (!_d || _d == FREED) {
         for (u32 i = 0u; i < 9u; i++)
             outH[i] = (i % 4u == 0u) ? 1.0f : 0.0f;
         return;
     }
 
     for (u32 i = 0u; i < 9u; i++)
-        outH[i] = (*p).invHomography[i];
+        outH[i] = (*_d).invHomography[i];
 }
 ;;GETTER
-static f32 Panel_minRotationField(const Panel *p)
+static f32 Panel_minRotationField(Panel p)
 {
-    return p ? (*p).minRotation : -360000.0f;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).minRotation : -360000.0f;
 }
 ;;SETTER
-static fn Panel_setMinRotationField(Panel *p, f32 deg)
+static fn Panel_setMinRotationField(Panel p, f32 deg)
 {
-    if (p)
-        (*p).minRotation = deg;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).minRotation = deg;
 }
 ;;GETTER
-static f32 Panel_maxRotationField(const Panel *p)
+static f32 Panel_maxRotationField(Panel p)
 {
-    return p ? (*p).maxRotation : 360000.0f;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).maxRotation : 360000.0f;
 }
 ;;SETTER
-static fn Panel_setMaxRotationField(Panel *p, f32 deg)
+static fn Panel_setMaxRotationField(Panel p, f32 deg)
 {
-    if (p)
-        (*p).maxRotation = deg;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).maxRotation = deg;
 }
 ;;GETTER
-static PanelOrigin Panel_originField(const Panel *p)
+static PanelOrigin Panel_originField(Panel p)
 {
-    return p ? (*p).origin : PART_TOP_LEFT;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).origin : PART_TOP_LEFT;
 }
 ;;SETTER
-static fn Panel_setOriginField(Panel *p, PanelOrigin o)
+static fn Panel_setOriginField(Panel p, PanelOrigin o)
 {
-    if (p)
-        (*p).origin = o;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).origin = o;
 }
 ;;GETTER
-static u32 Panel_stickyField(const Panel *p)
+static u32 Panel_stickyField(Panel p)
 {
-    return p ? (*p).stickyEdges : STICKY_NONE;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).stickyEdges : STICKY_NONE;
 }
 ;;SETTER
-static fn Panel_setStickyField(Panel *p, u32 edges)
+static fn Panel_setStickyField(Panel p, u32 edges)
 {
-    if (p)
-        (*p).stickyEdges = edges;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).stickyEdges = edges;
 }
 ;;GETTER
-static PanelInsets Panel_marginField(const Panel *p)
+static PanelInsets Panel_marginField(Panel p)
 {
-    return p ? (*p).margin : PanelInsets_0();
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).margin : PanelInsets_0();
 }
 ;;SETTER
-static fn Panel_setMarginField(Panel *p, PanelInsets m)
+static fn Panel_setMarginField(Panel p, PanelInsets m)
 {
-    if (p)
-        (*p).margin = m;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).margin = m;
 }
 ;;GETTER
-static PanelInsets Panel_paddingField(const Panel *p)
+static PanelInsets Panel_paddingField(Panel p)
 {
-    return p ? (*p).padding : PanelInsets_0();
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).padding : PanelInsets_0();
 }
 ;;SETTER
-static fn Panel_setPaddingField(Panel *p, PanelInsets pad)
+static fn Panel_setPaddingField(Panel p, PanelInsets pad)
 {
-    if (p)
-        (*p).padding = pad;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).padding = pad;
 }
 ;;GETTER
-static PanelInsets Panel_hitSlopField(const Panel *p)
+static PanelInsets Panel_hitSlopField(Panel p)
 {
-    return p ? (*p).hitSlop : PanelInsets_0();
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).hitSlop : PanelInsets_0();
 }
 ;;SETTER
-static fn Panel_setHitSlopField(Panel *p, PanelInsets hs)
+static fn Panel_setHitSlopField(Panel p, PanelInsets hs)
 {
-    if (p)
-        (*p).hitSlop = hs;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).hitSlop = hs;
 }
 ;;GETTER
-static PanelLayer Panel_layerField(const Panel *p)
+static PanelLayer Panel_layerField(Panel p)
 {
-    if (!p)
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return LAYER_MIDDLE;
 
-    return (*p).layer;
+    return (*_d).layer;
 }
 ;;SETTER
-static fn Panel_setLayerField(Panel *p, PanelLayer layer)
+static fn Panel_setLayerField(Panel p, PanelLayer layer)
 {
-    if (!p)
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*p).layer = layer;
+    (*_d).layer = layer;
 }
 ;;GETTER
-static i32 Panel_zIndexField(const Panel *p)
+static i32 Panel_zIndexField(Panel p)
 {
-    return p ? (*p).zIndex : 0;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).zIndex : 0;
 }
 ;;SETTER
-static fn Panel_setZIndexField(Panel *p, i32 z)
+static fn Panel_setZIndexField(Panel p, i32 z)
 {
-    if (p)
-        (*p).zIndex = z;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).zIndex = z;
 }
 ;;GETTER
-static bool Panel_overridePlacementField(const Panel *p)
+static bool Panel_overridePlacementField(Panel p)
 {
-    if (!p)
+    PanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return false;
 
-    return (*p).overridePlacement;
+    return (*_d).overridePlacement;
 }
 ;;SETTER
-static fn Panel_setOverridePlacementField(Panel *p, bool v)
+static fn Panel_setOverridePlacementField(Panel p, bool v)
 {
-    if (p)
-        (*p).overridePlacement = v;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).overridePlacement = v;
 }
 ;;SETTER
-static fn Panel_setCornerRadiusField(Panel *p, CornerRadius r)
+static fn Panel_setCornerRadiusField(Panel p, CornerRadius r)
 {
-    if (p)
-        (*p).radius = r;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).radius = r;
 }
 ;;GETTER
-static f32 Panel_minRadiusField(const Panel *p)
+static f32 Panel_minRadiusField(Panel p)
 {
-    return p ? (*p).minRadius : 0.0f;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).minRadius : 0.0f;
 }
 ;;SETTER
-static fn Panel_setMinRadiusField(Panel *p, f32 r)
+static fn Panel_setMinRadiusField(Panel p, f32 r)
 {
-    if (p)
-        (*p).minRadius = r > 0.0f ? r : 0.0f;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).minRadius = r > 0.0f ? r : 0.0f;
 }
 ;;GETTER
-static f32 Panel_maxRadiusField(const Panel *p)
+static f32 Panel_maxRadiusField(Panel p)
 {
-    return p ? (*p).maxRadius : 0.0f;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).maxRadius : 0.0f;
 }
 ;;SETTER
-static fn Panel_setMaxRadiusField(Panel *p, f32 r)
+static fn Panel_setMaxRadiusField(Panel p, f32 r)
 {
-    if (p)
-        (*p).maxRadius = r > 0.0f ? r : 0.0f;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).maxRadius = r > 0.0f ? r : 0.0f;
 }
 ;;GETTER
-static f32 Panel_opacityField(const Panel *p)
+static f32 Panel_opacityField(Panel p)
 {
-    return p ? (*p).opacity : 1.0f;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).opacity : 1.0f;
 }
 ;;SETTER
-static fn Panel_setOpacityField(Panel *p, f32 o)
+static fn Panel_setOpacityField(Panel p, f32 o)
 {
-    if (p)
-        (*p).opacity = o;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).opacity = o;
 }
 ;;GETTER
-static f32 Panel_minOpacityField(const Panel *p)
+static f32 Panel_minOpacityField(Panel p)
 {
-    return p ? (*p).minOpacity : 0.0f;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).minOpacity : 0.0f;
 }
 ;;SETTER
-static fn Panel_setMinOpacityField(Panel *p, f32 o)
+static fn Panel_setMinOpacityField(Panel p, f32 o)
 {
-    if (p)
-        (*p).minOpacity = panelClampSigned(o, 0.0f, 1.0f);
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).minOpacity = panelClampSigned(o, 0.0f, 1.0f);
 }
 ;;GETTER
-static f32 Panel_maxOpacityField(const Panel *p)
+static f32 Panel_maxOpacityField(Panel p)
 {
-    return p ? (*p).maxOpacity : 1.0f;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).maxOpacity : 1.0f;
 }
 ;;SETTER
-static fn Panel_setMaxOpacityField(Panel *p, f32 o)
+static fn Panel_setMaxOpacityField(Panel p, f32 o)
 {
-    if (p)
-        (*p).maxOpacity = panelClampSigned(o, 0.0f, 1.0f);
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).maxOpacity = panelClampSigned(o, 0.0f, 1.0f);
 }
 ;;GETTER
-static PanelBlendMode Panel_blendModeField(const Panel *p)
+static PanelBlendMode Panel_blendModeField(Panel p)
 {
-    return p ? (*p).blendMode : BLEND_NORMAL;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).blendMode : BLEND_NORMAL;
 }
 ;;SETTER
-static fn Panel_setBlendModeField(Panel *p, PanelBlendMode mode)
+static fn Panel_setBlendModeField(Panel p, PanelBlendMode mode)
 {
-    if (p)
-        (*p).blendMode = mode;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).blendMode = mode;
 }
 ;;GETTER
-static ElementFilter *Panel_elementFilterField(const Panel *p)
+static ElementFilter Panel_elementFilterField(Panel p)
 {
-    return p ? (*p).elementFilter : nullptr;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).elementFilter : ElementFilter_zero();
 }
 ;;SETTER
-static fn Panel_setElementFilterField(Panel *p, ElementFilter *f)
+static fn Panel_setElementFilterField(Panel p, ElementFilter f)
 {
-    if (p)
-        (*p).elementFilter = f;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).elementFilter = f;
 }
 ;;GETTER
-static ElementFilter *Panel_backdropFilterField(const Panel *p)
+static ElementFilter Panel_backdropFilterField(Panel p)
 {
-    return p ? (*p).backdropFilter : nullptr;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).backdropFilter : ElementFilter_zero();
 }
 ;;SETTER
-static fn Panel_setBackdropFilterField(Panel *p, ElementFilter *f)
+static fn Panel_setBackdropFilterField(Panel p, ElementFilter f)
 {
-    if (p)
-        (*p).backdropFilter = f;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).backdropFilter = f;
 }
 ;;GETTER
-static ElementFilter *Panel_childFilterField(const Panel *p)
+static ElementFilter Panel_childFilterField(Panel p)
 {
-    return p ? (*p).childFilter : nullptr;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).childFilter : ElementFilter_zero();
 }
 ;;SETTER
-static fn Panel_setChildFilterField(Panel *p, ElementFilter *f)
+static fn Panel_setChildFilterField(Panel p, ElementFilter f)
 {
-    if (p)
-        (*p).childFilter = f;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).childFilter = f;
 }
 ;;GETTER
-static PanelVisibility Panel_visibilityField(const Panel *p)
+static PanelVisibility Panel_visibilityField(Panel p)
 {
-    return p ? (*p).visibility : PANEL_VISIBLE;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).visibility : PANEL_VISIBLE;
 }
 ;;SETTER
-static fn Panel_setVisibilityField(Panel *p, PanelVisibility v)
+static fn Panel_setVisibilityField(Panel p, PanelVisibility v)
 {
-    if (p)
-        (*p).visibility = v;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).visibility = v;
 }
 ;;GETTER
-static PanelPointerEvents Panel_pointerEventsField(const Panel *p)
+static PanelPointerEvents Panel_pointerEventsField(Panel p)
 {
-    return p ? (*p).pointerEvents : PANEL_POINTER_AUTO;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).pointerEvents : PANEL_POINTER_AUTO;
 }
 ;;SETTER
-static fn Panel_setPointerEventsField(Panel *p, PanelPointerEvents m)
+static fn Panel_setPointerEventsField(Panel p, PanelPointerEvents m)
 {
-    if (p)
-        (*p).pointerEvents = m;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).pointerEvents = m;
 }
 ;;GETTER
-static i32 Panel_cursorField(const Panel *p)
+static i32 Panel_cursorField(Panel p)
 {
-    return p ? (*p).cursorType : 0;
+    PanelData *_d = p.pointer;
+    return (_d && _d != FREED) ? (*_d).cursorType : 0;
 }
 ;;SETTER
-static fn Panel_setCursorField(Panel *p, i32 c)
+static fn Panel_setCursorField(Panel p, i32 c)
 {
-    if (p)
-        (*p).cursorType = c;
+    PanelData *_d = p.pointer;
+    if (_d && _d != FREED)
+        (*_d).cursorType = c;
 }
 
 /** ---------------------------------------------------------------- Value Helpers */
@@ -1845,12 +2105,12 @@ fn MouseAdapter_setUserdata(MouseAdapter *adapter, any userdata) {
         (*adapter).userdata = userdata;
 }
 
-bool Panel_initBase(Panel *p, f32 width, f32 height, PanelHandler handler)
+bool Panel_initBase(Panel p, f32 width, f32 height, PanelHandler handler)
 {
-    if (!p)
+    if (!p.pointer)
         return false;
 
-    memset(p, 0, sizeof(Panel));
+    memset(p.pointer, 0, sizeof(PanelData));
     Panel_setHandlerField(p, handler);
     Panel_setSizeFields(p, width, height);
     Panel_setCurrentSizeFields(p, width, height);
@@ -1887,22 +2147,22 @@ bool Panel_initBase(Panel *p, f32 width, f32 height, PanelHandler handler)
     return true;
 }
 
-static Panel *Panel_init(f32 width, f32 height)
+static Panel Panel_init(f32 width, f32 height)
 {
-    ContentPanel *cp = ContentPanel_2(width, height);
-    if (!cp)
-        return nullptr;
+    ContentPanel cp = ContentPanel_2(width, height);
+    if (!cp.pointer)
+        return Panel_zero();
 
     return ContentPanel_panel(cp);
 }
 
 ;;CONSTRUCTOR
-Panel *Panel_0()
+Panel Panel_0()
 {
     return Panel_init(0.0f, 0.0f);
 }
 ;;CONSTRUCTOR
-Panel *Panel_2(f32 width, f32 height)
+Panel Panel_2(f32 width, f32 height)
 {
     return Panel_init(width, height);
 }
@@ -1913,135 +2173,173 @@ fn Panel_destroy(Panel *panel)
     if (!panel)
         return;
 
-    PanelCleanupFn cleanupCb = Panel_onCleanupFn(panel);
+    Panel p = *panel;
+    if (!p.pointer)
+        return;
+
+    PanelCleanupFn cleanupCb = Panel_onCleanupFn(p);
     if (cleanupCb)
-        cleanupCb(panel, Panel_onCleanupData(panel));
+        cleanupCb(p, Panel_onCleanupData(p));
 
-    MouseEvent_clearPanel(panel);
-    if (Panel_isContent(panel))
-        ContentPanel_destroyChildren((ContentPanel*) panel);
+    MouseEvent_clearPanel(p);
+    if (Panel_isContent(p))
+        ContentPanel_destroyChildren(ContentPanel_fromPanel(p));
 
-    u32 labelCount = Panel_labelCountField(panel);
-    for (u32 i = 0u; i < labelCount; i++)
-        Label_destroy(Panel_labelAt(panel, i));
+    u32 labelCount = Panel_labelCountField(p);
+    for (u32 i = 0u; i < labelCount; i++) {
+        Label lbl = Panel_labelAt(p, i);
+        Label_destroy(&lbl);
+    }
 
-    switch (Panel_kind(panel)) {
-        case PANEL_KIND_LAYERED:
-            LayeredPanel_onCleanup((LayeredPanel*) panel);
+    switch (Panel_kind(p)) {
+        case PANEL_KIND_LAYERED: {
+            LayeredPanel sub = LayeredPanel_zero();
+            sub.id = p.id;
+            sub.pointer = (LayeredPanelData*) p.pointer;
+            LayeredPanel_onCleanup(sub);
             break;
-        case PANEL_KIND_COMBO_BOX:
-            ComboBox_onCleanup((ComboBox*) panel);
+        }
+        case PANEL_KIND_COMBO_BOX: {
+            ComboBox sub = ComboBox_zero();
+            sub.id = p.id;
+            sub.pointer = (ComboBoxData*) p.pointer;
+            ComboBox_onCleanup(sub);
             break;
-        case PANEL_KIND_COLLAPSE_LIST:
-            CollapseListPanel_onCleanup((CollapseListPanel*) panel);
+        }
+        case PANEL_KIND_COLLAPSE_LIST: {
+            CollapseListPanel sub = CollapseListPanel_zero();
+            sub.id = p.id;
+            sub.pointer = (CollapseListPanelData*) p.pointer;
+            CollapseListPanel_onCleanup(sub);
             break;
-        case PANEL_KIND_TABLE:
-            TablePanel_onCleanup((TablePanel*) panel);
+        }
+        case PANEL_KIND_TABLE: {
+            TablePanel sub = TablePanel_zero();
+            sub.id = p.id;
+            sub.pointer = (TablePanelData*) p.pointer;
+            TablePanel_onCleanup(sub);
             break;
-        case PANEL_KIND_MARKDOWN:
-            MarkdownPanel_onCleanup((MarkdownPanel*) panel);
+        }
+        case PANEL_KIND_MARKDOWN: {
+            MarkdownPanel sub = MarkdownPanel_zero();
+            sub.id = p.id;
+            sub.pointer = (MarkdownPanelData*) p.pointer;
+            MarkdownPanel_onCleanup(sub);
             break;
-        case PANEL_KIND_SVG:
-            SvgPanel_onCleanup((SvgPanel*) panel);
+        }
+        case PANEL_KIND_SVG: {
+            SvgPanel sub = SvgPanel_zero();
+            sub.id = p.id;
+            sub.pointer = (SvgPanelData*) p.pointer;
+            SvgPanel_onCleanup(sub);
             break;
-        case PANEL_KIND_MENU:
-            Menu_onCleanup((Menu*) panel);
+        }
+        case PANEL_KIND_MENU: {
+            Menu sub = Menu_zero();
+            sub.id = p.id;
+            sub.pointer = (MenuData*) p.pointer;
+            Menu_onCleanup(sub);
             break;
-        case PANEL_KIND_MENU_BAR:
-            MenuBar_onCleanup((MenuBar*) panel);
+        }
+        case PANEL_KIND_MENU_BAR: {
+            MenuBar sub = MenuBar_zero();
+            sub.id = p.id;
+            sub.pointer = (MenuBarData*) p.pointer;
+            MenuBar_onCleanup(sub);
             break;
+        }
         default:
             break;
     }
 
-    MemoryArena_free(Darling_arena(), panel);
+    (discard) Object_free(*panel);
 }
 
 /** ---------------------------------------------------------------- Identity & Tree */
 
-fn Panel_setHandler(Panel *panel, PanelHandler handler)
+fn Panel_setHandler(Panel panel, PanelHandler handler)
 {
     Panel_setHandlerField(panel, handler);
 }
-PanelHandler Panel_handler(const Panel *panel)
+PanelHandler Panel_handler(Panel panel)
 {
     return Panel_handlerField(panel);
 }
-PanelKind Panel_kind(const Panel *panel)
+PanelKind Panel_kind(Panel panel)
 {
     return Panel_handlerField(panel).kind;
 }
-fn Panel_setId(Panel *panel, u32 id)
+fn Panel_setId(Panel panel, u32 id)
 {
     Panel_setIdField(panel, id);
 }
-u32 Panel_id(const Panel *panel)
+u32 Panel_id(Panel panel)
 {
     return Panel_idField(panel);
 }
 
-bool Panel_add(Panel *parent, Panel *child)
+bool Panel_add(Panel parent, Panel child)
 {
-    if (!parent || !child || !Panel_isContent(parent))
+    if (!parent.pointer || !child.pointer || !Panel_isContent(parent))
         return false;
 
-    return ContentPanel_addPanel((ContentPanel*) parent, child);
+    return ContentPanel_addPanel(ContentPanel_fromPanel(parent), child);
 }
 
-bool Panel_remove(Panel *parent, Panel *child)
+bool Panel_remove(Panel parent, Panel child)
 {
-    if (!parent || !child || !Panel_isContent(parent))
+    if (!parent.pointer || !child.pointer || !Panel_isContent(parent))
         return false;
 
-    bool removed = ContentPanel_removePanel((ContentPanel*) parent, child);
+    bool removed = ContentPanel_removePanel(ContentPanel_fromPanel(parent), child);
     if (removed)
         Panel_clearLayoutOverrides(child);
 
     return removed;
 }
 
-fn Panel_clearChildren(Panel *parent)
+fn Panel_clearChildren(Panel parent)
 {
-    if (!parent || !Panel_isContent(parent))
+    if (!parent.pointer || !Panel_isContent(parent))
         return;
 
-    ContentPanel_clearChildren((ContentPanel*) parent);
+    ContentPanel_clearChildren(ContentPanel_fromPanel(parent));
 }
 
-bool Panel_reorderChild(Panel *parent, Panel *child, i32 newIndex)
+bool Panel_reorderChild(Panel parent, Panel child, i32 newIndex)
 {
-    if (!parent || !child || !Panel_isContent(parent))
+    if (!parent.pointer || !child.pointer || !Panel_isContent(parent))
         return false;
 
-    return ContentPanel_reorderChild((ContentPanel*) parent, child, newIndex);
+    return ContentPanel_reorderChild(ContentPanel_fromPanel(parent), child, newIndex);
 }
 
-i32 Panel_childCount(const Panel *panel)
+i32 Panel_childCount(Panel panel)
 {
-    if (!panel || !Panel_isContent(panel))
+    if (!panel.pointer || !Panel_isContent(panel))
         return 0;
 
-    return ContentPanel_childCount((const ContentPanel*) panel);
+    return ContentPanel_childCount(ContentPanel_fromPanel(panel));
 }
 
-Panel *Panel_child(const Panel *panel, i32 index)
+Panel Panel_child(Panel panel, i32 index)
 {
-    if (!panel || !Panel_isContent(panel))
-        return nullptr;
+    if (!panel.pointer || !Panel_isContent(panel))
+        return Panel_zero();
 
-    return ContentPanel_child((const ContentPanel*) panel, index);
+    return ContentPanel_child(ContentPanel_fromPanel(panel), index);
 }
 
-Panel *Panel_parent(const Panel *panel)
+Panel Panel_parent(Panel panel)
 {
     return Panel_parentField(panel);
 }
 
 /** ---------------------------------------------------------------- Setters & Queries */
 
-static fn panelApplyClampedLocation(Panel *panel, f32 x, f32 y)
+static fn panelApplyClampedLocation(Panel panel, f32 x, f32 y)
 {
-    if (!panel || Panel_lockLocationField(panel))
+    if (!panel.pointer || Panel_lockLocationField(panel))
         return;
 
     if (!isfinite(x))
@@ -2070,13 +2368,12 @@ static fn panelApplyClampedLocation(Panel *panel, f32 x, f32 y)
 
 /**
  * Assigns a container-computed layout size without mutating authored initial size.
- * @param panel  target child Panel
- * @param width  resolved current width in Frame units
+ * @param panel  target child Panel  @param width  resolved current width in Frame units
  * @param height resolved current height in Frame units
  */
-fn Panel_setLayoutSize(Panel *panel, f32 width, f32 height)
+fn Panel_setLayoutSize(Panel panel, f32 width, f32 height)
 {
-    if (!panel)
+    if (!panel.pointer)
         return;
 
     f32 ownUis = Panel_inheritedUiScaleField(panel);
@@ -2088,13 +2385,12 @@ fn Panel_setLayoutSize(Panel *panel, f32 width, f32 height)
 
 /**
  * Assigns a container-computed layout offset without mutating authored initial location.
- * @param panel target child Panel
- * @param x     resolved parent-relative X in Frame units
+ * @param panel target child Panel  @param x     resolved parent-relative X in Frame units
  * @param y     resolved parent-relative Y in Frame units
  */
-fn Panel_setLayoutLocation(Panel *panel, f32 x, f32 y)
+fn Panel_setLayoutLocation(Panel panel, f32 x, f32 y)
 {
-    if (!panel)
+    if (!panel.pointer)
         return;
 
     if (!isfinite(x))
@@ -2111,9 +2407,9 @@ fn Panel_setLayoutLocation(Panel *panel, f32 x, f32 y)
  * Clears any parent-container layout overrides so the Panel reverts to its authored initial metrics.
  * @param panel target Panel
  */
-fn Panel_clearLayoutOverrides(Panel *panel)
+fn Panel_clearLayoutOverrides(Panel panel)
 {
-    if (!panel)
+    if (!panel.pointer)
         return;
 
     f32 ownUis = Panel_inheritedUiScaleField(panel);
@@ -2123,9 +2419,9 @@ fn Panel_clearLayoutOverrides(Panel *panel)
     Panel_setCurrentLocationFields(panel, Panel_locationXField(panel) * ownUis, Panel_locationYField(panel) * ownUis);
 }
 
-fn Panel_setSize(Panel *panel, f32 width, f32 height)
+fn Panel_setSize(Panel panel, f32 width, f32 height)
 {
-    if (!panel || Panel_lockSizeField(panel))
+    if (!panel.pointer || Panel_lockSizeField(panel))
         return;
 
     f32 w = panelClampVal(width, Panel_minWidthField(panel), Panel_maxWidthField(panel));
@@ -2138,9 +2434,9 @@ fn Panel_setSize(Panel *panel, f32 width, f32 height)
         Panel_setAspectRatioField(panel, w / h);
 }
 
-fn Panel_setWidth(Panel *panel, f32 width)
+fn Panel_setWidth(Panel panel, f32 width)
 {
-    if (!panel || Panel_lockSizeField(panel))
+    if (!panel.pointer || Panel_lockSizeField(panel))
         return;
 
     f32 w = panelClampVal(width, Panel_minWidthField(panel), Panel_maxWidthField(panel));
@@ -2154,9 +2450,9 @@ fn Panel_setWidth(Panel *panel, f32 width)
     Panel_setCurrentSizeFields(panel, w * ownUis, h * ownUis);
 }
 
-fn Panel_setHeight(Panel *panel, f32 height)
+fn Panel_setHeight(Panel panel, f32 height)
 {
-    if (!panel || Panel_lockSizeField(panel))
+    if (!panel.pointer || Panel_lockSizeField(panel))
         return;
 
     f32 h = panelClampVal(height, Panel_minHeightField(panel), Panel_maxHeightField(panel));
@@ -2170,84 +2466,84 @@ fn Panel_setHeight(Panel *panel, f32 height)
     Panel_setCurrentSizeFields(panel, w * ownUis, h * ownUis);
 }
 
-fn Panel_setMinSize(Panel *panel, f32 minWidth, f32 minHeight) {
-    if (!panel)
+fn Panel_setMinSize(Panel panel, f32 minWidth, f32 minHeight) {
+    if (!panel.pointer)
         return;
     Panel_setMinSizeFields(panel, minWidth, minHeight);
     Panel_setSize(panel, Panel_widthField(panel), Panel_heightField(panel));
 }
-fn Panel_setMaxSize(Panel *panel, f32 maxWidth, f32 maxHeight) {
-    if (!panel)
+fn Panel_setMaxSize(Panel panel, f32 maxWidth, f32 maxHeight) {
+    if (!panel.pointer)
         return;
     Panel_setMaxSizeFields(panel, maxWidth, maxHeight);
     Panel_setSize(panel, Panel_widthField(panel), Panel_heightField(panel));
 }
-fn Panel_setMinWidth(Panel *panel, f32 minWidth)
+fn Panel_setMinWidth(Panel panel, f32 minWidth)
 {
     Panel_setMinSize(panel, minWidth, Panel_minHeightField(panel));
 }
-fn Panel_setMaxWidth(Panel *panel, f32 maxWidth)
+fn Panel_setMaxWidth(Panel panel, f32 maxWidth)
 {
     Panel_setMaxSize(panel, maxWidth, Panel_maxHeightField(panel));
 }
-fn Panel_setMinHeight(Panel *panel, f32 minHeight)
+fn Panel_setMinHeight(Panel panel, f32 minHeight)
 {
     Panel_setMinSize(panel, Panel_minWidthField(panel), minHeight);
 }
-fn Panel_setMaxHeight(Panel *panel, f32 maxHeight)
+fn Panel_setMaxHeight(Panel panel, f32 maxHeight)
 {
     Panel_setMaxSize(panel, Panel_maxWidthField(panel), maxHeight);
 }
 
-fn Panel_setLocation(Panel *panel, f32 x, f32 y)
+fn Panel_setLocation(Panel panel, f32 x, f32 y)
 {
     panelApplyClampedLocation(panel, x, y);
 }
-fn Panel_setLocationX(Panel *panel, f32 x)
+fn Panel_setLocationX(Panel panel, f32 x)
 {
     panelApplyClampedLocation(panel, x, Panel_locationYField(panel));
 }
-fn Panel_setLocationY(Panel *panel, f32 y)
+fn Panel_setLocationY(Panel panel, f32 y)
 {
     panelApplyClampedLocation(panel, Panel_locationXField(panel), y);
 }
-fn Panel_moveBy(Panel *panel, f32 dx, f32 dy) {
-    if (!panel)
+fn Panel_moveBy(Panel panel, f32 dx, f32 dy) {
+    if (!panel.pointer)
         return;
     panelApplyClampedLocation(panel, Panel_locationXField(panel) + dx, Panel_locationYField(panel) + dy);
 }
-fn Panel_setMinLocation(Panel *panel, f32 minX, f32 minY) {
-    if (!panel)
+fn Panel_setMinLocation(Panel panel, f32 minX, f32 minY) {
+    if (!panel.pointer)
         return;
     Panel_setMinLocFields(panel, minX, minY, true);
     panelApplyClampedLocation(panel, Panel_locationXField(panel), Panel_locationYField(panel));
 }
-fn Panel_setMaxLocation(Panel *panel, f32 maxX, f32 maxY) {
-    if (!panel)
+fn Panel_setMaxLocation(Panel panel, f32 maxX, f32 maxY) {
+    if (!panel.pointer)
         return;
     Panel_setMaxLocFields(panel, maxX, maxY, true);
     panelApplyClampedLocation(panel, Panel_locationXField(panel), Panel_locationYField(panel));
 }
-fn Panel_clearLocationBounds(Panel *panel) {
-    if (!panel)
+fn Panel_clearLocationBounds(Panel panel) {
+    if (!panel.pointer)
         return;
     Panel_setMinLocFields(panel, 0.0f, 0.0f, false);
     Panel_setMaxLocFields(panel, 0.0f, 0.0f, false);
 }
 
-fn Panel_setOrigin(Panel *panel, PanelOrigin origin)
+fn Panel_setOrigin(Panel panel, PanelOrigin origin)
 {
     Panel_setOriginField(panel, origin);
 }
-fn Panel_setAnchor(Panel *panel, PanelAnchor anchor)
+fn Panel_setAnchor(Panel panel, PanelAnchor anchor)
 {
     Panel_setAnchorField(panel, anchor);
 }
-fn Panel_setPivot(Panel *panel, PanelAnchor pivot)
+fn Panel_setPivot(Panel panel, PanelAnchor pivot)
 {
     Panel_setPivotField(panel, pivot);
 }
-fn Panel_setStickiness(Panel *panel, bool left, bool right, bool up, bool down) {
+fn Panel_setStickiness(Panel panel, bool left, bool right, bool up, bool down) {
     u32 mask = STICKY_NONE;
     if (left)
         mask |= STICKY_LEFT;
@@ -2259,13 +2555,13 @@ fn Panel_setStickiness(Panel *panel, bool left, bool right, bool up, bool down) 
         mask |= STICKY_BOTTOM;
     Panel_setStickyField(panel, mask);
 }
-fn Panel_setSticky(Panel *panel, u32 stickyEdges)
+fn Panel_setSticky(Panel panel, u32 stickyEdges)
 {
     Panel_setStickyField(panel, stickyEdges);
 }
 
-fn (Panel_setScale)(Panel *panel, f32 scaleX, f32 scaleY) {
-    if (!panel || Panel_lockScaleField(panel))
+fn (Panel_setScale)(Panel panel, f32 scaleX, f32 scaleY) {
+    if (!panel.pointer || Panel_lockScaleField(panel))
         return;
     f32 sx = isfinite(scaleX) ? panelClampSigned(scaleX, -16.0f, 16.0f) : 1.0f;
     f32 sy = isfinite(scaleY) ? panelClampSigned(scaleY, -16.0f, 16.0f) : 1.0f;
@@ -2275,31 +2571,31 @@ fn (Panel_setScale)(Panel *panel, f32 scaleX, f32 scaleY) {
         sy = panelClampVal(sy, Panel_minScaleYField(panel), Panel_maxScaleYField(panel));
     Panel_setScaleFields(panel, sx, sy);
 }
-fn (Panel_setScaleX)(Panel *panel, f32 scaleX) {
-    if (!panel)
+fn (Panel_setScaleX)(Panel panel, f32 scaleX) {
+    if (!panel.pointer)
         return;
     (Panel_setScale)(panel, scaleX, Panel_scaleYField(panel));
 }
-fn (Panel_setScaleY)(Panel *panel, f32 scaleY) {
-    if (!panel)
+fn (Panel_setScaleY)(Panel panel, f32 scaleY) {
+    if (!panel.pointer)
         return;
     (Panel_setScale)(panel, Panel_scaleXField(panel), scaleY);
 }
-fn Panel_setMinScale(Panel *panel, f32 minScaleX, f32 minScaleY) {
-    if (!panel)
+fn Panel_setMinScale(Panel panel, f32 minScaleX, f32 minScaleY) {
+    if (!panel.pointer)
         return;
     Panel_setMinScaleFields(panel, minScaleX, minScaleY);
     (Panel_setScale)(panel, Panel_scaleXField(panel), Panel_scaleYField(panel));
 }
-fn Panel_setMaxScale(Panel *panel, f32 maxScaleX, f32 maxScaleY) {
-    if (!panel)
+fn Panel_setMaxScale(Panel panel, f32 maxScaleX, f32 maxScaleY) {
+    if (!panel.pointer)
         return;
     Panel_setMaxScaleFields(panel, maxScaleX, maxScaleY);
     (Panel_setScale)(panel, Panel_scaleXField(panel), Panel_scaleYField(panel));
 }
-fn (Panel_setUiScale)(Panel *panel, f32 uiScale)
+fn (Panel_setUiScale)(Panel panel, f32 uiScale)
 {
-    if (!panel || Panel_lockScaleField(panel))
+    if (!panel.pointer || Panel_lockScaleField(panel))
         return;
 
     f32 lo = Panel_minUiScaleField(panel);
@@ -2315,29 +2611,29 @@ fn (Panel_setUiScale)(Panel *panel, f32 uiScale)
     f32 eff = panelClampVal(Panel_inheritedUiScaleField(panel) * s, 0.05f, 16.0f);
     Panel_setResolvedUiScaleField(panel, eff);
 }
-fn Panel_setMinUiScale(Panel *panel, f32 minUiScale) {
-    if (!panel)
+fn Panel_setMinUiScale(Panel panel, f32 minUiScale) {
+    if (!panel.pointer)
         return;
     Panel_setMinUiScaleField(panel, minUiScale);
     (Panel_setUiScale)(panel, Panel_uiScaleField(panel));
 }
-fn Panel_setMaxUiScale(Panel *panel, f32 maxUiScale) {
-    if (!panel)
+fn Panel_setMaxUiScale(Panel panel, f32 maxUiScale) {
+    if (!panel.pointer)
         return;
     Panel_setMaxUiScaleField(panel, maxUiScale);
     (Panel_setUiScale)(panel, Panel_uiScaleField(panel));
 }
-fn (Panel_setRotation_2)(Panel *panel, f32 zDegrees) {
-    if (!panel || Panel_lockRotationField(panel))
+fn (Panel_setRotation_2)(Panel panel, f32 zDegrees) {
+    if (!panel.pointer || Panel_lockRotationField(panel))
         return;
     f32 d = panelClampSigned(zDegrees, Panel_minRotationField(panel), Panel_maxRotationField(panel));
     Panel_setRotationField(panel, d);
 }
-fn (Panel_setRotation)(Panel *panel, f32 degrees) {
+fn (Panel_setRotation)(Panel panel, f32 degrees) {
     (Panel_setRotation_2)(panel, degrees);
 }
-fn (Panel_setRotation_4)(Panel *panel, f32 xDegrees, f32 yDegrees, f32 zDegrees) {
-    if (!panel || Panel_lockRotationField(panel))
+fn (Panel_setRotation_4)(Panel panel, f32 xDegrees, f32 yDegrees, f32 zDegrees) {
+    if (!panel.pointer || Panel_lockRotationField(panel))
         return;
     f32 lo = Panel_minRotationField(panel);
     f32 hi = Panel_maxRotationField(panel);
@@ -2345,51 +2641,51 @@ fn (Panel_setRotation_4)(Panel *panel, f32 xDegrees, f32 yDegrees, f32 zDegrees)
     Panel_setRotationYField(panel, panelClampSigned(yDegrees, lo, hi));
     Panel_setRotationField(panel, panelClampSigned(zDegrees, lo, hi));
 }
-fn (Panel_setRotationX)(Panel *panel, f32 degrees) {
-    if (!panel || Panel_lockRotationField(panel))
+fn (Panel_setRotationX)(Panel panel, f32 degrees) {
+    if (!panel.pointer || Panel_lockRotationField(panel))
         return;
     f32 d = panelClampSigned(degrees, Panel_minRotationField(panel), Panel_maxRotationField(panel));
     Panel_setRotationXField(panel, d);
 }
-fn (Panel_setRotationY)(Panel *panel, f32 degrees) {
-    if (!panel || Panel_lockRotationField(panel))
+fn (Panel_setRotationY)(Panel panel, f32 degrees) {
+    if (!panel.pointer || Panel_lockRotationField(panel))
         return;
     f32 d = panelClampSigned(degrees, Panel_minRotationField(panel), Panel_maxRotationField(panel));
     Panel_setRotationYField(panel, d);
 }
-fn (Panel_setRotationZ)(Panel *panel, f32 degrees) {
+fn (Panel_setRotationZ)(Panel panel, f32 degrees) {
     (Panel_setRotation_2)(panel, degrees);
 }
-fn (Panel_setPerspective)(Panel *panel, f32 distance) {
-    if (!panel)
+fn (Panel_setPerspective)(Panel panel, f32 distance) {
+    if (!panel.pointer)
         return;
     Panel_setPerspectiveField(panel, distance);
 }
-fn Panel_setMinRotation(Panel *panel, f32 minDegrees) {
-    if (!panel)
+fn Panel_setMinRotation(Panel panel, f32 minDegrees) {
+    if (!panel.pointer)
         return;
     Panel_setMinRotationField(panel, minDegrees);
     (Panel_setRotation_2)(panel, Panel_rotationField(panel));
 }
-fn Panel_setMaxRotation(Panel *panel, f32 maxDegrees) {
-    if (!panel)
+fn Panel_setMaxRotation(Panel panel, f32 maxDegrees) {
+    if (!panel.pointer)
         return;
     Panel_setMaxRotationField(panel, maxDegrees);
     (Panel_setRotation_2)(panel, Panel_rotationField(panel));
 }
-fn Panel_setMargin(Panel *panel, PanelInsets margin)
+fn Panel_setMargin(Panel panel, PanelInsets margin)
 {
     Panel_setMarginField(panel, margin);
 }
-fn Panel_setMarginEdges(Panel *panel, f32 top, f32 right, f32 bottom, f32 left)
+fn Panel_setMarginEdges(Panel panel, f32 top, f32 right, f32 bottom, f32 left)
 {
     Panel_setMarginField(panel, PanelInsets_4(top, right, bottom, left));
 }
-fn Panel_setPadding(Panel *panel, PanelInsets padding)
+fn Panel_setPadding(Panel panel, PanelInsets padding)
 {
     Panel_setPaddingField(panel, padding);
 }
-fn Panel_setPaddingEdges(Panel *panel, f32 top, f32 right, f32 bottom, f32 left)
+fn Panel_setPaddingEdges(Panel panel, f32 top, f32 right, f32 bottom, f32 left)
 {
     Panel_setPaddingField(panel, PanelInsets_4(top, right, bottom, left));
 }
@@ -2398,12 +2694,11 @@ fn Panel_setPaddingEdges(Panel *panel, f32 top, f32 right, f32 bottom, f32 left)
  * Assigns panel's public stacking layer in [LAYER_BOTTOM4, LAYER_TOP4].
  * Rejects out-of-range values (including internal LAYER_TOP_MAXIMUM) with a
  * loud stderr diagnostic and leaves panel's layer unchanged.
- * @param panel target Panel
- * @param layer desired public PanelLayer
+ * @param panel target Panel  @param layer desired public PanelLayer
  */
-fn Panel_setLayer(Panel *panel, PanelLayer layer)
+fn Panel_setLayer(Panel panel, PanelLayer layer)
 {
-    if (!panel)
+    if (!panel.pointer)
         return;
 
     i32 raw = (i32) layer;
@@ -2421,9 +2716,9 @@ fn Panel_setLayer(Panel *panel, PanelLayer layer)
  * LAYER_TOP_MAXIMUM strictly above public LAYER_TOP4.
  * @param panel target overlay Panel
  */
-fn Panel_setTopMaximumLayer(Panel *panel)
+fn Panel_setTopMaximumLayer(Panel panel)
 {
-    if (!panel)
+    if (!panel.pointer)
         return;
 
     Panel_setLayerField(panel, (PanelLayer) LAYER_TOP_MAXIMUM);
@@ -2432,12 +2727,11 @@ fn Panel_setTopMaximumLayer(Panel *panel)
 /**
  * Returns true when panel currently occupies the internal LAYER_TOP_MAXIMUM
  * stacking layer.
- * @param panel target Panel
- * @return true if panel is on LAYER_TOP_MAXIMUM
+ * @param panel target Panel  @return true if panel is on LAYER_TOP_MAXIMUM
  */
-bool Panel_isTopMaximumLayer(const Panel *panel)
+bool Panel_isTopMaximumLayer(Panel panel)
 {
-    if (!panel)
+    if (!panel.pointer)
         return false;
 
     return (i32) Panel_layerField(panel) == (i32) LAYER_TOP_MAXIMUM;
@@ -2448,22 +2742,21 @@ bool Panel_isTopMaximumLayer(const Panel *panel)
  * the same parent and same layer already holds zIndex, every sibling in that
  * layer with z <= zIndex decrements by 1 (clamped at INT32_MIN) while
  * siblings with z > zIndex stay untouched, then panel takes zIndex.
- * @param panel  target Panel
- * @param zIndex desired signed stacking index
+ * @param panel  target Panel  @param zIndex desired signed stacking index
  */
-fn Panel_setZ(Panel *panel, i32 zIndex)
+fn Panel_setZ(Panel panel, i32 zIndex)
 {
-    if (!panel)
+    if (!panel.pointer)
         return;
 
     PanelLayer myLayer = Panel_layerField(panel);
-    Panel *parent = Panel_parentField(panel);
-    if (parent) {
+    Panel parent = Panel_parentField(panel);
+    if (parent.pointer) {
         i32 n = Panel_childCount(parent);
         bool collision = false;
         for (i32 i = 0; i < n; i++) {
-            Panel *sib = Panel_child(parent, i);
-            if (sib && sib != panel &&
+            Panel sib = Panel_child(parent, i);
+            if (sib.pointer && sib.pointer != panel.pointer &&
                 Panel_layerField(sib) == myLayer &&
                 Panel_zIndexField(sib) == zIndex) {
                 collision = true;
@@ -2472,8 +2765,8 @@ fn Panel_setZ(Panel *panel, i32 zIndex)
         }
         if (collision) {
             for (i32 i = 0; i < n; i++) {
-                Panel *sib = Panel_child(parent, i);
-                if (sib && sib != panel && Panel_layerField(sib) == myLayer) {
+                Panel sib = Panel_child(parent, i);
+                if (sib.pointer && sib.pointer != panel.pointer && Panel_layerField(sib) == myLayer) {
                     i32 sibZ = Panel_zIndexField(sib);
                     if (sibZ <= zIndex) {
                         i32 nextZ = sibZ > INT32_MIN ? (sibZ - 1) : INT32_MIN;
@@ -2486,35 +2779,35 @@ fn Panel_setZ(Panel *panel, i32 zIndex)
     Panel_setZIndexField(panel, zIndex);
 }
 
-fn Panel_setZIndex(Panel *panel, i32 zIndex)
+fn Panel_setZIndex(Panel panel, i32 zIndex)
 {
     Panel_setZ(panel, zIndex);
 }
-fn Panel_setFillParent(Panel *panel, bool fill)
+fn Panel_setFillParent(Panel panel, bool fill)
 {
     Panel_setFillParentField(panel, fill);
 }
-fn Panel_setOverridePlacement(Panel *panel, bool overridePlacement)
+fn Panel_setOverridePlacement(Panel panel, bool overridePlacement)
 {
     Panel_setOverridePlacementField(panel, overridePlacement);
 }
-fn Panel_setOnLayout(Panel *panel, PanelLayoutFn cb, any userdata)
+fn Panel_setOnLayout(Panel panel, PanelLayoutFn cb, any userdata)
 {
     Panel_setOnLayoutFields(panel, cb, userdata);
 }
-fn Panel_setTag(Panel *panel, string tag)
+fn Panel_setTag(Panel panel, string tag)
 {
     Panel_setTagField(panel, tag);
 }
 
-fn Panel_setRadius(Panel *panel, f32 radius) {
-    if (!panel)
+fn Panel_setRadius(Panel panel, f32 radius) {
+    if (!panel.pointer)
         return;
     f32 r = panelClampVal(radius, Panel_minRadiusField(panel), Panel_maxRadiusField(panel));
     Panel_setRadiusField(panel, r);
 }
-fn Panel_setCornerRadius(Panel *panel, CornerRadius radius) {
-    if (!panel)
+fn Panel_setCornerRadius(Panel panel, CornerRadius radius) {
+    if (!panel.pointer)
         return;
     f32 lo = Panel_minRadiusField(panel);
     f32 hi = Panel_maxRadiusField(panel);
@@ -2525,64 +2818,64 @@ fn Panel_setCornerRadius(Panel *panel, CornerRadius radius) {
         panelClampVal(radius.bottomLeft, lo, hi));
     Panel_setCornerRadiusField(panel, c);
 }
-fn Panel_setCornerRadii(Panel *panel, f32 tl, f32 tr, f32 br, f32 bl)
+fn Panel_setCornerRadii(Panel panel, f32 tl, f32 tr, f32 br, f32 bl)
 {
     Panel_setCornerRadius(panel, CornerRadius_4(tl, tr, br, bl));
 }
-fn Panel_setMinRadius(Panel *panel, f32 minRadius) {
-    if (!panel)
+fn Panel_setMinRadius(Panel panel, f32 minRadius) {
+    if (!panel.pointer)
         return;
     Panel_setMinRadiusField(panel, minRadius);
     Panel_setCornerRadius(panel, Panel_radiusField(panel));
 }
-fn Panel_setMaxRadius(Panel *panel, f32 maxRadius) {
-    if (!panel)
+fn Panel_setMaxRadius(Panel panel, f32 maxRadius) {
+    if (!panel.pointer)
         return;
     Panel_setMaxRadiusField(panel, maxRadius);
     Panel_setCornerRadius(panel, Panel_radiusField(panel));
 }
 
-fn Panel_setBackgroundColor(Panel *panel, u8 r, u8 g, u8 b, u8 a)
+fn Panel_setBackgroundColor(Panel panel, u8 r, u8 g, u8 b, u8 a)
 {
     Panel_setBackgroundField(panel, ColorRGBA_pack(r, g, b, a));
 }
-fn Panel_setBackground(Panel *panel, u32 rgba)
+fn Panel_setBackground(Panel panel, u32 rgba)
 {
     Panel_setBackgroundField(panel, rgba);
 }
-fn (Panel_setBackgroundGradient)(Panel *panel, Gradient grad)
+fn (Panel_setBackgroundGradient)(Panel panel, Gradient grad)
 {
-    if (!panel)
+    if (!panel.pointer)
         return;
 
     Panel_setBgGradientField(panel, grad, grad.kind != GRADIENT_NONE && grad.stopCount > 0u);
 }
-fn (Panel_clearBackgroundGradient)(Panel *panel)
+fn (Panel_clearBackgroundGradient)(Panel panel)
 {
-    if (!panel)
+    if (!panel.pointer)
         return;
 
     Gradient empty;
     memset(&empty, 0, sizeof(Gradient));
     Panel_setBgGradientField(panel, empty, false);
 }
-fn Panel_setForegroundColor(Panel *panel, u8 r, u8 g, u8 b, u8 a)
+fn Panel_setForegroundColor(Panel panel, u8 r, u8 g, u8 b, u8 a)
 {
     Panel_setForegroundField(panel, ColorRGBA_pack(r, g, b, a));
 }
-fn Panel_setBorderColor(Panel *panel, u8 r, u8 g, u8 b, u8 a)
+fn Panel_setBorderColor(Panel panel, u8 r, u8 g, u8 b, u8 a)
 {
     Panel_setBorderColorField(panel, ColorRGBA_pack(r, g, b, a));
 }
-fn Panel_setBorderWidth(Panel *panel, f32 width) {
-    if (!panel)
+fn Panel_setBorderWidth(Panel panel, f32 width) {
+    if (!panel.pointer)
         return;
     f32 w = panelClampVal(width, Panel_minBorderWidthField(panel), Panel_maxBorderWidthField(panel));
     Panel_setBorderWidthField(panel, w);
     Panel_setBorderWidthsField(panel, PanelInsets_1(w));
 }
-fn Panel_setBorderWidths(Panel *panel, f32 top, f32 right, f32 bottom, f32 left) {
-    if (!panel)
+fn Panel_setBorderWidths(Panel panel, f32 top, f32 right, f32 bottom, f32 left) {
+    if (!panel.pointer)
         return;
     f32 lo = Panel_minBorderWidthField(panel);
     f32 hi = Panel_maxBorderWidthField(panel);
@@ -2598,166 +2891,166 @@ fn Panel_setBorderWidths(Panel *panel, f32 top, f32 right, f32 bottom, f32 left)
         maxW = l;
     Panel_setBorderWidthField(panel, maxW);
 }
-fn Panel_setMinBorderWidth(Panel *panel, f32 minW) {
-    if (!panel)
+fn Panel_setMinBorderWidth(Panel panel, f32 minW) {
+    if (!panel.pointer)
         return;
     Panel_setMinBorderWidthField(panel, minW);
     Panel_setBorderWidth(panel, Panel_borderWidthField(panel));
 }
-fn Panel_setMaxBorderWidth(Panel *panel, f32 maxW) {
-    if (!panel)
+fn Panel_setMaxBorderWidth(Panel panel, f32 maxW) {
+    if (!panel.pointer)
         return;
     Panel_setMaxBorderWidthField(panel, maxW);
     Panel_setBorderWidth(panel, Panel_borderWidthField(panel));
 }
-fn Panel_setBorder(Panel *panel, u32 rgba, f32 width) {
-    if (!panel)
+fn Panel_setBorder(Panel panel, u32 rgba, f32 width) {
+    if (!panel.pointer)
         return;
     Panel_setBorderColorField(panel, rgba);
     Panel_setBorderWidth(panel, width);
 }
-fn Panel_setShadow(Panel *panel, f32 offsetX, f32 offsetY, f32 blur, u32 rgba) {
+fn Panel_setShadow(Panel panel, f32 offsetX, f32 offsetY, f32 blur, u32 rgba) {
     Panel_setShadowFields(panel, offsetX, offsetY, blur, rgba);
 }
-fn Panel_setShadowColor(Panel *panel, u8 r, u8 g, u8 b, u8 a) {
+fn Panel_setShadowColor(Panel panel, u8 r, u8 g, u8 b, u8 a) {
     Panel_setShadowColorField(panel, ColorRGBA_pack(r, g, b, a));
 }
-fn Panel_clearShadow(Panel *panel) {
+fn Panel_clearShadow(Panel panel) {
     Panel_setShadowFields(panel, 0.0f, 0.0f, 0.0f, 0u);
 }
-fn Panel_setBadge(Panel *panel, f32 offsetX, f32 offsetY, f32 radius, u32 fillRGBA, u32 borderRGBA) {
+fn Panel_setBadge(Panel panel, f32 offsetX, f32 offsetY, f32 radius, u32 fillRGBA, u32 borderRGBA) {
     Panel_setBadgeFields(panel, offsetX, offsetY, radius, fillRGBA, borderRGBA);
 }
-fn Panel_setOpacity(Panel *panel, f32 opacity) {
-    if (!panel)
+fn Panel_setOpacity(Panel panel, f32 opacity) {
+    if (!panel.pointer)
         return;
     f32 clamped = panelClampSigned(opacity, Panel_minOpacityField(panel), Panel_maxOpacityField(panel));
     Panel_setOpacityField(panel, clamped);
 }
-fn Panel_setMinOpacity(Panel *panel, f32 minOpacity) {
-    if (!panel)
+fn Panel_setMinOpacity(Panel panel, f32 minOpacity) {
+    if (!panel.pointer)
         return;
     Panel_setMinOpacityField(panel, minOpacity);
     Panel_setOpacity(panel, Panel_opacityField(panel));
 }
-fn Panel_setMaxOpacity(Panel *panel, f32 maxOpacity) {
-    if (!panel)
+fn Panel_setMaxOpacity(Panel panel, f32 maxOpacity) {
+    if (!panel.pointer)
         return;
     Panel_setMaxOpacityField(panel, maxOpacity);
     Panel_setOpacity(panel, Panel_opacityField(panel));
 }
-fn Panel_setBlendMode(Panel *panel, PanelBlendMode mode)
+fn Panel_setBlendMode(Panel panel, PanelBlendMode mode)
 {
     Panel_setBlendModeField(panel, mode);
 }
-fn Panel_setElementFilter(Panel *panel, ElementFilter *filter)
+fn Panel_setElementFilter(Panel panel, ElementFilter filter)
 {
     Panel_setElementFilterField(panel, filter);
 }
-fn Panel_setBackdropFilter(Panel *panel, ElementFilter *filter)
+fn Panel_setBackdropFilter(Panel panel, ElementFilter filter)
 {
     Panel_setBackdropFilterField(panel, filter);
 }
-fn Panel_setChildFilter(Panel *panel, ElementFilter *filter)
+fn Panel_setChildFilter(Panel panel, ElementFilter filter)
 {
     Panel_setChildFilterField(panel, filter);
 }
-fn Panel_clearFilters(Panel *panel) {
-    Panel_setElementFilterField(panel, nullptr);
-    Panel_setBackdropFilterField(panel, nullptr);
-    Panel_setChildFilterField(panel, nullptr);
+fn Panel_clearFilters(Panel panel) {
+    Panel_setElementFilterField(panel, ElementFilter_zero());
+    Panel_setBackdropFilterField(panel, ElementFilter_zero());
+    Panel_setChildFilterField(panel, ElementFilter_zero());
 }
-fn Panel_setVisibility(Panel *panel, PanelVisibility visibility) {
-    if (!panel)
+fn Panel_setVisibility(Panel panel, PanelVisibility visibility) {
+    if (!panel.pointer)
         return;
     Panel_setVisibilityField(panel, visibility);
     Panel_setVisibleField(panel, visibility == PANEL_VISIBLE);
 }
-fn Panel_setVisible(Panel *panel, bool visible) {
-    if (!panel)
+fn Panel_setVisible(Panel panel, bool visible) {
+    if (!panel.pointer)
         return;
     Panel_setVisibleField(panel, visible);
     Panel_setVisibilityField(panel, visible ? PANEL_VISIBLE : PANEL_HIDDEN);
 }
-fn Panel_setClipChildren(Panel *panel, bool left, bool right, bool up, bool down)
+fn Panel_setClipChildren(Panel panel, bool left, bool right, bool up, bool down)
 {
     Panel_setClipEdgesFields(panel, left, right, up, down);
 }
-fn Panel_setClipsChildren(Panel *panel, bool clips)
+fn Panel_setClipsChildren(Panel panel, bool clips)
 {
     Panel_setClipEdgesFields(panel, clips, clips, clips, clips);
 }
-fn Panel_setPointerEvents(Panel *panel, PanelPointerEvents mode)
+fn Panel_setPointerEvents(Panel panel, PanelPointerEvents mode)
 {
     Panel_setPointerEventsField(panel, mode);
 }
-fn Panel_setCursor(Panel *panel, i32 cursorType)
+fn Panel_setCursor(Panel panel, i32 cursorType)
 {
     Panel_setCursorField(panel, cursorType);
 }
-fn Panel_setEnabled(Panel *panel, bool enabled)
+fn Panel_setEnabled(Panel panel, bool enabled)
 {
     Panel_setEnabledField(panel, enabled);
 }
-fn Panel_setFocusable(Panel *panel, bool focusable)
+fn Panel_setFocusable(Panel panel, bool focusable)
 {
     Panel_setFocusableField(panel, focusable);
 }
-fn Panel_setFocused(Panel *panel, bool focused)
+fn Panel_setFocused(Panel panel, bool focused)
 {
     Panel_setFocusedField(panel, focused);
 }
-fn Panel_setFocusRingVisible(Panel *panel, bool visible)
+fn Panel_setFocusRingVisible(Panel panel, bool visible)
 {
     Panel_setHideFocusRingField(panel, !visible);
 }
-fn Panel_setResizable(Panel *panel, bool resizable)
+fn Panel_setResizable(Panel panel, bool resizable)
 {
     Panel_setResizableField(panel, resizable);
 }
-fn Panel_setResizeAs(Panel *panel, ElementResizeMode mode)
+fn Panel_setResizeAs(Panel panel, ElementResizeMode mode)
 {
     if (mode != ELEMENT_RESIZE_SIZE && mode != ELEMENT_RESIZE_SCALE)
         return;
 
     Panel_setResizeAsField(panel, mode);
 }
-fn Panel_setHitSlop(Panel *panel, f32 top, f32 right, f32 bottom, f32 left)
+fn Panel_setHitSlop(Panel panel, f32 top, f32 right, f32 bottom, f32 left)
 {
     Panel_setHitSlopField(panel, PanelInsets_4(top, right, bottom, left));
 }
-fn Panel_setLocked(Panel *panel, bool locked)
+fn Panel_setLocked(Panel panel, bool locked)
 {
     Panel_setLockedField(panel, locked);
 }
-fn Panel_setLockLocation(Panel *panel, bool locked)
+fn Panel_setLockLocation(Panel panel, bool locked)
 {
     Panel_setLockLocationField(panel, locked);
 }
-fn Panel_setLockSize(Panel *panel, bool locked)
+fn Panel_setLockSize(Panel panel, bool locked)
 {
     Panel_setLockSizeField(panel, locked);
 }
-fn Panel_setLockRotation(Panel *panel, bool locked)
+fn Panel_setLockRotation(Panel panel, bool locked)
 {
     Panel_setLockRotationField(panel, locked);
 }
-fn Panel_setLockScale(Panel *panel, bool locked)
+fn Panel_setLockScale(Panel panel, bool locked)
 {
     Panel_setLockScaleField(panel, locked);
 }
-fn Panel_setLockAspectRatio(Panel *panel, bool locked) {
-    if (!panel)
+fn Panel_setLockAspectRatio(Panel panel, bool locked) {
+    if (!panel.pointer)
         return;
     if (locked && Panel_widthField(panel) > 0.0f && Panel_heightField(panel) > 0.0f)
         Panel_setAspectRatioField(panel, Panel_widthField(panel) / Panel_heightField(panel));
     Panel_setLockAspectRatioField(panel, locked);
 }
 
-bool Panel_addImage(Panel *panel, GraphicsImage image, i32 offsetX, i32 offsetY)
+bool Panel_addImage(Panel panel, GraphicsImage image, i32 offsetX, i32 offsetY)
 {
     u32 idx = Panel_imageCountField(panel);
-    if (!panel || !GraphicsImage_isValid(&image) || idx >= PANEL_MAX_IMAGES)
+    if (!panel.pointer || !GraphicsImage_isValid(&image) || idx >= PANEL_MAX_IMAGES)
         return false;
 
     PanelImageSlot slot;
@@ -2775,12 +3068,12 @@ bool Panel_addImage(Panel *panel, GraphicsImage image, i32 offsetX, i32 offsetY)
     return true;
 }
 
-bool Panel_addImageFitted(Panel *panel, GraphicsImage image, f32 x, f32 y,
+bool Panel_addImageFitted(Panel panel, GraphicsImage image, f32 x, f32 y,
                           f32 width, f32 height, ImageFitMode fit,
                           f32 opacity, bool clipRadius)
 {
     u32 idx = Panel_imageCountField(panel);
-    if (!panel || !GraphicsImage_isValid(&image) || idx >= PANEL_MAX_IMAGES)
+    if (!panel.pointer || !GraphicsImage_isValid(&image) || idx >= PANEL_MAX_IMAGES)
         return false;
 
     PanelImageSlot slot;
@@ -2799,10 +3092,10 @@ bool Panel_addImageFitted(Panel *panel, GraphicsImage image, f32 x, f32 y,
     return true;
 }
 
-bool Panel_addImageRef(Panel *panel, const Image *image, i32 offsetX, i32 offsetY)
+bool Panel_addImageRef(Panel panel, const Image *image, i32 offsetX, i32 offsetY)
 {
     u32 idx = Panel_imageCountField(panel);
-    if (!panel || !image || !Image_isValid(image) || idx >= PANEL_MAX_IMAGES)
+    if (!panel.pointer || !image || !Image_isValid(image) || idx >= PANEL_MAX_IMAGES)
         return false;
 
     PanelImageSlot slot;
@@ -2820,12 +3113,12 @@ bool Panel_addImageRef(Panel *panel, const Image *image, i32 offsetX, i32 offset
     return true;
 }
 
-bool Panel_addImageRefFitted(Panel *panel, const Image *image, f32 x, f32 y,
+bool Panel_addImageRefFitted(Panel panel, const Image *image, f32 x, f32 y,
                              f32 width, f32 height, ImageFitMode fit,
                              f32 opacity, bool clipRadius)
 {
     u32 idx = Panel_imageCountField(panel);
-    if (!panel || !image || !Image_isValid(image) || idx >= PANEL_MAX_IMAGES)
+    if (!panel.pointer || !image || !Image_isValid(image) || idx >= PANEL_MAX_IMAGES)
         return false;
 
     PanelImageSlot slot;
@@ -2843,12 +3136,12 @@ bool Panel_addImageRefFitted(Panel *panel, const Image *image, f32 x, f32 y,
     return true;
 }
 
-bool Panel_addAnimatedImage(Panel *panel, AnimatedImage *anim, f32 x, f32 y,
+bool Panel_addAnimatedImage(Panel panel, AnimatedImage anim, f32 x, f32 y,
                             f32 width, f32 height, ImageFitMode fit,
                             f32 opacity, bool clipRadius)
 {
     u32 idx = Panel_imageCountField(panel);
-    if (!panel || !anim || AnimatedImage_frameCount(anim) == 0u || idx >= PANEL_MAX_IMAGES)
+    if (!panel.pointer || !anim.pointer || AnimatedImage_frameCount(anim) == 0u || idx >= PANEL_MAX_IMAGES)
         return false;
 
     PanelImageSlot slot;
@@ -2869,15 +3162,15 @@ bool Panel_addAnimatedImage(Panel *panel, AnimatedImage *anim, f32 x, f32 y,
     return true;
 }
 
-bool Panel_subtreeNeedsOffscreen(const Panel *panel)
+bool Panel_subtreeNeedsOffscreen(Panel panel)
 {
-    if (!panel || !Panel_isVisible(panel))
+    if (!panel.pointer || !Panel_isVisible(panel))
         return false;
 
     if (Panel_blendModeField(panel) != BLEND_NORMAL ||
-        Panel_elementFilterField(panel) != nullptr ||
-        Panel_backdropFilterField(panel) != nullptr ||
-        Panel_childFilterField(panel) != nullptr) {
+        Panel_elementFilterField(panel).pointer != nullptr ||
+        Panel_backdropFilterField(panel).pointer != nullptr ||
+        Panel_childFilterField(panel).pointer != nullptr) {
         return true;
     }
 
@@ -2890,54 +3183,54 @@ bool Panel_subtreeNeedsOffscreen(const Panel *panel)
     return false;
 }
 
-fn Panel_clearImages(Panel *panel)
+fn Panel_clearImages(Panel panel)
 {
     Panel_setImageCountField(panel, 0u);
 }
 
-bool Panel_addLabel(Panel *panel, Label *label) {
+bool Panel_addLabel(Panel panel, Label label) {
     u32 idx = Panel_labelCountField(panel);
-    if (!panel || !label || idx >= PANEL_MAX_LABELS)
+    if (!panel.pointer || !label.pointer || idx >= PANEL_MAX_LABELS)
         return false;
     Panel_setLabelAtField(panel, idx, label);
     Panel_setLabelCountField(panel, idx + 1u);
     return true;
 }
 
-u32 Panel_labelCount(const Panel *panel)
+u32 Panel_labelCount(Panel panel)
 {
     return Panel_labelCountField(panel);
 }
 
-Label *Panel_label(const Panel *panel, u32 index)
+Label Panel_label(Panel panel, u32 index)
 {
     return Panel_labelAt(panel, index);
 }
 
-fn Panel_setHoverStyle(Panel *panel, u32 borderRGBA, f32 borderWidth, f32 liftY) {
+fn Panel_setHoverStyle(Panel panel, u32 borderRGBA, f32 borderWidth, f32 liftY) {
     Panel_setHoverStyleFields(panel, borderRGBA, borderWidth, liftY);
 }
-fn Panel_setPressLift(Panel *panel, f32 liftY)
+fn Panel_setPressLift(Panel panel, f32 liftY)
 {
     Panel_setPressLiftField(panel, liftY);
 }
-fn Panel_setDraggable(Panel *panel, bool draggable)
+fn Panel_setDraggable(Panel panel, bool draggable)
 {
     Panel_setDraggableField(panel, draggable);
 }
-fn Panel_setHovered(Panel *panel, bool hovered)
+fn Panel_setHovered(Panel panel, bool hovered)
 {
     Panel_setHoveredField(panel, hovered);
 }
-fn Panel_setPressed(Panel *panel, bool pressed)
+fn Panel_setPressed(Panel panel, bool pressed)
 {
     Panel_setPressedField(panel, pressed);
 }
-fn Panel_setMouseEvent(Panel *panel, MouseAdapter adapter)
+fn Panel_setMouseEvent(Panel panel, MouseAdapter adapter)
 {
     MouseEvent_bindAdapter(panel, adapter);
 }
-fn Panel_onHover(Panel *panel, PanelHoverFn cb, any userdata) {
+fn Panel_onHover(Panel panel, PanelHoverFn cb, any userdata) {
     i32 slot = mouseEventEnsureSlot(panel);
     if (slot < 0)
         return;
@@ -2945,7 +3238,7 @@ fn Panel_onHover(Panel *panel, PanelHoverFn cb, any userdata) {
     if (userdata)
         s_evAdapters[slot].userdata = userdata;
 }
-fn Panel_onPress(Panel *panel, PanelPointerFn cb, any userdata) {
+fn Panel_onPress(Panel panel, PanelPointerFn cb, any userdata) {
     i32 slot = mouseEventEnsureSlot(panel);
     if (slot < 0)
         return;
@@ -2953,7 +3246,7 @@ fn Panel_onPress(Panel *panel, PanelPointerFn cb, any userdata) {
     if (userdata)
         s_evAdapters[slot].userdata = userdata;
 }
-fn Panel_onRelease(Panel *panel, PanelPointerFn cb, any userdata) {
+fn Panel_onRelease(Panel panel, PanelPointerFn cb, any userdata) {
     i32 slot = mouseEventEnsureSlot(panel);
     if (slot < 0)
         return;
@@ -2961,7 +3254,7 @@ fn Panel_onRelease(Panel *panel, PanelPointerFn cb, any userdata) {
     if (userdata)
         s_evAdapters[slot].userdata = userdata;
 }
-fn Panel_onDrag(Panel *panel, PanelDragFn cb, any userdata) {
+fn Panel_onDrag(Panel panel, PanelDragFn cb, any userdata) {
     i32 slot = mouseEventEnsureSlot(panel);
     if (slot < 0)
         return;
@@ -2969,7 +3262,7 @@ fn Panel_onDrag(Panel *panel, PanelDragFn cb, any userdata) {
     if (userdata)
         s_evAdapters[slot].userdata = userdata;
 }
-fn Panel_onScroll(Panel *panel, PanelScrollFn cb, any userdata) {
+fn Panel_onScroll(Panel panel, PanelScrollFn cb, any userdata) {
     i32 slot = mouseEventEnsureSlot(panel);
     if (slot < 0)
         return;
@@ -2977,40 +3270,40 @@ fn Panel_onScroll(Panel *panel, PanelScrollFn cb, any userdata) {
     if (userdata)
         s_evAdapters[slot].userdata = userdata;
 }
-fn Panel_onTick(Panel *panel, PanelTickFn cb, any userdata)
+fn Panel_onTick(Panel panel, PanelTickFn cb, any userdata)
 {
     Panel_setOnTickFields(panel, cb, userdata);
 }
-fn Panel_onTextDrag(Panel *panel, PanelTextDragFn cb, any userdata) {
+fn Panel_onTextDrag(Panel panel, PanelTextDragFn cb, any userdata) {
     i32 slot = mouseEventEnsureSlot(panel);
     if (slot < 0)
         return;
     s_evTextDragFns[slot] = cb;
     s_evTextDragUds[slot] = userdata;
 }
-fn Panel_setOnKey(Panel *panel, PanelKeyFn cb, any userdata)
+fn Panel_setOnKey(Panel panel, PanelKeyFn cb, any userdata)
 {
     Panel_setOnKeyFields(panel, cb, userdata);
 }
-fn Panel_setOnChar(Panel *panel, PanelCharFn cb, any userdata)
+fn Panel_setOnChar(Panel panel, PanelCharFn cb, any userdata)
 {
     Panel_setOnCharFields(panel, cb, userdata);
 }
-fn Panel_setOnFocus(Panel *panel, PanelFocusFn cb, any userdata)
+fn Panel_setOnFocus(Panel panel, PanelFocusFn cb, any userdata)
 {
     Panel_setOnFocusFields(panel, cb, userdata);
 }
-fn Panel_setOnCleanup(Panel *panel, PanelCleanupFn cb, any userdata)
+fn Panel_setOnCleanup(Panel panel, PanelCleanupFn cb, any userdata)
 {
     Panel_setOnCleanupFields(panel, cb, userdata);
 }
-fn Panel_setOnContextMenu(Panel *panel, PanelContextMenuFn cb, any userdata)
+fn Panel_setOnContextMenu(Panel panel, PanelContextMenuFn cb, any userdata)
 {
     Panel_setOnContextMenuFields(panel, cb, userdata);
 }
-bool Panel_dispatchKey(Panel *panel, i32 keyCode, u32 modifiers, bool isRepeat)
+bool Panel_dispatchKey(Panel panel, i32 keyCode, u32 modifiers, bool isRepeat)
 {
-    if (!panel || !Panel_enabledField(panel))
+    if (!panel.pointer || !Panel_enabledField(panel))
         return false;
 
     PanelKeyFn cb = Panel_onKeyFn(panel);
@@ -3019,9 +3312,9 @@ bool Panel_dispatchKey(Panel *panel, i32 keyCode, u32 modifiers, bool isRepeat)
 
     return cb(panel, keyCode, modifiers, isRepeat, Panel_onKeyData(panel));
 }
-bool Panel_dispatchChar(Panel *panel, u32 codepoint)
+bool Panel_dispatchChar(Panel panel, u32 codepoint)
 {
-    if (!panel || !Panel_enabledField(panel))
+    if (!panel.pointer || !Panel_enabledField(panel))
         return false;
 
     PanelCharFn cb = Panel_onCharFn(panel);
@@ -3030,18 +3323,18 @@ bool Panel_dispatchChar(Panel *panel, u32 codepoint)
 
     return cb(panel, codepoint, Panel_onCharData(panel));
 }
-fn Panel_dispatchFocus(Panel *panel, bool focused)
+fn Panel_dispatchFocus(Panel panel, bool focused)
 {
-    if (!panel)
+    if (!panel.pointer)
         return;
 
     PanelFocusFn cb = Panel_onFocusFn(panel);
     if (cb)
         cb(panel, focused, Panel_onFocusData(panel));
 }
-bool Panel_dispatchContextMenu(Panel *panel, f32 x, f32 y)
+bool Panel_dispatchContextMenu(Panel panel, f32 x, f32 y)
 {
-    if (!panel || !Panel_enabledField(panel))
+    if (!panel.pointer || !Panel_enabledField(panel))
         return false;
 
     PanelContextMenuFn cb = Panel_onContextMenuFn(panel);
@@ -3052,410 +3345,410 @@ bool Panel_dispatchContextMenu(Panel *panel, f32 x, f32 y)
     return true;
 }
 
-f32 Panel_width(const Panel *panel)
+f32 Panel_width(Panel panel)
 {
     return Panel_currentWidthField(panel);
 }
-f32 Panel_height(const Panel *panel)
+f32 Panel_height(Panel panel)
 {
     return Panel_currentHeightField(panel);
 }
-f32 Panel_initialWidth(const Panel *panel)
+f32 Panel_initialWidth(Panel panel)
 {
     return Panel_widthField(panel);
 }
-f32 Panel_initialHeight(const Panel *panel)
+f32 Panel_initialHeight(Panel panel)
 {
     return Panel_heightField(panel);
 }
-f32 Panel_minWidth(const Panel *panel)
+f32 Panel_minWidth(Panel panel)
 {
     return Panel_minWidthField(panel);
 }
-f32 Panel_minHeight(const Panel *panel)
+f32 Panel_minHeight(Panel panel)
 {
     return Panel_minHeightField(panel);
 }
-f32 Panel_maxWidth(const Panel *panel)
+f32 Panel_maxWidth(Panel panel)
 {
     return Panel_maxWidthField(panel);
 }
-f32 Panel_maxHeight(const Panel *panel)
+f32 Panel_maxHeight(Panel panel)
 {
     return Panel_maxHeightField(panel);
 }
-f32 Panel_locationX(const Panel *panel)
+f32 Panel_locationX(Panel panel)
 {
     return Panel_currentLocationXField(panel);
 }
-f32 Panel_locationY(const Panel *panel)
+f32 Panel_locationY(Panel panel)
 {
     return Panel_currentLocationYField(panel);
 }
-f32 Panel_initialLocationX(const Panel *panel)
+f32 Panel_initialLocationX(Panel panel)
 {
     return Panel_locationXField(panel);
 }
-f32 Panel_initialLocationY(const Panel *panel)
+f32 Panel_initialLocationY(Panel panel)
 {
     return Panel_locationYField(panel);
 }
-f32 Panel_minLocationX(const Panel *panel)
+f32 Panel_minLocationX(Panel panel)
 {
     return Panel_minLocXField(panel);
 }
-f32 Panel_minLocationY(const Panel *panel)
+f32 Panel_minLocationY(Panel panel)
 {
     return Panel_minLocYField(panel);
 }
-f32 Panel_maxLocationX(const Panel *panel)
+f32 Panel_maxLocationX(Panel panel)
 {
     return Panel_maxLocXField(panel);
 }
-f32 Panel_maxLocationY(const Panel *panel)
+f32 Panel_maxLocationY(Panel panel)
 {
     return Panel_maxLocYField(panel);
 }
-f32 Panel_scaleX(const Panel *panel)
+f32 Panel_scaleX(Panel panel)
 {
     return Panel_scaleXField(panel);
 }
-f32 Panel_scaleY(const Panel *panel)
+f32 Panel_scaleY(Panel panel)
 {
     return Panel_scaleYField(panel);
 }
-f32 Panel_rotationX(const Panel *panel)
+f32 Panel_rotationX(Panel panel)
 {
     return Panel_rotationXField(panel);
 }
-f32 Panel_rotationY(const Panel *panel)
+f32 Panel_rotationY(Panel panel)
 {
     return Panel_rotationYField(panel);
 }
-f32 Panel_rotationZ(const Panel *panel)
+f32 Panel_rotationZ(Panel panel)
 {
     return Panel_rotationField(panel);
 }
-f32 Panel_perspective(const Panel *panel)
+f32 Panel_perspective(Panel panel)
 {
     return Panel_perspectiveField(panel);
 }
-f32 Panel_minScaleX(const Panel *panel)
+f32 Panel_minScaleX(Panel panel)
 {
     return Panel_minScaleXField(panel);
 }
-f32 Panel_minScaleY(const Panel *panel)
+f32 Panel_minScaleY(Panel panel)
 {
     return Panel_minScaleYField(panel);
 }
-f32 Panel_maxScaleX(const Panel *panel)
+f32 Panel_maxScaleX(Panel panel)
 {
     return Panel_maxScaleXField(panel);
 }
-f32 Panel_maxScaleY(const Panel *panel)
+f32 Panel_maxScaleY(Panel panel)
 {
     return Panel_maxScaleYField(panel);
 }
-f32 Panel_uiScale(const Panel *panel)
+f32 Panel_uiScale(Panel panel)
 {
     return Panel_uiScaleField(panel);
 }
-f32 Panel_minUiScale(const Panel *panel)
+f32 Panel_minUiScale(Panel panel)
 {
     return Panel_minUiScaleField(panel);
 }
-f32 Panel_maxUiScale(const Panel *panel)
+f32 Panel_maxUiScale(Panel panel)
 {
     return Panel_maxUiScaleField(panel);
 }
-f32 Panel_rotation(const Panel *panel)
+f32 Panel_rotation(Panel panel)
 {
     return Panel_rotationField(panel);
 }
-f32 Panel_minRotation(const Panel *panel)
+f32 Panel_minRotation(Panel panel)
 {
     return Panel_minRotationField(panel);
 }
-f32 Panel_maxRotation(const Panel *panel)
+f32 Panel_maxRotation(Panel panel)
 {
     return Panel_maxRotationField(panel);
 }
-f32 Panel_radius(const Panel *panel)
+f32 Panel_radius(Panel panel)
 {
     return Panel_radiusField(panel).topLeft;
 }
-CornerRadius Panel_cornerRadius(const Panel *panel)
+CornerRadius Panel_cornerRadius(Panel panel)
 {
     return Panel_radiusField(panel);
 }
-f32 Panel_minRadius(const Panel *panel)
+f32 Panel_minRadius(Panel panel)
 {
     return Panel_minRadiusField(panel);
 }
-f32 Panel_maxRadius(const Panel *panel)
+f32 Panel_maxRadius(Panel panel)
 {
     return Panel_maxRadiusField(panel);
 }
-u32 Panel_backgroundColor(const Panel *panel)
+u32 Panel_backgroundColor(Panel panel)
 {
     return Panel_backgroundField(panel);
 }
-u32 Panel_foregroundColor(const Panel *panel)
+u32 Panel_foregroundColor(Panel panel)
 {
     return Panel_foregroundField(panel);
 }
-u32 Panel_borderColor(const Panel *panel)
+u32 Panel_borderColor(Panel panel)
 {
     return Panel_borderColorField(panel);
 }
-f32 Panel_borderWidth(const Panel *panel)
+f32 Panel_borderWidth(Panel panel)
 {
     return Panel_borderWidthField(panel);
 }
-PanelInsets Panel_borderWidths(const Panel *panel)
+PanelInsets Panel_borderWidths(Panel panel)
 {
     return Panel_borderWidthsField(panel);
 }
-PanelInsets Panel_margin(const Panel *panel)
+PanelInsets Panel_margin(Panel panel)
 {
     return Panel_marginField(panel);
 }
-PanelInsets Panel_padding(const Panel *panel)
+PanelInsets Panel_padding(Panel panel)
 {
     return Panel_paddingField(panel);
 }
-PanelInsets Panel_hitSlop(const Panel *panel)
+PanelInsets Panel_hitSlop(Panel panel)
 {
     return Panel_hitSlopField(panel);
 }
-PanelOrigin Panel_origin(const Panel *panel)
+PanelOrigin Panel_origin(Panel panel)
 {
     return Panel_originField(panel);
 }
-PanelAnchor Panel_anchor(const Panel *panel)
+PanelAnchor Panel_anchor(Panel panel)
 {
     return Panel_anchorField(panel);
 }
-PanelAnchor Panel_pivot(const Panel *panel)
+PanelAnchor Panel_pivot(Panel panel)
 {
     return Panel_pivotField(panel);
 }
-u32 Panel_sticky(const Panel *panel)
+u32 Panel_sticky(Panel panel)
 {
     return Panel_stickyField(panel);
 }
-bool Panel_isStickyLeft(const Panel *panel)
+bool Panel_isStickyLeft(Panel panel)
 {
     return (Panel_stickyField(panel) & STICKY_LEFT) != 0u;
 }
-bool Panel_isStickyRight(const Panel *panel)
+bool Panel_isStickyRight(Panel panel)
 {
     return (Panel_stickyField(panel) & STICKY_RIGHT) != 0u;
 }
-bool Panel_isStickyUp(const Panel *panel)
+bool Panel_isStickyUp(Panel panel)
 {
     return (Panel_stickyField(panel) & STICKY_TOP) != 0u;
 }
-bool Panel_isStickyDown(const Panel *panel)
+bool Panel_isStickyDown(Panel panel)
 {
     return (Panel_stickyField(panel) & STICKY_BOTTOM) != 0u;
 }
-PanelLayer Panel_layer(const Panel *panel)
+PanelLayer Panel_layer(Panel panel)
 {
     return Panel_layerField(panel);
 }
-i32 Panel_z(const Panel *panel)
+i32 Panel_z(Panel panel)
 {
     return Panel_zIndexField(panel);
 }
-i32 Panel_zIndex(const Panel *panel)
+i32 Panel_zIndex(Panel panel)
 {
     return Panel_zIndexField(panel);
 }
-bool Panel_overridePlacement(const Panel *panel)
+bool Panel_overridePlacement(Panel panel)
 {
     return Panel_overridePlacementField(panel);
 }
-f32 Panel_opacity(const Panel *panel)
+f32 Panel_opacity(Panel panel)
 {
     return Panel_opacityField(panel);
 }
-f32 Panel_minOpacity(const Panel *panel)
+f32 Panel_minOpacity(Panel panel)
 {
     return Panel_minOpacityField(panel);
 }
-f32 Panel_maxOpacity(const Panel *panel)
+f32 Panel_maxOpacity(Panel panel)
 {
     return Panel_maxOpacityField(panel);
 }
-PanelBlendMode Panel_blendMode(const Panel *panel)
+PanelBlendMode Panel_blendMode(Panel panel)
 {
     return Panel_blendModeField(panel);
 }
-ElementFilter *Panel_elementFilter(const Panel *panel)
+ElementFilter Panel_elementFilter(Panel panel)
 {
     return Panel_elementFilterField(panel);
 }
-ElementFilter *Panel_backdropFilter(const Panel *panel)
+ElementFilter Panel_backdropFilter(Panel panel)
 {
     return Panel_backdropFilterField(panel);
 }
-ElementFilter *Panel_childFilter(const Panel *panel)
+ElementFilter Panel_childFilter(Panel panel)
 {
     return Panel_childFilterField(panel);
 }
-PanelVisibility Panel_visibility(const Panel *panel)
+PanelVisibility Panel_visibility(Panel panel)
 {
     return Panel_visibilityField(panel);
 }
-PanelPointerEvents Panel_pointerEvents(const Panel *panel)
+PanelPointerEvents Panel_pointerEvents(Panel panel)
 {
     return Panel_pointerEventsField(panel);
 }
-i32 Panel_cursor(const Panel *panel)
+i32 Panel_cursor(Panel panel)
 {
     return Panel_cursorField(panel);
 }
-string Panel_tag(const Panel *panel)
+string Panel_tag(Panel panel)
 {
     return Panel_tagField(panel);
 }
-bool Panel_isVisible(const Panel *panel)
+bool Panel_isVisible(Panel panel)
 {
     return Panel_visibleField(panel) && Panel_visibilityField(panel) == PANEL_VISIBLE;
 }
-bool Panel_clipsChildren(const Panel *panel) {
+bool Panel_clipsChildren(Panel panel) {
     return Panel_clipLeftField(panel) || Panel_clipRightField(panel) ||
            Panel_clipUpField(panel) || Panel_clipDownField(panel);
 }
-bool Panel_isClipLeft(const Panel *panel)
+bool Panel_isClipLeft(Panel panel)
 {
     return Panel_clipLeftField(panel);
 }
-bool Panel_isClipRight(const Panel *panel)
+bool Panel_isClipRight(Panel panel)
 {
     return Panel_clipRightField(panel);
 }
-bool Panel_isClipUp(const Panel *panel)
+bool Panel_isClipUp(Panel panel)
 {
     return Panel_clipUpField(panel);
 }
-bool Panel_isClipDown(const Panel *panel)
+bool Panel_isClipDown(Panel panel)
 {
     return Panel_clipDownField(panel);
 }
-bool Panel_isEnabled(const Panel *panel)
+bool Panel_isEnabled(Panel panel)
 {
     return Panel_enabledField(panel);
 }
-bool Panel_isFocusable(const Panel *panel)
+bool Panel_isFocusable(Panel panel)
 {
     return Panel_focusableField(panel);
 }
-bool Panel_isFocused(const Panel *panel)
+bool Panel_isFocused(Panel panel)
 {
     return Panel_focusedField(panel);
 }
-bool Panel_focusRingVisible(const Panel *panel)
+bool Panel_focusRingVisible(Panel panel)
 {
-    if (!panel)
+    if (!panel.pointer)
         return false;
 
     return !Panel_hideFocusRingField(panel);
 }
-bool Panel_isResizable(const Panel *panel)
+bool Panel_isResizable(Panel panel)
 {
     return Panel_resizableField(panel);
 }
-ElementResizeMode Panel_resizeAs(const Panel *panel)
+ElementResizeMode Panel_resizeAs(Panel panel)
 {
     return Panel_resizeAsField(panel);
 }
-bool Panel_isLocked(const Panel *panel)
+bool Panel_isLocked(Panel panel)
 {
     return Panel_lockedField(panel);
 }
-bool Panel_isLocationLocked(const Panel *panel)
+bool Panel_isLocationLocked(Panel panel)
 {
     return Panel_lockLocationField(panel);
 }
-bool Panel_isSizeLocked(const Panel *panel)
+bool Panel_isSizeLocked(Panel panel)
 {
     return Panel_lockSizeField(panel);
 }
-bool Panel_isRotationLocked(const Panel *panel)
+bool Panel_isRotationLocked(Panel panel)
 {
     return Panel_lockRotationField(panel);
 }
-bool Panel_isScaleLocked(const Panel *panel)
+bool Panel_isScaleLocked(Panel panel)
 {
     return Panel_lockScaleField(panel);
 }
-bool Panel_isAspectRatioLocked(const Panel *panel)
+bool Panel_isAspectRatioLocked(Panel panel)
 {
     return Panel_lockAspectRatioField(panel);
 }
-bool Panel_isHovered(const Panel *panel)
+bool Panel_isHovered(Panel panel)
 {
     return Panel_hoveredField(panel);
 }
-bool Panel_isPressed(const Panel *panel)
+bool Panel_isPressed(Panel panel)
 {
     return Panel_pressedField(panel);
 }
-bool Panel_isDraggable(const Panel *panel)
+bool Panel_isDraggable(Panel panel)
 {
     return Panel_draggableField(panel) && !Panel_lockLocationField(panel);
 }
-bool Panel_fillsParent(const Panel *panel)
+bool Panel_fillsParent(Panel panel)
 {
     return Panel_fillParentField(panel);
 }
-bool Panel_isOwnedByFrame(const Panel *panel)
+bool Panel_isOwnedByFrame(Panel panel)
 {
     return Panel_ownedByFrameField(panel);
 }
-fn Panel_setOwnedByFrame(Panel *panel, bool owned)
+fn Panel_setOwnedByFrame(Panel panel, bool owned)
 {
     Panel_setOwnedByFrameField(panel, owned);
 }
-Rect Panel_resolvedRect(const Panel *panel)
+Rect Panel_resolvedRect(Panel panel)
 {
     return Panel_resolvedRectField(panel);
 }
 
-f32 Panel_inheritedUiScale(const Panel *panel)
+f32 Panel_inheritedUiScale(Panel panel)
 {
     return Panel_inheritedUiScaleField(panel);
 }
 
-f32 Panel_effectiveUiScale(const Panel *panel)
+f32 Panel_effectiveUiScale(Panel panel)
 {
     return Panel_resolvedUiScaleField(panel);
 }
 
-bool Panel_hasTransform(const Panel *panel)
+bool Panel_hasTransform(Panel panel)
 {
     return Panel_hasWorldTransformField(panel);
 }
 
-bool Panel_homographyInvertible(const Panel *panel)
+bool Panel_homographyInvertible(Panel panel)
 {
     return Panel_homographyInvertibleField(panel);
 }
 
-bool Panel_copyInvHomography(const Panel *panel, f32 outInvH[9])
+bool Panel_copyInvHomography(Panel panel, f32 outInvH[9])
 {
-    if (!panel || !outInvH || !Panel_homographyInvertibleField(panel))
+    if (!panel.pointer || !outInvH || !Panel_homographyInvertibleField(panel))
         return false;
 
     Panel_copyInvHomographyField(panel, outInvH);
     return true;
 }
 
-bool Panel_projectPoint(const Panel *panel, f32 localX, f32 localY, f32 *outX, f32 *outY)
+bool Panel_projectPoint(Panel panel, f32 localX, f32 localY, f32 *outX, f32 *outY)
 {
-    if (!panel || !outX || !outY)
+    if (!panel.pointer || !outX || !outY)
         return false;
 
     Rect r = Panel_resolvedRectField(panel);
@@ -3480,9 +3773,9 @@ bool Panel_projectPoint(const Panel *panel, f32 localX, f32 localY, f32 *outX, f
     return true;
 }
 
-bool Panel_unprojectPoint(const Panel *panel, f32 screenX, f32 screenY, f32 *outLocalX, f32 *outLocalY)
+bool Panel_unprojectPoint(Panel panel, f32 screenX, f32 screenY, f32 *outLocalX, f32 *outLocalY)
 {
-    if (!panel || !outLocalX || !outLocalY)
+    if (!panel.pointer || !outLocalX || !outLocalY)
         return false;
 
     Rect r = Panel_resolvedRectField(panel);
@@ -3507,9 +3800,9 @@ bool Panel_unprojectPoint(const Panel *panel, f32 screenX, f32 screenY, f32 *out
     return true;
 }
 
-Rect Panel_screenBounds(const Panel *panel)
+Rect Panel_screenBounds(Panel panel)
 {
-    if (!panel)
+    if (!panel.pointer)
         return Rect_0();
 
     Rect r = Panel_resolvedRectField(panel);
@@ -3557,10 +3850,9 @@ Rect Panel_screenBounds(const Panel *panel)
  * Returns the Panel's absolute visual render envelope in Frame space,
  * including its composed mat4f transform, drop shadow, filter blur, and badge.
  * Never used for pointer hit-testing.
- * @param panel target Panel
- * @return absolute visual render bounds
+ * @param panel target Panel  @return absolute visual render bounds
  */
-Rect Panel_renderBounds(const Panel *panel)
+Rect Panel_renderBounds(Panel panel)
 {
     return Panel_renderBoundsField(panel);
 }
@@ -3568,20 +3860,18 @@ Rect Panel_renderBounds(const Panel *panel)
 /**
  * Returns the Panel's interactive hit-test rectangle in local layout space
  * (resolvedRect expanded only by hitSlop, excluding shadow/blur/filter).
- * @param panel target Panel
- * @return interactive hit-test rectangle
+ * @param panel target Panel  @return interactive hit-test rectangle
  */
-Rect Panel_hitRect(const Panel *panel)
+Rect Panel_hitRect(Panel panel)
 {
     return Panel_hitRectField(panel);
 }
 
 /**
  * Returns the single composed world mat4f transform for this Panel.
- * @param panel target Panel
- * @return 4x4 world transform matrix in Frame units
+ * @param panel target Panel  @return 4x4 world transform matrix in Frame units
  */
-mat4f Panel_worldMatrix(const Panel *panel)
+mat4f Panel_worldMatrix(Panel panel)
 {
     return Panel_worldMatrixField(panel);
 }
@@ -3725,14 +4015,14 @@ static fn panelExtractHomography(const mat4f *w, bool has3D, f32 ox, f32 oy, f32
     outH[8] = 1.0f - invP * w23;
 }
 
-static fn panelResolveLayoutTree(Panel *panel, Rect parentRect, f32 parentUiScale,
+static fn panelResolveLayoutTree(Panel panel, Rect parentRect, f32 parentUiScale,
                                  const mat4f *parentWorldMat, bool parentHasTransform,
                                  bool parentHas3D, f32 perspOx, f32 perspOy, f32 activePersp,
                                  bool hasScrollViewport, Rect scrollViewportRect,
                                  const mat4f *scrollViewportMat, bool scrollViewportHasTransform,
                                  u32 postSyncDepth)
 {
-    if (!panel)
+    if (!panel.pointer)
         return;
 
     if (Panel_overridePlacementField(panel) && hasScrollViewport) {
@@ -3877,7 +4167,7 @@ static fn panelResolveLayoutTree(Panel *panel, Rect parentRect, f32 parentUiScal
         vPadX = shBlur + fabsf(Panel_shadowOffX(panel) * ownUis);
         vPadY = shBlur + fabsf(Panel_shadowOffY(panel) * ownUis);
     }
-    const ElementFilter *ef = Panel_elementFilterField(panel);
+    ElementFilter ef = Panel_elementFilterField(panel);
     f32 efBlur = ElementFilter_blurRadiusField(ef);
     if (efBlur > 0.0f) {
         f32 fb = ceilf(efBlur * ownUis) + 4.0f;
@@ -3898,60 +4188,132 @@ static fn panelResolveLayoutTree(Panel *panel, Rect parentRect, f32 parentUiScal
                                              visualRect.height + vPadY * 2.0f));
 
     switch (Panel_kind(panel)) {
-        case PANEL_KIND_SPLIT:
-            SplitPanel_onResolveLayout((SplitPanel*) panel, r);
+        case PANEL_KIND_SPLIT: {
+            SplitPanel sub = SplitPanel_zero();
+            sub.id = panel.id;
+            sub.pointer = (SplitPanelData*) panel.pointer;
+            SplitPanel_onResolveLayout(sub, r);
             break;
-        case PANEL_KIND_SCROLL:
-            ScrollPanel_onResolveLayout((ScrollPanel*) panel, r);
+        }
+        case PANEL_KIND_SCROLL: {
+            ScrollPanel sub = ScrollPanel_zero();
+            sub.id = panel.id;
+            sub.pointer = (ScrollPanelData*) panel.pointer;
+            ScrollPanel_onResolveLayout(sub, r);
             break;
-        case PANEL_KIND_FLEX:
-            FlexPanel_onResolveLayout((FlexPanel*) panel, r);
+        }
+        case PANEL_KIND_FLEX: {
+            FlexPanel sub = FlexPanel_zero();
+            sub.id = panel.id;
+            sub.pointer = (FlexPanelData*) panel.pointer;
+            FlexPanel_onResolveLayout(sub, r);
             break;
-        case PANEL_KIND_GRID:
-            GridPanel_onResolveLayout((GridPanel*) panel, r);
+        }
+        case PANEL_KIND_GRID: {
+            GridPanel sub = GridPanel_zero();
+            sub.id = panel.id;
+            sub.pointer = (GridPanelData*) panel.pointer;
+            GridPanel_onResolveLayout(sub, r);
             break;
-        case PANEL_KIND_TAB:
-            TabPanel_onResolveLayout((TabPanel*) panel, r);
+        }
+        case PANEL_KIND_TAB: {
+            TabPanel sub = TabPanel_zero();
+            sub.id = panel.id;
+            sub.pointer = (TabPanelData*) panel.pointer;
+            TabPanel_onResolveLayout(sub, r);
             break;
-        case PANEL_KIND_CARD:
-            CardPanel_onResolveLayout((CardPanel*) panel, r);
+        }
+        case PANEL_KIND_CARD: {
+            CardPanel sub = CardPanel_zero();
+            sub.id = panel.id;
+            sub.pointer = (CardPanelData*) panel.pointer;
+            CardPanel_onResolveLayout(sub, r);
             break;
-        case PANEL_KIND_BUTTON:
-            Button_onResolveLayout((Button*) panel, r);
+        }
+        case PANEL_KIND_BUTTON: {
+            Button sub = Button_zero();
+            sub.id = panel.id;
+            sub.pointer = (ButtonData*) panel.pointer;
+            Button_onResolveLayout(sub, r);
             break;
-        case PANEL_KIND_OVERLAY:
-            OverlayRoot_onResolveLayout((OverlayRoot*) panel, r);
+        }
+        case PANEL_KIND_OVERLAY: {
+            OverlayRoot sub = OverlayRoot_zero();
+            sub.id = panel.id;
+            sub.pointer = (OverlayRootData*) panel.pointer;
+            OverlayRoot_onResolveLayout(sub, r);
             break;
-        case PANEL_KIND_PROGRESS_BAR:
-            ProgressBar_onResolveLayout((ProgressBar*) panel, r);
+        }
+        case PANEL_KIND_PROGRESS_BAR: {
+            ProgressBar sub = ProgressBar_zero();
+            sub.id = panel.id;
+            sub.pointer = (ProgressBarData*) panel.pointer;
+            ProgressBar_onResolveLayout(sub, r);
             break;
-        case PANEL_KIND_SLIDER:
-            Slider_onResolveLayout((Slider*) panel, r);
+        }
+        case PANEL_KIND_SLIDER: {
+            Slider sub = Slider_zero();
+            sub.id = panel.id;
+            sub.pointer = (SliderData*) panel.pointer;
+            Slider_onResolveLayout(sub, r);
             break;
-        case PANEL_KIND_COMBO_BOX:
-            ComboBox_onResolveLayout((ComboBox*) panel, r);
+        }
+        case PANEL_KIND_COMBO_BOX: {
+            ComboBox sub = ComboBox_zero();
+            sub.id = panel.id;
+            sub.pointer = (ComboBoxData*) panel.pointer;
+            ComboBox_onResolveLayout(sub, r);
             break;
-        case PANEL_KIND_LIST:
-            ListPanel_onResolveLayout((ListPanel*) panel, r);
+        }
+        case PANEL_KIND_LIST: {
+            ListPanel sub = ListPanel_zero();
+            sub.id = panel.id;
+            sub.pointer = (ListPanelData*) panel.pointer;
+            ListPanel_onResolveLayout(sub, r);
             break;
-        case PANEL_KIND_COLLAPSE_LIST:
-            CollapseListPanel_onResolveLayout((CollapseListPanel*) panel, r);
+        }
+        case PANEL_KIND_COLLAPSE_LIST: {
+            CollapseListPanel sub = CollapseListPanel_zero();
+            sub.id = panel.id;
+            sub.pointer = (CollapseListPanelData*) panel.pointer;
+            CollapseListPanel_onResolveLayout(sub, r);
             break;
-        case PANEL_KIND_TABLE:
-            TablePanel_onResolveLayout((TablePanel*) panel, r);
+        }
+        case PANEL_KIND_TABLE: {
+            TablePanel sub = TablePanel_zero();
+            sub.id = panel.id;
+            sub.pointer = (TablePanelData*) panel.pointer;
+            TablePanel_onResolveLayout(sub, r);
             break;
-        case PANEL_KIND_MARKDOWN:
-            MarkdownPanel_onResolveLayout((MarkdownPanel*) panel, r);
+        }
+        case PANEL_KIND_MARKDOWN: {
+            MarkdownPanel sub = MarkdownPanel_zero();
+            sub.id = panel.id;
+            sub.pointer = (MarkdownPanelData*) panel.pointer;
+            MarkdownPanel_onResolveLayout(sub, r);
             break;
-        case PANEL_KIND_SVG:
-            SvgPanel_onResolveLayout((SvgPanel*) panel, r);
+        }
+        case PANEL_KIND_SVG: {
+            SvgPanel sub = SvgPanel_zero();
+            sub.id = panel.id;
+            sub.pointer = (SvgPanelData*) panel.pointer;
+            SvgPanel_onResolveLayout(sub, r);
             break;
-        case PANEL_KIND_MENU:
-            Menu_onResolveLayout((Menu*) panel, r);
+        }
+        case PANEL_KIND_MENU: {
+            Menu sub = Menu_zero();
+            sub.id = panel.id;
+            sub.pointer = (MenuData*) panel.pointer;
+            Menu_onResolveLayout(sub, r);
             break;
-        case PANEL_KIND_MENU_BAR:
-            MenuBar_onResolveLayout((MenuBar*) panel, r);
+        }
+        case PANEL_KIND_MENU_BAR: {
+            MenuBar sub = MenuBar_zero();
+            sub.id = panel.id;
+            sub.pointer = (MenuBarData*) panel.pointer;
+            MenuBar_onResolveLayout(sub, r);
             break;
+        }
         default:
             break;
     }
@@ -3990,10 +4352,17 @@ static fn panelResolveLayoutTree(Panel *panel, Rect parentRect, f32 parentUiScal
     if (postSyncDepth > 0u) {
         bool needsResync = false;
         PanelKind k = Panel_kind(panel);
-        if (k == PANEL_KIND_FLEX)
-            needsResync = FlexPanel_onPostResolveLayout((FlexPanel*) panel);
-        else if (k == PANEL_KIND_SCROLL)
-            needsResync = ScrollPanel_onPostResolveLayout((ScrollPanel*) panel);
+        if (k == PANEL_KIND_FLEX) {
+            FlexPanel sub = FlexPanel_zero();
+            sub.id = panel.id;
+            sub.pointer = (FlexPanelData*) panel.pointer;
+            needsResync = FlexPanel_onPostResolveLayout(sub);
+        } else if (k == PANEL_KIND_SCROLL) {
+            ScrollPanel sub = ScrollPanel_zero();
+            sub.id = panel.id;
+            sub.pointer = (ScrollPanelData*) panel.pointer;
+            needsResync = ScrollPanel_onPostResolveLayout(sub);
+        }
 
         if (needsResync) {
             i32 n2 = Panel_childCount(panel);
@@ -4007,9 +4376,9 @@ static fn panelResolveLayoutTree(Panel *panel, Rect parentRect, f32 parentUiScal
     }
 }
 
-fn Panel_resolveLayout(Panel *panel, Rect parentRect)
+fn Panel_resolveLayout(Panel panel, Rect parentRect)
 {
-    if (!panel)
+    if (!panel.pointer)
         return;
 
     mat4f id = mat4f_identity();
@@ -4018,32 +4387,33 @@ fn Panel_resolveLayout(Panel *panel, Rect parentRect)
 }
 
 ;;GETTER
-static CompositorFilterParams panelFilterToParams(const ElementFilter *f, f32 scale)
+static CompositorFilterParams panelFilterToParams(ElementFilter f, f32 scale)
 {
+    ElementFilterData *_d = f.pointer;
     CompositorFilterParams p;
     memset(&p, 0, sizeof(CompositorFilterParams));
     p.brightness = 1.0f;
     p.contrast = 1.0f;
     p.saturation = 1.0f;
-    if (!f)
+    if (!_d || _d == FREED)
         return p;
 
     f32 s = scale > 0.0f ? scale : 1.0f;
-    p.blurRadius = (*f).blurRadius * s;
-    p.brightness = (*f).brightness;
-    p.contrast = (*f).contrast;
-    p.saturation = (*f).saturation;
-    p.grayscale = (*f).grayscale;
-    p.hueRotate = (*f).hueRotate;
-    p.invert = (*f).invert;
-    p.sepia = (*f).sepia;
-    p.blurMode = (u32) (*f).blurMode;
+    p.blurRadius = (*_d).blurRadius * s;
+    p.brightness = (*_d).brightness;
+    p.contrast = (*_d).contrast;
+    p.saturation = (*_d).saturation;
+    p.grayscale = (*_d).grayscale;
+    p.hueRotate = (*_d).hueRotate;
+    p.invert = (*_d).invert;
+    p.sepia = (*_d).sepia;
+    p.blurMode = (u32) (*_d).blurMode;
     return p;
 }
 
-static bool panelSubtreeHasOverridePlacement(const Panel *panel)
+static bool panelSubtreeHasOverridePlacement(Panel panel)
 {
-    if (!panel || !Panel_isVisible(panel))
+    if (!panel.pointer || !Panel_isVisible(panel))
         return false;
 
     if (Panel_overridePlacementField(panel))
@@ -4057,15 +4427,15 @@ static bool panelSubtreeHasOverridePlacement(const Panel *panel)
     return false;
 }
 
-static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch *textBatch,
-                                Graphics *g, ImageArena *assetArena, ImageArena *frameArena,
+static bool panelRenderScaledAt(Panel panel, RectBatch batch, TextBatch textBatch,
+                                Graphics g, ImageArena assetArena, ImageArena frameArena,
                                 Image *target, Rect clip, CollageClip roundedClip,
                                 bool hasScrollClip, Rect scrollClip, CollageClip scrollRoundedClip,
                                 f32 scale, f32 shiftX, f32 shiftY, f32 inheritedOpacity,
                                 bool skipSelfLayer);
 
-static bool panelRenderChildrenSorted(const Panel *panel, RectBatch *batch, TextBatch *textBatch,
-                                      Graphics *g, ImageArena *assetArena, ImageArena *frameArena,
+static bool panelRenderChildrenSorted(Panel panel, RectBatch batch, TextBatch textBatch,
+                                      Graphics g, ImageArena assetArena, ImageArena frameArena,
                                       Image *target, Rect innerClip, CollageClip innerRoundedClip,
                                       bool hasScrollClip, Rect scrollClip, CollageClip scrollRoundedClip,
                                       f32 baseScale, f32 shiftX, f32 shiftY, f32 inheritedOpacity)
@@ -4086,12 +4456,12 @@ static bool panelRenderChildrenSorted(const Panel *panel, RectBatch *batch, Text
 
             for (i32 i = 1; i < n; i++) {
                 i32 key = order[i];
-                Panel *keyP = Panel_child(panel, key);
+                Panel keyP = Panel_child(panel, key);
                 i32 keyL = (i32) Panel_layerField(keyP);
                 i32 keyZ = Panel_zIndexField(keyP);
                 i32 j = i - 1;
                 while (j >= 0) {
-                    Panel *curP = Panel_child(panel, order[j]);
+                    Panel curP = Panel_child(panel, order[j]);
                     i32 curL = (i32) Panel_layerField(curP);
                     i32 curZ = Panel_zIndexField(curP);
                     if (curL < keyL || (curL == keyL && curZ <= keyZ))
@@ -4165,7 +4535,7 @@ static CornerRadius panelCombineClipRadii(Rect a, CornerRadius ra, Rect b, Corne
         blA > blB ? blA : blB);
 }
 
-static fn panelMakePixelHomography(const Panel *panel, f32 baseScale, f32 shiftX, f32 shiftY,
+static fn panelMakePixelHomography(Panel panel, f32 baseScale, f32 shiftX, f32 shiftY,
                                      f32 extraDiv, f32 outH[9])
 {
     f32 wh[9];
@@ -4182,14 +4552,14 @@ static fn panelMakePixelHomography(const Panel *panel, f32 baseScale, f32 shiftX
     outH[8] = wh[8];
 }
 
-static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch *textBatch,
-                                Graphics *g, ImageArena *assetArena, ImageArena *frameArena,
+static bool panelRenderScaledAt(Panel panel, RectBatch batch, TextBatch textBatch,
+                                Graphics g, ImageArena assetArena, ImageArena frameArena,
                                 Image *target, Rect clip, CollageClip roundedClip,
                                 bool hasScrollClip, Rect scrollClip, CollageClip scrollRoundedClip,
                                 f32 scale, f32 shiftX, f32 shiftY, f32 inheritedOpacity,
                                 bool skipSelfLayer)
 {
-    if (!panel || !Panel_isVisible(panel))
+    if (!panel.pointer || !Panel_isVisible(panel))
         return true;
 
     if (Panel_overridePlacementField(panel) && hasScrollClip) {
@@ -4274,18 +4644,18 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
     cr.bottomRight *= geomScale;
     cr.bottomLeft *= geomScale;
 
-    const ElementFilter *elemF = Panel_elementFilterField(panel);
-    const ElementFilter *backdropF = Panel_backdropFilterField(panel);
-    const ElementFilter *childF = Panel_childFilterField(panel);
+    ElementFilter elemF = Panel_elementFilterField(panel);
+    ElementFilter backdropF = Panel_backdropFilterField(panel);
+    ElementFilter childF = Panel_childFilterField(panel);
     PanelBlendMode blendMode = Panel_blendModeField(panel);
-    bool needsOwnLayer = !skipSelfLayer && (elemF != nullptr || blendMode != BLEND_NORMAL);
+    bool needsOwnLayer = !skipSelfLayer && (elemF.pointer != nullptr || blendMode != BLEND_NORMAL);
 
     if (needsOwnLayer) {
         GraphicsImage *dstGi = Image_asGraphics(target);
         if (!dstGi)
             return false;
 
-        if (backdropF) {
+        if (backdropF.pointer) {
             CompositorFilterParams bp = panelFilterToParams(backdropF, geomScale);
             if (!Compositor_applyBackdropFilter(g, frameArena, dstGi, sbPx, cr, clip, bp))
                 return false;
@@ -4400,7 +4770,7 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
             return false;
     }
 
-    if (!selfCulled && !skipSelfLayer && backdropF) {
+    if (!selfCulled && !skipSelfLayer && backdropF.pointer) {
         GraphicsImage *dstGi = Image_asGraphics(target);
         if (!dstGi)
             return false;
@@ -4533,16 +4903,16 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
             }
         }
 
-        if (textBatch) {
+        if (textBatch.pointer) {
             u32 labelCount = Panel_labelCountField(panel);
             RectBatch_reset(batch);
             RectBatch_setClip(batch, innerRoundedClip);
             for (u32 i = 0u; i < labelCount; i++) {
-                Label *lbl = Panel_labelAt(panel, i);
-                if (!lbl || !Label_isVisible(lbl) || !Label_isHighlightable(lbl))
+                Label lbl = Panel_labelAt(panel, i);
+                if (!lbl.pointer || !Label_isVisible(lbl) || !Label_isHighlightable(lbl))
                     continue;
-                const TextAtlas *atlas = Label_resolveAtlas(lbl, g, assetArena, s);
-                if (!atlas)
+                TextAtlas atlas = Label_resolveAtlas(lbl, g, assetArena, s);
+                if (!atlas.pointer)
                     continue;
                 if (!Label_pushHighlightsMatrix(lbl, batch, atlas, lblBaseX, lblBaseY, s, op,
                                                 hasWt ? hLbl : nullptr, innerClip)) {
@@ -4552,17 +4922,18 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
             if (RectBatch_count(batch) > 0u && !RectBatch_render(batch, g, frameArena, target))
                 return false;
 
-            const TextAtlas *activeAtlas = nullptr;
+            TextAtlas activeAtlas;
+            memset(&activeAtlas, 0, sizeof(activeAtlas));
             TextBatch_reset(textBatch);
             TextBatch_setClip(textBatch, innerRoundedClip);
             for (u32 i = 0u; i < labelCount; i++) {
-                Label *lbl = Panel_labelAt(panel, i);
-                if (!lbl || !Label_isVisible(lbl))
+                Label lbl = Panel_labelAt(panel, i);
+                if (!lbl.pointer || !Label_isVisible(lbl))
                     continue;
-                const TextAtlas *atlas = Label_resolveAtlas(lbl, g, assetArena, s);
-                if (!atlas)
+                TextAtlas atlas = Label_resolveAtlas(lbl, g, assetArena, s);
+                if (!atlas.pointer)
                     continue;
-                if (activeAtlas && atlas != activeAtlas) {
+                if (activeAtlas.pointer && atlas.pointer != activeAtlas.pointer) {
                     if (TextBatch_count(textBatch) > 0u &&
                         !TextBatch_render(textBatch, activeAtlas, g, frameArena, target)) {
                         return false;
@@ -4578,7 +4949,7 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
                 if (!lblOk)
                     return false;
             }
-            if (activeAtlas && TextBatch_count(textBatch) > 0u &&
+            if (activeAtlas.pointer && TextBatch_count(textBatch) > 0u &&
                 !TextBatch_render(textBatch, activeAtlas, g, frameArena, target)) {
                 return false;
             }
@@ -4586,13 +4957,13 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
             RectBatch_reset(batch);
             RectBatch_setClip(batch, innerRoundedClip);
             for (u32 i = 0u; i < labelCount; i++) {
-                Label *lbl = Panel_labelAt(panel, i);
-                if (!lbl || !Label_isVisible(lbl))
+                Label lbl = Panel_labelAt(panel, i);
+                if (!lbl.pointer || !Label_isVisible(lbl))
                     continue;
                 if (!Label_isUnderlined(lbl) && Label_mnemonicIndex(lbl) < 0)
                     continue;
-                const TextAtlas *atlas = Label_resolveAtlas(lbl, g, assetArena, s);
-                if (!atlas)
+                TextAtlas atlas = Label_resolveAtlas(lbl, g, assetArena, s);
+                if (!atlas.pointer)
                     continue;
                 if (!Label_pushDecorationsMatrix(lbl, batch, atlas, lblBaseX, lblBaseY, s, op,
                                                  hasWt ? hLbl : nullptr, innerClip)) {
@@ -4613,7 +4984,7 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
         }
 
         i32 n = Panel_childCount(panel);
-        if (childF && n > 0) {
+        if (childF.pointer && n > 0) {
             if (!dstGi)
                 return false;
 
@@ -4735,8 +5106,8 @@ static bool panelRenderScaledAt(const Panel *panel, RectBatch *batch, TextBatch 
     return true;
 }
 
-bool Panel_renderScaled(const Panel *panel, RectBatch *batch, TextBatch *textBatch,
-                        Graphics *g, ImageArena *assetArena, ImageArena *frameArena,
+bool Panel_renderScaled(Panel panel, RectBatch batch, TextBatch textBatch,
+                        Graphics g, ImageArena assetArena, ImageArena frameArena,
                         Image *target, Rect clip, f32 scale)
 {
     return panelRenderScaledAt(panel, batch, textBatch, g, assetArena, frameArena,
@@ -4744,8 +5115,8 @@ bool Panel_renderScaled(const Panel *panel, RectBatch *batch, TextBatch *textBat
                                scale, 0.0f, 0.0f, 1.0f, false);
 }
 
-bool Panel_render(const Panel *panel, RectBatch *batch, TextBatch *textBatch,
-                  Graphics *g, ImageArena *arena, Image *target, Rect clip) {
+bool Panel_render(Panel panel, RectBatch batch, TextBatch textBatch,
+                  Graphics g, ImageArena arena, Image *target, Rect clip) {
     return Panel_renderScaled(panel, batch, textBatch, g, arena, arena, target, clip, 1.0f);
 }
 
@@ -4754,8 +5125,7 @@ bool Panel_render(const Panel *panel, RectBatch *batch, TextBatch *textBatch,
  * cyan for resolved layout bounds, lime for expanded hitRect bounds, amber
  * for each Label bounding box, and magenta for each individual glyph stamp.
  * @param panel      root Panel of the subtree
- * @param batch      reusable RectBatch
- * @param g          active Graphics context
+ * @param batch      reusable RectBatch  @param g          active Graphics context
  * @param assetArena ImageArena for resolving Label TextAtlases
  * @param frameArena per-frame ImageArena for batch rendering
  * @param target     destination Image
@@ -4763,11 +5133,11 @@ bool Panel_render(const Panel *panel, RectBatch *batch, TextBatch *textBatch,
  * @param scale      backing pixel scale
  * @return true on success
  */
-bool Panel_renderWireframeScaled(const Panel *panel, RectBatch *batch, Graphics *g,
-                                 ImageArena *assetArena, ImageArena *frameArena,
+bool Panel_renderWireframeScaled(Panel panel, RectBatch batch, Graphics g,
+                                 ImageArena assetArena, ImageArena frameArena,
                                  Image *target, Rect clip, f32 scale)
 {
-    if (!panel || !batch || !g || !target || !Panel_isVisible(panel))
+    if (!panel.pointer || !batch.pointer || !g.pointer || !target || !Panel_isVisible(panel))
         return true;
 
     Rect r = Panel_resolvedRectField(panel);
@@ -4820,11 +5190,11 @@ bool Panel_renderWireframeScaled(const Panel *panel, RectBatch *batch, Graphics 
     f32 lblBaseY = hasWt ? (r.y / childUis) : (r.y * baseScale) / s;
     u32 labelCount = Panel_labelCountField(panel);
     for (u32 i = 0u; i < labelCount; i++) {
-        Label *lbl = Panel_labelAt(panel, i);
-        if (!lbl || !Label_isVisible(lbl))
+        Label lbl = Panel_labelAt(panel, i);
+        if (!lbl.pointer || !Label_isVisible(lbl))
             continue;
 
-        const TextAtlas *atlas = Label_resolveAtlas(lbl, g, assetArena, s);
+        TextAtlas atlas = Label_resolveAtlas(lbl, g, assetArena, s);
         RectBatch_reset(batch);
         RectBatch_setClip(batch, CollageClip_0());
         if (!Label_pushWireframe(lbl, batch, atlas, lblBaseX, lblBaseY, s,
@@ -4874,45 +5244,49 @@ bool Panel_renderWireframeScaled(const Panel *panel, RectBatch *batch, Graphics 
 
 /** ---------------------------------------------------------------- Decoupled Event Dispatch */
 
-fn Panel_fireHover(Panel *panel, bool hovered) {
-    if (!panel || !Panel_enabledField(panel))
+fn Panel_fireHover(Panel panel, bool hovered) {
+    if (!panel.pointer || !Panel_enabledField(panel))
         return;
     i32 slot = mouseEventFindSlot(panel);
     if (slot >= 0 && s_evAdapters[slot].onHovered)
         s_evAdapters[slot].onHovered(panel, hovered, s_evAdapters[slot].userdata);
 }
 
-fn Panel_firePress(Panel *panel, f32 localX, f32 localY) {
-    if (!panel || !Panel_enabledField(panel))
+fn Panel_firePress(Panel panel, f32 localX, f32 localY) {
+    if (!panel.pointer || !Panel_enabledField(panel))
         return;
     i32 slot = mouseEventFindSlot(panel);
     if (slot >= 0 && s_evAdapters[slot].onPressed)
         s_evAdapters[slot].onPressed(panel, localX, localY, s_evAdapters[slot].userdata);
 }
 
-fn Panel_fireRelease(Panel *panel, f32 localX, f32 localY) {
-    if (!panel || !Panel_enabledField(panel))
+fn Panel_fireRelease(Panel panel, f32 localX, f32 localY) {
+    if (!panel.pointer || !Panel_enabledField(panel))
         return;
     i32 slot = mouseEventFindSlot(panel);
     if (slot >= 0 && s_evAdapters[slot].onReleased)
         s_evAdapters[slot].onReleased(panel, localX, localY, s_evAdapters[slot].userdata);
 }
 
-fn Panel_fireDrag(Panel *panel, f32 dx, f32 dy) {
-    if (!panel || !Panel_enabledField(panel))
+fn Panel_fireDrag(Panel panel, f32 dx, f32 dy) {
+    if (!panel.pointer || !Panel_enabledField(panel))
         return;
     i32 slot = mouseEventFindSlot(panel);
     if (slot >= 0 && s_evAdapters[slot].onDragged)
         s_evAdapters[slot].onDragged(panel, dx, dy, s_evAdapters[slot].userdata);
 }
 
-bool Panel_fireScrollAt(Panel *panel, f32 dx, f32 dy, u64 nowMs)
+bool Panel_fireScrollAt(Panel panel, f32 dx, f32 dy, u64 nowMs)
 {
-    if (!panel || !Panel_enabledField(panel))
+    if (!panel.pointer || !Panel_enabledField(panel))
         return false;
 
-    if (Panel_kind(panel) == PANEL_KIND_SCROLL)
-        return ScrollPanel_applyWheelAt((ScrollPanel*) panel, dx, dy, nowMs);
+    if (Panel_kind(panel) == PANEL_KIND_SCROLL) {
+        ScrollPanel sub = ScrollPanel_zero();
+        sub.id = panel.id;
+        sub.pointer = (ScrollPanelData*) panel.pointer;
+        return ScrollPanel_applyWheelAt(sub, dx, dy, nowMs);
+    }
 
     i32 slot = mouseEventFindSlot(panel);
     if (slot < 0 || !s_evAdapters[slot].onScrolled)
@@ -4921,44 +5295,54 @@ bool Panel_fireScrollAt(Panel *panel, f32 dx, f32 dy, u64 nowMs)
     return s_evAdapters[slot].onScrolled(panel, dx, dy, s_evAdapters[slot].userdata);
 }
 
-bool Panel_fireScroll(Panel *panel, f32 dx, f32 dy)
+bool Panel_fireScroll(Panel panel, f32 dx, f32 dy)
 {
     u64 nowMs = NanoTime_now() / 1000000ull;
     return Panel_fireScrollAt(panel, dx, dy, nowMs > 0u ? nowMs : 1u);
 }
 
-fn Panel_resetScrollLatches(Panel *panel)
+fn Panel_resetScrollLatches(Panel panel)
 {
-    if (!panel)
+    if (!panel.pointer)
         return;
 
-    if (Panel_kind(panel) == PANEL_KIND_SCROLL)
-        ScrollPanel_resetLatch((ScrollPanel*) panel);
+    if (Panel_kind(panel) == PANEL_KIND_SCROLL) {
+        ScrollPanel sub = ScrollPanel_zero();
+        sub.id = panel.id;
+        sub.pointer = (ScrollPanelData*) panel.pointer;
+        ScrollPanel_resetLatch(sub);
+    }
 
     i32 n = Panel_childCount(panel);
     for (i32 i = 0; i < n; i++)
         Panel_resetScrollLatches(Panel_child(panel, i));
 }
 
-fn Panel_fireTextDrag(Panel *panel, const TextDragEvent *event) {
-    if (!panel || !event || !Panel_enabledField(panel))
+fn Panel_fireTextDrag(Panel panel, const TextDragEvent *event) {
+    if (!panel.pointer || !event || !Panel_enabledField(panel))
         return;
     i32 slot = mouseEventFindSlot(panel);
     if (slot >= 0 && s_evTextDragFns[slot])
         s_evTextDragFns[slot](panel, event, s_evTextDragUds[slot]);
 }
 
-bool Panel_tickTree(Panel *panel, f32 dtSeconds) {
-    if (!panel || !Panel_isVisible(panel) || !isfinite(dtSeconds) || dtSeconds <= 0.0f)
+bool Panel_tickTree(Panel panel, f32 dtSeconds) {
+    if (!panel.pointer || !Panel_isVisible(panel) || !isfinite(dtSeconds) || dtSeconds <= 0.0f)
         return false;
 
     bool active = false;
     if (Panel_kind(panel) == PANEL_KIND_SCROLL) {
-        if (ScrollPanel_onTickStep((ScrollPanel*) panel, dtSeconds))
+        ScrollPanel sub = ScrollPanel_zero();
+        sub.id = panel.id;
+        sub.pointer = (ScrollPanelData*) panel.pointer;
+        if (ScrollPanel_onTickStep(sub, dtSeconds))
             active = true;
     } else if (Panel_kind(panel) == PANEL_KIND_PROGRESS_BAR ||
                Panel_kind(panel) == PANEL_KIND_SLIDER) {
-        if (ProgressBar_onTickStep((ProgressBar*) panel, dtSeconds))
+        ProgressBar sub = ProgressBar_zero();
+        sub.id = panel.id;
+        sub.pointer = (ProgressBarData*) panel.pointer;
+        if (ProgressBar_onTickStep(sub, dtSeconds))
             active = true;
     }
 
@@ -4970,7 +5354,7 @@ bool Panel_tickTree(Panel *panel, f32 dtSeconds) {
         u32 animImgCount = Panel_imageCountField(panel);
         for (u32 i = 0u; i < animImgCount; i++) {
             PanelImageSlot slot = Panel_imageAt(panel, i);
-            if (!slot.anim || AnimatedImage_frameCount(slot.anim) <= 1u)
+            if (!slot.anim.pointer || AnimatedImage_frameCount(slot.anim) <= 1u)
                 continue;
 
             active = true;
@@ -5009,9 +5393,9 @@ bool Panel_tickTree(Panel *panel, f32 dtSeconds) {
  * @param panel root Panel of the subtree
  * @return true if any Label in the subtree updated
  */
-bool Panel_syncReactiveTree(Panel *panel)
+bool Panel_syncReactiveTree(Panel panel)
 {
-    if (!panel)
+    if (!panel.pointer)
         return false;
 
     bool changed = false;
@@ -5021,14 +5405,24 @@ bool Panel_syncReactiveTree(Panel *panel)
             changed = true;
     }
 
-    if (changed && Panel_kind(panel) == PANEL_KIND_BUTTON)
-        Button_syncReactiveLayout((Button*) panel);
+    if (changed && Panel_kind(panel) == PANEL_KIND_BUTTON) {
+        Button sub = Button_zero();
+        sub.id = panel.id;
+        sub.pointer = (ButtonData*) panel.pointer;
+        Button_syncReactiveLayout(sub);
+    }
 
     if (Panel_kind(panel) == PANEL_KIND_SLIDER) {
-        if (Slider_syncReactive((Slider*) panel))
+        Slider sub = Slider_zero();
+        sub.id = panel.id;
+        sub.pointer = (SliderData*) panel.pointer;
+        if (Slider_syncReactive(sub))
             changed = true;
     } else if (Panel_kind(panel) == PANEL_KIND_PROGRESS_BAR) {
-        if (ProgressBar_syncReactive((ProgressBar*) panel))
+        ProgressBar sub = ProgressBar_zero();
+        sub.id = panel.id;
+        sub.pointer = (ProgressBarData*) panel.pointer;
+        if (ProgressBar_syncReactive(sub))
             changed = true;
     }
 

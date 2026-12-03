@@ -1,6 +1,7 @@
 /** darling/feedback/focus_ring.c -- focus-visible outline renderer. */
 
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "feedback/focus_ring.h"
 #include "theme/theme.h"
 
@@ -10,8 +11,7 @@
  * DEFINITION: FocusRing
  * ============================================================================
  * Draws an accessible outer focus ring around the currently focused Panel inside
- * a Frame render pass, respecting panel transforms, corner radii, and Theme
- * focus accent tokens without allocating per-frame heap memory.
+ * a Frame render pass, respecting panel transforms, corner radii, and Theme focus accent tokens without allocating per-frame heap memory.
  * ============================================================================
  */
 
@@ -21,13 +21,12 @@
  * MODULE: FocusRing (feedback/focus_ring.c)
  * ============================================================================
  * --FUNCTIONS----------------------------
- * public   FocusRing_draw(...)   pushes focus outline rect into RectBatch
- * ============================================================================
+ * public   FocusRing_draw(...)   pushes focus outline rect into RectBatch ============================================================================
  */
 
-bool FocusRing_draw(const Panel *panel, RectBatch *batch, f32 scale, u32 colorRGBA)
+bool FocusRing_draw(Panel panel, RectBatch batch, f32 scale, u32 colorRGBA)
 {
-    if (!panel || !batch || !Panel_isVisible(panel) || !Panel_isFocused(panel) ||
+    if (!panel.pointer || !batch.pointer || !Panel_isVisible(panel) || !Panel_isFocused(panel) ||
         !Panel_focusRingVisible(panel)) {
         return true;
     }

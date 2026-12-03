@@ -31,21 +31,21 @@ typedef enum AvatarStatus {
 
 ;;CLASSNAME("Avatar")
 
-typedef struct Avatar Avatar;
 
-Avatar *Avatar_0();
-Avatar *Avatar_1(f32 size);
-Avatar *Avatar_2(f32 size, string initials);
+
+Avatar Avatar_0();
+Avatar Avatar_1(f32 size);
+Avatar Avatar_2(f32 size, string initials);
 #define Avatar(...) CONSTRUCTOR_DISPATCH(Avatar, __VA_ARGS__)
 fn Avatar_destroy(Avatar *avatar);
 
-Panel *Avatar_panel(const Avatar *avatar);
-fn Avatar_setInitials(Avatar *avatar, string initials);
-string Avatar_initials(const Avatar *avatar);
-fn Avatar_setImage(Avatar *avatar, GraphicsImage img);
-fn Avatar_clearImage(Avatar *avatar);
-fn Avatar_setStatus(Avatar *avatar, AvatarStatus status);
-AvatarStatus Avatar_status(const Avatar *avatar);
-fn Avatar_setColors(Avatar *avatar, u32 bgRGBA, u32 textRGBA);
+Panel Avatar_panel(Avatar avatar);
+fn Avatar_setInitials(Avatar avatar, string initials);
+string Avatar_initials(Avatar avatar);
+fn Avatar_setImage(Avatar avatar, GraphicsImage img);
+fn Avatar_clearImage(Avatar avatar);
+fn Avatar_setStatus(Avatar avatar, AvatarStatus status);
+AvatarStatus Avatar_status(Avatar avatar);
+fn Avatar_setColors(Avatar avatar, u32 bgRGBA, u32 textRGBA);
 
 #endif

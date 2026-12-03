@@ -20,7 +20,7 @@
 
 #include "input/mouse.h"
 
-typedef fn (*PointerFn)(Panel *panel, any userdata);
+typedef fn (*PointerFn)(Panel panel, any userdata);
 
 /**
  * Click binding associating a Panel and its Element hit target with a callback.
@@ -33,7 +33,7 @@ typedef fn (*PointerFn)(Panel *panel, any userdata);
  */
 typedef struct PointerBinding {
     Element *graphics;
-    Panel *panel;
+    Panel panel;
     PointerFn fn;
     any userdata;
 } PointerBinding;
@@ -51,7 +51,7 @@ typedef struct PointerBinding {
 typedef struct PointerCursor {
     Element *root;
     Element *pressed;
-    Frame *frame;
+    Frame frame;
     MouseHandler handler;
     bool tracked;
 } PointerCursor;
@@ -63,13 +63,13 @@ fn Pointer_release(Element *root, f32 x, f32 y);
 fn Pointer_click(Element *root, f32 x, f32 y);
 fn Pointer_hold(Element *root, f32 x, f32 y, d64 seconds);
 fn Pointer_drag(Element *root, f32 x, f32 y, f32 toX, f32 toY, d64 seconds);
-Panel *Pointer_hover(Element *root, f32 x, f32 y); /** the bound Panel under (x,y) */
+Panel Pointer_hover(Element *root, f32 x, f32 y); /** the bound Panel under (x,y) */
 
 /** ── handlers ──────────────────────────────────────────────────────────────── */
-fn   Pointer_onClick(Panel *panel, PointerFn fn, any userdata);
-Panel *Pointer_addButton(Frame *frame, const ElementDesc *desc, PointerFn fn, any userdata);
+fn   Pointer_onClick(Panel panel, PointerFn fn, any userdata);
+Panel Pointer_addButton(Frame frame, const ElementDesc *desc, PointerFn fn, any userdata);
 
 /** Optional: feed the REAL mouse in through the same actions. */
-fn Pointer_track(Frame *frame);
+fn Pointer_track(Frame frame);
 
 #endif /** DARLING_POINTER_H */

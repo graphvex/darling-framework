@@ -1,6 +1,7 @@
 /** darling/kit/stat_card.c -- KPI StatCard widget inheriting Panel at offset 0. */
 
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "kit/stat_card_internal.h"
 #include "theme/theme.h"
 #include "nio/darling_memory.h"
@@ -12,7 +13,7 @@
 #define STAT_PAD_X          16.0f
 #define STAT_PAD_Y          14.0f
 
-_Static_assert(offsetof(StatCard, base) == 0, "StatCard must inherit Panel at offset 0");
+_Static_assert(offsetof(StatCardData, base) == 0, "StatCard must inherit Panel at offset 0");
 
 ;;INHERITS(Panel)
 ;;DEFINITION
@@ -41,12 +42,8 @@ _Static_assert(offsetof(StatCard, base) == 0, "StatCard must inherit Panel at of
  *
  * --FIELDS-------------------------------
  * public   Panel base          embedded Panel at offset 0
- * private  Label *titleLabel   owned title Label
- * private  Label *valueLabel   owned large value Label
- * private  Panel *deltaPill    owned delta pill Panel
- * private  Label *deltaLabel   owned delta Label inside deltaPill
- * private  Panel *sparkline    optional mounted sparkline Panel
- * private  utf8 title[]        owned title string buffer
+ * private  Label titleLabel   owned title Label private  Label valueLabel   owned large value Label private  Panel deltaPill    owned delta pill Panel private  Label deltaLabel   owned delta Label inside deltaPill
+ * private  Panel sparkline    optional mounted sparkline Panel private  utf8 title[]        owned title string buffer
  * private  utf8 value[]        owned value string buffer
  * private  utf8 delta[]        owned delta string buffer
  * private  bool positive       positive trend flag
@@ -55,8 +52,7 @@ _Static_assert(offsetof(StatCard, base) == 0, "StatCard must inherit Panel at of
  * public   StatCard(...)       4/6-arity constructors
  *
  * --FUNCTIONS----------------------------
- * public   StatCard_destroy    destroys detached StatCard
- * private  statCopyText        copies bounded text into owned buffer
+ * public   StatCard_destroy    destroys detached StatCard private  statCopyText        copies bounded text into owned buffer
  * private  statSyncVisual      updates colors and delta pill badge styling
  * private  statSyncLayout      positions labels, delta pill, and sparkline
  * private  statLayoutHook      Panel_setOnLayout callback
@@ -72,188 +68,213 @@ _Static_assert(offsetof(StatCard, base) == 0, "StatCard must inherit Panel at of
  * public   StatCard_setTitle     updates title text
  * public   StatCard_setValue     updates value text
  * public   StatCard_setDelta     updates delta text and trend sign
- * public   StatCard_setSparkline mounts or replaces sparkline child Panel
- * ============================================================================
+ * public   StatCard_setSparkline mounts or replaces sparkline child Panel ============================================================================
  */
 
 ;;GETTER
-static Panel *StatCard_baseMut(StatCard *sc)
+static Panel StatCard_baseMut(StatCard sc)
 {
-    if (!sc)
-        return nullptr;
+    StatCardData *d = sc.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*sc).base;
+    Panel out = Panel_zero();
+    out.id = sc.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static const Panel *StatCard_baseConst(const StatCard *sc)
+static Panel StatCard_baseConst(StatCard sc)
 {
-    if (!sc)
-        return nullptr;
+    StatCardData *d = sc.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*sc).base;
+    Panel out = Panel_zero();
+    out.id = sc.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static Label *StatCard_titleLabelField(const StatCard *sc)
+static Label StatCard_titleLabelField(StatCard sc)
 {
-    if (!sc)
-        return nullptr;
+    StatCardData *d = sc.pointer;
+    if (!d || d == FREED)
+        return Label_zero();
 
-    return (*sc).titleLabel;
+    return (*d).titleLabel;
 }
 
 ;;SETTER
-static fn StatCard_setTitleLabelField(StatCard *sc, Label *l)
+static fn StatCard_setTitleLabelField(StatCard sc, Label l)
 {
-    if (!sc)
+    StatCardData *d = sc.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*sc).titleLabel = l;
+    (*d).titleLabel = l;
 }
 
 ;;GETTER
-static Label *StatCard_valueLabelField(const StatCard *sc)
+static Label StatCard_valueLabelField(StatCard sc)
 {
-    if (!sc)
-        return nullptr;
+    StatCardData *d = sc.pointer;
+    if (!d || d == FREED)
+        return Label_zero();
 
-    return (*sc).valueLabel;
+    return (*d).valueLabel;
 }
 
 ;;SETTER
-static fn StatCard_setValueLabelField(StatCard *sc, Label *l)
+static fn StatCard_setValueLabelField(StatCard sc, Label l)
 {
-    if (!sc)
+    StatCardData *d = sc.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*sc).valueLabel = l;
+    (*d).valueLabel = l;
 }
 
 ;;GETTER
-static Panel *StatCard_deltaPillField(const StatCard *sc)
+static Panel StatCard_deltaPillField(StatCard sc)
 {
-    if (!sc)
-        return nullptr;
+    StatCardData *d = sc.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (*sc).deltaPill;
+    return (*d).deltaPill;
 }
 
 ;;SETTER
-static fn StatCard_setDeltaPillField(StatCard *sc, Panel *p)
+static fn StatCard_setDeltaPillField(StatCard sc, Panel p)
 {
-    if (!sc)
+    StatCardData *d = sc.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*sc).deltaPill = p;
+    (*d).deltaPill = p;
 }
 
 ;;GETTER
-static Label *StatCard_deltaLabelField(const StatCard *sc)
+static Label StatCard_deltaLabelField(StatCard sc)
 {
-    if (!sc)
-        return nullptr;
+    StatCardData *d = sc.pointer;
+    if (!d || d == FREED)
+        return Label_zero();
 
-    return (*sc).deltaLabel;
+    return (*d).deltaLabel;
 }
 
 ;;SETTER
-static fn StatCard_setDeltaLabelField(StatCard *sc, Label *l)
+static fn StatCard_setDeltaLabelField(StatCard sc, Label l)
 {
-    if (!sc)
+    StatCardData *d = sc.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*sc).deltaLabel = l;
+    (*d).deltaLabel = l;
 }
 
 ;;GETTER
-static Panel *StatCard_sparklineField(const StatCard *sc)
+static Panel StatCard_sparklineField(StatCard sc)
 {
-    if (!sc)
-        return nullptr;
+    StatCardData *d = sc.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (*sc).sparkline;
+    return (*d).sparkline;
 }
 
 ;;SETTER
-static fn StatCard_setSparklineField(StatCard *sc, Panel *s)
+static fn StatCard_setSparklineField(StatCard sc, Panel s)
 {
-    if (!sc)
+    StatCardData *d = sc.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*sc).sparkline = s;
+    (*d).sparkline = s;
 }
 
 ;;GETTER
-static string StatCard_titlePtr(const StatCard *sc)
+static string StatCard_titlePtr(StatCard sc)
 {
-    if (!sc)
+    StatCardData *d = sc.pointer;
+    if (!d || d == FREED)
         return "";
 
-    return (*sc).title;
+    return (*d).title;
 }
 
 ;;GETTER
-static utf8 *StatCard_titleBuf(StatCard *sc)
+static utf8 *StatCard_titleBuf(StatCard sc)
 {
-    if (!sc)
+    StatCardData *d = sc.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*sc).title;
+    return (*d).title;
 }
 
 ;;GETTER
-static string StatCard_valuePtr(const StatCard *sc)
+static string StatCard_valuePtr(StatCard sc)
 {
-    if (!sc)
+    StatCardData *d = sc.pointer;
+    if (!d || d == FREED)
         return "";
 
-    return (*sc).value;
+    return (*d).value;
 }
 
 ;;GETTER
-static utf8 *StatCard_valueBuf(StatCard *sc)
+static utf8 *StatCard_valueBuf(StatCard sc)
 {
-    if (!sc)
+    StatCardData *d = sc.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*sc).value;
+    return (*d).value;
 }
 
 ;;GETTER
-static string StatCard_deltaPtr(const StatCard *sc)
+static string StatCard_deltaPtr(StatCard sc)
 {
-    if (!sc)
+    StatCardData *d = sc.pointer;
+    if (!d || d == FREED)
         return "";
 
-    return (*sc).delta;
+    return (*d).delta;
 }
 
 ;;GETTER
-static utf8 *StatCard_deltaBuf(StatCard *sc)
+static utf8 *StatCard_deltaBuf(StatCard sc)
 {
-    if (!sc)
+    StatCardData *d = sc.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*sc).delta;
+    return (*d).delta;
 }
 
 ;;GETTER
-static bool StatCard_positiveField(const StatCard *sc)
+static bool StatCard_positiveField(StatCard sc)
 {
-    if (!sc)
+    StatCardData *d = sc.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*sc).positive;
+    return (*d).positive;
 }
 
 ;;SETTER
-static fn StatCard_setPositiveField(StatCard *sc, bool v)
+static fn StatCard_setPositiveField(StatCard sc, bool v)
 {
-    if (!sc)
+    StatCardData *d = sc.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*sc).positive = v;
+    (*d).positive = v;
 }
 
 static fn statCopyText(utf8 *dst, string src)
@@ -276,14 +297,14 @@ static fn statCopyText(utf8 *dst, string src)
     dst[n] = '\0';
 }
 
-static fn statSyncVisual(StatCard *sc)
+static fn statSyncVisual(StatCard sc)
 {
-    Panel *p = StatCard_baseMut(sc);
-    Label *tl = StatCard_titleLabelField(sc);
-    Label *vl = StatCard_valueLabelField(sc);
-    Panel *dp = StatCard_deltaPillField(sc);
-    Label *dl = StatCard_deltaLabelField(sc);
-    if (!p || !tl || !vl || !dp || !dl)
+    Panel p = StatCard_baseMut(sc);
+    Label tl = StatCard_titleLabelField(sc);
+    Label vl = StatCard_valueLabelField(sc);
+    Panel dp = StatCard_deltaPillField(sc);
+    Label dl = StatCard_deltaLabelField(sc);
+    if (!p.pointer || !tl.pointer || !vl.pointer || !dp.pointer || !dl.pointer)
         return;
 
     (Panel_setBackground)(p, Theme_color(THEME_COLOR_SURFACE));
@@ -304,20 +325,20 @@ static fn statSyncVisual(StatCard *sc)
     (Panel_setVisible)(dp, dStr[0] != '\0');
 }
 
-static fn statSyncLayout(StatCard *sc, f32 w, f32 h)
+static fn statSyncLayout(StatCard sc, f32 w, f32 h)
 {
-    Label *tl = StatCard_titleLabelField(sc);
-    Label *vl = StatCard_valueLabelField(sc);
-    Panel *dp = StatCard_deltaPillField(sc);
-    Label *dl = StatCard_deltaLabelField(sc);
-    Panel *spark = StatCard_sparklineField(sc);
-    if (!tl || !vl || !dp || !dl)
+    Label tl = StatCard_titleLabelField(sc);
+    Label vl = StatCard_valueLabelField(sc);
+    Panel dp = StatCard_deltaPillField(sc);
+    Label dl = StatCard_deltaLabelField(sc);
+    Panel spark = StatCard_sparklineField(sc);
+    if (!tl.pointer || !vl.pointer || !dp.pointer || !dl.pointer)
         return;
 
     f32 useW = w > 40.0f ? w : STAT_DEFAULT_WIDTH;
     f32 useH = h > 40.0f ? h : STAT_DEFAULT_HEIGHT;
     f32 leftMaxW = useW - STAT_PAD_X * 2.0f;
-    if (spark)
+    if (spark.pointer)
         leftMaxW = useW * 0.54f - STAT_PAD_X;
 
     if (leftMaxW < 60.0f)
@@ -345,7 +366,7 @@ static fn statSyncLayout(StatCard *sc, f32 w, f32 h)
     (Panel_setLocation)(dp, STAT_PAD_X, useH - STAT_PAD_Y - pillH);
     Label_setOffset(dl, (pillW - dw) * 0.5f, (pillH - dh) * 0.5f);
 
-    if (spark) {
+    if (spark.pointer) {
         f32 sx = useW * 0.56f;
         f32 sy = STAT_PAD_Y + 6.0f;
         f32 sw = useW - sx - STAT_PAD_X;
@@ -361,30 +382,35 @@ static fn statSyncLayout(StatCard *sc, f32 w, f32 h)
     }
 }
 
-static fn statLayoutHook([[maybe_unused]] Panel *panel, Rect resolvedRect, any ud)
+static fn statLayoutHook([[maybe_unused]] Panel panel, Rect resolvedRect, any ud)
 {
-    StatCard *sc = (StatCard*) ud;
-    if (!sc || resolvedRect.width <= 0.0f || resolvedRect.height <= 0.0f)
+    StatCard sc = StatCard_zero();
+    sc.id = TYPE_BYTE_ARRAY;
+    sc.pointer = (StatCardData*) ud;
+    if (!sc.pointer || resolvedRect.width <= 0.0f || resolvedRect.height <= 0.0f)
         return;
 
     statSyncLayout(sc, resolvedRect.width, resolvedRect.height);
 }
 
 ;;CONSTRUCTOR
-StatCard *StatCard_6(string title, string value, string delta, bool positive,
+StatCard StatCard_6(string title, string value, string delta, bool positive,
                      f32 width, f32 height)
 {
-    StatCard *sc = (StatCard*) MemoryArena_alloc(Darling_arena(), 0, sizeof(StatCard));
-    if (!sc)
-        return nullptr;
+    StatCardData *d = (StatCardData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(StatCardData));
+    if (!d)
+        return StatCard_zero();
 
-    memset(sc, 0, sizeof(StatCard));
+    memset(d, 0, sizeof(StatCardData));
+    StatCard sc = StatCard_zero();
+    sc.id = TYPE_BYTE_ARRAY;
+    sc.pointer = d;
     f32 w = width > 0.0f ? width : STAT_DEFAULT_WIDTH;
     f32 h = height > 0.0f ? height : STAT_DEFAULT_HEIGHT;
-    Panel *p = StatCard_baseMut(sc);
-    if (!ContentPanel_initBase((ContentPanel*) p, w, h, PanelHandler_fromPanel(p))) {
-        MemoryArena_free(Darling_arena(), sc);
-        return nullptr;
+    Panel p = StatCard_baseMut(sc);
+    if (!ContentPanel_initBase(ContentPanel_fromPanel(Panel_as(p)), w, h, PanelHandler_fromPanel(p))) {
+        MemoryArena_free(Darling_arena(), sc.pointer);
+        return StatCard_zero();
     }
 
     statCopyText(StatCard_titleBuf(sc), title);
@@ -392,22 +418,22 @@ StatCard *StatCard_6(string title, string value, string delta, bool positive,
     statCopyText(StatCard_deltaBuf(sc), delta);
     StatCard_setPositiveField(sc, positive);
 
-    Label *tl = Label(StatCard_titlePtr(sc), Theme_color(THEME_COLOR_TEXT_MUTED));
-    Label *vl = Label(StatCard_valuePtr(sc), Theme_color(THEME_COLOR_TEXT));
-    Panel *dp = Panel(60.0f, 22.0f);
-    Label *dl = Label(StatCard_deltaPtr(sc), Theme_color(THEME_COLOR_SUCCESS));
+    Label tl = Label(StatCard_titlePtr(sc), Theme_color(THEME_COLOR_TEXT_MUTED));
+    Label vl = Label(StatCard_valuePtr(sc), Theme_color(THEME_COLOR_TEXT));
+    Panel dp = Panel(60.0f, 22.0f);
+    Label dl = Label(StatCard_deltaPtr(sc), Theme_color(THEME_COLOR_SUCCESS));
 
-    if (!tl || !vl || !dp || !dl ||
+    if (!tl.pointer || !vl.pointer || !dp.pointer || !dl.pointer ||
         !(Panel_addLabel)(p, tl) ||
         !(Panel_addLabel)(p, vl) ||
         !(Panel_addLabel)(dp, dl) ||
         !(Panel_add)(p, dp)) {
-        Label_destroy(dl);
-        Panel_destroy(dp);
-        Label_destroy(vl);
-        Label_destroy(tl);
-        Panel_destroy(p);
-        return nullptr;
+        Label_destroy(&dl);
+        Panel_destroy(&dp);
+        Label_destroy(&vl);
+        Label_destroy(&tl);
+        Panel_destroy(&p);
+        return StatCard_zero();
     }
 
     Label_setFont(tl, "Helvetica", 13.0f, false);
@@ -419,14 +445,14 @@ StatCard *StatCard_6(string title, string value, string delta, bool positive,
     StatCard_setDeltaPillField(sc, dp);
     StatCard_setDeltaLabelField(sc, dl);
 
-    (Panel_setOnLayout)(p, statLayoutHook, sc);
+    (Panel_setOnLayout)(p, statLayoutHook, sc.pointer);
     statSyncVisual(sc);
     statSyncLayout(sc, w, h);
     return sc;
 }
 
 ;;CONSTRUCTOR
-StatCard *StatCard_4(string title, string value, string delta, bool positive)
+StatCard StatCard_4(string title, string value, string delta, bool positive)
 {
     return StatCard_6(title, value, delta, positive, STAT_DEFAULT_WIDTH, STAT_DEFAULT_HEIGHT);
 }
@@ -437,143 +463,143 @@ fn StatCard_destroy(StatCard *card)
     if (!card)
         return;
 
-    Panel *p = StatCard_panel(card);
-    if (p && !(Panel_parent)(p) && !(Panel_isOwnedByFrame)(p))
-        Panel_destroy(p);
+    Panel p = StatCard_panel(*card);
+    if (p.pointer && !(Panel_parent)(p).pointer && !(Panel_isOwnedByFrame)(p))
+        Panel_destroy(&p);
 }
 
 ;;GETTER
-Panel *StatCard_panel(const StatCard *card)
+Panel StatCard_panel(StatCard card)
 {
-    return (Panel*) StatCard_baseConst(card);
+    return (Panel ) StatCard_baseConst(card);
 }
 
-fn (StatCard_setTitle)(StatCard *card, string title)
+fn (StatCard_setTitle)(StatCard card, string title)
 {
-    if (!card)
+    if (!card.pointer)
         return;
 
     statCopyText(StatCard_titleBuf(card), title);
-    Label *tl = StatCard_titleLabelField(card);
-    if (tl)
+    Label tl = StatCard_titleLabelField(card);
+    if (tl.pointer)
         Label_setText(tl, StatCard_titlePtr(card));
 
-    Panel *p = StatCard_baseMut(card);
+    Panel p = StatCard_baseMut(card);
     statSyncLayout(card, (Panel_width)(p), (Panel_height)(p));
 }
 
-fn StatCard_setTitleArgs(StatCard *card, const PrintArg *args, bytes count)
+fn StatCard_setTitleArgs(StatCard card, const PrintArg *args, bytes count)
 {
-    if (!card)
+    if (!card.pointer)
         return;
 
-    Label *tl = StatCard_titleLabelField(card);
-    if (tl) {
+    Label tl = StatCard_titleLabelField(card);
+    if (tl.pointer) {
         Label_setTextArgs(tl, args, count);
         statCopyText(StatCard_titleBuf(card), Label_text(tl));
     }
 
-    Panel *p = StatCard_baseMut(card);
+    Panel p = StatCard_baseMut(card);
     statSyncLayout(card, (Panel_width)(p), (Panel_height)(p));
 }
 
-fn (StatCard_setValue)(StatCard *card, string value)
+fn (StatCard_setValue)(StatCard card, string value)
 {
-    if (!card)
+    if (!card.pointer)
         return;
 
     statCopyText(StatCard_valueBuf(card), value);
-    Label *vl = StatCard_valueLabelField(card);
-    if (vl)
+    Label vl = StatCard_valueLabelField(card);
+    if (vl.pointer)
         Label_setText(vl, StatCard_valuePtr(card));
 
-    Panel *p = StatCard_baseMut(card);
+    Panel p = StatCard_baseMut(card);
     statSyncLayout(card, (Panel_width)(p), (Panel_height)(p));
 }
 
-fn StatCard_setValueArgs(StatCard *card, const PrintArg *args, bytes count)
+fn StatCard_setValueArgs(StatCard card, const PrintArg *args, bytes count)
 {
-    if (!card)
+    if (!card.pointer)
         return;
 
-    Label *vl = StatCard_valueLabelField(card);
-    if (vl) {
+    Label vl = StatCard_valueLabelField(card);
+    if (vl.pointer) {
         Label_setTextArgs(vl, args, count);
         statCopyText(StatCard_valueBuf(card), Label_text(vl));
     }
 
-    Panel *p = StatCard_baseMut(card);
+    Panel p = StatCard_baseMut(card);
     statSyncLayout(card, (Panel_width)(p), (Panel_height)(p));
 }
 
-fn StatCard_setDelta(StatCard *card, string delta, bool positive)
+fn StatCard_setDelta(StatCard card, string delta, bool positive)
 {
-    if (!card)
+    if (!card.pointer)
         return;
 
     statCopyText(StatCard_deltaBuf(card), delta);
     StatCard_setPositiveField(card, positive);
-    Label *dl = StatCard_deltaLabelField(card);
-    if (dl)
+    Label dl = StatCard_deltaLabelField(card);
+    if (dl.pointer)
         Label_setText(dl, StatCard_deltaPtr(card));
 
     statSyncVisual(card);
-    Panel *p = StatCard_baseMut(card);
+    Panel p = StatCard_baseMut(card);
     statSyncLayout(card, (Panel_width)(p), (Panel_height)(p));
 }
 
-fn (StatCard_setSparkline)(StatCard *card, Panel *sparkline)
+fn (StatCard_setSparkline)(StatCard card, Panel sparkline)
 {
-    if (!card)
+    if (!card.pointer)
         return;
 
-    Panel *p = StatCard_baseMut(card);
-    Panel *prev = StatCard_sparklineField(card);
-    if (prev == sparkline)
+    Panel p = StatCard_baseMut(card);
+    Panel prev = StatCard_sparklineField(card);
+    if (prev.pointer == sparkline.pointer)
         return;
 
-    if (prev) {
+    if (prev.pointer) {
         (Panel_remove)(p, prev);
-        Panel_destroy(prev);
-        StatCard_setSparklineField(card, nullptr);
+        Panel_destroy(&prev);
+        StatCard_setSparklineField(card, Panel_zero());
     }
 
-    if (sparkline && (Panel_add)(p, sparkline))
+    if (sparkline.pointer && (Panel_add)(p, sparkline))
         StatCard_setSparklineField(card, sparkline);
 
     statSyncLayout(card, (Panel_width)(p), (Panel_height)(p));
 }
 
-string StatCard_title(const StatCard *card)
+string StatCard_title(StatCard card)
 {
-    if (!card)
+    if (!card.pointer)
         return "";
 
-    Label *tl = StatCard_titleLabelField(card);
-    if (tl && Label_hasReactive(tl))
+    Label tl = StatCard_titleLabelField(card);
+    if (tl.pointer && Label_hasReactive(tl))
         return Label_text(tl);
 
     return StatCard_titlePtr(card);
 }
 
-string StatCard_value(const StatCard *card)
+string StatCard_value(StatCard card)
 {
-    if (!card)
+    if (!card.pointer)
         return "";
 
-    Label *vl = StatCard_valueLabelField(card);
-    if (vl && Label_hasReactive(vl))
+    Label vl = StatCard_valueLabelField(card);
+    if (vl.pointer && Label_hasReactive(vl))
         return Label_text(vl);
 
     return StatCard_valuePtr(card);
 }
 
-string StatCard_delta(const StatCard *card)
+string StatCard_delta(StatCard card)
 {
     return StatCard_deltaPtr(card);
 }
 
-bool StatCard_isPositive(const StatCard *card)
+bool StatCard_isPositive(StatCard card)
 {
     return StatCard_positiveField(card);
 }

@@ -29,64 +29,57 @@
  *
  * --FUNCTIONS----------------------------
  * public   TablePage_destroy(...) frees page wrapper and unmounted root
- * public   TablePage_panel(...)   returns root Panel
- * private  onRowSelect(...)       updates readout on row selection
+ * public   TablePage_panel(...)   returns root Panel  private  onRowSelect(...)       updates readout on row selection
  * private  onHeaderSort(...)      updates readout on header sort
  *
  * --GETTERS------------------------------
- * private  tblGetRoot(...)        borrows root Panel
- * private  tblGetReadout(...)     borrows readout Label
- * private  tblGetBuf(...)         borrows readout buffer
+ * private  tblGetRoot(...)        borrows root Panel  private  tblGetReadout(...)     borrows readout Label  private  tblGetBuf(...)         borrows readout buffer
  *
  * --SETTERS------------------------------
- * private  tblSetRoot(...)        stores root Panel
- * private  tblSetFlow(...)        stores flow FlexPanel
- * private  tblSetTable(...)       stores TablePanel
- * private  tblSetReadout(...)     stores readout Label
- * ============================================================================
+ * private  tblSetRoot(...)        stores root Panel  private  tblSetFlow(...)        stores flow FlexPanel  private  tblSetTable(...)       stores TablePanel  private  tblSetReadout(...)     stores readout Label  ============================================================================
  */
 
 ;;GETTER
-static Panel *tblGetRoot(const TablePage *p)
+static Panel tblGetRoot(const TablePage *p)
 {
     if (!p)
-        return nullptr;
+        return Panel_zero();
 
     return (*p).root;
 }
 
 ;;SETTER
-static fn tblSetRoot(TablePage *p, Panel *root)
+static fn tblSetRoot(TablePage *p, Panel root)
 {
     if (p)
         (*p).root = root;
 }
 
 ;;SETTER
-static fn tblSetFlow(TablePage *p, FlexPanel *flow)
+static fn tblSetFlow(TablePage *p, FlexPanel flow)
 {
     if (p)
         (*p).flow = flow;
 }
 
 ;;SETTER
-static fn tblSetTable(TablePage *p, TablePanel *table)
+static fn tblSetTable(TablePage *p, TablePanel table)
 {
     if (p)
         (*p).table = table;
 }
 
 ;;GETTER
-static Label *tblGetReadout(const TablePage *p)
+static Label tblGetReadout(const TablePage *p)
 {
     if (!p)
-        return nullptr;
+        return Label_zero();
 
     return (*p).readout;
 }
 
 ;;SETTER
-static fn tblSetReadout(TablePage *p, Label *label)
+static fn tblSetReadout(TablePage *p, Label label)
 {
     if (p)
         (*p).readout = label;
@@ -101,26 +94,26 @@ static utf8 *tblGetBuf(TablePage *p)
     return (*p).readoutBuf;
 }
 
-static fn onRowSelect([[maybe_unused]] TablePanel *table, i32 rowIndex, any ud)
+static fn onRowSelect([[maybe_unused]] TablePanel table, i32 rowIndex, any ud)
 {
     TablePage *p = (TablePage*) ud;
-    Label *ro = tblGetReadout(p);
+    Label ro = tblGetReadout(p);
     utf8 *buf = tblGetBuf(p);
-    if (ro && buf) {
+    if (ro.pointer && buf) {
         snprintf(buf, 160u, "Selected row #%d | Click column headers to sort or drag dividers to resize",
                  rowIndex);
         Label_setText(ro, buf);
     }
 }
 
-static fn onHeaderSort([[maybe_unused]] TablePanel *table, u32 colIndex, bool ascending, any ud)
+static fn onHeaderSort([[maybe_unused]] TablePanel table, u32 colIndex, bool ascending, any ud)
 {
     TablePage *p = (TablePage*) ud;
     static string colNames[5] = { "Module", "Tier", "Lines", "Coverage", "Status" };
     string name = colIndex < 5u ? colNames[colIndex] : "Column";
-    Label *ro = tblGetReadout(p);
+    Label ro = tblGetReadout(p);
     utf8 *buf = tblGetBuf(p);
-    if (ro && buf) {
+    if (ro.pointer && buf) {
         snprintf(buf, 160u, "Sorted by %s (%s)",
                  name, ascending ? "ascending" : "descending");
         Label_setText(ro, buf);
@@ -140,11 +133,11 @@ TablePage *TablePage_3(const DemoTheme *theme, f32 width, f32 height)
     memset(page, 0, sizeof(TablePage));
 
     f32 pageH = height > 860.0f ? height : 860.0f;
-    Panel *root = Panel(width, pageH);
-    FlexPanel *flow = FlexPanel(FLEX_COLUMN, width, pageH);
-    if (!root || !flow) {
-        Panel_destroy(root);
-        FlexPanel_destroy(flow);
+    Panel root = Panel(width, pageH);
+    FlexPanel flow = FlexPanel(FLEX_COLUMN, width, pageH);
+    if (!root.pointer || !flow.pointer) {
+        Panel_destroy(&root);
+        FlexPanel_destroy(&flow);
         MemoryArena_free(Darling_arena(), page);
         return nullptr;
     }
@@ -165,19 +158,19 @@ TablePage *TablePage_3(const DemoTheme *theme, f32 width, f32 height)
 
     f32 innerW = width - 48.0f;
 
-    Panel *hdr = Panel(innerW, 68.0f);
-    if (hdr) {
+    Panel hdr = Panel(innerW, 68.0f);
+    if (hdr.pointer) {
         Panel_setBackground(hdr, ColorRGBA_pack(0u, 0u, 0u, 0u));
-        Label *t = Label("TablePanel -- Sortable & Resizable Data Grid",
+        Label t = Label("TablePanel -- Sortable & Resizable Data Grid",
                          ColorRGBA_pack(240u, 246u, 255u, 255u));
-        Label *s = Label("5 sortable/resizable columns, zebra striping, row selection, and scrollable body",
+        Label s = Label("5 sortable/resizable columns, zebra striping, row selection, and scrollable body",
                          ColorRGBA_pack(146u, 174u, 214u, 255u));
-        if (t) {
+        if (t.pointer) {
             Label_setFont(t, "Helvetica Neue", 28.0f, true);
             Label_setOffset(t, 0.0f, 0.0f);
             Panel_addLabel(hdr, t);
         }
-        if (s) {
+        if (s.pointer) {
             Label_setFont(s, "Helvetica Neue", 16.0f, false);
             Label_setOffset(s, 0.0f, 38.0f);
             Panel_addLabel(hdr, s);
@@ -185,14 +178,14 @@ TablePage *TablePage_3(const DemoTheme *theme, f32 width, f32 height)
         FlexPanel_add(flow, hdr);
     }
 
-    Panel *bar = Panel(innerW, 48.0f);
-    if (bar) {
+    Panel bar = Panel(innerW, 48.0f);
+    if (bar.pointer) {
         Panel_setRadius(bar, 5.0f);
         Panel_setBackground(bar, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(bar, ColorRGBA_pack(52u, 72u, 110u, 255u), 1.5f);
-        Label *ro = Label("Click any column header to sort or any row to select",
+        Label ro = Label("Click any column header to sort or any row to select",
                           ColorRGBA_pack(94u, 234u, 212u, 255u));
-        if (ro) {
+        if (ro.pointer) {
             Label_setFont(ro, "Menlo", 15.0f, false);
             Label_setOffset(ro, 16.0f, 14.0f);
             Panel_addLabel(bar, ro);
@@ -201,8 +194,8 @@ TablePage *TablePage_3(const DemoTheme *theme, f32 width, f32 height)
         FlexPanel_add(flow, bar);
     }
 
-    TablePanel *table = TablePanel(innerW, 560.0f);
-    if (table) {
+    TablePanel table = TablePanel(innerW, 560.0f);
+    if (table.pointer) {
         Panel_setRadius(table, 6.0f);
         Panel_setBackground(table, ColorRGBA_pack(16u, 22u, 36u, 255u));
         Panel_setBorder(table, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
@@ -250,14 +243,14 @@ fn TablePage_destroy(TablePage *page)
     if (!page)
         return;
 
-    Panel *root = tblGetRoot(page);
-    if (root && !Panel_parent(root) && !Panel_isOwnedByFrame(root))
-        Panel_destroy(root);
+    Panel root = tblGetRoot(page);
+    if (root.pointer && !Panel_parent(root).pointer && !Panel_isOwnedByFrame(root))
+        Panel_destroy(&root);
 
     MemoryArena_free(Darling_arena(), page);
 }
 
-Panel *TablePage_panel(const TablePage *page)
+Panel TablePage_panel(const TablePage *page)
 {
     return tblGetRoot(page);
 }

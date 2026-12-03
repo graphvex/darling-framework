@@ -39,33 +39,33 @@ typedef enum RichSpanKind {
 
 ;;CLASSNAME("RichLabel")
 
-typedef struct RichLabel RichLabel;
-typedef fn (*RichLinkClickFn)(RichLabel *rl, u32 spanIndex, string text, string url, any userdata);
-typedef fn (*RichSpoilerToggleFn)(RichLabel *rl, u32 spanIndex, bool revealed, any userdata);
 
-RichLabel *RichLabel_0();
-RichLabel *RichLabel_2(f32 width, f32 height);
+typedef fn (*RichLinkClickFn)(RichLabel rl, u32 spanIndex, string text, string url, any userdata);
+typedef fn (*RichSpoilerToggleFn)(RichLabel rl, u32 spanIndex, bool revealed, any userdata);
+
+RichLabel RichLabel_0();
+RichLabel RichLabel_2(f32 width, f32 height);
 #define RichLabel(...) CONSTRUCTOR_DISPATCH(RichLabel, __VA_ARGS__)
 fn RichLabel_destroy(RichLabel *rl);
 
-Panel *RichLabel_panel(const RichLabel *rl);
-fn RichLabel_clear(RichLabel *rl);
-i32 RichLabel_addSpan(RichLabel *rl, RichSpanKind kind, string text, string url, u32 colorRGBA);
-u32 RichLabel_spanCount(const RichLabel *rl);
+Panel RichLabel_panel(RichLabel rl);
+fn RichLabel_clear(RichLabel rl);
+i32 RichLabel_addSpan(RichLabel rl, RichSpanKind kind, string text, string url, u32 colorRGBA);
+u32 RichLabel_spanCount(RichLabel rl);
 
-fn RichLabel_setSpoilerRevealed(RichLabel *rl, u32 spanIndex, bool revealed);
-bool RichLabel_isSpoilerRevealed(const RichLabel *rl, u32 spanIndex);
+fn RichLabel_setSpoilerRevealed(RichLabel rl, u32 spanIndex, bool revealed);
+bool RichLabel_isSpoilerRevealed(RichLabel rl, u32 spanIndex);
 
-fn RichLabel_setFontFamily(RichLabel *rl, string family);
-fn RichLabel_setMonoFamily(RichLabel *rl, string family);
-fn RichLabel_setFontSize(RichLabel *rl, f32 px);
-f32 RichLabel_contentHeight(const RichLabel *rl);
-fn RichLabel_relayout(RichLabel *rl);
+fn RichLabel_setFontFamily(RichLabel rl, string family);
+fn RichLabel_setMonoFamily(RichLabel rl, string family);
+fn RichLabel_setFontSize(RichLabel rl, f32 px);
+f32 RichLabel_contentHeight(RichLabel rl);
+fn RichLabel_relayout(RichLabel rl);
 
-i32 RichLabel_hitSpanAt(const RichLabel *rl, f32 localX, f32 localY);
-bool RichLabel_clickAt(RichLabel *rl, f32 localX, f32 localY);
+i32 RichLabel_hitSpanAt(RichLabel rl, f32 localX, f32 localY);
+bool RichLabel_clickAt(RichLabel rl, f32 localX, f32 localY);
 
-fn RichLabel_onLinkClick(RichLabel *rl, RichLinkClickFn cb, any userdata);
-fn RichLabel_onSpoilerToggle(RichLabel *rl, RichSpoilerToggleFn cb, any userdata);
+fn RichLabel_onLinkClick(RichLabel rl, RichLinkClickFn cb, any userdata);
+fn RichLabel_onSpoilerToggle(RichLabel rl, RichSpoilerToggleFn cb, any userdata);
 
 #endif

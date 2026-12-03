@@ -34,10 +34,10 @@
  * public   EventsPage_destroy(...)       releases EventsPage wrapper
  *
  * --FUNCTIONS----------------------------
- * public   EventsPage_panel(...)         returns root Panel*
- * public   EventsPage_dragCard(...)      returns draggable CardPanel base Panel*
- * public   EventsPage_clickButtonPanel() returns Click Me Button base Panel*
- * public   EventsPage_resetButtonPanel() returns Reset Button base Panel*
+ * public   EventsPage_panel(...)         returns root Panel 
+ * public   EventsPage_dragCard(...)      returns draggable CardPanel base Panel 
+ * public   EventsPage_clickButtonPanel() returns Click Me Button base Panel 
+ * public   EventsPage_resetButtonPanel() returns Reset Button base Panel 
  * public   EventsPage_clickCount(...)    returns current click count
  * private  eventsUpdateHover(...)        updates hover status label
  * private  eventsUpdateClicks(...)       updates click counter label
@@ -47,107 +47,107 @@
  */
 
 ;;GETTER
-static Panel *eventsGetRoot(const EventsPage *p)
+static Panel eventsGetRoot(const EventsPage *p)
 {
-    return p ? (*p).root : nullptr;
+    return p ? (*p).root : Panel_zero();
 }
 ;;SETTER
-static fn eventsSetRoot(EventsPage *p, Panel *r)
+static fn eventsSetRoot(EventsPage *p, Panel r)
 {
     if (p)
         (*p).root = r;
 }
 ;;SETTER
-static fn eventsSetHoverPad(EventsPage *p, Panel *pad)
+static fn eventsSetHoverPad(EventsPage *p, Panel pad)
 {
     if (p)
         (*p).hoverPad = pad;
 }
 ;;GETTER
-static Label *eventsGetHoverStatus(const EventsPage *p)
+static Label eventsGetHoverStatus(const EventsPage *p)
 {
-    return p ? (*p).hoverStatus : nullptr;
+    return p ? (*p).hoverStatus : Label_zero();
 }
 ;;SETTER
-static fn eventsSetHoverStatus(EventsPage *p, Label *l)
+static fn eventsSetHoverStatus(EventsPage *p, Label l)
 {
     if (p)
         (*p).hoverStatus = l;
 }
 ;;GETTER
-static Label *eventsGetClickStatus(const EventsPage *p)
+static Label eventsGetClickStatus(const EventsPage *p)
 {
-    return p ? (*p).clickStatus : nullptr;
+    return p ? (*p).clickStatus : Label_zero();
 }
 ;;SETTER
-static fn eventsSetClickStatus(EventsPage *p, Label *l)
+static fn eventsSetClickStatus(EventsPage *p, Label l)
 {
     if (p)
         (*p).clickStatus = l;
 }
 ;;GETTER
-static Button *eventsGetClickBtn(const EventsPage *p)
+static Button eventsGetClickBtn(const EventsPage *p)
 {
-    return p ? (*p).clickBtn : nullptr;
+    return p ? (*p).clickBtn : Button_zero();
 }
 ;;SETTER
-static fn eventsSetClickBtn(EventsPage *p, Button *b)
+static fn eventsSetClickBtn(EventsPage *p, Button b)
 {
     if (p)
         (*p).clickBtn = b;
 }
 ;;GETTER
-static Button *eventsGetResetBtn(const EventsPage *p)
+static Button eventsGetResetBtn(const EventsPage *p)
 {
-    return p ? (*p).resetBtn : nullptr;
+    return p ? (*p).resetBtn : Button_zero();
 }
 ;;SETTER
-static fn eventsSetResetBtn(EventsPage *p, Button *b)
+static fn eventsSetResetBtn(EventsPage *p, Button b)
 {
     if (p)
         (*p).resetBtn = b;
 }
 ;;SETTER
-static fn eventsSetHoldPad(EventsPage *p, Panel *pad)
+static fn eventsSetHoldPad(EventsPage *p, Panel pad)
 {
     if (p)
         (*p).holdPad = pad;
 }
 ;;GETTER
-static Label *eventsGetHoldStatus(const EventsPage *p)
+static Label eventsGetHoldStatus(const EventsPage *p)
 {
-    return p ? (*p).holdStatus : nullptr;
+    return p ? (*p).holdStatus : Label_zero();
 }
 ;;SETTER
-static fn eventsSetHoldStatus(EventsPage *p, Label *l)
+static fn eventsSetHoldStatus(EventsPage *p, Label l)
 {
     if (p)
         (*p).holdStatus = l;
 }
 ;;SETTER
-static fn eventsSetDragArena(EventsPage *p, Panel *a)
+static fn eventsSetDragArena(EventsPage *p, Panel a)
 {
     if (p)
         (*p).dragArena = a;
 }
 ;;GETTER
-static CardPanel *eventsGetDragCard(const EventsPage *p)
+static CardPanel eventsGetDragCard(const EventsPage *p)
 {
-    return p ? (*p).dragCard : nullptr;
+    return p ? (*p).dragCard : CardPanel_zero();
 }
 ;;SETTER
-static fn eventsSetDragCard(EventsPage *p, CardPanel *c)
+static fn eventsSetDragCard(EventsPage *p, CardPanel c)
 {
     if (p)
         (*p).dragCard = c;
 }
 ;;GETTER
-static Label *eventsGetDragStatus(const EventsPage *p)
+static Label eventsGetDragStatus(const EventsPage *p)
 {
-    return p ? (*p).dragStatus : nullptr;
+    return p ? (*p).dragStatus : Label_zero();
 }
 ;;SETTER
-static fn eventsSetDragStatus(EventsPage *p, Label *l)
+static fn eventsSetDragStatus(EventsPage *p, Label l)
 {
     if (p)
         (*p).dragStatus = l;
@@ -245,26 +245,38 @@ static utf8 *eventsGetDragText(EventsPage *p)
     return p ? (*p).dragText : nullptr;
 }
 ;;GETTER
-static TextAtlas *eventsThemeTitle(const DemoTheme *t)
+static TextAtlas eventsThemeTitle(const DemoTheme *t)
 {
-    return t ? (*t).titleAtlas : nullptr;
+    if (t)
+        return (*t).titleAtlas;
+    TextAtlas z;
+    memset(&z, 0, sizeof(z));
+    return z;
 }
 ;;GETTER
-static TextAtlas *eventsThemeBody(const DemoTheme *t)
+static TextAtlas eventsThemeBody(const DemoTheme *t)
 {
-    return t ? (*t).bodyAtlas : nullptr;
+    if (t)
+        return (*t).bodyAtlas;
+    TextAtlas z;
+    memset(&z, 0, sizeof(z));
+    return z;
 }
 ;;GETTER
-static TextAtlas *eventsThemeSmall(const DemoTheme *t)
+static TextAtlas eventsThemeSmall(const DemoTheme *t)
 {
-    return t ? (*t).smallAtlas : nullptr;
+    if (t)
+        return (*t).smallAtlas;
+    TextAtlas z;
+    memset(&z, 0, sizeof(z));
+    return z;
 }
 
 static fn eventsUpdateHover(EventsPage *page, bool hovered)
 {
-    Label *hs = eventsGetHoverStatus(page);
+    Label hs = eventsGetHoverStatus(page);
     utf8 *buf = eventsGetHoverText(page);
-    if (!hs || !buf)
+    if (!hs.pointer || !buf)
         return;
 
     if (hovered)
@@ -282,9 +294,9 @@ static fn eventsUpdateHover(EventsPage *page, bool hovered)
 
 static fn eventsUpdateClicks(EventsPage *page)
 {
-    Label *cs = eventsGetClickStatus(page);
+    Label cs = eventsGetClickStatus(page);
     utf8 *buf = eventsGetClickText(page);
-    if (!cs || !buf)
+    if (!cs.pointer || !buf)
         return;
 
     snprintf(buf, 32u, "Clicks: %u", eventsGetClicks(page));
@@ -293,9 +305,9 @@ static fn eventsUpdateClicks(EventsPage *page)
 
 static fn eventsUpdateHold(EventsPage *page)
 {
-    Label *hs = eventsGetHoldStatus(page);
+    Label hs = eventsGetHoldStatus(page);
     utf8 *buf = eventsGetHoldText(page);
-    if (!hs || !buf)
+    if (!hs.pointer || !buf)
         return;
 
     snprintf(buf, 96u,
@@ -310,10 +322,10 @@ static fn eventsUpdateHold(EventsPage *page)
 
 static fn eventsUpdateDrag(EventsPage *page)
 {
-    Label *ds = eventsGetDragStatus(page);
-    CardPanel *dc = eventsGetDragCard(page);
+    Label ds = eventsGetDragStatus(page);
+    CardPanel dc = eventsGetDragCard(page);
     utf8 *buf = eventsGetDragText(page);
-    if (!ds || !dc || !buf)
+    if (!ds.pointer || !dc.pointer || !buf)
         return;
 
     f32 ox = Panel_locationX(dc);
@@ -324,10 +336,10 @@ static fn eventsUpdateDrag(EventsPage *page)
     Label_setText(ds, (string) buf);
 }
 
-static fn onHoverPad(Panel *panel, bool hovered, any ud)
+static fn onHoverPad(Panel panel, bool hovered, any ud)
 {
     EventsPage *page = (EventsPage*) ud;
-    if (!page || !panel)
+    if (!page || !panel.pointer)
         return;
 
     eventsUpdateHover(page, hovered);
@@ -338,7 +350,7 @@ static fn onHoverPad(Panel *panel, bool hovered, any ud)
                              255u);
 }
 
-static fn onClickMe([[maybe_unused]] Button *btn, any ud)
+static fn onClickMe([[maybe_unused]] Button btn, any ud)
 {
     EventsPage *page = (EventsPage*) ud;
     if (!page)
@@ -348,7 +360,7 @@ static fn onClickMe([[maybe_unused]] Button *btn, any ud)
     eventsUpdateClicks(page);
 }
 
-static fn onResetClicks([[maybe_unused]] Button *btn, any ud)
+static fn onResetClicks([[maybe_unused]] Button btn, any ud)
 {
     EventsPage *page = (EventsPage*) ud;
     if (!page)
@@ -362,17 +374,17 @@ static fn onResetClicks([[maybe_unused]] Button *btn, any ud)
     eventsUpdateClicks(page);
     eventsUpdateHover(page, false);
     eventsUpdateHold(page);
-    CardPanel *dc = eventsGetDragCard(page);
-    if (dc) {
+    CardPanel dc = eventsGetDragCard(page);
+    if (dc.pointer) {
         Panel_setLocation(dc, 28.0f, 56.0f);
         eventsUpdateDrag(page);
     }
 }
 
-static fn onHoldPress(Panel *panel, [[maybe_unused]] f32 localX, [[maybe_unused]] f32 localY, any ud)
+static fn onHoldPress(Panel panel, [[maybe_unused]] f32 localX, [[maybe_unused]] f32 localY, any ud)
 {
     EventsPage *page = (EventsPage*) ud;
-    if (!page || !panel)
+    if (!page || !panel.pointer)
         return;
 
     eventsSetHolding(page, true);
@@ -382,10 +394,10 @@ static fn onHoldPress(Panel *panel, [[maybe_unused]] f32 localX, [[maybe_unused]
     eventsUpdateHold(page);
 }
 
-static fn onHoldRelease(Panel *panel, f32 localX, f32 localY, any ud)
+static fn onHoldRelease(Panel panel, f32 localX, f32 localY, any ud)
 {
     EventsPage *page = (EventsPage*) ud;
-    if (!page || !panel)
+    if (!page || !panel.pointer)
         return;
 
     eventsSetHolding(page, false);
@@ -396,7 +408,7 @@ static fn onHoldRelease(Panel *panel, f32 localX, f32 localY, any ud)
     eventsUpdateHold(page);
 }
 
-static bool onHoldTick([[maybe_unused]] Panel *panel, f32 dtSeconds, any ud)
+static bool onHoldTick([[maybe_unused]] Panel panel, f32 dtSeconds, any ud)
 {
     EventsPage *page = (EventsPage*) ud;
     if (!page || !eventsGetHolding(page))
@@ -407,7 +419,7 @@ static bool onHoldTick([[maybe_unused]] Panel *panel, f32 dtSeconds, any ud)
     return true;
 }
 
-static fn onCardDrag([[maybe_unused]] Panel *panel, [[maybe_unused]] f32 dx, [[maybe_unused]] f32 dy, any ud)
+static fn onCardDrag([[maybe_unused]] Panel panel, [[maybe_unused]] f32 dx, [[maybe_unused]] f32 dy, any ud)
 {
     EventsPage *page = (EventsPage*) ud;
     if (!page)
@@ -417,16 +429,16 @@ static fn onCardDrag([[maybe_unused]] Panel *panel, [[maybe_unused]] f32 dx, [[m
 }
 
 ;;GETTER
-static Label *eventsGetKeyBadge(const EventsPage *p)
+static Label eventsGetKeyBadge(const EventsPage *p)
 {
     if (!p)
-        return nullptr;
+        return Label_zero();
 
     return (*p).keyEventBadge;
 }
 
 ;;SETTER
-static fn eventsSetKeyBadge(EventsPage *p, Label *l)
+static fn eventsSetKeyBadge(EventsPage *p, Label l)
 {
     if (!p)
         return;
@@ -435,16 +447,16 @@ static fn eventsSetKeyBadge(EventsPage *p, Label *l)
 }
 
 ;;GETTER
-static Label *eventsGetKeyStats(const EventsPage *p)
+static Label eventsGetKeyStats(const EventsPage *p)
 {
     if (!p)
-        return nullptr;
+        return Label_zero();
 
     return (*p).keyEventStats;
 }
 
 ;;SETTER
-static fn eventsSetKeyStats(EventsPage *p, Label *l)
+static fn eventsSetKeyStats(EventsPage *p, Label l)
 {
     if (!p)
         return;
@@ -638,16 +650,16 @@ static fn eventsSyncKeyLabels(EventsPage *page, string lastLine)
     if (!page)
         return;
 
-    Label *badge = eventsGetKeyBadge(page);
+    Label badge = eventsGetKeyBadge(page);
     utf8 *badgeBuf = eventsGetKeyBadgeBuf(page);
-    if (badge && badgeBuf && lastLine) {
+    if (badge.pointer && badgeBuf && lastLine) {
         snprintf(badgeBuf, 128u, "%s", lastLine);
         Label_setText(badge, (string) badgeBuf);
     }
 
-    Label *stats = eventsGetKeyStats(page);
+    Label stats = eventsGetKeyStats(page);
     utf8 *statsBuf = eventsGetKeyStatsBuf(page);
-    if (stats && statsBuf) {
+    if (stats.pointer && statsBuf) {
         snprintf(statsBuf, 160u,
                  "Press: %u | Double: %u | Triple: %u | Hold: %u | Release: %u",
                  eventsGetKeyPresses(page),
@@ -678,7 +690,7 @@ static fn onDiscreteKeyEvent(const KeyEvent *ev, any ud)
     eventsSyncKeyLabels(page, (string) line);
 }
 
-static fn onResetDiscreteKeys([[maybe_unused]] Button *btn, any ud)
+static fn onResetDiscreteKeys([[maybe_unused]] Button btn, any ud)
 {
     EventsPage *page = (EventsPage*) ud;
     if (!page)
@@ -688,28 +700,28 @@ static fn onResetDiscreteKeys([[maybe_unused]] Button *btn, any ud)
     eventsSyncKeyLabels(page, "Press, double-tap, triple-tap, hold (400ms), or release any key");
 }
 
-static fn onOverlaySlow([[maybe_unused]] Button *btn, any ud)
+static fn onOverlaySlow([[maybe_unused]] Button btn, any ud)
 {
     KeyOverlayPanel *ko = eventsGetKeyOverlay((EventsPage*) ud);
     if (ko)
         KeyOverlayPanel_setBarSpeed(ko, 220.0f);
 }
 
-static fn onOverlayNormal([[maybe_unused]] Button *btn, any ud)
+static fn onOverlayNormal([[maybe_unused]] Button btn, any ud)
 {
     KeyOverlayPanel *ko = eventsGetKeyOverlay((EventsPage*) ud);
     if (ko)
         KeyOverlayPanel_setBarSpeed(ko, 340.0f);
 }
 
-static fn onOverlayFast([[maybe_unused]] Button *btn, any ud)
+static fn onOverlayFast([[maybe_unused]] Button btn, any ud)
 {
     KeyOverlayPanel *ko = eventsGetKeyOverlay((EventsPage*) ud);
     if (ko)
         KeyOverlayPanel_setBarSpeed(ko, 540.0f);
 }
 
-static fn onOverlayReset([[maybe_unused]] Button *btn, any ud)
+static fn onOverlayReset([[maybe_unused]] Button btn, any ud)
 {
     KeyOverlayPanel *ko = eventsGetKeyOverlay((EventsPage*) ud);
     if (ko)
@@ -719,7 +731,7 @@ static fn onOverlayReset([[maybe_unused]] Button *btn, any ud)
 ;;CONSTRUCTOR
 EventsPage *EventsPage_3(const DemoTheme *theme, f32 width, f32 height)
 {
-    EventsPage *page = (EventsPage*) Memory_alloc(0, Darling_arena(), sizeof(EventsPage));
+    EventsPage *page = (EventsPage*) MemoryArena_alloc(Darling_arena(), 0, sizeof(EventsPage));
     if (!page)
         return nullptr;
 
@@ -727,31 +739,31 @@ EventsPage *EventsPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     f32 w = width > 320.0f ? width : 860.0f;
     f32 h = height > 1390.0f ? height : 1390.0f;
-    Panel *root = Panel(w, h);
-    if (!root) {
+    Panel root = Panel(w, h);
+    if (!root.pointer) {
         EventsPage_destroy(page);
         return nullptr;
     }
     eventsSetRoot(page, root);
 
-    TextAtlas *ta = eventsThemeTitle(theme);
-    TextAtlas *ba = eventsThemeBody(theme);
-    TextAtlas *sa = eventsThemeSmall(theme);
+    TextAtlas ta = eventsThemeTitle(theme);
+    TextAtlas ba = eventsThemeBody(theme);
+    TextAtlas sa = eventsThemeSmall(theme);
 
-    Label *title = ta
+    Label title = ta.pointer
         ? Label(ta, "Events & Hit-Testing", ColorRGBA_pack(241u, 245u, 249u, 255u))
         : Label("Events & Hit-Testing", ColorRGBA_pack(241u, 245u, 249u, 255u));
-    Label *sub = sa
+    Label sub = sa.pointer
         ? Label(sa,
                 "Hover, click, press-hold timer, release coordinates, and wide clipped dragging via Hit_resolve.",
                 ColorRGBA_pack(148u, 163u, 184u, 255u))
         : Label("Hover, click, press-hold timer, release coordinates, and wide clipped dragging via Hit_resolve.",
                 ColorRGBA_pack(148u, 163u, 184u, 255u));
-    if (title) {
+    if (title.pointer) {
         Label_setOffset(title, 24.0f, 18.0f);
         Panel_addLabel(root, title);
     }
-    if (sub) {
+    if (sub.pointer) {
         Label_setWrap(sub, LABEL_WRAP_WORD);
         Label_setMaxWidth(sub, w - 48.0f);
         Label_setOffset(sub, 24.0f, 54.0f);
@@ -759,8 +771,8 @@ EventsPage *EventsPage_3(const DemoTheme *theme, f32 width, f32 height)
     }
 
     f32 innerW = w - 48.0f;
-    GridPanel *topRow = GridPanel(3u, innerW, 184.0f);
-    if (topRow) {
+    GridPanel topRow = GridPanel(3u, innerW, 184.0f);
+    if (topRow.pointer) {
         Panel_setStickiness(topRow, true, true, false, false);
         Panel_setPaddingEdges(topRow, 0.0f, 24.0f, 0.0f, 24.0f);
         Panel_setLocation(topRow, 0.0f, 92.0f);
@@ -768,25 +780,25 @@ EventsPage *EventsPage_3(const DemoTheme *theme, f32 width, f32 height)
         GridPanel_setRowHeight(topRow, 180.0f);
         Panel_add(root, topRow);
 
-        Panel *hoverPad = Panel(280.0f, 180.0f);
-        if (hoverPad) {
+        Panel hoverPad = Panel(280.0f, 180.0f);
+        if (hoverPad.pointer) {
             Panel_setBackgroundColor(hoverPad, 18u, 25u, 40u, 255u);
             Panel_setBorderColor(hoverPad, 59u, 130u, 246u, 255u);
             Panel_setBorderWidth(hoverPad, 1.5f);
             Panel_setRadius(hoverPad, 6.0f);
             Panel_onHover(hoverPad, onHoverPad, page);
 
-            Label *hl = ba
+            Label hl = ba.pointer
                 ? Label(ba, "Hover Sensor Pad", ColorRGBA_pack(226u, 232u, 240u, 255u))
                 : Label("Hover Sensor Pad", ColorRGBA_pack(226u, 232u, 240u, 255u));
-            Label *hs = sa
+            Label hs = sa.pointer
                 ? Label(sa, "State: idle  (entries: 0)", ColorRGBA_pack(125u, 211u, 252u, 255u))
                 : Label("State: idle  (entries: 0)", ColorRGBA_pack(125u, 211u, 252u, 255u));
-            if (hl) {
+            if (hl.pointer) {
                 Label_setOffset(hl, 16.0f, 16.0f);
                 Panel_addLabel(hoverPad, hl);
             }
-            if (hs) {
+            if (hs.pointer) {
                 Label_setWrap(hs, LABEL_WRAP_WORD);
                 Label_setMaxWidth(hs, 240.0f);
                 Label_setOffset(hs, 16.0f, 50.0f);
@@ -797,26 +809,26 @@ EventsPage *EventsPage_3(const DemoTheme *theme, f32 width, f32 height)
             GridPanel_add(topRow, hoverPad);
         }
 
-        Panel *clickCard = Panel(280.0f, 180.0f);
-        if (clickCard) {
+        Panel clickCard = Panel(280.0f, 180.0f);
+        if (clickCard.pointer) {
             Panel_setBackgroundColor(clickCard, 18u, 25u, 40u, 255u);
             Panel_setBorderColor(clickCard, 52u, 211u, 153u, 255u);
             Panel_setBorderWidth(clickCard, 1.5f);
             Panel_setRadius(clickCard, 6.0f);
 
-            Label *cs = ba
+            Label cs = ba.pointer
                 ? Label(ba, "Clicks: 0", ColorRGBA_pack(226u, 232u, 240u, 255u))
                 : Label("Clicks: 0", ColorRGBA_pack(226u, 232u, 240u, 255u));
-            if (cs) {
+            if (cs.pointer) {
                 Label_setOffset(cs, 16.0f, 16.0f);
                 Panel_addLabel(clickCard, cs);
                 eventsSetClickStatus(page, cs);
             }
 
-            Button *cb = sa ? Button(sa, "Click Me", 112.0f, 38.0f) : Button("Click Me", 112.0f, 38.0f);
-            if (cb) {
+            Button cb = sa.pointer ? Button(sa, "Click Me", 112.0f, 38.0f) : Button("Click Me", 112.0f, 38.0f);
+            if (cb.pointer) {
                 Panel_setLocation(cb, 16.0f, 64.0f);
-                if (!sa)
+                if (!sa.pointer)
                     Button_setFont(cb, "Helvetica Neue", 14.0f, true);
                 Button_setColors(cb,
                                  ColorRGBA_pack(26u, 44u, 72u, 255u),
@@ -832,10 +844,10 @@ EventsPage *EventsPage_3(const DemoTheme *theme, f32 width, f32 height)
                 eventsSetClickBtn(page, cb);
             }
 
-            Button *rb = sa ? Button(sa, "Reset All", 112.0f, 38.0f) : Button("Reset All", 112.0f, 38.0f);
-            if (rb) {
+            Button rb = sa.pointer ? Button(sa, "Reset All", 112.0f, 38.0f) : Button("Reset All", 112.0f, 38.0f);
+            if (rb.pointer) {
                 Panel_setLocation(rb, 140.0f, 64.0f);
-                if (!sa)
+                if (!sa.pointer)
                     Button_setFont(rb, "Helvetica Neue", 14.0f, false);
                 Button_setColors(rb,
                                  ColorRGBA_pack(30u, 36u, 52u, 255u),
@@ -853,8 +865,8 @@ EventsPage *EventsPage_3(const DemoTheme *theme, f32 width, f32 height)
             GridPanel_add(topRow, clickCard);
         }
 
-        Panel *holdPad = Panel(280.0f, 180.0f);
-        if (holdPad) {
+        Panel holdPad = Panel(280.0f, 180.0f);
+        if (holdPad.pointer) {
             Panel_setBackgroundColor(holdPad, 18u, 25u, 40u, 255u);
             Panel_setBorderColor(holdPad, 139u, 92u, 246u, 255u);
             Panel_setBorderWidth(holdPad, 1.5f);
@@ -863,17 +875,17 @@ EventsPage *EventsPage_3(const DemoTheme *theme, f32 width, f32 height)
             Panel_onRelease(holdPad, onHoldRelease, page);
             Panel_onTick(holdPad, onHoldTick, page);
 
-            Label *ht = ba
+            Label ht = ba.pointer
                 ? Label(ba, "Hold & Release Pad", ColorRGBA_pack(226u, 232u, 240u, 255u))
                 : Label("Hold & Release Pad", ColorRGBA_pack(226u, 232u, 240u, 255u));
-            Label *hs = sa
+            Label hs = sa.pointer
                 ? Label(sa, "Last hold: 0.00s\nReleases: 0 (0, 0)", ColorRGBA_pack(216u, 180u, 254u, 255u))
                 : Label("Last hold: 0.00s\nReleases: 0 (0, 0)", ColorRGBA_pack(216u, 180u, 254u, 255u));
-            if (ht) {
+            if (ht.pointer) {
                 Label_setOffset(ht, 16.0f, 16.0f);
                 Panel_addLabel(holdPad, ht);
             }
-            if (hs) {
+            if (hs.pointer) {
                 Label_setWrap(hs, LABEL_WRAP_WORD);
                 Label_setMaxWidth(hs, 248.0f);
                 Label_setOffset(hs, 16.0f, 50.0f);
@@ -885,8 +897,8 @@ EventsPage *EventsPage_3(const DemoTheme *theme, f32 width, f32 height)
         }
     }
 
-    Panel *arena = Panel(innerW, 210.0f);
-    if (arena) {
+    Panel arena = Panel(innerW, 210.0f);
+    if (arena.pointer) {
         Panel_setStickiness(arena, true, true, false, false);
         Panel_setPaddingEdges(arena, 0.0f, 24.0f, 0.0f, 24.0f);
         Panel_setLocation(arena, 0.0f, 294.0f);
@@ -896,29 +908,29 @@ EventsPage *EventsPage_3(const DemoTheme *theme, f32 width, f32 height)
         Panel_setRadius(arena, 6.0f);
         Panel_setClipsChildren(arena, true);
 
-        Label *arenaTitle = ba
+        Label arenaTitle = ba.pointer
             ? Label(ba, "Drag Arena", ColorRGBA_pack(244u, 114u, 182u, 255u))
             : Label("Drag Arena", ColorRGBA_pack(244u, 114u, 182u, 255u));
-        Label *arenaMeta = sa
+        Label arenaMeta = sa.pointer
             ? Label(sa, "", ColorRGBA_pack(148u, 163u, 184u, 255u))
             : Label("", ColorRGBA_pack(148u, 163u, 184u, 255u));
-        if (arenaTitle) {
+        if (arenaTitle.pointer) {
             Label_setOffset(arenaTitle, 18.0f, 14.0f);
             Panel_addLabel(arena, arenaTitle);
         }
-        if (arenaMeta) {
+        if (arenaMeta.pointer) {
             Label_setOffset(arenaMeta, 128.0f, 17.0f);
             Panel_addLabel(arena, arenaMeta);
             eventsSetDragStatus(page, arenaMeta);
         }
 
-        CardPanel *dc = CardPanel(
+        CardPanel dc = CardPanel(
             ba,
             sa,
             "Drag Me",
             "Wide clipped arena with live pointer drag tracking",
             260.0f, 116.0f);
-        if (dc) {
+        if (dc.pointer) {
             Panel_setLocation(dc, 28.0f, 56.0f);
             Panel_setBorderColor(dc, 244u, 114u, 182u, 255u);
             Panel_setBorderWidth(dc, 2.0f);
@@ -933,8 +945,8 @@ EventsPage *EventsPage_3(const DemoTheme *theme, f32 width, f32 height)
         Panel_add(root, arena);
     }
 
-    GridPanel *keyRow = GridPanel(2u, innerW, 830.0f);
-    if (keyRow) {
+    GridPanel keyRow = GridPanel(2u, innerW, 830.0f);
+    if (keyRow.pointer) {
         Panel_setStickiness(keyRow, true, true, false, false);
         Panel_setPaddingEdges(keyRow, 0.0f, 24.0f, 0.0f, 24.0f);
         Panel_setLocation(keyRow, 0.0f, 524.0f);
@@ -946,23 +958,23 @@ EventsPage *EventsPage_3(const DemoTheme *theme, f32 width, f32 height)
         if (halfW < 280.0f)
             halfW = 280.0f;
 
-        Panel *keyEvCard = Panel(halfW, 822.0f);
-        if (keyEvCard) {
+        Panel keyEvCard = Panel(halfW, 822.0f);
+        if (keyEvCard.pointer) {
             Panel_setBackgroundColor(keyEvCard, 18u, 25u, 40u, 255u);
             Panel_setBorderColor(keyEvCard, 56u, 189u, 248u, 200u);
             Panel_setBorderWidth(keyEvCard, 1.5f);
             Panel_setRadius(keyEvCard, 8.0f);
 
-            Label *kt = Label("KeyEvent (Discrete Gestures)", ColorRGBA_pack(241u, 245u, 249u, 255u));
-            if (kt) {
+            Label kt = Label("KeyEvent (Discrete Gestures)", ColorRGBA_pack(241u, 245u, 249u, 255u));
+            if (kt.pointer) {
                 Label_setFont(kt, "Helvetica Neue", 18.0f, true);
                 Label_setOffset(kt, 16.0f, 14.0f);
                 Panel_addLabel(keyEvCard, kt);
             }
 
-            Label *ks = Label("Event-driven press, double-click, triple-click, hold (400ms), and release -- zero polling, no live thread.",
+            Label ks = Label("Event-driven press, double-click, triple-click, hold (400ms), and release -- zero polling, no live thread.",
                               ColorRGBA_pack(148u, 163u, 184u, 255u));
-            if (ks) {
+            if (ks.pointer) {
                 Label_setFont(ks, "Helvetica Neue", 13.0f, false);
                 Label_setWrap(ks, LABEL_WRAP_WORD);
                 Label_setMaxWidth(ks, halfW - 32.0f);
@@ -970,17 +982,17 @@ EventsPage *EventsPage_3(const DemoTheme *theme, f32 width, f32 height)
                 Panel_addLabel(keyEvCard, ks);
             }
 
-            Panel *badgeBox = Panel(halfW - 32.0f, 64.0f);
-            if (badgeBox) {
+            Panel badgeBox = Panel(halfW - 32.0f, 64.0f);
+            if (badgeBox.pointer) {
                 Panel_setLocation(badgeBox, 16.0f, 96.0f);
                 Panel_setBackgroundColor(badgeBox, 11u, 16u, 28u, 255u);
                 Panel_setBorderColor(badgeBox, 51u, 65u, 85u, 220u);
                 Panel_setBorderWidth(badgeBox, 1.0f);
                 Panel_setRadius(badgeBox, 6.0f);
 
-                Label *kb = Label("Press, double-tap, triple-tap, hold (400ms), or release any key",
+                Label kb = Label("Press, double-tap, triple-tap, hold (400ms), or release any key",
                                   ColorRGBA_pack(94u, 234u, 212u, 255u));
-                if (kb) {
+                if (kb.pointer) {
                     Label_setFont(kb, "Menlo", 13.0f, false);
                     Label_setWrap(kb, LABEL_WRAP_WORD);
                     Label_setMaxWidth(kb, halfW - 56.0f);
@@ -991,9 +1003,9 @@ EventsPage *EventsPage_3(const DemoTheme *theme, f32 width, f32 height)
                 Panel_add(keyEvCard, badgeBox);
             }
 
-            Label *kstats = Label("Press: 0 | Double: 0 | Triple: 0 | Hold: 0 | Release: 0",
+            Label kstats = Label("Press: 0 | Double: 0 | Triple: 0 | Hold: 0 | Release: 0",
                                   ColorRGBA_pack(186u, 230u, 253u, 255u));
-            if (kstats) {
+            if (kstats.pointer) {
                 Label_setFont(kstats, "Menlo", 12.0f, false);
                 Label_setWrap(kstats, LABEL_WRAP_WORD);
                 Label_setMaxWidth(kstats, halfW - 32.0f);
@@ -1002,8 +1014,8 @@ EventsPage *EventsPage_3(const DemoTheme *theme, f32 width, f32 height)
                 eventsSetKeyStats(page, kstats);
             }
 
-            Button *kReset = Button("Reset Key Counters", 170.0f, 36.0f);
-            if (kReset) {
+            Button kReset = Button("Reset Key Counters", 170.0f, 36.0f);
+            if (kReset.pointer) {
                 Panel_setLocation(kReset, 16.0f, 230.0f);
                 Button_setFont(kReset, "Menlo", 13.0f, true);
                 Button_onClick(kReset, onResetDiscreteKeys, page);
@@ -1016,24 +1028,24 @@ EventsPage *EventsPage_3(const DemoTheme *theme, f32 width, f32 height)
             GridPanel_add(keyRow, keyEvCard);
         }
 
-        Panel *liveCard = Panel(halfW, 822.0f);
-        if (liveCard) {
+        Panel liveCard = Panel(halfW, 822.0f);
+        if (liveCard.pointer) {
             Panel_setBackgroundColor(liveCard, 18u, 25u, 40u, 255u);
             Panel_setBorderColor(liveCard, 167u, 139u, 250u, 200u);
             Panel_setBorderWidth(liveCard, 1.5f);
             Panel_setRadius(liveCard, 8.0f);
 
-            Label *lt = Label("KeyLiveEvent -- Live Key Overlay (D F J K)",
+            Label lt = Label("KeyLiveEvent -- Live Key Overlay (D F J K)",
                               ColorRGBA_pack(241u, 245u, 249u, 255u));
-            if (lt) {
+            if (lt.pointer) {
                 Label_setFont(lt, "Helvetica Neue", 18.0f, true);
                 Label_setOffset(lt, 16.0f, 14.0f);
                 Panel_addLabel(liveCard, lt);
             }
 
-            Label *ls = Label("Press and hold D / F / J / K for live rising bars and KPS powered by Key_addLiveEvent.",
+            Label ls = Label("Press and hold D / F / J / K for live rising bars and KPS powered by Key_addLiveEvent.",
                               ColorRGBA_pack(148u, 163u, 184u, 255u));
-            if (ls) {
+            if (ls.pointer) {
                 Label_setFont(ls, "Helvetica Neue", 13.0f, false);
                 Label_setOffset(ls, 16.0f, 44.0f);
                 Panel_addLabel(liveCard, ls);
@@ -1041,7 +1053,7 @@ EventsPage *EventsPage_3(const DemoTheme *theme, f32 width, f32 height)
 
             KeyOverlayPanel *ko = KeyOverlayPanel(halfW - 32.0f, 682.0f);
             if (ko) {
-                Panel *koPanel = KeyOverlayPanel_panel(ko);
+                Panel koPanel = KeyOverlayPanel_panel(ko);
                 Panel_setLocation(koPanel, 16.0f, 74.0f);
                 (discard) KeyOverlayPanel_addKey(ko, KEY_D, "D", ColorRGBA_pack(56u, 189u, 248u, 255u));
                 (discard) KeyOverlayPanel_addKey(ko, KEY_F, "F", ColorRGBA_pack(167u, 139u, 250u, 255u));
@@ -1051,33 +1063,33 @@ EventsPage *EventsPage_3(const DemoTheme *theme, f32 width, f32 height)
                 eventsSetKeyOverlay(page, ko);
             }
 
-            FlexPanel *spRow = FlexPanel(FLEX_ROW, halfW - 32.0f, 34.0f);
-            if (spRow) {
+            FlexPanel spRow = FlexPanel(FLEX_ROW, halfW - 32.0f, 34.0f);
+            if (spRow.pointer) {
                 Panel_setLocation(spRow, 16.0f, 770.0f);
                 Panel_setBackground(spRow, ColorRGBA_pack(0u, 0u, 0u, 0u));
                 FlexPanel_setGap(spRow, 8.0f);
                 FlexPanel_setAlign(spRow, FLEX_CENTER);
 
-                Button *bSlow = Button("Slow", SIZE_AUTO, 32.0f);
-                Button *bNorm = Button("Normal", SIZE_AUTO, 32.0f);
-                Button *bFast = Button("Fast", SIZE_AUTO, 32.0f);
-                Button *bClr = Button("Reset", SIZE_AUTO, 32.0f);
-                if (bSlow) {
+                Button bSlow = Button("Slow", SIZE_AUTO, 32.0f);
+                Button bNorm = Button("Normal", SIZE_AUTO, 32.0f);
+                Button bFast = Button("Fast", SIZE_AUTO, 32.0f);
+                Button bClr = Button("Reset", SIZE_AUTO, 32.0f);
+                if (bSlow.pointer) {
                     Button_setFont(bSlow, "Menlo", 12.0f, true);
                     Button_onClick(bSlow, onOverlaySlow, page);
                     FlexPanel_add(spRow, bSlow);
                 }
-                if (bNorm) {
+                if (bNorm.pointer) {
                     Button_setFont(bNorm, "Menlo", 12.0f, true);
                     Button_onClick(bNorm, onOverlayNormal, page);
                     FlexPanel_add(spRow, bNorm);
                 }
-                if (bFast) {
+                if (bFast.pointer) {
                     Button_setFont(bFast, "Menlo", 12.0f, true);
                     Button_onClick(bFast, onOverlayFast, page);
                     FlexPanel_add(spRow, bFast);
                 }
-                if (bClr) {
+                if (bClr.pointer) {
                     Button_setFont(bClr, "Menlo", 12.0f, true);
                     Button_onClick(bClr, onOverlayReset, page);
                     FlexPanel_add(spRow, bClr);
@@ -1106,24 +1118,24 @@ fn EventsPage_destroy(EventsPage *page)
     MemoryArena_free(Darling_arena(), page);
 }
 
-Panel *EventsPage_panel(const EventsPage *page)
+Panel EventsPage_panel(const EventsPage *page)
 {
     return eventsGetRoot(page);
 }
 
-Panel *EventsPage_dragCard(const EventsPage *page)
+Panel EventsPage_dragCard(const EventsPage *page)
 {
-    return eventsGetDragCard(page) ? CardPanel_panel(eventsGetDragCard(page)) : nullptr;
+    return eventsGetDragCard(page).pointer ? CardPanel_panel(eventsGetDragCard(page)) : Panel_zero();
 }
 
-Panel *EventsPage_clickButtonPanel(const EventsPage *page)
+Panel EventsPage_clickButtonPanel(const EventsPage *page)
 {
-    return eventsGetClickBtn(page) ? Button_panel(eventsGetClickBtn(page)) : nullptr;
+    return eventsGetClickBtn(page).pointer ? Button_panel(eventsGetClickBtn(page)) : Panel_zero();
 }
 
-Panel *EventsPage_resetButtonPanel(const EventsPage *page)
+Panel EventsPage_resetButtonPanel(const EventsPage *page)
 {
-    return eventsGetResetBtn(page) ? Button_panel(eventsGetResetBtn(page)) : nullptr;
+    return eventsGetResetBtn(page).pointer ? Button_panel(eventsGetResetBtn(page)) : Panel_zero();
 }
 
 KeyOverlayPanel *EventsPage_keyOverlay(const EventsPage *page)

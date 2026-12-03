@@ -1,6 +1,7 @@
 /** darling/button/checkbox.c -- tri-state Checkbox inheriting Panel. */
 
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "button/checkbox_internal.h"
 #include "nio/darling_memory.h"
 #include "input/key.h"
@@ -14,7 +15,7 @@
 #define CHECKBOX_MARK_SIZE     10.0f
 #define CHECKBOX_DASH_HEIGHT   3.0f
 
-_Static_assert(offsetof(Checkbox, base) == 0, "Checkbox must inherit Panel at offset 0");
+_Static_assert(offsetof(CheckboxData, base) == 0, "Checkbox must inherit Panel at offset 0");
 
 ;;INHERITS(Panel)
 ;;DEFINITION
@@ -42,9 +43,9 @@ _Static_assert(offsetof(Checkbox, base) == 0, "Checkbox must inherit Panel at of
  *
  * --FIELDS-------------------------------
  * public   Panel base              embedded host Panel at offset 0
- * private  Panel *box              owns indicator box Panel, 1:1
- * private  Panel *mark             owns inner mark Panel, 1:1
- * private  Label *label            owns caption Label, 1:1
+ * private  Panel box              owns indicator box Panel, 1:1
+ * private  Panel mark             owns inner mark Panel, 1:1
+ * private  Label label            owns caption Label, 1:1
  * private  f32 rawWidth            requested width or SIZE_AUTO
  * private  f32 rawHeight           requested height or SIZE_AUTO
  * private  CheckState state        UNCHECKED, CHECKED, or INDETERMINATE
@@ -55,14 +56,11 @@ _Static_assert(offsetof(Checkbox, base) == 0, "Checkbox must inherit Panel at of
  * public   Checkbox(...)           0/1/3-arity constructors
  *
  * --FUNCTIONS----------------------------
- * public   Checkbox_destroy        destroys detached Checkbox
- * public   Checkbox_toggle         advances state and fires onChange
+ * public   Checkbox_destroy        destroys detached Checkbox  public   Checkbox_toggle         advances state and fires onChange
  *
  * --GETTERS------------------------------
  * public   Checkbox_panel          returns base Panel pointer
- * public   Checkbox_box            returns indicator box Panel
- * public   Checkbox_label          returns caption Label
- * public   Checkbox_state          returns current CheckState
+ * public   Checkbox_box            returns indicator box Panel  public   Checkbox_label          returns caption Label  public   Checkbox_state          returns current CheckState
  * public   Checkbox_isChecked      returns true when CHECK_CHECKED
  * public   Checkbox_text           returns caption string
  *
@@ -75,154 +73,173 @@ _Static_assert(offsetof(Checkbox, base) == 0, "Checkbox must inherit Panel at of
  */
 
 ;;GETTER
-static Panel *Checkbox_baseMut(Checkbox *cb)
+static Panel Checkbox_baseMut(Checkbox cb)
 {
-    if (!cb)
-        return nullptr;
+    CheckboxData *_d = cb.pointer;
+    if (!_d || _d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*cb).base;
+    Panel out = Panel_zero();
+    out.id = TYPE_BYTE_ARRAY;
+    ContentPanelData *base = &(*_d).base;
+    out.pointer = &(*base).base;
+    return out;
 }
 
 ;;GETTER
-static Panel *Checkbox_boxField(const Checkbox *cb)
+static Panel Checkbox_boxField(Checkbox cb)
 {
-    if (!cb)
-        return nullptr;
+    CheckboxData *_d = cb.pointer;
+    if (!_d || _d == FREED)
+        return Panel_zero();
 
-    return (*cb).box;
+    return (*_d).box;
 }
 
 ;;SETTER
-static fn Checkbox_setBoxField(Checkbox *cb, Panel *box)
+static fn Checkbox_setBoxField(Checkbox cb, Panel box)
 {
-    if (!cb)
+    CheckboxData *_d = cb.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*cb).box = box;
+    (*_d).box = box;
 }
 
 ;;GETTER
-static Panel *Checkbox_markField(const Checkbox *cb)
+static Panel Checkbox_markField(Checkbox cb)
 {
-    if (!cb)
-        return nullptr;
+    CheckboxData *_d = cb.pointer;
+    if (!_d || _d == FREED)
+        return Panel_zero();
 
-    return (*cb).mark;
+    return (*_d).mark;
 }
 
 ;;SETTER
-static fn Checkbox_setMarkField(Checkbox *cb, Panel *mark)
+static fn Checkbox_setMarkField(Checkbox cb, Panel mark)
 {
-    if (!cb)
+    CheckboxData *_d = cb.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*cb).mark = mark;
+    (*_d).mark = mark;
 }
 
 ;;GETTER
-static Label *Checkbox_labelField(const Checkbox *cb)
+static Label Checkbox_labelField(Checkbox cb)
 {
-    if (!cb)
-        return nullptr;
+    CheckboxData *_d = cb.pointer;
+    if (!_d || _d == FREED)
+        return Label_zero();
 
-    return (*cb).label;
+    return (*_d).label;
 }
 
 ;;SETTER
-static fn Checkbox_setLabelField(Checkbox *cb, Label *label)
+static fn Checkbox_setLabelField(Checkbox cb, Label label)
 {
-    if (!cb)
+    CheckboxData *_d = cb.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*cb).label = label;
+    (*_d).label = label;
 }
 
 ;;GETTER
-static f32 Checkbox_rawWidthField(const Checkbox *cb)
+static f32 Checkbox_rawWidthField(Checkbox cb)
 {
-    if (!cb)
+    CheckboxData *_d = cb.pointer;
+    if (!_d || _d == FREED)
         return SIZE_AUTO;
 
-    return (*cb).rawWidth;
+    return (*_d).rawWidth;
 }
 
 ;;GETTER
-static f32 Checkbox_rawHeightField(const Checkbox *cb)
+static f32 Checkbox_rawHeightField(Checkbox cb)
 {
-    if (!cb)
+    CheckboxData *_d = cb.pointer;
+    if (!_d || _d == FREED)
         return SIZE_AUTO;
 
-    return (*cb).rawHeight;
+    return (*_d).rawHeight;
 }
 
 ;;SETTER
-static fn Checkbox_setRawSizeFields(Checkbox *cb, f32 width, f32 height)
+static fn Checkbox_setRawSizeFields(Checkbox cb, f32 width, f32 height)
 {
-    if (!cb)
+    CheckboxData *_d = cb.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*cb).rawWidth = width;
-    (*cb).rawHeight = height;
+    (*_d).rawWidth = width;
+    (*_d).rawHeight = height;
 }
 
 ;;GETTER
-static CheckState Checkbox_stateField(const Checkbox *cb)
+static CheckState Checkbox_stateField(Checkbox cb)
 {
-    if (!cb)
+    CheckboxData *_d = cb.pointer;
+    if (!_d || _d == FREED)
         return CHECK_UNCHECKED;
 
-    return (*cb).state;
+    return (*_d).state;
 }
 
 ;;SETTER
-static fn Checkbox_setStateField(Checkbox *cb, CheckState state)
+static fn Checkbox_setStateField(Checkbox cb, CheckState state)
 {
-    if (!cb)
+    CheckboxData *_d = cb.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*cb).state = state;
+    (*_d).state = state;
 }
 
 ;;GETTER
-static CheckboxChangeFn Checkbox_onChangeFnField(const Checkbox *cb)
+static CheckboxChangeFn Checkbox_onChangeFnField(Checkbox cb)
 {
-    if (!cb)
+    CheckboxData *_d = cb.pointer;
+    if (!_d || _d == FREED)
         return nullptr;
 
-    return (*cb).onChangeCb;
+    return (*_d).onChangeCb;
 }
 
 ;;GETTER
-static any Checkbox_onChangeUdField(const Checkbox *cb)
+static any Checkbox_onChangeUdField(Checkbox cb)
 {
-    if (!cb)
+    CheckboxData *_d = cb.pointer;
+    if (!_d || _d == FREED)
         return nullptr;
 
-    return (*cb).onChangeUd;
+    return (*_d).onChangeUd;
 }
 
 ;;SETTER
-static fn Checkbox_setOnChangeFields(Checkbox *cb, CheckboxChangeFn cbFn, any userdata)
+static fn Checkbox_setOnChangeFields(Checkbox cb, CheckboxChangeFn cbFn, any userdata)
 {
-    if (!cb)
+    CheckboxData *_d = cb.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*cb).onChangeCb = cbFn;
-    (*cb).onChangeUd = userdata;
+    (*_d).onChangeCb = cbFn;
+    (*_d).onChangeUd = userdata;
 }
 
-static fn checkboxSyncLayout(Checkbox *cb, f32 width, f32 height)
+static fn checkboxSyncLayout(Checkbox cb, f32 width, f32 height)
 {
-    Panel *box = Checkbox_boxField(cb);
-    Label *lbl = Checkbox_labelField(cb);
+    Panel box = Checkbox_boxField(cb);
+    Label lbl = Checkbox_labelField(cb);
     f32 h = height > CHECKBOX_BOX_SIZE ? height : CHECKBOX_BOX_SIZE;
     f32 boxX = CHECKBOX_PAD_X * 0.5f;
     f32 boxY = (h - CHECKBOX_BOX_SIZE) * 0.5f;
 
-    if (box)
+    if (box.pointer)
         Panel_setLocation(box, boxX, boxY);
 
-    if (lbl) {
+    if (lbl.pointer) {
         string text = Label_text(lbl);
         bool hasText = text && text[0] != '\0';
         Label_setVisible(lbl, hasText);
@@ -237,16 +254,16 @@ static fn checkboxSyncLayout(Checkbox *cb, f32 width, f32 height)
     (discard) width;
 }
 
-static fn checkboxSyncGeometry(Checkbox *cb)
+static fn checkboxSyncGeometry(Checkbox cb)
 {
-    Panel *p = Checkbox_baseMut(cb);
-    Label *lbl = Checkbox_labelField(cb);
-    if (!p)
+    Panel p = Checkbox_baseMut(cb);
+    Label lbl = Checkbox_labelField(cb);
+    if (!p.pointer)
         return;
 
     f32 lw = 0.0f;
     f32 lh = 0.0f;
-    if (lbl) {
+    if (lbl.pointer) {
         string text = Label_text(lbl);
         if (text && text[0] != '\0') {
             lw = Label_width(lbl);
@@ -265,12 +282,12 @@ static fn checkboxSyncGeometry(Checkbox *cb)
     checkboxSyncLayout(cb, pw, ph);
 }
 
-static fn checkboxSyncVisual(Checkbox *cb)
+static fn checkboxSyncVisual(Checkbox cb)
 {
-    Panel *p = Checkbox_baseMut(cb);
-    Panel *box = Checkbox_boxField(cb);
-    Panel *mark = Checkbox_markField(cb);
-    if (!p || !box || !mark)
+    Panel p = Checkbox_baseMut(cb);
+    Panel box = Checkbox_boxField(cb);
+    Panel mark = Checkbox_markField(cb);
+    if (!p.pointer || !box.pointer || !mark.pointer)
         return;
 
     CheckState st = Checkbox_stateField(cb);
@@ -307,9 +324,9 @@ static fn checkboxSyncVisual(Checkbox *cb)
     }
 }
 
-static fn checkboxApplyState(Checkbox *cb, CheckState next, bool fireChange)
+static fn checkboxApplyState(Checkbox cb, CheckState next, bool fireChange)
 {
-    if (!cb)
+    if (!cb.pointer)
         return;
 
     CheckState sanitized = CHECK_UNCHECKED;
@@ -329,15 +346,20 @@ static fn checkboxApplyState(Checkbox *cb, CheckState next, bool fireChange)
     }
 }
 
-static fn checkboxOnHover([[maybe_unused]] Panel *panel, [[maybe_unused]] bool hovered, any ud)
+static fn checkboxOnHover([[maybe_unused]] Panel panel, [[maybe_unused]] bool hovered, any ud)
 {
-    checkboxSyncVisual((Checkbox*) ud);
+    Checkbox cb = Checkbox_zero();
+    cb.id = TYPE_BYTE_ARRAY;
+    cb.pointer = (CheckboxData*) ud;
+    checkboxSyncVisual(cb);
 }
 
-static fn checkboxOnRelease(Panel *panel, f32 lx, f32 ly, any ud)
+static fn checkboxOnRelease(Panel panel, f32 lx, f32 ly, any ud)
 {
-    Checkbox *cb = (Checkbox*) ud;
-    if (!cb || !panel)
+    Checkbox cb = Checkbox_zero();
+    cb.id = TYPE_BYTE_ARRAY;
+    cb.pointer = (CheckboxData*) ud;
+    if (!cb.pointer || !panel.pointer)
         return;
 
     checkboxSyncVisual(cb);
@@ -348,11 +370,13 @@ static fn checkboxOnRelease(Panel *panel, f32 lx, f32 ly, any ud)
         Checkbox_toggle(cb);
 }
 
-static bool checkboxOnKey(Panel *panel, i32 keyCode, [[maybe_unused]] u32 modifiers,
+static bool checkboxOnKey(Panel panel, i32 keyCode, [[maybe_unused]] u32 modifiers,
                           bool isRepeat, any ud)
 {
-    Checkbox *cb = (Checkbox*) ud;
-    if (!cb || !panel || isRepeat || !Panel_isEnabled(panel))
+    Checkbox cb = Checkbox_zero();
+    cb.id = TYPE_BYTE_ARRAY;
+    cb.pointer = (CheckboxData*) ud;
+    if (!cb.pointer || !panel.pointer || isRepeat || !Panel_isEnabled(panel))
         return false;
 
     if (keyCode == KEY_SPACE || keyCode == KEY_ENTER) {
@@ -363,37 +387,42 @@ static bool checkboxOnKey(Panel *panel, i32 keyCode, [[maybe_unused]] u32 modifi
     return false;
 }
 
-static fn checkboxOnLayout([[maybe_unused]] Panel *panel, Rect resolvedRect, any ud)
+static fn checkboxOnLayout([[maybe_unused]] Panel panel, Rect resolvedRect, any ud)
 {
-    Checkbox *cb = (Checkbox*) ud;
-    if (!cb || resolvedRect.width <= 0.0f || resolvedRect.height <= 0.0f)
+    Checkbox cb = Checkbox_zero();
+    cb.id = TYPE_BYTE_ARRAY;
+    cb.pointer = (CheckboxData*) ud;
+    if (!cb.pointer || resolvedRect.width <= 0.0f || resolvedRect.height <= 0.0f)
         return;
 
     checkboxSyncLayout(cb, resolvedRect.width, resolvedRect.height);
 }
 
-static Checkbox *Checkbox_init(string label, f32 width, f32 height)
+static Checkbox Checkbox_init(string label, f32 width, f32 height)
 {
-    Checkbox *cb = (Checkbox*) MemoryArena_alloc(Darling_arena(), 0, sizeof(Checkbox));
-    if (!cb)
-        return nullptr;
+    CheckboxData *d = (CheckboxData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(CheckboxData));
+    if (!d)
+        return Checkbox_zero();
 
-    memset(cb, 0, sizeof(Checkbox));
-    Panel *p = Checkbox_baseMut(cb);
-    if (!ContentPanel_initBase((ContentPanel*) p, 0.0f, 0.0f, PanelHandler_fromPanel(p))) {
-        MemoryArena_free(Darling_arena(), cb);
-        return nullptr;
+    memset(d, 0, sizeof(CheckboxData));
+    Checkbox cb = Checkbox_zero();
+    cb.id = TYPE_BYTE_ARRAY;
+    cb.pointer = d;
+    Panel p = Checkbox_baseMut(cb);
+    if (!ContentPanel_initBase(ContentPanel_fromPanel(Panel_as(p)), 0.0f, 0.0f, PanelHandler_fromPanel(p))) {
+        MemoryArena_free(Darling_arena(), cb.pointer);
+        return Checkbox_zero();
     }
 
-    Panel *box = Panel(CHECKBOX_BOX_SIZE, CHECKBOX_BOX_SIZE);
-    Panel *mark = Panel(CHECKBOX_MARK_SIZE, CHECKBOX_MARK_SIZE);
-    Label *lbl = Label(label ? label : "", ColorRGBA_pack(226u, 236u, 255u, 255u));
-    if (!box || !mark || !lbl) {
-        Label_destroy(lbl);
-        Panel_destroy(mark);
-        Panel_destroy(box);
-        Panel_destroy(p);
-        return nullptr;
+    Panel box = Panel(CHECKBOX_BOX_SIZE, CHECKBOX_BOX_SIZE);
+    Panel mark = Panel(CHECKBOX_MARK_SIZE, CHECKBOX_MARK_SIZE);
+    Label lbl = Label(label ? label : "", ColorRGBA_pack(226u, 236u, 255u, 255u));
+    if (!box.pointer || !mark.pointer || !lbl.pointer) {
+        Label_destroy(&lbl);
+        Panel_destroy(&mark);
+        Panel_destroy(&box);
+        Panel_destroy(&p);
+        return Checkbox_zero();
     }
 
     Panel_setRadius(box, 5.0f);
@@ -403,13 +432,13 @@ static Checkbox *Checkbox_init(string label, f32 width, f32 height)
 
     if (!Panel_add(box, mark) || !Panel_add(p, box) || !Panel_addLabel(p, lbl)) {
         if (Panel_labelCount(p) == 0u)
-            Label_destroy(lbl);
-        if (!Panel_parent(mark))
-            Panel_destroy(mark);
-        if (!Panel_parent(box))
-            Panel_destroy(box);
-        Panel_destroy(p);
-        return nullptr;
+            Label_destroy(&lbl);
+        if (!Panel_parent(mark).pointer)
+            Panel_destroy(&mark);
+        if (!Panel_parent(box).pointer)
+            Panel_destroy(&box);
+        Panel_destroy(&p);
+        return Checkbox_zero();
     }
 
     Panel_setBackground(p, ColorRGBA_pack(0u, 0u, 0u, 0u));
@@ -421,10 +450,10 @@ static Checkbox *Checkbox_init(string label, f32 width, f32 height)
     Checkbox_setRawSizeFields(cb, width, height);
     Checkbox_setStateField(cb, CHECK_UNCHECKED);
 
-    Panel_onHover(p, checkboxOnHover, cb);
-    Panel_onRelease(p, checkboxOnRelease, cb);
-    Panel_setOnKey(p, checkboxOnKey, cb);
-    Panel_setOnLayout(p, checkboxOnLayout, cb);
+    Panel_onHover(p, checkboxOnHover, cb.pointer);
+    Panel_onRelease(p, checkboxOnRelease, cb.pointer);
+    Panel_setOnKey(p, checkboxOnKey, cb.pointer);
+    Panel_setOnLayout(p, checkboxOnLayout, cb.pointer);
 
     checkboxSyncGeometry(cb);
     checkboxSyncVisual(cb);
@@ -432,19 +461,19 @@ static Checkbox *Checkbox_init(string label, f32 width, f32 height)
 }
 
 ;;CONSTRUCTOR
-Checkbox *Checkbox_0()
+Checkbox Checkbox_0()
 {
     return Checkbox_init("", SIZE_AUTO, SIZE_AUTO);
 }
 
 ;;CONSTRUCTOR
-Checkbox *Checkbox_1(string label)
+Checkbox Checkbox_1(string label)
 {
     return Checkbox_init(label, SIZE_AUTO, SIZE_AUTO);
 }
 
 ;;CONSTRUCTOR
-Checkbox *Checkbox_3(string label, f32 width, f32 height)
+Checkbox Checkbox_3(string label, f32 width, f32 height)
 {
     return Checkbox_init(label, width, height);
 }
@@ -455,87 +484,92 @@ fn Checkbox_destroy(Checkbox *cb)
     if (!cb)
         return;
 
-    Panel *p = Checkbox_panel(cb);
-    if (p && !Panel_parent(p) && !Panel_isOwnedByFrame(p))
-        Panel_destroy(p);
+    Panel p = Checkbox_panel(*cb);
+    if (p.pointer && !Panel_parent(p).pointer && !Panel_isOwnedByFrame(p))
+        Panel_destroy(&p);
 }
 
 ;;GETTER
-Panel *Checkbox_panel(const Checkbox *cb)
+Panel Checkbox_panel(Checkbox cb)
 {
-    if (!cb)
-        return nullptr;
+    CheckboxData *_d = cb.pointer;
+    if (!_d || _d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*cb).base;
+    Panel out = Panel_zero();
+    out.id = TYPE_BYTE_ARRAY;
+    ContentPanelData *base = &(*_d).base;
+    out.pointer = &(*base).base;
+    return out;
 }
 
-Panel *Checkbox_box(const Checkbox *cb)
+Panel Checkbox_box(Checkbox cb)
 {
     return Checkbox_boxField(cb);
 }
 
-Label *Checkbox_label(const Checkbox *cb)
+Label Checkbox_label(Checkbox cb)
 {
     return Checkbox_labelField(cb);
 }
 
-fn Checkbox_setState(Checkbox *cb, CheckState state)
+fn Checkbox_setState(Checkbox cb, CheckState state)
 {
     checkboxApplyState(cb, state, false);
 }
 
-CheckState Checkbox_state(const Checkbox *cb)
+CheckState Checkbox_state(Checkbox cb)
 {
     return Checkbox_stateField(cb);
 }
 
-fn Checkbox_setChecked(Checkbox *cb, bool checked)
+fn Checkbox_setChecked(Checkbox cb, bool checked)
 {
     checkboxApplyState(cb, checked ? CHECK_CHECKED : CHECK_UNCHECKED, false);
 }
 
-bool Checkbox_isChecked(const Checkbox *cb)
+bool Checkbox_isChecked(Checkbox cb)
 {
     return Checkbox_stateField(cb) == CHECK_CHECKED;
 }
 
-fn Checkbox_toggle(Checkbox *cb)
+fn Checkbox_toggle(Checkbox cb)
 {
-    if (!cb)
+    if (!cb.pointer)
         return;
 
     CheckState next = (Checkbox_stateField(cb) == CHECK_CHECKED) ? CHECK_UNCHECKED : CHECK_CHECKED;
     checkboxApplyState(cb, next, true);
 }
 
-fn (Checkbox_setText)(Checkbox *cb, string label)
+fn (Checkbox_setText)(Checkbox cb, string label)
 {
-    if (!cb)
+    if (!cb.pointer)
         return;
 
     Label_setText(Checkbox_labelField(cb), label ? label : "");
     checkboxSyncGeometry(cb);
 }
 
-fn Checkbox_setTextArgs(Checkbox *cb, const PrintArg *args, bytes count)
+fn Checkbox_setTextArgs(Checkbox cb, const PrintArg *args, bytes count)
 {
-    if (!cb)
+    if (!cb.pointer)
         return;
 
     Label_setTextArgs(Checkbox_labelField(cb), args, count);
     checkboxSyncGeometry(cb);
 }
 
-string Checkbox_text(const Checkbox *cb)
+string Checkbox_text(Checkbox cb)
 {
-    Label *lbl = Checkbox_labelField(cb);
-    if (!lbl)
+    Label lbl = Checkbox_labelField(cb);
+    if (!lbl.pointer)
         return "";
 
     return Label_text(lbl);
 }
 
-fn Checkbox_onChange(Checkbox *cb, CheckboxChangeFn callback, any userdata)
+fn Checkbox_onChange(Checkbox cb, CheckboxChangeFn callback, any userdata)
 {
     Checkbox_setOnChangeFields(cb, callback, userdata);
 }

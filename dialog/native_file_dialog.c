@@ -1,4 +1,5 @@
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "dialog/native_file_dialog_internal.h"
 #include "nio/darling_memory.h"
 
@@ -69,184 +70,209 @@ static fn nativeDialogCopy(utf8 *dst, bytes cap, string src)
 }
 
 ;;GETTER
-static pthread_mutex_t *nativeLockPtr(NativeFileDialog *dlg)
+static pthread_mutex_t *nativeLockPtr(NativeFileDialog dlg)
 {
-    return &(*dlg).lock;
+    NativeFileDialogData *d = dlg.pointer;
+    return &(*d).lock;
 }
 
 ;;GETTER
-ReFileDialogMode NativeFileDialog_mode(const NativeFileDialog *dlg)
+ReFileDialogMode NativeFileDialog_mode(NativeFileDialog dlg)
 {
-    if (!dlg)
+    NativeFileDialogData *d = dlg.pointer;
+    if (!d || d == FREED)
         return RE_FILE_DIALOG_OPEN;
 
-    return (*dlg).mode;
+    return (*d).mode;
 }
 
 ;;SETTER
-fn NativeFileDialog_setMode(NativeFileDialog *dlg, ReFileDialogMode mode)
+fn NativeFileDialog_setMode(NativeFileDialog dlg, ReFileDialogMode mode)
 {
-    if (!dlg)
+    NativeFileDialogData *d = dlg.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*dlg).mode = mode;
+    (*d).mode = mode;
 }
 
 ;;GETTER
-string NativeFileDialog_title(const NativeFileDialog *dlg)
+string NativeFileDialog_title(NativeFileDialog dlg)
 {
-    if (!dlg)
+    NativeFileDialogData *d = dlg.pointer;
+    if (!d || d == FREED)
         return "";
 
-    return (string) (*dlg).title;
+    return (string) (*d).title;
 }
 
 ;;GETTER
-static utf8 *nativeTitleMut(NativeFileDialog *dlg)
+static utf8 *nativeTitleMut(NativeFileDialog dlg)
 {
-    return (*dlg).title;
+    NativeFileDialogData *d = dlg.pointer;
+    return (*d).title;
 }
 
 ;;SETTER
-fn NativeFileDialog_setTitle(NativeFileDialog *dlg, string title)
+fn NativeFileDialog_setTitle(NativeFileDialog dlg, string title)
 {
-    if (!dlg)
+    NativeFileDialogData *d = dlg.pointer;
+    if (!d || d == FREED)
         return;
 
     nativeDialogCopy(nativeTitleMut(dlg), RE_FILE_DIALOG_TITLE_CAP, title);
 }
 
 ;;GETTER
-string NativeFileDialog_defaultName(const NativeFileDialog *dlg)
+string NativeFileDialog_defaultName(NativeFileDialog dlg)
 {
-    if (!dlg)
+    NativeFileDialogData *d = dlg.pointer;
+    if (!d || d == FREED)
         return "";
 
-    return (string) (*dlg).defaultName;
+    return (string) (*d).defaultName;
 }
 
 ;;GETTER
-static utf8 *nativeDefaultNameMut(NativeFileDialog *dlg)
+static utf8 *nativeDefaultNameMut(NativeFileDialog dlg)
 {
-    return (*dlg).defaultName;
+    NativeFileDialogData *d = dlg.pointer;
+    return (*d).defaultName;
 }
 
 ;;SETTER
-fn NativeFileDialog_setDefaultName(NativeFileDialog *dlg, string defaultName)
+fn NativeFileDialog_setDefaultName(NativeFileDialog dlg, string defaultName)
 {
-    if (!dlg)
+    NativeFileDialogData *d = dlg.pointer;
+    if (!d || d == FREED)
         return;
 
     nativeDialogCopy(nativeDefaultNameMut(dlg), RE_FILE_DIALOG_NAME_CAP, defaultName);
 }
 
 ;;GETTER
-string NativeFileDialog_filterExt(const NativeFileDialog *dlg)
+string NativeFileDialog_filterExt(NativeFileDialog dlg)
 {
-    if (!dlg)
+    NativeFileDialogData *d = dlg.pointer;
+    if (!d || d == FREED)
         return "";
 
-    return (string) (*dlg).filterExt;
+    return (string) (*d).filterExt;
 }
 
 ;;GETTER
-static utf8 *nativeFilterExtMut(NativeFileDialog *dlg)
+static utf8 *nativeFilterExtMut(NativeFileDialog dlg)
 {
-    return (*dlg).filterExt;
+    NativeFileDialogData *d = dlg.pointer;
+    return (*d).filterExt;
 }
 
 ;;SETTER
-fn NativeFileDialog_setFilterExt(NativeFileDialog *dlg, string filterExt)
+fn NativeFileDialog_setFilterExt(NativeFileDialog dlg, string filterExt)
 {
-    if (!dlg)
+    NativeFileDialogData *d = dlg.pointer;
+    if (!d || d == FREED)
         return;
 
     nativeDialogCopy(nativeFilterExtMut(dlg), RE_FILE_DIALOG_FILTER_CAP, filterExt);
 }
 
 ;;GETTER
-string NativeFileDialog_path(const NativeFileDialog *dlg)
+string NativeFileDialog_path(NativeFileDialog dlg)
 {
-    if (!dlg)
+    NativeFileDialogData *d = dlg.pointer;
+    if (!d || d == FREED)
         return "";
 
-    return (string) (*dlg).selectedPath;
+    return (string) (*d).selectedPath;
 }
 
 ;;GETTER
-static utf8 *nativePathMut(NativeFileDialog *dlg)
+static utf8 *nativePathMut(NativeFileDialog dlg)
 {
-    return (*dlg).selectedPath;
+    NativeFileDialogData *d = dlg.pointer;
+    return (*d).selectedPath;
 }
 
 ;;GETTER
-static bool nativePendingRaw(const NativeFileDialog *dlg)
+static bool nativePendingRaw(NativeFileDialog dlg)
 {
-    return (*dlg).pending;
+    NativeFileDialogData *d = dlg.pointer;
+    return (*d).pending;
 }
 
 ;;SETTER
-static fn nativeSetPending(NativeFileDialog *dlg, bool pending)
+static fn nativeSetPending(NativeFileDialog dlg, bool pending)
 {
-    (*dlg).pending = pending;
+    NativeFileDialogData *d = dlg.pointer;
+    (*d).pending = pending;
 }
 
 ;;GETTER
-static bool nativeReadyRaw(const NativeFileDialog *dlg)
+static bool nativeReadyRaw(NativeFileDialog dlg)
 {
-    return (*dlg).ready;
+    NativeFileDialogData *d = dlg.pointer;
+    return (*d).ready;
 }
 
 ;;SETTER
-static fn nativeSetReady(NativeFileDialog *dlg, bool ready)
+static fn nativeSetReady(NativeFileDialog dlg, bool ready)
 {
-    (*dlg).ready = ready;
+    NativeFileDialogData *d = dlg.pointer;
+    (*d).ready = ready;
 }
 
 ;;GETTER
-static bool nativeAcceptedRaw(const NativeFileDialog *dlg)
+static bool nativeAcceptedRaw(NativeFileDialog dlg)
 {
-    return (*dlg).accepted;
+    NativeFileDialogData *d = dlg.pointer;
+    return (*d).accepted;
 }
 
 ;;SETTER
-static fn nativeSetAccepted(NativeFileDialog *dlg, bool accepted)
+static fn nativeSetAccepted(NativeFileDialog dlg, bool accepted)
 {
-    (*dlg).accepted = accepted;
+    NativeFileDialogData *d = dlg.pointer;
+    (*d).accepted = accepted;
 }
 
 ;;GETTER
-static NativeFileDialogDoneFn nativeOnDoneFn(const NativeFileDialog *dlg)
+static NativeFileDialogDoneFn nativeOnDoneFn(NativeFileDialog dlg)
 {
-    return (*dlg).onDone;
+    NativeFileDialogData *d = dlg.pointer;
+    return (*d).onDone;
 }
 
 ;;GETTER
-static any nativeOnDoneUd(const NativeFileDialog *dlg)
+static any nativeOnDoneUd(NativeFileDialog dlg)
 {
-    return (*dlg).onDoneUd;
+    NativeFileDialogData *d = dlg.pointer;
+    return (*d).onDoneUd;
 }
 
 ;;SETTER
-fn NativeFileDialog_onDone(NativeFileDialog *dlg, NativeFileDialogDoneFn cb, any userdata)
+fn NativeFileDialog_onDone(NativeFileDialog dlg, NativeFileDialogDoneFn cb, any userdata)
 {
-    if (!dlg)
+    NativeFileDialogData *d = dlg.pointer;
+    if (!d || d == FREED)
         return;
 
     pthread_mutex_lock(nativeLockPtr(dlg));
-    (*dlg).onDone = cb;
-    (*dlg).onDoneUd = userdata;
+    (*d).onDone = cb;
+    (*d).onDoneUd = userdata;
     pthread_mutex_unlock(nativeLockPtr(dlg));
 }
 
-static NativeFileDialog *nativeDialogInit(ReFileDialogMode mode, string title)
+static NativeFileDialog nativeDialogInit(ReFileDialogMode mode, string title)
 {
-    NativeFileDialog *dlg = (NativeFileDialog*) MemoryArena_alloc(
-        Darling_arena(), 0, sizeof(NativeFileDialog));
-    if (!dlg)
-        return nullptr;
+    NativeFileDialogData *d = (NativeFileDialogData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(NativeFileDialogData));
+    if (!d)
+        return NativeFileDialog_zero();
 
-    memset(dlg, 0, sizeof(NativeFileDialog));
+    memset(d, 0, sizeof(NativeFileDialogData));
+    NativeFileDialog dlg = NativeFileDialog_zero();
+    dlg.id = TYPE_BYTE_ARRAY;
+    dlg.pointer = d;
     pthread_mutex_init(nativeLockPtr(dlg), nullptr);
     NativeFileDialog_setMode(dlg, mode);
     if (title)
@@ -262,19 +288,19 @@ static NativeFileDialog *nativeDialogInit(ReFileDialogMode mode, string title)
 }
 
 ;;CONSTRUCTOR
-NativeFileDialog *NativeFileDialog_0()
+NativeFileDialog NativeFileDialog_0()
 {
     return nativeDialogInit(RE_FILE_DIALOG_OPEN, "Open File");
 }
 
 ;;CONSTRUCTOR
-NativeFileDialog *NativeFileDialog_1(ReFileDialogMode mode)
+NativeFileDialog NativeFileDialog_1(ReFileDialogMode mode)
 {
     return nativeDialogInit(mode, nullptr);
 }
 
 ;;CONSTRUCTOR
-NativeFileDialog *NativeFileDialog_2(ReFileDialogMode mode, string title)
+NativeFileDialog NativeFileDialog_2(ReFileDialogMode mode, string title)
 {
     return nativeDialogInit(mode, title);
 }
@@ -284,15 +310,20 @@ fn NativeFileDialog_destroy(NativeFileDialog *dlg)
 {
     if (!dlg)
         return;
+    NativeFileDialog _h = *dlg;
+    if (!_h.pointer)
+        return;
 
-    pthread_mutex_destroy(nativeLockPtr(dlg));
-    MemoryArena_free(Darling_arena(), dlg);
+    pthread_mutex_destroy(nativeLockPtr(*dlg));
+    (discard) Object_free(*dlg);
 }
 
 static fn nativeDialogOnIoDone(bool accepted, string path, any userdata)
 {
-    NativeFileDialog *dlg = (NativeFileDialog*) userdata;
-    if (!dlg)
+    NativeFileDialog dlg = NativeFileDialog_zero();
+    dlg.id = TYPE_BYTE_ARRAY;
+    dlg.pointer = (NativeFileDialogData*) userdata;
+    if (!dlg.pointer)
         return;
 
     pthread_mutex_lock(nativeLockPtr(dlg));
@@ -312,9 +343,9 @@ static fn nativeDialogOnIoDone(bool accepted, string path, any userdata)
         cb(dlg, accepted, accepted ? path : "", ud);
 }
 
-bool NativeFileDialog_showAsync(NativeFileDialog *dlg)
+bool NativeFileDialog_showAsync(NativeFileDialog dlg)
 {
-    if (!dlg)
+    if (!dlg.pointer)
         return false;
 
     pthread_mutex_lock(nativeLockPtr(dlg));
@@ -335,11 +366,11 @@ bool NativeFileDialog_showAsync(NativeFileDialog *dlg)
 
     bool queued = false;
     if (mode == RE_FILE_DIALOG_SAVE)
-        queued = ReFileDialog_saveAsync(title, defName, filter, nativeDialogOnIoDone, dlg);
+        queued = ReFileDialog_saveAsync(title, defName, filter, nativeDialogOnIoDone, dlg.pointer);
     else if (mode == RE_FILE_DIALOG_FOLDER)
-        queued = ReFileDialog_folderAsync(title, nativeDialogOnIoDone, dlg);
+        queued = ReFileDialog_folderAsync(title, nativeDialogOnIoDone, dlg.pointer);
     else
-        queued = ReFileDialog_openAsync(title, filter, nativeDialogOnIoDone, dlg);
+        queued = ReFileDialog_openAsync(title, filter, nativeDialogOnIoDone, dlg.pointer);
 
     if (!queued) {
         pthread_mutex_lock(nativeLockPtr(dlg));
@@ -351,22 +382,23 @@ bool NativeFileDialog_showAsync(NativeFileDialog *dlg)
 }
 
 ;;GETTER
-bool NativeFileDialog_isPending(const NativeFileDialog *dlg)
+bool NativeFileDialog_isPending(NativeFileDialog dlg)
 {
-    if (!dlg)
+    NativeFileDialogData *d = dlg.pointer;
+    if (!d || d == FREED)
         return false;
 
-    pthread_mutex_t *mtx = nativeLockPtr((NativeFileDialog*) dlg);
+    pthread_mutex_t *mtx = nativeLockPtr((NativeFileDialog ) dlg);
     pthread_mutex_lock(mtx);
     bool pending = nativePendingRaw(dlg);
     pthread_mutex_unlock(mtx);
     return pending;
 }
 
-bool NativeFileDialog_pollResult(NativeFileDialog *dlg, bool *outAccepted,
+bool NativeFileDialog_pollResult(NativeFileDialog dlg, bool *outAccepted,
                                  utf8 *outPath, bytes cap)
 {
-    if (!dlg)
+    if (!dlg.pointer)
         return false;
 
     pthread_mutex_lock(nativeLockPtr(dlg));

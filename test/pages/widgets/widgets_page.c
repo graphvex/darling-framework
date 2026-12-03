@@ -30,107 +30,112 @@
  *
  * --FUNCTIONS----------------------------
  * public   WidgetsPage_destroy(...)         frees page wrapper and unmounted root
- * public   WidgetsPage_panel(...)           returns root Panel
- * public   WidgetsPage_scroll(...)          returns inner ScrollPanel
- * public   WidgetsPage_tabs(...)            returns responsive TabPanel
- * public   WidgetsPage_scrollDownButtonPanel returns Scroll Down Button Panel
- * ============================================================================
+ * public   WidgetsPage_panel(...)           returns root Panel  public   WidgetsPage_scroll(...)          returns inner ScrollPanel  public   WidgetsPage_tabs(...)            returns responsive TabPanel  public   WidgetsPage_scrollDownButtonPanel returns Scroll Down Button Panel  ============================================================================
  */
 
 ;;GETTER
-static Panel *widgetsGetRoot(const WidgetsPage *p)
+static Panel widgetsGetRoot(const WidgetsPage *p)
 {
-    return p ? (*p).root : nullptr;
+    return p ? (*p).root : Panel_zero();
 }
 ;;SETTER
-static fn WidgetsPage_setRoot(WidgetsPage *p, Panel *root)
+static fn WidgetsPage_setRoot(WidgetsPage *p, Panel root)
 {
     if (p)
         (*p).root = root;
 }
 ;;GETTER
-static TabPanel *widgetsGetTabs(const WidgetsPage *p)
+static TabPanel widgetsGetTabs(const WidgetsPage *p)
 {
-    return p ? (*p).tabs : nullptr;
+    return p ? (*p).tabs : TabPanel_zero();
 }
 ;;SETTER
-static fn WidgetsPage_setTabs(WidgetsPage *p, TabPanel *tabs)
+static fn WidgetsPage_setTabs(WidgetsPage *p, TabPanel tabs)
 {
     if (p)
         (*p).tabs = tabs;
 }
 ;;SETTER
-static fn WidgetsPage_setTabSplit(WidgetsPage *p, SplitPanel *lp)
+static fn WidgetsPage_setTabSplit(WidgetsPage *p, SplitPanel lp)
 {
     if (p)
         (*p).tabSplit = lp;
 }
 ;;GETTER
-static ScrollPanel *widgetsGetScroll(const WidgetsPage *p)
+static ScrollPanel widgetsGetScroll(const WidgetsPage *p)
 {
-    return p ? (*p).scroll : nullptr;
+    return p ? (*p).scroll : ScrollPanel_zero();
 }
 ;;SETTER
-static fn WidgetsPage_setScroll(WidgetsPage *p, ScrollPanel *scroll)
+static fn WidgetsPage_setScroll(WidgetsPage *p, ScrollPanel scroll)
 {
     if (p)
         (*p).scroll = scroll;
 }
 ;;SETTER
-static fn WidgetsPage_setList(WidgetsPage *p, FlexPanel *list)
+static fn WidgetsPage_setList(WidgetsPage *p, FlexPanel list)
 {
     if (p)
         (*p).list = list;
 }
 ;;SETTER
-static fn WidgetsPage_setControls(WidgetsPage *p, FlexPanel *controls)
+static fn WidgetsPage_setControls(WidgetsPage *p, FlexPanel controls)
 {
     if (p)
         (*p).controls = controls;
 }
 ;;SETTER
-static fn WidgetsPage_setUpBtn(WidgetsPage *p, Button *btn)
+static fn WidgetsPage_setUpBtn(WidgetsPage *p, Button btn)
 {
     if (p)
         (*p).upBtn = btn;
 }
 ;;GETTER
-static Button *widgetsGetDownBtn(const WidgetsPage *p)
+static Button widgetsGetDownBtn(const WidgetsPage *p)
 {
-    return p ? (*p).downBtn : nullptr;
+    return p ? (*p).downBtn : Button_zero();
 }
 ;;SETTER
-static fn WidgetsPage_setDownBtn(WidgetsPage *p, Button *btn)
+static fn WidgetsPage_setDownBtn(WidgetsPage *p, Button btn)
 {
     if (p)
         (*p).downBtn = btn;
 }
 ;;SETTER
-static fn WidgetsPage_setTopBtn(WidgetsPage *p, Button *btn)
+static fn WidgetsPage_setTopBtn(WidgetsPage *p, Button btn)
 {
     if (p)
         (*p).topBtn = btn;
 }
 ;;SETTER
-static fn WidgetsPage_setCard(WidgetsPage *p, u32 idx, CardPanel *card)
+static fn WidgetsPage_setCard(WidgetsPage *p, u32 idx, CardPanel card)
 {
     if (p && idx < 3u)
         (*p).cards[idx] = card;
 }
 
-static fn onWidgetScrollUp([[maybe_unused]] Button *btn, any ud)
+static fn onWidgetScrollUp([[maybe_unused]] Button btn, any ud)
 {
-    ScrollPanel_scrollBy((ScrollPanel*) ud, 0.0f, -80.0f);
+    ScrollPanel _sp = ScrollPanel_zero();
+    _sp.id = 0;
+    _sp.pointer = (ScrollPanelData*) ud;
+    ScrollPanel_scrollBy(_sp, 0.0f, -80.0f);
 }
 
-static fn onWidgetScrollDown([[maybe_unused]] Button *btn, any ud)
+static fn onWidgetScrollDown([[maybe_unused]] Button btn, any ud)
 {
-    ScrollPanel_scrollBy((ScrollPanel*) ud, 0.0f, 80.0f);
+    ScrollPanel _sp = ScrollPanel_zero();
+    _sp.id = 0;
+    _sp.pointer = (ScrollPanelData*) ud;
+    ScrollPanel_scrollBy(_sp, 0.0f, 80.0f);
 }
 
-static fn onWidgetScrollTop([[maybe_unused]] Button *btn, any ud)
+static fn onWidgetScrollTop([[maybe_unused]] Button btn, any ud)
 {
-    ScrollPanel_setOffset((ScrollPanel*) ud, 0.0f, 0.0f);
+    ScrollPanel _sp = ScrollPanel_zero();
+    _sp.id = 0;
+    _sp.pointer = (ScrollPanelData*) ud;
+    ScrollPanel_setOffset(_sp, 0.0f, 0.0f);
 }
 
 ;;CONSTRUCTOR
@@ -145,8 +150,8 @@ WidgetsPage *WidgetsPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     memset(page, 0, sizeof(WidgetsPage));
 
-    Panel *root = Panel(width, height);
-    if (!root) {
+    Panel root = Panel(width, height);
+    if (!root.pointer) {
         MemoryArena_free(Darling_arena(), page);
         return nullptr;
     }
@@ -156,23 +161,23 @@ WidgetsPage *WidgetsPage_3(const DemoTheme *theme, f32 width, f32 height)
     Panel_setTag(root, "page_widgets");
     WidgetsPage_setRoot(page, root);
 
-    Label *hdr = Label("Controls & Tabs (Fully Responsive)", ColorRGBA_pack(240u, 246u, 255u, 255u));
-    Label *sub = Label("Drag the outer SplitPanel divider -- TabPanel, inner split, ScrollPanel rows, and buttons all resize smoothly!",
+    Label hdr = Label("Controls & Tabs (Fully Responsive)", ColorRGBA_pack(240u, 246u, 255u, 255u));
+    Label sub = Label("Drag the outer SplitPanel divider -- TabPanel, inner split, ScrollPanel rows, and buttons all resize smoothly!",
                        ColorRGBA_pack(146u, 174u, 214u, 255u));
-    if (hdr) {
+    if (hdr.pointer) {
         Label_setFont(hdr, "Helvetica Neue", 28.0f, true);
         Label_setOffset(hdr, 24.0f, 18.0f);
         Panel_addLabel(root, hdr);
     }
-    if (sub) {
+    if (sub.pointer) {
         Label_setFont(sub, "Helvetica Neue", 17.0f, false);
         Label_setOffset(sub, 24.0f, 56.0f);
         Panel_addLabel(root, sub);
     }
 
     f32 bodyTop = 94.0f;
-    TabPanel *tabs = TabPanel(width - 48.0f, height - bodyTop - 20.0f, 48.0f);
-    if (!tabs) {
+    TabPanel tabs = TabPanel(width - 48.0f, height - bodyTop - 20.0f, 48.0f);
+    if (!tabs.pointer) {
         WidgetsPage_destroy(page);
         return nullptr;
     }
@@ -180,15 +185,15 @@ WidgetsPage *WidgetsPage_3(const DemoTheme *theme, f32 width, f32 height)
     Panel_setPaddingEdges(tabs, bodyTop, 24.0f, 20.0f, 24.0f);
     WidgetsPage_setTabs(page, tabs);
 
-    SplitPanel *tabSplit = SplitPanel(SPLIT_ROW, width - 48.0f, height - bodyTop - 72.0f);
-    ScrollPanel *scroll = ScrollPanel(640.0f, height - bodyTop - 72.0f);
-    FlexPanel *list = FlexPanel(FLEX_COLUMN, 620.0f, 3400.0f);
-    FlexPanel *controls = FlexPanel(FLEX_COLUMN, 210.0f, 260.0f);
-    if (!tabSplit || !scroll || !list || !controls) {
-        SplitPanel_destroy(tabSplit);
-        ScrollPanel_destroy(scroll);
-        FlexPanel_destroy(list);
-        FlexPanel_destroy(controls);
+    SplitPanel tabSplit = SplitPanel(SPLIT_ROW, width - 48.0f, height - bodyTop - 72.0f);
+    ScrollPanel scroll = ScrollPanel(640.0f, height - bodyTop - 72.0f);
+    FlexPanel list = FlexPanel(FLEX_COLUMN, 620.0f, 3400.0f);
+    FlexPanel controls = FlexPanel(FLEX_COLUMN, 210.0f, 260.0f);
+    if (!tabSplit.pointer || !scroll.pointer || !list.pointer || !controls.pointer) {
+        SplitPanel_destroy(&tabSplit);
+        ScrollPanel_destroy(&scroll);
+        FlexPanel_destroy(&list);
+        FlexPanel_destroy(&controls);
         WidgetsPage_destroy(page);
         return nullptr;
     }
@@ -229,8 +234,8 @@ WidgetsPage *WidgetsPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     for (u32 i = 0u; i < 36u; i++) {
         u32 idx = i % 7u;
-        Panel *row = Panel(560.0f, 80.0f);
-        if (!row) {
+        Panel row = Panel(560.0f, 80.0f);
+        if (!row.pointer) {
             WidgetsPage_destroy(page);
             return nullptr;
         }
@@ -238,14 +243,14 @@ WidgetsPage *WidgetsPage_3(const DemoTheme *theme, f32 width, f32 height)
         Panel_setBackground(row, ColorRGBA_pack(24u, 34u, 56u, 255u));
         Panel_setBorder(row, rowColors[idx], 1.5f);
 
-        Label *rt = Label(rowTitles[idx], ColorRGBA_pack(240u, 246u, 255u, 255u));
-        Label *rs = Label(rowSubs[idx], ColorRGBA_pack(148u, 174u, 214u, 255u));
-        if (rt) {
+        Label rt = Label(rowTitles[idx], ColorRGBA_pack(240u, 246u, 255u, 255u));
+        Label rs = Label(rowSubs[idx], ColorRGBA_pack(148u, 174u, 214u, 255u));
+        if (rt.pointer) {
             Label_setFont(rt, "Helvetica Neue", 16.0f, true);
             Label_setOffset(rt, 16.0f, 14.0f);
             Panel_addLabel(row, rt);
         }
-        if (rs) {
+        if (rs.pointer) {
             Label_setFont(rs, "Helvetica Neue", 16.0f, false);
             Label_setOffset(rs, 16.0f, 44.0f);
             Panel_addLabel(row, rs);
@@ -261,13 +266,13 @@ WidgetsPage *WidgetsPage_3(const DemoTheme *theme, f32 width, f32 height)
     FlexPanel_setGap(controls, 10.0f);
     FlexPanel_setAlign(controls, FLEX_STRETCH);
 
-    Button *upBtn = Button("Scroll Up", 180.0f, 42.0f);
-    Button *downBtn = Button("Scroll Down", 180.0f, 42.0f);
-    Button *topBtn = Button("Reset Top", 180.0f, 42.0f);
-    if (!upBtn || !downBtn || !topBtn) {
-        Button_destroy(upBtn);
-        Button_destroy(downBtn);
-        Button_destroy(topBtn);
+    Button upBtn = Button("Scroll Up", 180.0f, 42.0f);
+    Button downBtn = Button("Scroll Down", 180.0f, 42.0f);
+    Button topBtn = Button("Reset Top", 180.0f, 42.0f);
+    if (!upBtn.pointer || !downBtn.pointer || !topBtn.pointer) {
+        Button_destroy(&upBtn);
+        Button_destroy(&downBtn);
+        Button_destroy(&topBtn);
         WidgetsPage_destroy(page);
         return nullptr;
     }
@@ -277,9 +282,9 @@ WidgetsPage *WidgetsPage_3(const DemoTheme *theme, f32 width, f32 height)
     WidgetsPage_setUpBtn(page, upBtn);
     WidgetsPage_setDownBtn(page, downBtn);
     WidgetsPage_setTopBtn(page, topBtn);
-    Button_onClick(upBtn, onWidgetScrollUp, scroll);
-    Button_onClick(downBtn, onWidgetScrollDown, scroll);
-    Button_onClick(topBtn, onWidgetScrollTop, scroll);
+    Button_onClick(upBtn, onWidgetScrollUp, scroll.pointer);
+    Button_onClick(downBtn, onWidgetScrollDown, scroll.pointer);
+    Button_onClick(topBtn, onWidgetScrollTop, scroll.pointer);
     FlexPanel_add(controls, upBtn);
     FlexPanel_add(controls, downBtn);
     FlexPanel_add(controls, topBtn);
@@ -288,13 +293,13 @@ WidgetsPage *WidgetsPage_3(const DemoTheme *theme, f32 width, f32 height)
     (discard) SplitPanel_add(tabSplit, controls);
     (discard) SplitPanel_setAnchor(tabSplit, 1u, true);
 
-    SplitPanel *cardsTab = SplitPanel(SPLIT_COLUMN, width - 48.0f, height - bodyTop - 72.0f);
-    SplitPanel *topRow = SplitPanel(SPLIT_ROW, width - 80.0f, 220.0f);
-    SplitPanel *botRow = SplitPanel(SPLIT_ROW, width - 80.0f, 220.0f);
-    if (!cardsTab || !topRow || !botRow) {
-        SplitPanel_destroy(topRow);
-        SplitPanel_destroy(botRow);
-        SplitPanel_destroy(cardsTab);
+    SplitPanel cardsTab = SplitPanel(SPLIT_COLUMN, width - 48.0f, height - bodyTop - 72.0f);
+    SplitPanel topRow = SplitPanel(SPLIT_ROW, width - 80.0f, 220.0f);
+    SplitPanel botRow = SplitPanel(SPLIT_ROW, width - 80.0f, 220.0f);
+    if (!cardsTab.pointer || !topRow.pointer || !botRow.pointer) {
+        SplitPanel_destroy(&topRow);
+        SplitPanel_destroy(&botRow);
+        SplitPanel_destroy(&cardsTab);
         WidgetsPage_destroy(page);
         return nullptr;
     }
@@ -317,8 +322,8 @@ WidgetsPage *WidgetsPage_3(const DemoTheme *theme, f32 width, f32 height)
     };
     static const u32 cardDots[4] = { 0x60A5FAFFu, 0x34D399FFu, 0xF472B6FFu, 0xFBBF24FFu };
     for (u32 i = 0u; i < 4u; i++) {
-        CardPanel *c = CardPanel(cardTitles[i], cardSubs[i], 280.0f, 200.0f);
-        if (!c) {
+        CardPanel c = CardPanel(cardTitles[i], cardSubs[i], 280.0f, 200.0f);
+        if (!c.pointer) {
             WidgetsPage_destroy(page);
             return nullptr;
         }
@@ -342,30 +347,30 @@ fn WidgetsPage_destroy(WidgetsPage *page)
     if (!page)
         return;
 
-    Panel *root = widgetsGetRoot(page);
-    if (root && !Panel_parent(root) && !Panel_isOwnedByFrame(root))
-        Panel_destroy(root);
+    Panel root = widgetsGetRoot(page);
+    if (root.pointer && !Panel_parent(root).pointer && !Panel_isOwnedByFrame(root))
+        Panel_destroy(&root);
 
     MemoryArena_free(Darling_arena(), page);
 }
 
-Panel *WidgetsPage_panel(const WidgetsPage *page)
+Panel WidgetsPage_panel(const WidgetsPage *page)
 {
     return widgetsGetRoot(page);
 }
 
-ScrollPanel *WidgetsPage_scroll(const WidgetsPage *page)
+ScrollPanel WidgetsPage_scroll(const WidgetsPage *page)
 {
     return widgetsGetScroll(page);
 }
 
-TabPanel *WidgetsPage_tabs(const WidgetsPage *page)
+TabPanel WidgetsPage_tabs(const WidgetsPage *page)
 {
     return widgetsGetTabs(page);
 }
 
-Panel *WidgetsPage_scrollDownButtonPanel(const WidgetsPage *page)
+Panel WidgetsPage_scrollDownButtonPanel(const WidgetsPage *page)
 {
-    Button *b = widgetsGetDownBtn(page);
-    return b ? Button_panel(b) : nullptr;
+    Button b = widgetsGetDownBtn(page);
+    return b.pointer ? Button_panel(b) : Panel_zero();
 }

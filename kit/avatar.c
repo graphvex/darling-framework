@@ -1,6 +1,7 @@
 /** darling/kit/avatar.c -- circular Avatar inheriting Panel at offset 0. */
 
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "kit/avatar_internal.h"
 #include "theme/theme.h"
 #include "nio/darling_memory.h"
@@ -10,7 +11,7 @@
 
 #define AVATAR_DEFAULT_SIZE 40.0f
 
-_Static_assert(offsetof(Avatar, base) == 0, "Avatar must inherit Panel at offset 0");
+_Static_assert(offsetof(AvatarData, base) == 0, "Avatar must inherit Panel at offset 0");
 
 ;;INHERITS(Panel)
 ;;DEFINITION
@@ -36,8 +37,7 @@ _Static_assert(offsetof(Avatar, base) == 0, "Avatar must inherit Panel at offset
  *
  * --FIELDS-------------------------------
  * public   Panel base          embedded Panel at offset 0
- * private  Label *label        owned centered initials Label
- * private  utf8 initials[]     owned NUL-terminated initials text
+ * private  Label label        owned centered initials Label private  utf8 initials[]     owned NUL-terminated initials text
  * private  AvatarStatus status presence badge status
  * private  f32 size            logical diameter in Frame units
  * private  u32 bgRGBA          fallback background RGBA8
@@ -48,8 +48,7 @@ _Static_assert(offsetof(Avatar, base) == 0, "Avatar must inherit Panel at offset
  * public   Avatar(...)         0/1/2-arity constructors
  *
  * --FUNCTIONS----------------------------
- * public   Avatar_destroy      destroys detached Avatar
- * public   Avatar_clearImage   removes image and restores initials
+ * public   Avatar_destroy      destroys detached Avatar public   Avatar_clearImage   removes image and restores initials
  * private  avatarCopyInitials  copies bounded initials text
  * private  avatarSyncVisual    syncs circle radius, badge dot, and initials
  * private  avatarLayoutHook    Panel_setOnLayout callback
@@ -68,142 +67,163 @@ _Static_assert(offsetof(Avatar, base) == 0, "Avatar must inherit Panel at offset
  */
 
 ;;GETTER
-static Panel *Avatar_baseMut(Avatar *av)
+static Panel Avatar_baseMut(Avatar av)
 {
-    if (!av)
-        return nullptr;
+    AvatarData *d = av.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*av).base;
+    Panel out = Panel_zero();
+    out.id = av.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static const Panel *Avatar_baseConst(const Avatar *av)
+static Panel Avatar_baseConst(Avatar av)
 {
-    if (!av)
-        return nullptr;
+    AvatarData *d = av.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*av).base;
+    Panel out = Panel_zero();
+    out.id = av.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static Label *Avatar_labelField(const Avatar *av)
+static Label Avatar_labelField(Avatar av)
 {
-    if (!av)
-        return nullptr;
+    AvatarData *d = av.pointer;
+    if (!d || d == FREED)
+        return Label_zero();
 
-    return (*av).label;
+    return (*d).label;
 }
 
 ;;SETTER
-static fn Avatar_setLabelField(Avatar *av, Label *l)
+static fn Avatar_setLabelField(Avatar av, Label l)
 {
-    if (!av)
+    AvatarData *d = av.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*av).label = l;
+    (*d).label = l;
 }
 
 ;;GETTER
-static string Avatar_initialsField(const Avatar *av)
+static string Avatar_initialsField(Avatar av)
 {
-    if (!av)
+    AvatarData *d = av.pointer;
+    if (!d || d == FREED)
         return "";
 
-    return (*av).initials;
+    return (*d).initials;
 }
 
 ;;GETTER
-static utf8 *Avatar_initialsBuf(Avatar *av)
+static utf8 *Avatar_initialsBuf(Avatar av)
 {
-    if (!av)
+    AvatarData *d = av.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*av).initials;
+    return (*d).initials;
 }
 
 ;;GETTER
-static AvatarStatus Avatar_statusField(const Avatar *av)
+static AvatarStatus Avatar_statusField(Avatar av)
 {
-    if (!av)
+    AvatarData *d = av.pointer;
+    if (!d || d == FREED)
         return AVATAR_NONE;
 
-    return (*av).status;
+    return (*d).status;
 }
 
 ;;SETTER
-static fn Avatar_setStatusField(Avatar *av, AvatarStatus st)
+static fn Avatar_setStatusField(Avatar av, AvatarStatus st)
 {
-    if (!av)
+    AvatarData *d = av.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*av).status = st;
+    (*d).status = st;
 }
 
 ;;GETTER
-static f32 Avatar_sizeField(const Avatar *av)
+static f32 Avatar_sizeField(Avatar av)
 {
-    if (!av)
+    AvatarData *d = av.pointer;
+    if (!d || d == FREED)
         return AVATAR_DEFAULT_SIZE;
 
-    return (*av).size;
+    return (*d).size;
 }
 
 ;;SETTER
-static fn Avatar_setSizeField(Avatar *av, f32 sz)
+static fn Avatar_setSizeField(Avatar av, f32 sz)
 {
-    if (!av)
+    AvatarData *d = av.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*av).size = sz;
+    (*d).size = sz;
 }
 
 ;;GETTER
-static u32 Avatar_bgField(const Avatar *av)
+static u32 Avatar_bgField(Avatar av)
 {
-    if (!av)
+    AvatarData *d = av.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*av).bgRGBA;
+    return (*d).bgRGBA;
 }
 
 ;;GETTER
-static u32 Avatar_textColorField(const Avatar *av)
+static u32 Avatar_textColorField(Avatar av)
 {
-    if (!av)
+    AvatarData *d = av.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*av).textRGBA;
+    return (*d).textRGBA;
 }
 
 ;;SETTER
-static fn Avatar_setColorFields(Avatar *av, u32 bgRGBA, u32 textRGBA)
+static fn Avatar_setColorFields(Avatar av, u32 bgRGBA, u32 textRGBA)
 {
-    if (!av)
+    AvatarData *d = av.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*av).bgRGBA = bgRGBA;
-    (*av).textRGBA = textRGBA;
+    (*d).bgRGBA = bgRGBA;
+    (*d).textRGBA = textRGBA;
 }
 
 ;;GETTER
-static bool Avatar_hasImageField(const Avatar *av)
+static bool Avatar_hasImageField(Avatar av)
 {
-    if (!av)
+    AvatarData *d = av.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*av).hasImage;
+    return (*d).hasImage;
 }
 
 ;;SETTER
-static fn Avatar_setHasImageField(Avatar *av, bool v)
+static fn Avatar_setHasImageField(Avatar av, bool v)
 {
-    if (!av)
+    AvatarData *d = av.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*av).hasImage = v;
+    (*d).hasImage = v;
 }
 
-static fn avatarCopyInitials(Avatar *av, string initials)
+static fn avatarCopyInitials(Avatar av, string initials)
 {
     utf8 *dst = Avatar_initialsBuf(av);
     if (!dst)
@@ -224,11 +244,11 @@ static fn avatarCopyInitials(Avatar *av, string initials)
     dst[n] = '\0';
 }
 
-static fn avatarSyncVisual(Avatar *av, f32 sz)
+static fn avatarSyncVisual(Avatar av, f32 sz)
 {
-    Panel *p = Avatar_baseMut(av);
-    Label *l = Avatar_labelField(av);
-    if (!p || !l)
+    Panel p = Avatar_baseMut(av);
+    Label l = Avatar_labelField(av);
+    if (!p.pointer || !l.pointer)
         return;
 
     f32 useSz = sz > 8.0f ? sz : 8.0f;
@@ -274,10 +294,12 @@ static fn avatarSyncVisual(Avatar *av, f32 sz)
     (Panel_setBadge)(p, pos, pos, dotR, dotColor, Theme_color(THEME_COLOR_BG));
 }
 
-static fn avatarLayoutHook([[maybe_unused]] Panel *panel, Rect resolvedRect, any ud)
+static fn avatarLayoutHook([[maybe_unused]] Panel panel, Rect resolvedRect, any ud)
 {
-    Avatar *av = (Avatar*) ud;
-    if (!av || resolvedRect.width <= 0.0f || resolvedRect.height <= 0.0f)
+    Avatar av = Avatar_zero();
+    av.id = TYPE_BYTE_ARRAY;
+    av.pointer = (AvatarData*) ud;
+    if (!av.pointer || resolvedRect.width <= 0.0f || resolvedRect.height <= 0.0f)
         return;
 
     f32 sz = resolvedRect.width < resolvedRect.height ? resolvedRect.width : resolvedRect.height;
@@ -285,18 +307,21 @@ static fn avatarLayoutHook([[maybe_unused]] Panel *panel, Rect resolvedRect, any
 }
 
 ;;CONSTRUCTOR
-Avatar *Avatar_2(f32 size, string initials)
+Avatar Avatar_2(f32 size, string initials)
 {
-    Avatar *av = (Avatar*) MemoryArena_alloc(Darling_arena(), 0, sizeof(Avatar));
-    if (!av)
-        return nullptr;
+    AvatarData *d = (AvatarData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(AvatarData));
+    if (!d)
+        return Avatar_zero();
 
-    memset(av, 0, sizeof(Avatar));
+    memset(d, 0, sizeof(AvatarData));
+    Avatar av = Avatar_zero();
+    av.id = TYPE_BYTE_ARRAY;
+    av.pointer = d;
     f32 sz = (isfinite(size) && size >= 12.0f) ? size : AVATAR_DEFAULT_SIZE;
-    Panel *p = Avatar_baseMut(av);
-    if (!ContentPanel_initBase((ContentPanel*) p, sz, sz, PanelHandler_fromPanel(p))) {
-        MemoryArena_free(Darling_arena(), av);
-        return nullptr;
+    Panel p = Avatar_baseMut(av);
+    if (!ContentPanel_initBase(ContentPanel_fromPanel(Panel_as(p)), sz, sz, PanelHandler_fromPanel(p))) {
+        MemoryArena_free(Darling_arena(), av.pointer);
+        return Avatar_zero();
     }
 
     avatarCopyInitials(av, initials);
@@ -304,27 +329,27 @@ Avatar *Avatar_2(f32 size, string initials)
     Avatar_setStatusField(av, AVATAR_NONE);
     Avatar_setColorFields(av, Theme_color(THEME_COLOR_SURFACE_ALT), Theme_color(THEME_COLOR_TEXT));
 
-    Label *l = Label(Avatar_initialsField(av), Theme_color(THEME_COLOR_TEXT));
-    if (!l || !(Panel_addLabel)(p, l)) {
-        Label_destroy(l);
-        Panel_destroy(p);
-        return nullptr;
+    Label l = Label(Avatar_initialsField(av), Theme_color(THEME_COLOR_TEXT));
+    if (!l.pointer || !(Panel_addLabel)(p, l)) {
+        Label_destroy(&l);
+        Panel_destroy(&p);
+        return Avatar_zero();
     }
 
     Avatar_setLabelField(av, l);
-    (Panel_setOnLayout)(p, avatarLayoutHook, av);
+    (Panel_setOnLayout)(p, avatarLayoutHook, av.pointer);
     avatarSyncVisual(av, sz);
     return av;
 }
 
 ;;CONSTRUCTOR
-Avatar *Avatar_1(f32 size)
+Avatar Avatar_1(f32 size)
 {
     return Avatar_2(size, "");
 }
 
 ;;CONSTRUCTOR
-Avatar *Avatar_0()
+Avatar Avatar_0()
 {
     return Avatar_2(AVATAR_DEFAULT_SIZE, "");
 }
@@ -335,42 +360,42 @@ fn Avatar_destroy(Avatar *avatar)
     if (!avatar)
         return;
 
-    Panel *p = Avatar_panel(avatar);
-    if (p && !(Panel_parent)(p) && !(Panel_isOwnedByFrame)(p))
-        Panel_destroy(p);
+    Panel p = Avatar_panel(*avatar);
+    if (p.pointer && !(Panel_parent)(p).pointer && !(Panel_isOwnedByFrame)(p))
+        Panel_destroy(&p);
 }
 
 ;;GETTER
-Panel *Avatar_panel(const Avatar *avatar)
+Panel Avatar_panel(Avatar avatar)
 {
-    return (Panel*) Avatar_baseConst(avatar);
+    return (Panel ) Avatar_baseConst(avatar);
 }
 
-fn Avatar_setInitials(Avatar *avatar, string initials)
+fn Avatar_setInitials(Avatar avatar, string initials)
 {
-    if (!avatar)
+    if (!avatar.pointer)
         return;
 
     avatarCopyInitials(avatar, initials);
-    Label *l = Avatar_labelField(avatar);
-    if (l)
+    Label l = Avatar_labelField(avatar);
+    if (l.pointer)
         Label_setText(l, Avatar_initialsField(avatar));
 
     avatarSyncVisual(avatar, Avatar_sizeField(avatar));
 }
 
-string Avatar_initials(const Avatar *avatar)
+string Avatar_initials(Avatar avatar)
 {
     return Avatar_initialsField(avatar);
 }
 
-fn Avatar_setImage(Avatar *avatar, GraphicsImage img)
+fn Avatar_setImage(Avatar avatar, GraphicsImage img)
 {
-    if (!avatar)
+    if (!avatar.pointer)
         return;
 
-    Panel *p = Avatar_baseMut(avatar);
-    if (!p)
+    Panel p = Avatar_baseMut(avatar);
+    if (!p.pointer)
         return;
 
     (Panel_clearImages)(p);
@@ -385,36 +410,36 @@ fn Avatar_setImage(Avatar *avatar, GraphicsImage img)
     avatarSyncVisual(avatar, Avatar_sizeField(avatar));
 }
 
-fn Avatar_clearImage(Avatar *avatar)
+fn Avatar_clearImage(Avatar avatar)
 {
-    if (!avatar)
+    if (!avatar.pointer)
         return;
 
-    Panel *p = Avatar_baseMut(avatar);
-    if (p)
+    Panel p = Avatar_baseMut(avatar);
+    if (p.pointer)
         (Panel_clearImages)(p);
 
     Avatar_setHasImageField(avatar, false);
     avatarSyncVisual(avatar, Avatar_sizeField(avatar));
 }
 
-fn Avatar_setStatus(Avatar *avatar, AvatarStatus status)
+fn Avatar_setStatus(Avatar avatar, AvatarStatus status)
 {
-    if (!avatar)
+    if (!avatar.pointer)
         return;
 
     Avatar_setStatusField(avatar, status);
     avatarSyncVisual(avatar, Avatar_sizeField(avatar));
 }
 
-AvatarStatus Avatar_status(const Avatar *avatar)
+AvatarStatus Avatar_status(Avatar avatar)
 {
     return Avatar_statusField(avatar);
 }
 
-fn Avatar_setColors(Avatar *avatar, u32 bgRGBA, u32 textRGBA)
+fn Avatar_setColors(Avatar avatar, u32 bgRGBA, u32 textRGBA)
 {
-    if (!avatar)
+    if (!avatar.pointer)
         return;
 
     Avatar_setColorFields(avatar, bgRGBA, textRGBA);

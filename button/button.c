@@ -2,6 +2,7 @@
 
 #define DARLING_PANEL_IMPL
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "panel/panel_element.h"
 #include "nio/darling_memory.h"
 
@@ -10,7 +11,7 @@
 #define BUTTON_AUTO_PAD_X 24.0f
 #define BUTTON_AUTO_PAD_Y 14.0f
 
-_Static_assert(offsetof(Button, base) == 0, "Button must inherit Panel at offset 0");
+_Static_assert(offsetof(ButtonData, base) == 0, "Button must inherit Panel at offset 0");
 
 ;;INHERITS(Panel)
 ;;DEFINITION
@@ -24,19 +25,16 @@ _Static_assert(offsetof(Button, base) == 0, "Button must inherit Panel at offset
  * ============================================================================
  * CLASS: Button (button/button.c)
  * ============================================================================
- * Clickable rounded button inheriting Panel and centering its caption Label
- * automatically whenever resized.
+ * Clickable rounded button inheriting Panel and centering its caption Label  automatically whenever resized.
  *
  * --CONSTRUCTORS-------------------------
  * public   Button(...)             0/1/3/4-arity constructors
  *
  * --FUNCTIONS----------------------------
- * public   Button_destroy          destroys detached Button
- *
+ * public   Button_destroy          destroys detached Button 
  * --GETTERS------------------------------
  * public   Button_panel            returns base Panel pointer
- * public   Button_label            returns owned caption Label
- * public   Button_isActive         returns active state
+ * public   Button_label            returns owned caption Label  public   Button_isActive         returns active state
  *
  * --SETTERS------------------------------
  * public   Button_setText          updates caption text
@@ -59,205 +57,234 @@ _Static_assert(offsetof(Button, base) == 0, "Button must inherit Panel at offset
  */
 
 ;;GETTER
-static Panel *Button_baseMut(Button *b)
+static Panel Button_baseMut(Button b)
 {
-    if (!b)
-        return nullptr;
+    ButtonData *_d = b.pointer;
+    if (!_d || _d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*b).base;
+    Panel out = Panel_zero();
+    out.id = TYPE_BYTE_ARRAY;
+    LeafPanelData *base = &(*_d).base;
+    out.pointer = &(*base).base;
+    return out;
 }
 
 ;;GETTER
-static const Panel *Button_baseConst(const Button *b)
+static Panel Button_baseConst(Button b)
 {
-    if (!b)
-        return nullptr;
+    ButtonData *_d = b.pointer;
+    if (!_d || _d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*b).base;
+    Panel out = Panel_zero();
+    out.id = TYPE_BYTE_ARRAY;
+    LeafPanelData *base = &(*_d).base;
+    out.pointer = &(*base).base;
+    return out;
 }
 
 ;;GETTER
-static Label *Button_labelField(const Button *b)
+static Label Button_labelField(Button b)
 {
-    if (!b)
-        return nullptr;
+    ButtonData *_d = b.pointer;
+    if (!_d || _d == FREED)
+        return Label_zero();
 
-    return (*b).label;
+    return (*_d).label;
 }
 
 ;;SETTER
-static fn Button_setLabelField(Button *b, Label *l)
+static fn Button_setLabelField(Button b, Label l)
 {
-    if (!b)
+    ButtonData *_d = b.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*b).label = l;
+    (*_d).label = l;
 }
 
 ;;GETTER
-static f32 Button_rawWField(const Button *b)
+static f32 Button_rawWField(Button b)
 {
-    if (!b)
+    ButtonData *_d = b.pointer;
+    if (!_d || _d == FREED)
         return SIZE_AUTO;
 
-    return (*b).rawWidth;
+    return (*_d).rawWidth;
 }
 
 ;;GETTER
-static f32 Button_rawHField(const Button *b)
+static f32 Button_rawHField(Button b)
 {
-    if (!b)
+    ButtonData *_d = b.pointer;
+    if (!_d || _d == FREED)
         return SIZE_AUTO;
 
-    return (*b).rawHeight;
+    return (*_d).rawHeight;
 }
 
 ;;SETTER
-static fn Button_setRawSizeFields(Button *b, f32 w, f32 h)
+static fn Button_setRawSizeFields(Button b, f32 w, f32 h)
 {
-    if (!b)
+    ButtonData *_d = b.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*b).rawWidth = w;
-    (*b).rawHeight = h;
+    (*_d).rawWidth = w;
+    (*_d).rawHeight = h;
 }
 
 ;;GETTER
-static u32 Button_normalBg(const Button *b)
+static u32 Button_normalBg(Button b)
 {
-    if (!b)
+    ButtonData *_d = b.pointer;
+    if (!_d || _d == FREED)
         return 0u;
 
-    return (*b).normalBgRGBA;
+    return (*_d).normalBgRGBA;
 }
 
 ;;GETTER
-static u32 Button_hoverBg(const Button *b)
+static u32 Button_hoverBg(Button b)
 {
-    if (!b)
+    ButtonData *_d = b.pointer;
+    if (!_d || _d == FREED)
         return 0u;
 
-    return (*b).hoverBgRGBA;
+    return (*_d).hoverBgRGBA;
 }
 
 ;;GETTER
-static u32 Button_pressBg(const Button *b)
+static u32 Button_pressBg(Button b)
 {
-    if (!b)
+    ButtonData *_d = b.pointer;
+    if (!_d || _d == FREED)
         return 0u;
 
-    return (*b).pressBgRGBA;
+    return (*_d).pressBgRGBA;
 }
 
 ;;GETTER
-static u32 Button_activeBg(const Button *b)
+static u32 Button_activeBg(Button b)
 {
-    if (!b)
+    ButtonData *_d = b.pointer;
+    if (!_d || _d == FREED)
         return 0u;
 
-    return (*b).activeBgRGBA;
+    return (*_d).activeBgRGBA;
 }
 
 ;;SETTER
-static fn Button_setBgColors(Button *b, u32 norm, u32 hov, u32 press, u32 act)
+static fn Button_setBgColors(Button b, u32 norm, u32 hov, u32 press, u32 act)
 {
-    if (!b)
+    ButtonData *_d = b.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*b).normalBgRGBA = norm;
-    (*b).hoverBgRGBA = hov;
-    (*b).pressBgRGBA = press;
-    (*b).activeBgRGBA = act;
+    (*_d).normalBgRGBA = norm;
+    (*_d).hoverBgRGBA = hov;
+    (*_d).pressBgRGBA = press;
+    (*_d).activeBgRGBA = act;
 }
 
 ;;GETTER
-static u32 Button_normalBorder(const Button *b)
+static u32 Button_normalBorder(Button b)
 {
-    if (!b)
+    ButtonData *_d = b.pointer;
+    if (!_d || _d == FREED)
         return 0u;
 
-    return (*b).normalBorderRGBA;
+    return (*_d).normalBorderRGBA;
 }
 
 ;;GETTER
-static u32 Button_hoverBorder(const Button *b)
+static u32 Button_hoverBorder(Button b)
 {
-    if (!b)
+    ButtonData *_d = b.pointer;
+    if (!_d || _d == FREED)
         return 0u;
 
-    return (*b).hoverBorderRGBA;
+    return (*_d).hoverBorderRGBA;
 }
 
 ;;GETTER
-static f32 Button_borderWidthField(const Button *b)
+static f32 Button_borderWidthField(Button b)
 {
-    if (!b)
+    ButtonData *_d = b.pointer;
+    if (!_d || _d == FREED)
         return 0.0f;
 
-    return (*b).borderWidth;
+    return (*_d).borderWidth;
 }
 
 ;;SETTER
-static fn Button_setBorderFields(Button *b, u32 norm, u32 hov, f32 w)
+static fn Button_setBorderFields(Button b, u32 norm, u32 hov, f32 w)
 {
-    if (!b)
+    ButtonData *_d = b.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*b).normalBorderRGBA = norm;
-    (*b).hoverBorderRGBA = hov;
-    (*b).borderWidth = w;
+    (*_d).normalBorderRGBA = norm;
+    (*_d).hoverBorderRGBA = hov;
+    (*_d).borderWidth = w;
 }
 
 ;;GETTER
-static bool Button_activeField(const Button *b)
+static bool Button_activeField(Button b)
 {
-    if (!b)
+    ButtonData *_d = b.pointer;
+    if (!_d || _d == FREED)
         return false;
 
-    return (*b).active;
+    return (*_d).active;
 }
 
 ;;SETTER
-static fn Button_setActiveField(Button *b, bool v)
+static fn Button_setActiveField(Button b, bool v)
 {
-    if (!b)
+    ButtonData *_d = b.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*b).active = v;
+    (*_d).active = v;
 }
 
 ;;GETTER
-static ButtonClickFn Button_onClickFn(const Button *b)
+static ButtonClickFn Button_onClickFn(Button b)
 {
-    if (!b)
+    ButtonData *_d = b.pointer;
+    if (!_d || _d == FREED)
         return nullptr;
 
-    return (*b).onClickCb;
+    return (*_d).onClickCb;
 }
 
 ;;GETTER
-static any Button_onClickData(const Button *b)
+static any Button_onClickData(Button b)
 {
-    if (!b)
+    ButtonData *_d = b.pointer;
+    if (!_d || _d == FREED)
         return nullptr;
 
-    return (*b).onClickUd;
+    return (*_d).onClickUd;
 }
 
 ;;SETTER
-static fn Button_setOnClickFields(Button *b, ButtonClickFn cb, any ud)
+static fn Button_setOnClickFields(Button b, ButtonClickFn cb, any ud)
 {
-    if (!b)
+    ButtonData *_d = b.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*b).onClickCb = cb;
-    (*b).onClickUd = ud;
+    (*_d).onClickCb = cb;
+    (*_d).onClickUd = ud;
 }
 
-static fn buttonCenterLabel(Button *b, f32 pw, f32 ph)
+static fn buttonCenterLabel(Button b, f32 pw, f32 ph)
 {
-    Label *l = Button_labelField(b);
-    if (!l)
+    Label l = Button_labelField(b);
+    if (!l.pointer)
         return;
 
     f32 lw = Label_width(l);
@@ -267,11 +294,11 @@ static fn buttonCenterLabel(Button *b, f32 pw, f32 ph)
     Label_setOffset(l, ox, oy);
 }
 
-static fn buttonSyncGeometry(Button *b)
+static fn buttonSyncGeometry(Button b)
 {
-    Panel *p = Button_baseMut(b);
-    Label *l = Button_labelField(b);
-    if (!p || !l)
+    Panel p = Button_baseMut(b);
+    Label l = Button_labelField(b);
+    if (!p.pointer || !l.pointer)
         return;
 
     f32 lw = Label_width(l);
@@ -286,12 +313,11 @@ static fn buttonSyncGeometry(Button *b)
 
 /**
  * Re-centers the button's caption Label whenever a parent container resizes it.
- * @param button       target Button
- * @param resolvedRect resolved rectangle of the Button
+ * @param button       target Button  @param resolvedRect resolved rectangle of the Button
  */
-fn Button_onResolveLayout(Button *button, Rect resolvedRect)
+fn Button_onResolveLayout(Button button, Rect resolvedRect)
 {
-    if (!button || resolvedRect.width <= 0.0f || resolvedRect.height <= 0.0f)
+    if (!button.pointer || resolvedRect.width <= 0.0f || resolvedRect.height <= 0.0f)
         return;
 
     f32 childUis = Panel_effectiveUiScale(Button_baseConst(button));
@@ -301,10 +327,10 @@ fn Button_onResolveLayout(Button *button, Rect resolvedRect)
     buttonCenterLabel(button, resolvedRect.width / childUis, resolvedRect.height / childUis);
 }
 
-static fn buttonSyncVisual(Button *b)
+static fn buttonSyncVisual(Button b)
 {
-    Panel *p = Button_baseMut(b);
-    if (!b || !p)
+    Panel p = Button_baseMut(b);
+    if (!b.pointer || !p.pointer)
         return;
 
     u32 bg = Button_activeField(b) ? Button_activeBg(b) : Button_normalBg(b);
@@ -319,21 +345,29 @@ static fn buttonSyncVisual(Button *b)
     Panel_setHoverStyle(p, Button_hoverBorder(b), Button_borderWidthField(b), 0.0f);
 }
 
-static fn buttonOnPanelHover([[maybe_unused]] Panel *panel, [[maybe_unused]] bool hovered, any ud)
+static fn buttonOnPanelHover([[maybe_unused]] Panel panel, [[maybe_unused]] bool hovered, any ud)
 {
-    buttonSyncVisual((Button*) ud);
+    Button b = Button_zero();
+    b.id = TYPE_BYTE_ARRAY;
+    b.pointer = (ButtonData*) ud;
+    buttonSyncVisual(b);
 }
 
-static fn buttonOnPanelPress([[maybe_unused]] Panel *panel,
+static fn buttonOnPanelPress([[maybe_unused]] Panel panel,
                              [[maybe_unused]] f32 lx, [[maybe_unused]] f32 ly, any ud)
 {
-    buttonSyncVisual((Button*) ud);
+    Button b = Button_zero();
+    b.id = TYPE_BYTE_ARRAY;
+    b.pointer = (ButtonData*) ud;
+    buttonSyncVisual(b);
 }
 
-static fn buttonOnPanelRelease(Panel *panel, f32 lx, f32 ly, any ud)
+static fn buttonOnPanelRelease(Panel panel, f32 lx, f32 ly, any ud)
 {
-    Button *b = (Button*) ud;
-    if (!b)
+    Button b = Button_zero();
+    b.id = TYPE_BYTE_ARRAY;
+    b.pointer = (ButtonData*) ud;
+    if (!b.pointer)
         return;
 
     buttonSyncVisual(b);
@@ -344,26 +378,29 @@ static fn buttonOnPanelRelease(Panel *panel, f32 lx, f32 ly, any ud)
         Button_onClickFn(b)(b, Button_onClickData(b));
 }
 
-static Button *Button_init(const TextAtlas *atlas, string text, f32 width, f32 height)
+static Button Button_init(TextAtlas atlas, string text, f32 width, f32 height)
 {
-    Button *b = (Button*) MemoryArena_alloc(Darling_arena(), 0, sizeof(Button));
-    if (!b)
-        return nullptr;
+    ButtonData *d = (ButtonData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(ButtonData));
+    if (!d)
+        return Button_zero();
 
-    memset(b, 0, sizeof(Button));
-    Panel *p = Button_baseMut(b);
-    if (!LeafPanel_initBase((LeafPanel*) p, 0.0f, 0.0f, PanelHandler_fromButton(b))) {
-        MemoryArena_free(Darling_arena(), b);
-        return nullptr;
+    memset(d, 0, sizeof(ButtonData));
+    Button b = Button_zero();
+    b.id = TYPE_BYTE_ARRAY;
+    b.pointer = d;
+    Panel p = Button_baseMut(b);
+    if (!LeafPanel_initBase(LeafPanel_fromPanel(Panel_as(p)), 0.0f, 0.0f, PanelHandler_fromButton(b))) {
+        MemoryArena_free(Darling_arena(), b.pointer);
+        return Button_zero();
     }
 
-    Label *l = atlas
+    Label l = atlas.pointer
         ? Label(atlas, text ? text : "", ColorRGBA_pack(226u, 236u, 255u, 255u))
         : Label(text ? text : "", ColorRGBA_pack(226u, 236u, 255u, 255u));
-    if (!l || !Panel_addLabel(p, l)) {
-        Label_destroy(l);
-        Panel_destroy(p);
-        return nullptr;
+    if (!l.pointer || !Panel_addLabel(p, l)) {
+        Label_destroy(&l);
+        Panel_destroy(&p);
+        return Button_zero();
     }
 
     Button_setLabelField(b, l);
@@ -379,9 +416,9 @@ static Button *Button_init(const TextAtlas *atlas, string text, f32 width, f32 h
                            1.5f);
     Panel_setRadius(p, 5.0f);
     Panel_setPressLift(p, 1.0f);
-    Panel_onHover(p, buttonOnPanelHover, b);
-    Panel_onPress(p, buttonOnPanelPress, b);
-    Panel_onRelease(p, buttonOnPanelRelease, b);
+    Panel_onHover(p, buttonOnPanelHover, b.pointer);
+    Panel_onPress(p, buttonOnPanelPress, b.pointer);
+    Panel_onRelease(p, buttonOnPanelRelease, b.pointer);
 
     buttonSyncGeometry(b);
     buttonSyncVisual(b);
@@ -389,25 +426,31 @@ static Button *Button_init(const TextAtlas *atlas, string text, f32 width, f32 h
 }
 
 ;;CONSTRUCTOR
-Button *Button_0()
+Button Button_0()
 {
-    return Button_init(nullptr, "", SIZE_AUTO, SIZE_AUTO);
+    TextAtlas z;
+    memset(&z, 0, sizeof(z));
+    return Button_init(z, "", SIZE_AUTO, SIZE_AUTO);
 }
 
 ;;CONSTRUCTOR
-Button *Button_1(string text)
+Button Button_1(string text)
 {
-    return Button_init(nullptr, text, SIZE_AUTO, SIZE_AUTO);
+    TextAtlas z;
+    memset(&z, 0, sizeof(z));
+    return Button_init(z, text, SIZE_AUTO, SIZE_AUTO);
 }
 
 ;;CONSTRUCTOR
-Button *Button_3(string text, f32 width, f32 height)
+Button Button_3(string text, f32 width, f32 height)
 {
-    return Button_init(nullptr, text, width, height);
+    TextAtlas z;
+    memset(&z, 0, sizeof(z));
+    return Button_init(z, text, width, height);
 }
 
 ;;CONSTRUCTOR
-Button *Button_4(const TextAtlas *atlas, string text, f32 width, f32 height)
+Button Button_4(TextAtlas atlas, string text, f32 width, f32 height)
 {
     return Button_init(atlas, text, width, height);
 }
@@ -418,114 +461,114 @@ fn Button_destroy(Button *button)
     if (!button)
         return;
 
-    Panel *p = Button_baseMut(button);
-    if (!Panel_parent(p) && !Panel_isOwnedByFrame(p))
-        Panel_destroy(p);
+    Panel p = Button_baseMut(*button);
+    if (!Panel_parent(p).pointer && !Panel_isOwnedByFrame(p))
+        Panel_destroy(&p);
 }
 
-Panel *Button_panel(const Button *button)
+Panel Button_panel(Button button)
 {
-    return (Panel*) Button_baseConst(button);
+    return (Panel ) Button_baseConst(button);
 }
 
-Label *Button_label(const Button *button)
+Label Button_label(Button button)
 {
     return Button_labelField(button);
 }
 
-fn (Button_setText)(Button *button, string text)
+fn (Button_setText)(Button button, string text)
 {
-    if (!button)
+    if (!button.pointer)
         return;
 
     (Label_setText)(Button_labelField(button), text);
     buttonSyncGeometry(button);
 }
 
-fn Button_setTextArgs(Button *button, const PrintArg *args, bytes count)
+fn Button_setTextArgs(Button button, const PrintArg *args, bytes count)
 {
-    if (!button)
+    if (!button.pointer)
         return;
 
     Label_setTextArgs(Button_labelField(button), args, count);
     buttonSyncGeometry(button);
 }
 
-fn Button_setFontSize(Button *button, f32 size)
+fn Button_setFontSize(Button button, f32 size)
 {
-    if (!button)
+    if (!button.pointer)
         return;
 
     Label_setFontSize(Button_labelField(button), size);
     buttonSyncGeometry(button);
 }
 
-fn Button_setFont(Button *button, string family, f32 size, bool bold)
+fn Button_setFont(Button button, string family, f32 size, bool bold)
 {
-    if (!button)
+    if (!button.pointer)
         return;
 
     Label_setFont(Button_labelField(button), family, size, bold);
     buttonSyncGeometry(button);
 }
 
-fn Button_setSize(Button *button, f32 width, f32 height)
+fn Button_setSize(Button button, f32 width, f32 height)
 {
-    if (!button)
+    if (!button.pointer)
         return;
 
     Button_setRawSizeFields(button, width, height);
     buttonSyncGeometry(button);
 }
 
-fn Button_setColors(Button *button, u32 normalRGBA, u32 hoverRGBA, u32 pressRGBA)
+fn Button_setColors(Button button, u32 normalRGBA, u32 hoverRGBA, u32 pressRGBA)
 {
-    if (!button)
+    if (!button.pointer)
         return;
 
     Button_setBgColors(button, normalRGBA, hoverRGBA, pressRGBA, Button_activeBg(button));
     buttonSyncVisual(button);
 }
 
-fn Button_setBorderColors(Button *button, u32 normalRGBA, u32 hoverRGBA, f32 width)
+fn Button_setBorderColors(Button button, u32 normalRGBA, u32 hoverRGBA, f32 width)
 {
-    if (!button)
+    if (!button.pointer)
         return;
 
     Button_setBorderFields(button, normalRGBA, hoverRGBA, width);
     buttonSyncVisual(button);
 }
 
-fn Button_setTextColor(Button *button, u32 rgba)
+fn Button_setTextColor(Button button, u32 rgba)
 {
-    if (!button)
+    if (!button.pointer)
         return;
 
     Label_setColor(Button_labelField(button), rgba);
 }
 
-fn Button_setActive(Button *button, bool active)
+fn Button_setActive(Button button, bool active)
 {
-    if (!button)
+    if (!button.pointer)
         return;
 
     Button_setActiveField(button, active);
     buttonSyncVisual(button);
 }
 
-bool Button_isActive(const Button *button)
+bool Button_isActive(Button button)
 {
     return Button_activeField(button);
 }
 
-fn Button_onClick(Button *button, ButtonClickFn cb, any userdata)
+fn Button_onClick(Button button, ButtonClickFn cb, any userdata)
 {
     Button_setOnClickFields(button, cb, userdata);
 }
 
-fn Button_syncReactiveLayout(Button *button)
+fn Button_syncReactiveLayout(Button button)
 {
-    if (!button)
+    if (!button.pointer)
         return;
 
     buttonSyncGeometry(button);

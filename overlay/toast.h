@@ -36,9 +36,9 @@ typedef enum ToastVariant {
 
 ;;CLASSNAME("Toast")
 
-typedef struct Toast Toast;
 
-typedef fn (*ToastDismissFn)(Toast *toast, any userdata);
+
+typedef fn (*ToastDismissFn)(Toast toast, any userdata);
 
 /**
  * Allocates an informational Toast card with default width (340.0f).
@@ -46,7 +46,7 @@ typedef fn (*ToastDismissFn)(Toast *toast, any userdata);
  * @param message body text
  * @return newly allocated Toast, or nullptr on allocation failure
  */
-Toast *Toast_2(string title, string message);
+Toast Toast_2(string title, string message);
 
 /**
  * Allocates a Toast card with explicit variant and default width (340.0f).
@@ -55,7 +55,7 @@ Toast *Toast_2(string title, string message);
  * @param variant semantic ToastVariant
  * @return newly allocated Toast, or nullptr on allocation failure
  */
-Toast *Toast_3(string title, string message, ToastVariant variant);
+Toast Toast_3(string title, string message, ToastVariant variant);
 
 /**
  * Allocates a Toast card with explicit variant and width.
@@ -65,7 +65,7 @@ Toast *Toast_3(string title, string message, ToastVariant variant);
  * @param width   card width in Frame units
  * @return newly allocated Toast, or nullptr on allocation failure
  */
-Toast *Toast_4(string title, string message, ToastVariant variant, f32 width);
+Toast Toast_4(string title, string message, ToastVariant variant, f32 width);
 
 #define Toast(...) CONSTRUCTOR_DISPATCH(Toast, __VA_ARGS__)
 
@@ -81,84 +81,84 @@ fn Toast_destroy(Toast *t);
  * @return base Panel pointer, or nullptr if t is nullptr
  */
 ;;GETTER
-Panel *Toast_panel(const Toast *t);
+Panel Toast_panel(Toast t);
 
 /**
  * Returns the current semantic ToastVariant.
  * @param t toast instance
  * @return active ToastVariant
  */
-ToastVariant Toast_variant(const Toast *t);
+ToastVariant Toast_variant(Toast t);
 
 /**
  * Updates the Toast semantic variant and accent bar color.
  * @param t       toast instance
  * @param variant new ToastVariant
  */
-fn Toast_setVariant(Toast *t, ToastVariant variant);
+fn Toast_setVariant(Toast t, ToastVariant variant);
 
 /**
  * Returns the Toast headline string.
  * @param t toast instance
  * @return NUL-terminated title text
  */
-string Toast_title(const Toast *t);
+string Toast_title(Toast t);
 
 /**
  * Updates the Toast headline text and recomputes card height.
  * @param t     toast instance
  * @param title new title string
  */
-fn Toast_setTitle(Toast *t, string title);
+fn Toast_setTitle(Toast t, string title);
 
 /**
  * Returns the Toast message string.
  * @param t toast instance
  * @return NUL-terminated message text
  */
-string Toast_message(const Toast *t);
+string Toast_message(Toast t);
 
 /**
  * Updates the Toast message text and recomputes card height.
  * @param t       toast instance
  * @param message new message string
  */
-fn Toast_setMessage(Toast *t, string message);
+fn Toast_setMessage(Toast t, string message);
 
 /**
  * Sets auto-dismiss duration in seconds (<= 0.0f disables auto-dismiss).
  * @param t       toast instance
  * @param seconds auto-dismiss timeout in seconds
  */
-fn Toast_setDuration(Toast *t, f32 seconds);
+fn Toast_setDuration(Toast t, f32 seconds);
 
 /**
  * Returns the configured auto-dismiss duration in seconds.
  * @param t toast instance
  * @return duration in seconds
  */
-f32 Toast_duration(const Toast *t);
+f32 Toast_duration(Toast t);
 
 /**
  * Returns remaining seconds before auto-dismiss (0.0f if sticky or expired).
  * @param t toast instance
  * @return remaining seconds
  */
-f32 Toast_remaining(const Toast *t);
+f32 Toast_remaining(Toast t);
 
 /**
  * Shows or hides the top-right dismiss 'x' Button.
  * @param t           toast instance
  * @param dismissible true to show dismiss button, false to hide
  */
-fn Toast_setDismissible(Toast *t, bool dismissible);
+fn Toast_setDismissible(Toast t, bool dismissible);
 
 /**
  * Queries whether the dismiss 'x' Button is visible.
  * @param t toast instance
  * @return true if dismissible
  */
-bool Toast_isDismissible(const Toast *t);
+bool Toast_isDismissible(Toast t);
 
 /**
  * Registers a callback fired when the Toast is dismissed or expires.
@@ -166,20 +166,20 @@ bool Toast_isDismissible(const Toast *t);
  * @param cb       dismiss callback
  * @param userdata caller context pointer
  */
-fn Toast_onDismiss(Toast *t, ToastDismissFn cb, any userdata);
+fn Toast_onDismiss(Toast t, ToastDismissFn cb, any userdata);
 
 /**
  * Marks the Toast dismissed and invokes any registered dismiss callback.
  * @param t toast instance
  */
-fn Toast_dismiss(Toast *t);
+fn Toast_dismiss(Toast t);
 
 /**
  * Queries whether the Toast has already been dismissed.
  * @param t toast instance
  * @return true if dismissed
  */
-bool Toast_isDismissed(const Toast *t);
+bool Toast_isDismissed(Toast t);
 
 /**
  * Advances the auto-dismiss timer by dtSeconds.
@@ -187,6 +187,6 @@ bool Toast_isDismissed(const Toast *t);
  * @param dtSeconds elapsed seconds (> 0)
  * @return true if the Toast expired or is dismissed, false while active
  */
-bool Toast_step(Toast *t, f32 dtSeconds);
+bool Toast_step(Toast t, f32 dtSeconds);
 
 #endif

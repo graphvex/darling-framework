@@ -14,10 +14,9 @@
  * all new widgets, SVG/Markdown parsers, dialogs/menus, and re CVE memory/race
  * invariants.
  *
- * @param frame active headless or GUI Frame
- * @param seed  deterministic PRNG seed for Tier 4 chaos vectors
+ * @param frame active headless or GUI Frame  @param seed  deterministic PRNG seed for Tier 4 chaos vectors
  * @return true when every invariant and oracle passes
  */
-bool EdgeExhaust_runAll(Frame *frame, u64 seed);
+bool EdgeExhaust_runAll(Frame frame, u64 seed);
 
 #endif

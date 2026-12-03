@@ -1,4 +1,5 @@
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "overlay/tooltip_internal.h"
 #include "overlay/overlay_root.h"
 #include "nio/darling_memory.h"
@@ -20,8 +21,7 @@
 ;;DEFINITION
 /**
  * ============================================================================
- * DEFINITION: Tooltip
- * ============================================================================
+ * DEFINITION: Tooltip ============================================================================
  * Non-modal hover-hint overlay owned by darling/overlay. Owns a floating pill
  * Panel with a styled text Label and attaches hover/tick listeners to a
  * borrowed target Panel. Mounts into Frame_overlay(frame) after a bounded
@@ -43,17 +43,16 @@
  * private  TOOLTIP_GAP               spacing between target and pill (6.0f)
  *
  * --FIELDS-------------------------------
- * private  Panel *pill               owns floating pill Panel, 1:1
- * private  Label *label              owns caption Label inside pill, 1:1
- * private  Frame *hostFrame          borrows host Frame, 1:1 while attached
- * private  Panel *target             borrows target Panel, 1:1 while attached
+ * private  Panel pill               owns floating pill Panel, 1:1
+ * private  Label label              owns caption Label inside pill, 1:1
+ * private  Frame hostFrame          borrows host Frame, 1:1 while attached
+ * private  Panel target             borrows target Panel, 1:1 while attached
  * private  utf8 text[]               NUL-terminated tooltip text
  * private  f32 delaySec              configured hover delay in seconds
  * private  f32 hoverElapsed          accumulated hover timer in seconds
  * private  TooltipPlacement placement preferred placement side
  * private  bool hovering             true while target is hovered
- * private  bool open                 true while pill is mounted in OverlayRoot
- * private  bool useTargetHoverHook   true when Panel_onHover was attached
+ * private  bool open                 true while pill is mounted in OverlayRoot private  bool useTargetHoverHook   true when Panel_onHover was attached
  *
  * --CONSTRUCTORS-------------------------
  * public   Tooltip_1(text)           default-delay Tooltip constructor
@@ -61,13 +60,11 @@
  *
  * --FUNCTIONS----------------------------
  * public   Tooltip_destroy           detaches and frees Tooltip and pill
- * public   Tooltip_attach            binds hover/tick watchers to target Panel
- * public   Tooltip_detach            detaches watchers and hides if open
+ * public   Tooltip_attach            binds hover/tick watchers to target Panel public   Tooltip_detach            detaches watchers and hides if open
  * public   Tooltip_showNow           immediately mounts pill near target
  * public   Tooltip_hide              unmounts pill from Frame_overlay
  * private  tooltipCopyText           copies string into bounded utf8 buffer
- * private  tooltipSyncSize           sizes pill Panel around text Label
- * private  tooltipComputeAnchorRect  resolves target bounds with layout fallback
+ * private  tooltipSyncSize           sizes pill Panel around text Label private  tooltipComputeAnchorRect  resolves target bounds with layout fallback
  * private  tooltipPositionPill       computes clamped coordinates near target
  * private  tooltipCanHookHover       true when target has no control adapter
  * private  tooltipTargetOnHover      PanelHoverFn starting/resetting hover timer
@@ -88,88 +85,98 @@
  */
 
 ;;GETTER
-Panel *Tooltip_panel(const Tooltip *tt)
+Panel Tooltip_panel(Tooltip tt)
 {
-    if (!tt)
-        return nullptr;
+    TooltipData *d = tt.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (*tt).pill;
+    return (*d).pill;
 }
 
 ;;GETTER
-static Label *Tooltip_labelField(const Tooltip *tt)
+static Label Tooltip_labelField(Tooltip tt)
 {
-    if (!tt)
-        return nullptr;
+    TooltipData *d = tt.pointer;
+    if (!d || d == FREED)
+        return Label_zero();
 
-    return (*tt).label;
+    return (*d).label;
 }
 
 ;;SETTER
-static fn Tooltip_setLabelField(Tooltip *tt, Label *label)
+static fn Tooltip_setLabelField(Tooltip tt, Label label)
 {
-    if (tt)
-        (*tt).label = label;
+    TooltipData *d = tt.pointer;
+    if (d && d != FREED)
+        (*d).label = label;
 }
 
 ;;SETTER
-static fn Tooltip_setPillField(Tooltip *tt, Panel *pill)
+static fn Tooltip_setPillField(Tooltip tt, Panel pill)
 {
-    if (tt)
-        (*tt).pill = pill;
+    TooltipData *d = tt.pointer;
+    if (d && d != FREED)
+        (*d).pill = pill;
 }
 
 ;;GETTER
-static Frame *Tooltip_hostFrameField(const Tooltip *tt)
+static Frame Tooltip_hostFrameField(Tooltip tt)
 {
-    if (!tt)
-        return nullptr;
+    TooltipData *d = tt.pointer;
+    if (!d || d == FREED)
+        return Frame_zero();
 
-    return (*tt).hostFrame;
+    return (*d).hostFrame;
 }
 
 ;;SETTER
-static fn Tooltip_setHostFrameField(Tooltip *tt, Frame *frame)
+static fn Tooltip_setHostFrameField(Tooltip tt, Frame frame)
 {
-    if (tt)
-        (*tt).hostFrame = frame;
+    TooltipData *d = tt.pointer;
+    if (d && d != FREED)
+        (*d).hostFrame = frame;
 }
 
 ;;GETTER
-static Panel *Tooltip_targetField(const Tooltip *tt)
+static Panel Tooltip_targetField(Tooltip tt)
 {
-    if (!tt)
-        return nullptr;
+    TooltipData *d = tt.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (*tt).target;
+    return (*d).target;
 }
 
 ;;SETTER
-static fn Tooltip_setTargetField(Tooltip *tt, Panel *target)
+static fn Tooltip_setTargetField(Tooltip tt, Panel target)
 {
-    if (tt)
-        (*tt).target = target;
+    TooltipData *d = tt.pointer;
+    if (d && d != FREED)
+        (*d).target = target;
 }
 
 ;;GETTER
-string Tooltip_text(const Tooltip *tt)
+string Tooltip_text(Tooltip tt)
 {
-    if (!tt)
+    TooltipData *d = tt.pointer;
+    if (!d || d == FREED)
         return "";
 
-    return (*tt).text;
+    return (*d).text;
 }
 
 ;;GETTER
-static utf8 *Tooltip_textBufMut(Tooltip *tt)
+static utf8 *Tooltip_textBufMut(Tooltip tt)
 {
-    if (!tt)
+    TooltipData *d = tt.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*tt).text;
+    return (*d).text;
 }
 
-static fn tooltipCopyText(Tooltip *tt, string text)
+static fn tooltipCopyText(Tooltip tt, string text)
 {
     utf8 *buf = Tooltip_textBufMut(tt);
     if (!buf)
@@ -188,110 +195,122 @@ static fn tooltipCopyText(Tooltip *tt, string text)
 }
 
 ;;GETTER
-f32 Tooltip_delay(const Tooltip *tt)
+f32 Tooltip_delay(Tooltip tt)
 {
-    if (!tt)
+    TooltipData *d = tt.pointer;
+    if (!d || d == FREED)
         return TOOLTIP_DEFAULT_DELAY_SEC;
 
-    return (*tt).delaySec;
+    return (*d).delaySec;
 }
 
 ;;SETTER
-static fn Tooltip_setDelayField(Tooltip *tt, f32 delaySec)
+static fn Tooltip_setDelayField(Tooltip tt, f32 delaySec)
 {
-    if (tt)
-        (*tt).delaySec = delaySec;
+    TooltipData *d = tt.pointer;
+    if (d && d != FREED)
+        (*d).delaySec = delaySec;
 }
 
 ;;GETTER
-static f32 Tooltip_hoverElapsedField(const Tooltip *tt)
+static f32 Tooltip_hoverElapsedField(Tooltip tt)
 {
-    if (!tt)
+    TooltipData *d = tt.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*tt).hoverElapsed;
+    return (*d).hoverElapsed;
 }
 
 ;;SETTER
-static fn Tooltip_setHoverElapsedField(Tooltip *tt, f32 elapsed)
+static fn Tooltip_setHoverElapsedField(Tooltip tt, f32 elapsed)
 {
-    if (tt)
-        (*tt).hoverElapsed = elapsed;
+    TooltipData *d = tt.pointer;
+    if (d && d != FREED)
+        (*d).hoverElapsed = elapsed;
 }
 
 ;;GETTER
-static TooltipPlacement Tooltip_placementField(const Tooltip *tt)
+static TooltipPlacement Tooltip_placementField(Tooltip tt)
 {
-    if (!tt)
+    TooltipData *d = tt.pointer;
+    if (!d || d == FREED)
         return TOOLTIP_TOP;
 
-    return (*tt).placement;
+    return (*d).placement;
 }
 
 ;;SETTER
-static fn Tooltip_setPlacementField(Tooltip *tt, TooltipPlacement placement)
+static fn Tooltip_setPlacementField(Tooltip tt, TooltipPlacement placement)
 {
-    if (tt)
-        (*tt).placement = placement;
+    TooltipData *d = tt.pointer;
+    if (d && d != FREED)
+        (*d).placement = placement;
 }
 
 ;;GETTER
-static bool Tooltip_hoveringField(const Tooltip *tt)
+static bool Tooltip_hoveringField(Tooltip tt)
 {
-    if (!tt)
+    TooltipData *d = tt.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*tt).hovering;
+    return (*d).hovering;
 }
 
 ;;SETTER
-static fn Tooltip_setHoveringField(Tooltip *tt, bool hovering)
+static fn Tooltip_setHoveringField(Tooltip tt, bool hovering)
 {
-    if (tt)
-        (*tt).hovering = hovering;
+    TooltipData *d = tt.pointer;
+    if (d && d != FREED)
+        (*d).hovering = hovering;
 }
 
 ;;GETTER
-bool Tooltip_isOpen(const Tooltip *tt)
+bool Tooltip_isOpen(Tooltip tt)
 {
-    if (!tt)
+    TooltipData *d = tt.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*tt).open;
+    return (*d).open;
 }
 
 ;;SETTER
-static fn Tooltip_setOpenField(Tooltip *tt, bool open)
+static fn Tooltip_setOpenField(Tooltip tt, bool open)
 {
-    if (tt)
-        (*tt).open = open;
+    TooltipData *d = tt.pointer;
+    if (d && d != FREED)
+        (*d).open = open;
 }
 
 ;;GETTER
-static bool Tooltip_useHoverHookField(const Tooltip *tt)
+static bool Tooltip_useHoverHookField(Tooltip tt)
 {
-    if (!tt)
+    TooltipData *d = tt.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*tt).useTargetHoverHook;
+    return (*d).useTargetHoverHook;
 }
 
 ;;SETTER
-static fn Tooltip_setUseHoverHookField(Tooltip *tt, bool useHook)
+static fn Tooltip_setUseHoverHookField(Tooltip tt, bool useHook)
 {
-    if (tt)
-        (*tt).useTargetHoverHook = useHook;
+    TooltipData *d = tt.pointer;
+    if (d && d != FREED)
+        (*d).useTargetHoverHook = useHook;
 }
 
 /**
  * Resizes the floating pill Panel to fit the current tooltip text Label.
  * @param tt tooltip instance
  */
-static fn tooltipSyncSize(Tooltip *tt)
+static fn tooltipSyncSize(Tooltip tt)
 {
-    Panel *pill = Tooltip_panel(tt);
-    Label *lbl = Tooltip_labelField(tt);
-    if (!pill || !lbl)
+    Panel pill = Tooltip_panel(tt);
+    Label lbl = Tooltip_labelField(tt);
+    if (!pill.pointer || !lbl.pointer)
         return;
 
     f32 lw = Label_width(lbl);
@@ -318,12 +337,11 @@ static fn tooltipSyncSize(Tooltip *tt)
 
 /**
  * Resolves the target Panel bounding rectangle in Frame space with fallback.
- * @param target target Panel
- * @return resolved or logical Rect bounds
+ * @param target target Panel @return resolved or logical Rect bounds
  */
-static Rect tooltipComputeAnchorRect(const Panel *target)
+static Rect tooltipComputeAnchorRect(Panel target)
 {
-    if (!target)
+    if (!target.pointer)
         return Rect_0();
 
     Rect r = Panel_resolvedRect(target);
@@ -342,12 +360,12 @@ static Rect tooltipComputeAnchorRect(const Panel *target)
  * Positions and clamps the Tooltip pill near target within Frame bounds.
  * @param tt tooltip instance
  */
-static fn tooltipPositionPill(Tooltip *tt)
+static fn tooltipPositionPill(Tooltip tt)
 {
-    Frame *frame = Tooltip_hostFrameField(tt);
-    Panel *target = Tooltip_targetField(tt);
-    Panel *pill = Tooltip_panel(tt);
-    if (!frame || !target || !pill)
+    Frame frame = Tooltip_hostFrameField(tt);
+    Panel target = Tooltip_targetField(tt);
+    Panel pill = Tooltip_panel(tt);
+    if (!frame.pointer || !target.pointer || !pill.pointer)
         return;
 
     Rect root = Frame_root(frame);
@@ -403,12 +421,11 @@ static fn tooltipPositionPill(Tooltip *tt)
 /**
  * Checks whether attaching Panel_onHover directly is safe without clobbering
  * an existing control's MouseAdapter userdata.
- * @param target candidate target Panel
- * @return true for container/base panels, false for built-in interactive controls
+ * @param target candidate target Panel @return true for container/base panels, false for built-in interactive controls
  */
-static bool tooltipCanHookHover(const Panel *target)
+static bool tooltipCanHookHover(Panel target)
 {
-    if (!target)
+    if (!target.pointer)
         return false;
 
     PanelKind k = Panel_kind(target);
@@ -422,11 +439,13 @@ static bool tooltipCanHookHover(const Panel *target)
     return true;
 }
 
-static fn tooltipTargetOnHover(Panel *panel, bool hovered, any userdata)
+static fn tooltipTargetOnHover(Panel panel, bool hovered, any userdata)
 {
     (discard) panel;
-    Tooltip *tt = (Tooltip*) userdata;
-    if (!tt)
+    Tooltip tt = Tooltip_zero();
+    tt.id = TYPE_BYTE_ARRAY;
+    tt.pointer = (TooltipData*) userdata;
+    if (!tt.pointer)
         return;
 
     Tooltip_setHoveringField(tt, hovered);
@@ -435,10 +454,12 @@ static fn tooltipTargetOnHover(Panel *panel, bool hovered, any userdata)
         Tooltip_hide(tt);
 }
 
-static bool tooltipTargetOnTick(Panel *panel, f32 dtSeconds, any userdata)
+static bool tooltipTargetOnTick(Panel panel, f32 dtSeconds, any userdata)
 {
-    Tooltip *tt = (Tooltip*) userdata;
-    if (!tt || !panel)
+    Tooltip tt = Tooltip_zero();
+    tt.id = TYPE_BYTE_ARRAY;
+    tt.pointer = (TooltipData*) userdata;
+    if (!tt.pointer || !panel.pointer)
         return false;
 
     bool hovered = Panel_isHovered(panel);
@@ -472,41 +493,46 @@ static bool tooltipTargetOnTick(Panel *panel, f32 dtSeconds, any userdata)
     return true;
 }
 
-static fn tooltipOverlayOnDismiss(OverlayRoot *root, Panel *content, any userdata)
+static fn tooltipOverlayOnDismiss(OverlayRoot root, Panel content, any userdata)
 {
     (discard) root;
     (discard) content;
-    Tooltip *tt = (Tooltip*) userdata;
-    if (!tt)
+    Tooltip tt = Tooltip_zero();
+    tt.id = TYPE_BYTE_ARRAY;
+    tt.pointer = (TooltipData*) userdata;
+    if (!tt.pointer)
         return;
 
     Tooltip_setOpenField(tt, false);
     Tooltip_setHoverElapsedField(tt, 0.0f);
-    Panel *pill = Tooltip_panel(tt);
-    if (pill)
+    Panel pill = Tooltip_panel(tt);
+    if (pill.pointer)
         Panel_setVisible(pill, false);
 }
 
 ;;CONSTRUCTOR
-Tooltip *Tooltip_2(string text, f32 delaySec)
+Tooltip Tooltip_2(string text, f32 delaySec)
 {
-    Tooltip *tt = (Tooltip*) MemoryArena_alloc(Darling_arena(), 0, sizeof(Tooltip));
-    if (!tt)
-        return nullptr;
+    TooltipData *d = (TooltipData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(TooltipData));
+    if (!d)
+        return Tooltip_zero();
 
-    memset(tt, 0, sizeof(Tooltip));
+    memset(d, 0, sizeof(TooltipData));
+    Tooltip tt = Tooltip_zero();
+    tt.id = TYPE_BYTE_ARRAY;
+    tt.pointer = d;
     f32 delay = (isfinite(delaySec) && delaySec >= 0.0f) ? delaySec : TOOLTIP_DEFAULT_DELAY_SEC;
     Tooltip_setDelayField(tt, delay);
     Tooltip_setPlacementField(tt, TOOLTIP_TOP);
     tooltipCopyText(tt, text ? text : "");
 
-    Panel *pill = Panel(TOOLTIP_MIN_W, TOOLTIP_MIN_H);
-    Label *lbl = Label(Tooltip_text(tt), TOOLTIP_TEXT_RGBA);
-    if (!pill || !lbl || !Panel_addLabel(pill, lbl)) {
-        Label_destroy(lbl);
-        Panel_destroy(pill);
-        MemoryArena_free(Darling_arena(), tt);
-        return nullptr;
+    Panel pill = Panel(TOOLTIP_MIN_W, TOOLTIP_MIN_H);
+    Label lbl = Label(Tooltip_text(tt), TOOLTIP_TEXT_RGBA);
+    if (!pill.pointer || !lbl.pointer || !Panel_addLabel(pill, lbl)) {
+        Label_destroy(&lbl);
+        Panel_destroy(&pill);
+        MemoryArena_free(Darling_arena(), tt.pointer);
+        return Tooltip_zero();
     }
 
     Label_setFontSize(lbl, 12.0f);
@@ -524,7 +550,7 @@ Tooltip *Tooltip_2(string text, f32 delaySec)
 }
 
 ;;CONSTRUCTOR
-Tooltip *Tooltip_1(string text)
+Tooltip Tooltip_1(string text)
 {
     return Tooltip_2(text, TOOLTIP_DEFAULT_DELAY_SEC);
 }
@@ -534,26 +560,29 @@ fn Tooltip_destroy(Tooltip *tt)
 {
     if (!tt)
         return;
+    Tooltip _h = *tt;
+    if (!_h.pointer)
+        return;
 
-    Tooltip_detach(tt);
-    Panel *pill = Tooltip_panel(tt);
-    if (pill) {
-        if (!Panel_parent(pill) && !Panel_isOwnedByFrame(pill))
-            Panel_destroy(pill);
-        Tooltip_setPillField(tt, nullptr);
+    Tooltip_detach(*tt);
+    Panel pill = Tooltip_panel(*tt);
+    if (pill.pointer) {
+        if (!Panel_parent(pill).pointer && !Panel_isOwnedByFrame(pill))
+            Panel_destroy(&pill);
+        Tooltip_setPillField(*tt, Panel_zero());
     }
 
-    Tooltip_setLabelField(tt, nullptr);
-    MemoryArena_free(Darling_arena(), tt);
+    Tooltip_setLabelField(*tt, Label_zero());
+    (discard) Object_free(*tt);
 }
 
-fn Tooltip_attach(Tooltip *tt, Frame *frame, Panel *target)
+fn Tooltip_attach(Tooltip tt, Frame frame, Panel target)
 {
-    if (!tt)
+    if (!tt.pointer)
         return;
 
     Tooltip_detach(tt);
-    if (!frame || !target)
+    if (!frame.pointer || !target.pointer)
         return;
 
     Tooltip_setHostFrameField(tt, frame);
@@ -564,55 +593,55 @@ fn Tooltip_attach(Tooltip *tt, Frame *frame, Panel *target)
     bool hookHover = tooltipCanHookHover(target);
     Tooltip_setUseHoverHookField(tt, hookHover);
     if (hookHover)
-        Panel_onHover(target, tooltipTargetOnHover, tt);
+        Panel_onHover(target, tooltipTargetOnHover, tt.pointer);
 
-    Panel_onTick(target, tooltipTargetOnTick, tt);
+    Panel_onTick(target, tooltipTargetOnTick, tt.pointer);
 }
 
-fn Tooltip_detach(Tooltip *tt)
+fn Tooltip_detach(Tooltip tt)
 {
-    if (!tt)
+    if (!tt.pointer)
         return;
 
     Tooltip_hide(tt);
-    Panel *target = Tooltip_targetField(tt);
-    if (target && !Memory_isFreed(target) && Memory_arenaFor(target) != nullptr) {
+    Panel target = Tooltip_targetField(tt);
+    if (target.pointer && !Memory_isFreed(target.pointer) && Memory_arenaFor(target.pointer) != nullptr) {
         Panel_onTick(target, nullptr, nullptr);
         if (Tooltip_useHoverHookField(tt))
             Panel_onHover(target, nullptr, nullptr);
     }
 
     Tooltip_setUseHoverHookField(tt, false);
-    Tooltip_setTargetField(tt, nullptr);
-    Tooltip_setHostFrameField(tt, nullptr);
+    Tooltip_setTargetField(tt, Panel_zero());
+    Tooltip_setHostFrameField(tt, Frame_zero());
     Tooltip_setHoveringField(tt, false);
     Tooltip_setHoverElapsedField(tt, 0.0f);
 }
 
-fn Tooltip_showNow(Tooltip *tt)
+fn Tooltip_showNow(Tooltip tt)
 {
-    if (!tt)
+    if (!tt.pointer)
         return;
 
-    Frame *frame = Tooltip_hostFrameField(tt);
-    Panel *target = Tooltip_targetField(tt);
-    Panel *pill = Tooltip_panel(tt);
-    if (!frame || !target || !pill)
+    Frame frame = Tooltip_hostFrameField(tt);
+    Panel target = Tooltip_targetField(tt);
+    Panel pill = Tooltip_panel(tt);
+    if (!frame.pointer || !target.pointer || !pill.pointer)
         return;
 
-    if (Memory_isFreed(frame) || !Memory_arenaFor(frame) ||
-        Memory_isFreed(target) || !Memory_arenaFor(target)) {
+    if (Memory_isFreed(frame.pointer) || !Memory_arenaFor(frame.pointer) ||
+        Memory_isFreed(target.pointer) || !Memory_arenaFor(target.pointer)) {
         return;
     }
 
-    OverlayRoot *ov = Frame_overlay(frame);
-    if (!ov)
+    OverlayRoot ov = Frame_overlay(frame);
+    if (!ov.pointer)
         return;
 
     tooltipSyncSize(tt);
     tooltipPositionPill(tt);
     Panel_setVisible(pill, true);
-    if (!OverlayRoot_pushRaw(ov, pill, false, false, 0u, tooltipOverlayOnDismiss, tt))
+    if (!OverlayRoot_pushRaw(ov, pill, false, false, 0u, tooltipOverlayOnDismiss, tt.pointer))
         return;
 
     OverlayRoot_setEntryOwner(ov, pill, target);
@@ -620,21 +649,21 @@ fn Tooltip_showNow(Tooltip *tt)
     Frame_invalidate(frame);
 }
 
-fn Tooltip_hide(Tooltip *tt)
+fn Tooltip_hide(Tooltip tt)
 {
-    if (!tt)
+    if (!tt.pointer)
         return;
 
-    Panel *pill = Tooltip_panel(tt);
-    Frame *frame = Tooltip_hostFrameField(tt);
-    bool frameLive = frame && !Memory_isFreed(frame) && Memory_arenaFor(frame) != nullptr;
-    if (pill && Panel_parent(pill) && frameLive) {
-        OverlayRoot *ov = Frame_overlay(frame);
-        if (ov)
+    Panel pill = Tooltip_panel(tt);
+    Frame frame = Tooltip_hostFrameField(tt);
+    bool frameLive = frame.pointer && !Memory_isFreed(frame.pointer) && Memory_arenaFor(frame.pointer) != nullptr;
+    if (pill.pointer && Panel_parent(pill).pointer && frameLive) {
+        OverlayRoot ov = Frame_overlay(frame);
+        if (ov.pointer)
             (discard) OverlayRoot_removeRaw(ov, pill);
     }
 
-    if (pill)
+    if (pill.pointer)
         Panel_setVisible(pill, false);
 
     Tooltip_setOpenField(tt, false);
@@ -644,14 +673,15 @@ fn Tooltip_hide(Tooltip *tt)
 }
 
 ;;SETTER
-fn Tooltip_setText(Tooltip *tt, string text)
+fn Tooltip_setText(Tooltip tt, string text)
 {
-    if (!tt)
+    TooltipData *d = tt.pointer;
+    if (!d || d == FREED)
         return;
 
     tooltipCopyText(tt, text ? text : "");
-    Label *lbl = Tooltip_labelField(tt);
-    if (lbl)
+    Label lbl = Tooltip_labelField(tt);
+    if (lbl.pointer)
         Label_setText(lbl, Tooltip_text(tt));
 
     tooltipSyncSize(tt);
@@ -660,19 +690,21 @@ fn Tooltip_setText(Tooltip *tt, string text)
 }
 
 ;;SETTER
-fn Tooltip_setDelay(Tooltip *tt, f32 delaySec)
+fn Tooltip_setDelay(Tooltip tt, f32 delaySec)
 {
-    if (!tt)
+    TooltipData *d = tt.pointer;
+    if (!d || d == FREED)
         return;
 
-    f32 d = (isfinite(delaySec) && delaySec >= 0.0f) ? delaySec : TOOLTIP_DEFAULT_DELAY_SEC;
-    Tooltip_setDelayField(tt, d);
+    f32 clamped = (isfinite(delaySec) && delaySec >= 0.0f) ? delaySec : TOOLTIP_DEFAULT_DELAY_SEC;
+    Tooltip_setDelayField(tt, clamped);
 }
 
 ;;SETTER
-fn Tooltip_setPlacement(Tooltip *tt, TooltipPlacement placement)
+fn Tooltip_setPlacement(Tooltip tt, TooltipPlacement placement)
 {
-    if (!tt)
+    TooltipData *d = tt.pointer;
+    if (!d || d == FREED)
         return;
 
     Tooltip_setPlacementField(tt, placement);

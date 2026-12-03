@@ -37,20 +37,28 @@ typedef enum ThemeColorRole {
 
 ;;CLASSNAME("Theme")
 
-typedef struct Theme Theme;
+CLASS(Theme);
+static inline Theme Theme_zero()
+{
+    Theme out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
 
-Theme *Theme_0();
-Theme *Theme_1(ThemeMode mode);
+
+Theme Theme_0();
+Theme Theme_1(ThemeMode mode);
 #define Theme(...) CONSTRUCTOR_DISPATCH(Theme, __VA_ARGS__)
 fn Theme_destroy(Theme *theme);
 
-const Theme *Theme_current();
+Theme Theme_current();
 fn Theme_setMode(ThemeMode mode);
-ThemeMode Theme_mode(const Theme *theme);
-u32 Theme_colorOf(const Theme *theme, ThemeColorRole role);
+ThemeMode Theme_mode(Theme theme);
+u32 Theme_colorOf(Theme theme, ThemeColorRole role);
 u32 Theme_color(ThemeColorRole role);
-fn Theme_setColor(Theme *theme, ThemeColorRole role, u32 rgba);
-f32 Theme_radius(const Theme *theme, u32 tier);
-f32 Theme_spacing(const Theme *theme, u32 tier);
+fn Theme_setColor(Theme theme, ThemeColorRole role, u32 rgba);
+f32 Theme_radius(Theme theme, u32 tier);
+f32 Theme_spacing(Theme theme, u32 tier);
 
 #endif

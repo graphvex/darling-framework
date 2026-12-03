@@ -30,45 +30,44 @@
  *
  * --FUNCTIONS----------------------------
  * public   RadiusPage_destroy(...) frees page wrapper and unmounted root
- * public   RadiusPage_panel(...)   returns root Panel
- * ============================================================================
+ * public   RadiusPage_panel(...)   returns root Panel  ============================================================================
  */
 
 ;;GETTER
-static Panel *radGetRoot(const RadiusPage *p)
+static Panel radGetRoot(const RadiusPage *p)
 {
-    return p ? (*p).root : nullptr;
+    return p ? (*p).root : Panel_zero();
 }
 ;;SETTER
-static fn radSetRoot(RadiusPage *p, Panel *root)
+static fn radSetRoot(RadiusPage *p, Panel root)
 {
     if (p)
         (*p).root = root;
 }
 ;;SETTER
-static fn radSetFlow(RadiusPage *p, FlexPanel *flow)
+static fn radSetFlow(RadiusPage *p, FlexPanel flow)
 {
     if (p)
         (*p).flow = flow;
 }
 ;;GETTER
-static Panel *radGetLive(const RadiusPage *p)
+static Panel radGetLive(const RadiusPage *p)
 {
-    return p ? (*p).liveCard : nullptr;
+    return p ? (*p).liveCard : Panel_zero();
 }
 ;;SETTER
-static fn radSetLive(RadiusPage *p, Panel *c)
+static fn radSetLive(RadiusPage *p, Panel c)
 {
     if (p)
         (*p).liveCard = c;
 }
 ;;GETTER
-static Label *radGetReadout(const RadiusPage *p)
+static Label radGetReadout(const RadiusPage *p)
 {
-    return p ? (*p).readout : nullptr;
+    return p ? (*p).readout : Label_zero();
 }
 ;;SETTER
-static fn radSetReadout(RadiusPage *p, Label *l)
+static fn radSetReadout(RadiusPage *p, Label l)
 {
     if (p)
         (*p).readout = l;
@@ -127,79 +126,79 @@ static fn radSync(RadiusPage *page)
     f32 tr = radGetTR(page);
     f32 br = radGetBR(page);
     f32 bl = radGetBL(page);
-    Panel *card = radGetLive(page);
-    if (card)
+    Panel card = radGetLive(page);
+    if (card.pointer)
         Panel_setCornerRadii(card, tl, tr, br, bl);
 
-    Label *ro = radGetReadout(page);
+    Label ro = radGetReadout(page);
     utf8 *buf = radGetBuf(page);
-    if (ro && buf) {
+    if (ro.pointer && buf) {
         snprintf(buf, 128u, "CornerRadius(TL=%.0f, TR=%.0f, BR=%.0f, BL=%.0f)",
                  (d64) tl, (d64) tr, (d64) br, (d64) bl);
         Label_setText(ro, buf);
     }
 }
 
-static fn onTlDown([[maybe_unused]] Button *b, any ud)
+static fn onTlDown([[maybe_unused]] Button b, any ud)
 {
     RadiusPage *p = (RadiusPage*) ud;
     radSetCorners(p, clampRad(radGetTL(p) - 8.0f), radGetTR(p), radGetBR(p), radGetBL(p));
     radSync(p);
 }
-static fn onTlUp([[maybe_unused]] Button *b, any ud)
+static fn onTlUp([[maybe_unused]] Button b, any ud)
 {
     RadiusPage *p = (RadiusPage*) ud;
     radSetCorners(p, clampRad(radGetTL(p) + 8.0f), radGetTR(p), radGetBR(p), radGetBL(p));
     radSync(p);
 }
-static fn onTrDown([[maybe_unused]] Button *b, any ud)
+static fn onTrDown([[maybe_unused]] Button b, any ud)
 {
     RadiusPage *p = (RadiusPage*) ud;
     radSetCorners(p, radGetTL(p), clampRad(radGetTR(p) - 8.0f), radGetBR(p), radGetBL(p));
     radSync(p);
 }
-static fn onTrUp([[maybe_unused]] Button *b, any ud)
+static fn onTrUp([[maybe_unused]] Button b, any ud)
 {
     RadiusPage *p = (RadiusPage*) ud;
     radSetCorners(p, radGetTL(p), clampRad(radGetTR(p) + 8.0f), radGetBR(p), radGetBL(p));
     radSync(p);
 }
-static fn onBrDown([[maybe_unused]] Button *b, any ud)
+static fn onBrDown([[maybe_unused]] Button b, any ud)
 {
     RadiusPage *p = (RadiusPage*) ud;
     radSetCorners(p, radGetTL(p), radGetTR(p), clampRad(radGetBR(p) - 8.0f), radGetBL(p));
     radSync(p);
 }
-static fn onBrUp([[maybe_unused]] Button *b, any ud)
+static fn onBrUp([[maybe_unused]] Button b, any ud)
 {
     RadiusPage *p = (RadiusPage*) ud;
     radSetCorners(p, radGetTL(p), radGetTR(p), clampRad(radGetBR(p) + 8.0f), radGetBL(p));
     radSync(p);
 }
-static fn onBlDown([[maybe_unused]] Button *b, any ud)
+static fn onBlDown([[maybe_unused]] Button b, any ud)
 {
     RadiusPage *p = (RadiusPage*) ud;
     radSetCorners(p, radGetTL(p), radGetTR(p), radGetBR(p), clampRad(radGetBL(p) - 8.0f));
     radSync(p);
 }
-static fn onBlUp([[maybe_unused]] Button *b, any ud)
+static fn onBlUp([[maybe_unused]] Button b, any ud)
 {
     RadiusPage *p = (RadiusPage*) ud;
     radSetCorners(p, radGetTL(p), radGetTR(p), radGetBR(p), clampRad(radGetBL(p) + 8.0f));
     radSync(p);
 }
-static fn onRadReset([[maybe_unused]] Button *b, any ud)
+static fn onRadReset([[maybe_unused]] Button b, any ud)
 {
     RadiusPage *p = (RadiusPage*) ud;
     radSetCorners(p, 48.0f, 8.0f, 48.0f, 8.0f);
     radSync(p);
 }
 
-static Button *makeRadBtn(string label, ButtonClickFn cb, any ud)
+static Button makeRadBtn(string label, ButtonClickFn cb, any ud)
 {
-    Button *b = Button(label, SIZE_AUTO, 34.0f);
-    if (!b)
-        return nullptr;
+    Button b = Button(label, SIZE_AUTO, 34.0f);
+    if (!b.pointer)
+        return Button_zero();
 
     Button_setFont(b, "Menlo", 16.0f, true);
     Button_onClick(b, cb, ud);
@@ -220,11 +219,11 @@ RadiusPage *RadiusPage_3(const DemoTheme *theme, f32 width, f32 height)
     radSetCorners(page, 48.0f, 8.0f, 48.0f, 8.0f);
 
     f32 pageH = height > 920.0f ? height : 920.0f;
-    Panel *root = Panel(width, pageH);
-    FlexPanel *flow = FlexPanel(FLEX_COLUMN, width, pageH);
-    if (!root || !flow) {
-        Panel_destroy(root);
-        FlexPanel_destroy(flow);
+    Panel root = Panel(width, pageH);
+    FlexPanel flow = FlexPanel(FLEX_COLUMN, width, pageH);
+    if (!root.pointer || !flow.pointer) {
+        Panel_destroy(&root);
+        FlexPanel_destroy(&flow);
         MemoryArena_free(Darling_arena(), page);
         return nullptr;
     }
@@ -245,18 +244,18 @@ RadiusPage *RadiusPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     f32 innerW = width - 48.0f;
 
-    Panel *hdr = Panel(innerW, 70.0f);
-    if (hdr) {
+    Panel hdr = Panel(innerW, 70.0f);
+    if (hdr.pointer) {
         Panel_setBackground(hdr, ColorRGBA_pack(0u, 0u, 0u, 0u));
-        Label *t = Label("Corner Radius -- Analytic Per-Corner Variadic SDF", ColorRGBA_pack(240u, 246u, 255u, 255u));
-        Label *s = Label("Independent TL / TR / BR / BL radii with zero triangle tessellation and automatic over-radius clamping",
+        Label t = Label("Corner Radius -- Analytic Per-Corner Variadic SDF", ColorRGBA_pack(240u, 246u, 255u, 255u));
+        Label s = Label("Independent TL / TR / BR / BL radii with zero triangle tessellation and automatic over-radius clamping",
                          ColorRGBA_pack(146u, 174u, 214u, 255u));
-        if (t) {
+        if (t.pointer) {
             Label_setFont(t, "Helvetica Neue", 28.0f, true);
             Label_setOffset(t, 0.0f, 0.0f);
             Panel_addLabel(hdr, t);
         }
-        if (s) {
+        if (s.pointer) {
             Label_setFont(s, "Helvetica Neue", 17.0f, false);
             Label_setOffset(s, 0.0f, 40.0f);
             Panel_addLabel(hdr, s);
@@ -264,19 +263,19 @@ RadiusPage *RadiusPage_3(const DemoTheme *theme, f32 width, f32 height)
         FlexPanel_add(flow, hdr);
     }
 
-    Panel *lab = Panel(innerW, 274.0f);
-    if (lab) {
+    Panel lab = Panel(innerW, 274.0f);
+    if (lab.pointer) {
         Panel_setRadius(lab, 14.0f);
         Panel_setBackground(lab, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(lab, ColorRGBA_pack(56u, 78u, 118u, 255u), 1.5f);
 
-        FlexPanel *row = FlexPanel(FLEX_ROW, innerW - 32.0f, 42.0f);
-        if (row) {
+        FlexPanel row = FlexPanel(FLEX_ROW, innerW - 32.0f, 42.0f);
+        if (row.pointer) {
             Panel_setLocation(row, 16.0f, 14.0f);
             Panel_setBackground(row, ColorRGBA_pack(0u, 0u, 0u, 0u));
             FlexPanel_setGap(row, 8.0f);
             FlexPanel_setAlign(row, FLEX_CENTER);
-            Button *btns[9];
+            Button btns[9];
             btns[0] = makeRadBtn("TL -", onTlDown, page);
             btns[1] = makeRadBtn("TL +", onTlUp, page);
             btns[2] = makeRadBtn("TR -", onTrDown, page);
@@ -287,36 +286,36 @@ RadiusPage *RadiusPage_3(const DemoTheme *theme, f32 width, f32 height)
             btns[7] = makeRadBtn("BL +", onBlUp, page);
             btns[8] = makeRadBtn("Leaf Preset", onRadReset, page);
             for (u32 i = 0u; i < 9u; i++) {
-                if (btns[i])
+                if (btns[i].pointer)
                     FlexPanel_add(row, btns[i]);
             }
             Panel_add(lab, row);
         }
 
-        Label *ro = Label("", ColorRGBA_pack(94u, 234u, 212u, 255u));
-        if (ro) {
+        Label ro = Label("", ColorRGBA_pack(94u, 234u, 212u, 255u));
+        if (ro.pointer) {
             Label_setFont(ro, "Menlo", 16.0f, false);
             Label_setOffset(ro, 18.0f, 64.0f);
             Panel_addLabel(lab, ro);
             radSetReadout(page, ro);
         }
 
-        Panel *live = Panel(340.0f, 152.0f);
-        if (live) {
+        Panel live = Panel(340.0f, 152.0f);
+        if (live.pointer) {
             Panel_setAnchor(live, PART_CENTER);
             Panel_setPivot(live, PART_CENTER);
             Panel_setLocation(live, 0.0f, 36.0f);
             Panel_setBackground(live, ColorRGBA_pack(34u, 52u, 88u, 255u));
             Panel_setBorder(live, ColorRGBA_pack(56u, 189u, 248u, 255u), 3.0f);
             Panel_setShadow(live, 0.0f, 12.0f, 26.0f, ColorRGBA_pack(0u, 0u, 0u, 145u));
-            Label *lt = Label("Interactive Variadic Card", ColorRGBA_pack(240u, 246u, 255u, 255u));
-            Label *ls = Label("Tap TL / TR / BR / BL buttons above", ColorRGBA_pack(162u, 192u, 232u, 255u));
-            if (lt) {
+            Label lt = Label("Interactive Variadic Card", ColorRGBA_pack(240u, 246u, 255u, 255u));
+            Label ls = Label("Tap TL / TR / BR / BL buttons above", ColorRGBA_pack(162u, 192u, 232u, 255u));
+            if (lt.pointer) {
                 Label_setFont(lt, "Helvetica Neue", 18.0f, true);
                 Label_setOffset(lt, 48.0f, 48.0f);
                 Panel_addLabel(live, lt);
             }
-            if (ls) {
+            if (ls.pointer) {
                 Label_setFont(ls, "Helvetica Neue", 16.0f, false);
                 Label_setOffset(ls, 52.0f, 82.0f);
                 Panel_addLabel(live, ls);
@@ -327,8 +326,8 @@ RadiusPage *RadiusPage_3(const DemoTheme *theme, f32 width, f32 height)
         FlexPanel_add(flow, lab);
     }
 
-    GridPanel *grid = GridPanel(4u, innerW, 430.0f);
-    if (grid) {
+    GridPanel grid = GridPanel(4u, innerW, 430.0f);
+    if (grid.pointer) {
         Panel_setBackground(grid, ColorRGBA_pack(0u, 0u, 0u, 0u));
         GridPanel_setGap(grid, 16.0f, 16.0f);
 
@@ -350,8 +349,8 @@ RadiusPage *RadiusPage_3(const DemoTheme *theme, f32 width, f32 height)
         };
 
         for (u32 i = 0u; i < 8u; i++) {
-            Panel *cell = Panel(220.0f, 200.0f);
-            if (!cell)
+            Panel cell = Panel(220.0f, 200.0f);
+            if (!cell.pointer)
                 continue;
             Panel_setRadius(cell, 12.0f);
             Panel_setBackground(cell, ColorRGBA_pack(19u, 26u, 42u, 255u));
@@ -359,8 +358,8 @@ RadiusPage *RadiusPage_3(const DemoTheme *theme, f32 width, f32 height)
 
             f32 sw = (i == 4u) ? 104.0f : 152.0f;
             f32 sh = (i == 0u) ? 62.0f : (i == 4u ? 104.0f : 96.0f);
-            Panel *shape = Panel(sw, sh);
-            if (shape) {
+            Panel shape = Panel(sw, sh);
+            if (shape.pointer) {
                 Panel_setAnchor(shape, PART_CENTER);
                 Panel_setPivot(shape, PART_CENTER);
                 Panel_setLocation(shape, 0.0f, -18.0f);
@@ -371,14 +370,14 @@ RadiusPage *RadiusPage_3(const DemoTheme *theme, f32 width, f32 height)
                 Panel_add(cell, shape);
             }
 
-            Label *nt = Label(names[i], ColorRGBA_pack(236u, 243u, 255u, 255u));
-            Label *ns = Label(specs[i], ColorRGBA_pack(146u, 174u, 214u, 255u));
-            if (nt) {
+            Label nt = Label(names[i], ColorRGBA_pack(236u, 243u, 255u, 255u));
+            Label ns = Label(specs[i], ColorRGBA_pack(146u, 174u, 214u, 255u));
+            if (nt.pointer) {
                 Label_setFont(nt, "Helvetica Neue", 17.0f, true);
                 Label_setOffset(nt, 16.0f, 148.0f);
                 Panel_addLabel(cell, nt);
             }
-            if (ns) {
+            if (ns.pointer) {
                 Label_setFont(ns, "Menlo", 14.0f, false);
                 Label_setOffset(ns, 16.0f, 172.0f);
                 Panel_addLabel(cell, ns);
@@ -398,14 +397,14 @@ fn RadiusPage_destroy(RadiusPage *page)
     if (!page)
         return;
 
-    Panel *root = radGetRoot(page);
-    if (root && !Panel_parent(root) && !Panel_isOwnedByFrame(root))
-        Panel_destroy(root);
+    Panel root = radGetRoot(page);
+    if (root.pointer && !Panel_parent(root).pointer && !Panel_isOwnedByFrame(root))
+        Panel_destroy(&root);
 
     MemoryArena_free(Darling_arena(), page);
 }
 
-Panel *RadiusPage_panel(const RadiusPage *page)
+Panel RadiusPage_panel(const RadiusPage *page)
 {
     return radGetRoot(page);
 }

@@ -1,6 +1,7 @@
 /** darling/panel/accordion.c -- multi-section disclosure Accordion widget. */
 
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "panel/accordion_internal.h"
 #include "theme/theme.h"
 #include "window/window.h"
@@ -14,7 +15,7 @@
 #define ACC_SECTION_GAP    6.0f
 #define ACC_INIT_CAP       8u
 
-_Static_assert(offsetof(Accordion, base) == 0, "Accordion must inherit Panel at offset 0");
+_Static_assert(offsetof(AccordionData, base) == 0, "Accordion must inherit Panel at offset 0");
 
 ;;INHERITS(Panel)
 ;;DEFINITION
@@ -56,8 +57,7 @@ _Static_assert(offsetof(Accordion, base) == 0, "Accordion must inherit Panel at 
  * public   Accordion(...)      0/2-arity constructors
  *
  * --FUNCTIONS----------------------------
- * public   Accordion_destroy   destroys detached Accordion
- * public   Accordion_addSection appends section with content and reflows
+ * public   Accordion_destroy   destroys detached Accordion public   Accordion_addSection appends section with content and reflows
  * public   Accordion_clear     clears all sections and child panels
  * private  accCleanupHook      Panel_setOnCleanup frees sections array
  * private  accSyncLayout       reflows headers, chevrons, and contentWraps
@@ -80,138 +80,158 @@ _Static_assert(offsetof(Accordion, base) == 0, "Accordion must inherit Panel at 
  */
 
 ;;GETTER
-static Panel *Accordion_baseMut(Accordion *a)
+static Panel Accordion_baseMut(Accordion a)
 {
-    if (!a)
-        return nullptr;
+    AccordionData *d = a.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*a).base;
+    Panel out = Panel_zero();
+    out.id = a.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static const Panel *Accordion_baseConst(const Accordion *a)
+static Panel Accordion_baseConst(Accordion a)
 {
-    if (!a)
-        return nullptr;
+    AccordionData *d = a.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*a).base;
+    Panel out = Panel_zero();
+    out.id = a.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static AccordionSection *Accordion_sectionsField(const Accordion *a)
+static AccordionSection *Accordion_sectionsField(Accordion a)
 {
-    if (!a)
+    AccordionData *d = a.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*a).sections;
+    return (*d).sections;
 }
 
 ;;GETTER
-static u32 Accordion_countField(const Accordion *a)
+static u32 Accordion_countField(Accordion a)
 {
-    if (!a)
+    AccordionData *d = a.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*a).count;
+    return (*d).count;
 }
 
 ;;SETTER
-static fn Accordion_setCountField(Accordion *a, u32 count)
+static fn Accordion_setCountField(Accordion a, u32 count)
 {
-    if (!a)
+    AccordionData *d = a.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*a).count = count;
+    (*d).count = count;
 }
 
 ;;GETTER
-static u32 Accordion_capField(const Accordion *a)
+static u32 Accordion_capField(Accordion a)
 {
-    if (!a)
+    AccordionData *d = a.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*a).capacity;
+    return (*d).capacity;
 }
 
 ;;SETTER
-static fn Accordion_setStorage(Accordion *a, AccordionSection *secs, u32 cap)
+static fn Accordion_setStorage(Accordion a, AccordionSection *secs, u32 cap)
 {
-    if (!a)
+    AccordionData *d = a.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*a).sections = secs;
-    (*a).capacity = cap;
+    (*d).sections = secs;
+    (*d).capacity = cap;
 }
 
 ;;GETTER
-static bool Accordion_allowMultiField(const Accordion *a)
+static bool Accordion_allowMultiField(Accordion a)
 {
-    if (!a)
+    AccordionData *d = a.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*a).allowMultiple;
+    return (*d).allowMultiple;
 }
 
 ;;SETTER
-static fn Accordion_setAllowMultiField(Accordion *a, bool v)
+static fn Accordion_setAllowMultiField(Accordion a, bool v)
 {
-    if (!a)
+    AccordionData *d = a.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*a).allowMultiple = v;
+    (*d).allowMultiple = v;
 }
 
 ;;GETTER
-static f32 Accordion_contentHField(const Accordion *a)
+static f32 Accordion_contentHField(Accordion a)
 {
-    if (!a)
+    AccordionData *d = a.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*a).contentHeight;
+    return (*d).contentHeight;
 }
 
 ;;SETTER
-static fn Accordion_setContentHField(Accordion *a, f32 h)
+static fn Accordion_setContentHField(Accordion a, f32 h)
 {
-    if (!a)
+    AccordionData *d = a.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*a).contentHeight = h;
+    (*d).contentHeight = h;
 }
 
 ;;GETTER
-static AccordionChangeFn Accordion_onChangeFnField(const Accordion *a)
+static AccordionChangeFn Accordion_onChangeFnField(Accordion a)
 {
-    if (!a)
+    AccordionData *d = a.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*a).onChangeCb;
+    return (*d).onChangeCb;
 }
 
 ;;GETTER
-static any Accordion_onChangeUdField(const Accordion *a)
+static any Accordion_onChangeUdField(Accordion a)
 {
-    if (!a)
+    AccordionData *d = a.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*a).onChangeUd;
+    return (*d).onChangeUd;
 }
 
 ;;SETTER
-static fn Accordion_setOnChangeFields(Accordion *a, AccordionChangeFn cb, any ud)
+static fn Accordion_setOnChangeFields(Accordion a, AccordionChangeFn cb, any ud)
 {
-    if (!a)
+    AccordionData *d = a.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*a).onChangeCb = cb;
-    (*a).onChangeUd = ud;
+    (*d).onChangeCb = cb;
+    (*d).onChangeUd = ud;
 }
 
 ;;GETTER
-static Accordion *Sec_ownerField(const AccordionSection *s)
+static Accordion Sec_ownerField(const AccordionSection *s)
 {
     if (!s)
-        return nullptr;
+        return Accordion_zero();
 
     return (*s).owner;
 }
@@ -244,46 +264,46 @@ static utf8 *Sec_titleBuf(AccordionSection *s)
 }
 
 ;;GETTER
-static Panel *Sec_headerField(const AccordionSection *s)
+static Panel Sec_headerField(const AccordionSection *s)
 {
     if (!s)
-        return nullptr;
+        return Panel_zero();
 
     return (*s).header;
 }
 
 ;;GETTER
-static Label *Sec_chevronField(const AccordionSection *s)
+static Label Sec_chevronField(const AccordionSection *s)
 {
     if (!s)
-        return nullptr;
+        return Label_zero();
 
     return (*s).chevronLabel;
 }
 
 ;;GETTER
-static Label *Sec_titleLabelField(const AccordionSection *s)
+static Label Sec_titleLabelField(const AccordionSection *s)
 {
     if (!s)
-        return nullptr;
+        return Label_zero();
 
     return (*s).titleLabel;
 }
 
 ;;GETTER
-static Panel *Sec_wrapField(const AccordionSection *s)
+static Panel Sec_wrapField(const AccordionSection *s)
 {
     if (!s)
-        return nullptr;
+        return Panel_zero();
 
     return (*s).contentWrap;
 }
 
 ;;GETTER
-static Panel *Sec_contentField(const AccordionSection *s)
+static Panel Sec_contentField(const AccordionSection *s)
 {
     if (!s)
-        return nullptr;
+        return Panel_zero();
 
     return (*s).content;
 }
@@ -316,9 +336,9 @@ static fn Sec_setExpandedField(AccordionSection *s, bool v)
 }
 
 ;;SETTER
-static fn Sec_initRecord(AccordionSection *s, Accordion *owner, u32 idx,
-                         string title, Panel *hdr, Label *chev, Label *tl,
-                         Panel *wrap, Panel *content, f32 contentH, bool expanded)
+static fn Sec_initRecord(AccordionSection *s, Accordion owner, u32 idx,
+                         string title, Panel hdr, Label chev, Label tl,
+                         Panel wrap, Panel content, f32 contentH, bool expanded)
 {
     if (!s)
         return;
@@ -347,9 +367,9 @@ static fn Sec_initRecord(AccordionSection *s, Accordion *owner, u32 idx,
     }
 }
 
-static fn accSyncLayout(Accordion *acc, f32 w)
+static fn accSyncLayout(Accordion acc, f32 w)
 {
-    if (!acc)
+    if (!acc.pointer)
         return;
 
     f32 useW = w > 40.0f ? w : ACC_DEFAULT_WIDTH;
@@ -359,26 +379,26 @@ static fn accSyncLayout(Accordion *acc, f32 w)
 
     for (u32 i = 0u; i < count; i++) {
         AccordionSection *s = &secs[i];
-        Panel *hdr = Sec_headerField(s);
-        Label *chev = Sec_chevronField(s);
-        Label *tl = Sec_titleLabelField(s);
-        Panel *wrap = Sec_wrapField(s);
-        Panel *content = Sec_contentField(s);
+        Panel hdr = Sec_headerField(s);
+        Label chev = Sec_chevronField(s);
+        Label tl = Sec_titleLabelField(s);
+        Panel wrap = Sec_wrapField(s);
+        Panel content = Sec_contentField(s);
         bool exp = Sec_expandedField(s);
 
-        if (hdr) {
+        if (hdr.pointer) {
             (Panel_setLocation)(hdr, 0.0f, curY);
             (Panel_setSize)(hdr, useW, ACC_HEADER_HEIGHT);
             (Panel_setBackground)(hdr, Theme_color(THEME_COLOR_SURFACE));
             (Panel_setBorder)(hdr, Theme_color(THEME_COLOR_BORDER), 1.0f);
         }
-        if (chev) {
+        if (chev.pointer) {
             Label_setText(chev, exp ? "v" : ">");
             f32 ch = 0.0f;
             Label_measure(chev, nullptr, &ch);
             Label_setOffset(chev, 12.0f, (ACC_HEADER_HEIGHT - ch) * 0.5f);
         }
-        if (tl) {
+        if (tl.pointer) {
             f32 th = 0.0f;
             Label_measure(tl, nullptr, &th);
             Label_setOffset(tl, 30.0f, (ACC_HEADER_HEIGHT - th) * 0.5f);
@@ -386,7 +406,7 @@ static fn accSyncLayout(Accordion *acc, f32 w)
         }
 
         curY += ACC_HEADER_HEIGHT;
-        if (wrap) {
+        if (wrap.pointer) {
             f32 ch = Sec_contentHField(s);
             (Panel_setVisible)(wrap, exp);
             if (exp) {
@@ -394,7 +414,7 @@ static fn accSyncLayout(Accordion *acc, f32 w)
                 (Panel_setSize)(wrap, useW, ch);
                 (Panel_setBackground)(wrap, Theme_color(THEME_COLOR_SURFACE_ALT));
                 (Panel_setBorder)(wrap, Theme_color(THEME_COLOR_BORDER), 1.0f);
-                if (content) {
+                if (content.pointer) {
                     (Panel_setLocation)(content, 0.0f, 0.0f);
                     (Panel_setSize)(content, useW, ch);
                 }
@@ -407,19 +427,19 @@ static fn accSyncLayout(Accordion *acc, f32 w)
     Accordion_setContentHField(acc, curY);
 }
 
-static fn accOnHeaderHover(Panel *panel, bool hovered, [[maybe_unused]] any ud)
+static fn accOnHeaderHover(Panel panel, bool hovered, [[maybe_unused]] any ud)
 {
-    if (!panel)
+    if (!panel.pointer)
         return;
 
     (Panel_setBackground)(panel,
                           hovered ? Theme_color(THEME_COLOR_SURFACE_ALT) : Theme_color(THEME_COLOR_SURFACE));
 }
 
-static fn accOnHeaderRelease(Panel *panel, f32 lx, f32 ly, any ud)
+static fn accOnHeaderRelease(Panel panel, f32 lx, f32 ly, any ud)
 {
     AccordionSection *s = (AccordionSection*) ud;
-    if (!s || !panel)
+    if (!s || !panel.pointer)
         return;
 
     f32 w = (Panel_width)(panel);
@@ -427,7 +447,7 @@ static fn accOnHeaderRelease(Panel *panel, f32 lx, f32 ly, any ud)
     if (lx < 0.0f || ly < 0.0f || lx > w || ly > h)
         return;
 
-    Accordion *acc = Sec_ownerField(s);
+    Accordion acc = Sec_ownerField(s);
     u32 idx = Sec_indexField(s);
     bool next = !Sec_expandedField(s);
     Accordion_setExpanded(acc, idx, next);
@@ -437,35 +457,39 @@ static fn accOnHeaderRelease(Panel *panel, f32 lx, f32 ly, any ud)
         cb(acc, idx, Accordion_isExpanded(acc, idx), Accordion_onChangeUdField(acc));
 }
 
-static fn accRebindCallbacks(Accordion *acc)
+static fn accRebindCallbacks(Accordion acc)
 {
     AccordionSection *secs = Accordion_sectionsField(acc);
     u32 count = Accordion_countField(acc);
     for (u32 i = 0u; i < count; i++) {
-        Panel *hdr = Sec_headerField(&secs[i]);
-        if (hdr) {
+        Panel hdr = Sec_headerField(&secs[i]);
+        if (hdr.pointer) {
             (Panel_onHover)(hdr, accOnHeaderHover, &secs[i]);
             (Panel_onRelease)(hdr, accOnHeaderRelease, &secs[i]);
         }
     }
 }
 
-static fn accLayoutHook([[maybe_unused]] Panel *panel, Rect resolvedRect, any ud)
+static fn accLayoutHook([[maybe_unused]] Panel panel, Rect resolvedRect, any ud)
 {
-    Accordion *acc = (Accordion*) ud;
-    if (!acc || resolvedRect.width <= 0.0f)
+    Accordion acc = Accordion_zero();
+    acc.id = TYPE_BYTE_ARRAY;
+    acc.pointer = (AccordionData*) ud;
+    if (!acc.pointer || resolvedRect.width <= 0.0f)
         return;
 
     accSyncLayout(acc, resolvedRect.width);
 }
 
-static fn accCleanupHook(Panel *panel, any ud)
+static fn accCleanupHook(Panel panel, any ud)
 {
-    Accordion *acc = (Accordion*) ud;
-    if (panel)
+    Accordion acc = Accordion_zero();
+    acc.id = TYPE_BYTE_ARRAY;
+    acc.pointer = (AccordionData*) ud;
+    if (panel.pointer)
         Panel_clearChildren(panel);
 
-    if (!acc)
+    if (!acc.pointer)
         return;
 
     AccordionSection *secs = Accordion_sectionsField(acc);
@@ -477,30 +501,33 @@ static fn accCleanupHook(Panel *panel, any ud)
 }
 
 ;;CONSTRUCTOR
-Accordion *Accordion_2(f32 width, f32 height)
+Accordion Accordion_2(f32 width, f32 height)
 {
-    Accordion *acc = (Accordion*) MemoryArena_alloc(Darling_arena(), 0, sizeof(Accordion));
-    if (!acc)
-        return nullptr;
+    AccordionData *d = (AccordionData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(AccordionData));
+    if (!d)
+        return Accordion_zero();
 
-    memset(acc, 0, sizeof(Accordion));
+    memset(d, 0, sizeof(AccordionData));
+    Accordion acc = Accordion_zero();
+    acc.id = TYPE_BYTE_ARRAY;
+    acc.pointer = d;
     f32 w = width > 0.0f ? width : ACC_DEFAULT_WIDTH;
     f32 h = height > 0.0f ? height : ACC_DEFAULT_HEIGHT;
-    Panel *base = Accordion_baseMut(acc);
-    if (!ContentPanel_initBase((ContentPanel*) base, w, h, PanelHandler_fromPanel(base))) {
-        MemoryArena_free(Darling_arena(), acc);
-        return nullptr;
+    Panel base = Accordion_baseMut(acc);
+    if (!ContentPanel_initBase(ContentPanel_fromPanel(Panel_as(base)), w, h, PanelHandler_fromPanel(base))) {
+        MemoryArena_free(Darling_arena(), acc.pointer);
+        return Accordion_zero();
     }
 
     (Panel_setBackground)(base, 0u);
     (Panel_setClipsChildren)(base, true);
-    (Panel_setOnCleanup)(base, accCleanupHook, acc);
-    (Panel_setOnLayout)(base, accLayoutHook, acc);
+    (Panel_setOnCleanup)(base, accCleanupHook, acc.pointer);
+    (Panel_setOnLayout)(base, accLayoutHook, acc.pointer);
     return acc;
 }
 
 ;;CONSTRUCTOR
-Accordion *Accordion_0()
+Accordion Accordion_0()
 {
     return Accordion_2(ACC_DEFAULT_WIDTH, ACC_DEFAULT_HEIGHT);
 }
@@ -511,20 +538,20 @@ fn Accordion_destroy(Accordion *acc)
     if (!acc)
         return;
 
-    Panel *p = Accordion_panel(acc);
-    if (p && !(Panel_parent)(p) && !(Panel_isOwnedByFrame)(p))
-        Panel_destroy(p);
+    Panel p = Accordion_panel(*acc);
+    if (p.pointer && !(Panel_parent)(p).pointer && !(Panel_isOwnedByFrame)(p))
+        Panel_destroy(&p);
 }
 
 ;;GETTER
-Panel *Accordion_panel(const Accordion *acc)
+Panel Accordion_panel(Accordion acc)
 {
-    return (Panel*) Accordion_baseConst(acc);
+    return (Panel ) Accordion_baseConst(acc);
 }
 
-i32 (Accordion_addSection)(Accordion *acc, string title, Panel *content, bool expanded)
+i32 (Accordion_addSection)(Accordion acc, string title, Panel content, bool expanded)
 {
-    if (!acc || !title)
+    if (!acc.pointer || !title)
         return -1;
 
     u32 count = Accordion_countField(acc);
@@ -552,31 +579,31 @@ i32 (Accordion_addSection)(Accordion *acc, string title, Panel *content, bool ex
     if (w < 40.0f)
         w = ACC_DEFAULT_WIDTH;
 
-    f32 ch = (content && (Panel_height)(content) > 4.0f) ? (Panel_height)(content) : 80.0f;
+    f32 ch = (content.pointer && (Panel_height)(content) > 4.0f) ? (Panel_height)(content) : 80.0f;
 
-    Panel *hdr = Panel(w, ACC_HEADER_HEIGHT);
-    Label *chev = Label(expanded ? "v" : ">", Theme_color(THEME_COLOR_TEXT_MUTED));
-    Label *tl = Label(title, Theme_color(THEME_COLOR_TEXT));
-    Panel *wrap = Panel(w, ch);
-    Panel *base = Accordion_baseMut(acc);
+    Panel hdr = Panel(w, ACC_HEADER_HEIGHT);
+    Label chev = Label(expanded ? "v" : ">", Theme_color(THEME_COLOR_TEXT_MUTED));
+    Label tl = Label(title, Theme_color(THEME_COLOR_TEXT));
+    Panel wrap = Panel(w, ch);
+    Panel base = Accordion_baseMut(acc);
 
-    if (!hdr || !chev || !tl || !wrap ||
+    if (!hdr.pointer || !chev.pointer || !tl.pointer || !wrap.pointer ||
         !(Panel_addLabel)(hdr, chev) ||
         !(Panel_addLabel)(hdr, tl) ||
         !(Panel_add)(base, hdr) ||
         !(Panel_add)(base, wrap)) {
-        Panel_destroy(wrap);
-        Label_destroy(tl);
-        Label_destroy(chev);
-        Panel_destroy(hdr);
+        Panel_destroy(&wrap);
+        Label_destroy(&tl);
+        Label_destroy(&chev);
+        Panel_destroy(&hdr);
         return -1;
     }
 
-    if (content && !(Panel_add)(wrap, content)) {
+    if (content.pointer && !(Panel_add)(wrap, content)) {
         (Panel_remove)(base, hdr);
         (Panel_remove)(base, wrap);
-        Panel_destroy(wrap);
-        Panel_destroy(hdr);
+        Panel_destroy(&wrap);
+        Panel_destroy(&hdr);
         return -1;
     }
 
@@ -601,9 +628,9 @@ i32 (Accordion_addSection)(Accordion *acc, string title, Panel *content, bool ex
     return (i32) count;
 }
 
-fn Accordion_setAllowMultiple(Accordion *acc, bool allowMulti)
+fn Accordion_setAllowMultiple(Accordion acc, bool allowMulti)
 {
-    if (!acc)
+    if (!acc.pointer)
         return;
 
     Accordion_setAllowMultiField(acc, allowMulti);
@@ -623,14 +650,14 @@ fn Accordion_setAllowMultiple(Accordion *acc, bool allowMulti)
     }
 }
 
-bool Accordion_allowMultiple(const Accordion *acc)
+bool Accordion_allowMultiple(Accordion acc)
 {
     return Accordion_allowMultiField(acc);
 }
 
-fn Accordion_setExpanded(Accordion *acc, u32 index, bool expanded)
+fn Accordion_setExpanded(Accordion acc, u32 index, bool expanded)
 {
-    if (!acc || index >= Accordion_countField(acc))
+    if (!acc.pointer || index >= Accordion_countField(acc))
         return;
 
     AccordionSection *secs = Accordion_sectionsField(acc);
@@ -645,39 +672,39 @@ fn Accordion_setExpanded(Accordion *acc, u32 index, bool expanded)
     accSyncLayout(acc, (Panel_width)(Accordion_baseConst(acc)));
 }
 
-bool Accordion_isExpanded(const Accordion *acc, u32 index)
+bool Accordion_isExpanded(Accordion acc, u32 index)
 {
-    if (!acc || index >= Accordion_countField(acc))
+    if (!acc.pointer || index >= Accordion_countField(acc))
         return false;
 
     AccordionSection *secs = Accordion_sectionsField(acc);
     return Sec_expandedField(&secs[index]);
 }
 
-u32 Accordion_sectionCount(const Accordion *acc)
+u32 Accordion_sectionCount(Accordion acc)
 {
     return Accordion_countField(acc);
 }
 
-f32 Accordion_contentHeight(const Accordion *acc)
+f32 Accordion_contentHeight(Accordion acc)
 {
     return Accordion_contentHField(acc);
 }
 
-fn Accordion_clear(Accordion *acc)
+fn Accordion_clear(Accordion acc)
 {
-    if (!acc)
+    if (!acc.pointer)
         return;
 
-    Panel *base = Accordion_baseMut(acc);
-    if (base)
+    Panel base = Accordion_baseMut(acc);
+    if (base.pointer)
         Panel_clearChildren(base);
 
     Accordion_setCountField(acc, 0u);
     Accordion_setContentHField(acc, 0.0f);
 }
 
-fn Accordion_onChange(Accordion *acc, AccordionChangeFn cb, any userdata)
+fn Accordion_onChange(Accordion acc, AccordionChangeFn cb, any userdata)
 {
     Accordion_setOnChangeFields(acc, cb, userdata);
 }

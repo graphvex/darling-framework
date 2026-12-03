@@ -20,23 +20,23 @@
 /**
  * State container for the CollapseListPanel exhibit.
  *
- * Panel *root             - scrollable root panel
- * FlexPanel *flow         - vertical page flow
- * CollapseListPanel *tree - hierarchical file-explorer tree
- * Label *readout          - selected node readout
+ * Panel root             - scrollable root panel
+ * FlexPanel flow         - vertical page flow
+ * CollapseListPanel tree - hierarchical file-explorer tree
+ * Label readout          - selected node readout
  * utf8 readoutBuf[]       - formatted readout string buffer
  */
 typedef struct CollapseListPage {
-    Panel *root;
-    FlexPanel *flow;
-    CollapseListPanel *tree;
-    Label *readout;
+    Panel root;
+    FlexPanel flow;
+    CollapseListPanel tree;
+    Label readout;
     utf8 readoutBuf[160];
 } CollapseListPage;
 
 CollapseListPage *CollapseListPage_3(const DemoTheme *theme, f32 width, f32 height);
 #define CollapseListPage(theme, w, h) CollapseListPage_3((theme), (w), (h))
 fn CollapseListPage_destroy(CollapseListPage *page);
-Panel *CollapseListPage_panel(const CollapseListPage *page);
+Panel CollapseListPage_panel(const CollapseListPage *page);
 
 #endif

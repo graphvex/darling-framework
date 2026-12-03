@@ -20,17 +20,17 @@
 /**
  * State container for the Events & Hit-Testing exhibit.
  *
- * Panel *root          - root page panel
- * Panel *hoverPad      - hover sensor card
- * Label *hoverStatus   - hover state & count label
- * Label *clickStatus   - click counter label
- * Button *clickBtn     - increment click button
- * Button *resetBtn     - reset counters button
- * Panel *holdPad       - press/hold/release sensor card
- * Label *holdStatus    - live hold duration & release coords label
- * Panel *dragArena     - wide clipped drag arena container
- * CardPanel *dragCard  - draggable card inside dragArena
- * Label *dragStatus    - live drag offset/position readout
+ * Panel root          - root page panel
+ * Panel hoverPad      - hover sensor card
+ * Label hoverStatus   - hover state & count label
+ * Label clickStatus   - click counter label
+ * Button clickBtn     - increment click button
+ * Button resetBtn     - reset counters button
+ * Panel holdPad       - press/hold/release sensor card
+ * Label holdStatus    - live hold duration & release coords label
+ * Panel dragArena     - wide clipped drag arena container
+ * CardPanel dragCard  - draggable card inside dragArena
+ * Label dragStatus    - live drag offset/position readout
  * u32 clicks           - total click count
  * u32 hoverCount       - total hover enter count
  * u32 releaseCount     - total release count
@@ -43,19 +43,19 @@
  * utf8 dragText[]      - formatted drag coordinates string
  */
 typedef struct EventsPage {
-    Panel *root;
-    Panel *hoverPad;
-    Label *hoverStatus;
-    Label *clickStatus;
-    Button *clickBtn;
-    Button *resetBtn;
-    Panel *holdPad;
-    Label *holdStatus;
-    Panel *dragArena;
-    CardPanel *dragCard;
-    Label *dragStatus;
-    Label *keyEventBadge;
-    Label *keyEventStats;
+    Panel root;
+    Panel hoverPad;
+    Label hoverStatus;
+    Label clickStatus;
+    Button clickBtn;
+    Button resetBtn;
+    Panel holdPad;
+    Label holdStatus;
+    Panel dragArena;
+    CardPanel dragCard;
+    Label dragStatus;
+    Label keyEventBadge;
+    Label keyEventStats;
     KeyOverlayPanel *keyOverlay;
     u32 clicks;
     u32 hoverCount;
@@ -81,10 +81,10 @@ typedef struct EventsPage {
 EventsPage *EventsPage_3(const DemoTheme *theme, f32 width, f32 height);
 #define EventsPage(theme, width, height) EventsPage_3((theme), (width), (height))
 fn EventsPage_destroy(EventsPage *page);
-Panel *EventsPage_panel(const EventsPage *page);
-Panel *EventsPage_dragCard(const EventsPage *page);
-Panel *EventsPage_clickButtonPanel(const EventsPage *page);
-Panel *EventsPage_resetButtonPanel(const EventsPage *page);
+Panel EventsPage_panel(const EventsPage *page);
+Panel EventsPage_dragCard(const EventsPage *page);
+Panel EventsPage_clickButtonPanel(const EventsPage *page);
+Panel EventsPage_resetButtonPanel(const EventsPage *page);
 KeyOverlayPanel *EventsPage_keyOverlay(const EventsPage *page);
 u32 EventsPage_clickCount(const EventsPage *page);
 

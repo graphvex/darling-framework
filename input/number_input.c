@@ -1,6 +1,7 @@
 /** darling/input/number_input.c -- numeric stepper NumberInput inheriting Panel. */
 
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "input/number_input_internal.h"
 #include "theme/theme.h"
 #include "nio/darling_memory.h"
@@ -19,14 +20,13 @@
 #define NI_DEFAULT_MAX    100.0f
 #define NI_DEFAULT_STEP   1.0f
 
-_Static_assert(offsetof(NumberInput, base) == 0, "NumberInput must inherit Panel at offset 0");
+_Static_assert(offsetof(NumberInputData, base) == 0, "NumberInput must inherit Panel at offset 0");
 
 ;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * ============================================================================
- * DEFINITION: NumberInput
- * ============================================================================
+ * DEFINITION: NumberInput ============================================================================
  * Numeric stepper widget inheriting Panel at offset 0 with decrement ('-')
  * and increment ('+') Buttons, a centered formatted numeric readout Label,
  * keyboard arrow / wheel stepping, and NaN/Inf/min>max poison sanitization.
@@ -47,9 +47,9 @@ _Static_assert(offsetof(NumberInput, base) == 0, "NumberInput must inherit Panel
  *
  * --FIELDS-------------------------------
  * public   Panel base             embedded host Panel at offset 0
- * private  Button *decBtn         owns '-' Button, 1:1
- * private  Button *incBtn         owns '+' Button, 1:1
- * private  Label *valueLabel      owns centered value Label, 1:1
+ * private  Button decBtn         owns '-' Button, 1:1
+ * private  Button incBtn         owns '+' Button, 1:1
+ * private  Label valueLabel      owns centered value Label, 1:1
  * private  f32 minVal             minimum finite bound
  * private  f32 maxVal             maximum finite bound (>= minVal)
  * private  f32 step               positive finite step
@@ -60,9 +60,7 @@ _Static_assert(offsetof(NumberInput, base) == 0, "NumberInput must inherit Panel
  * public   NumberInput(...)       0/2-arity constructors
  *
  * --FUNCTIONS----------------------------
- * public   NumberInput_destroy    destroys detached NumberInput
- *
- * --GETTERS------------------------------
+ * public   NumberInput_destroy    destroys detached NumberInput * --GETTERS------------------------------
  * public   NumberInput_panel      returns base Panel pointer
  * public   NumberInput_value      returns current finite value
  * public   NumberInput_min        returns minimum bound
@@ -80,148 +78,207 @@ _Static_assert(offsetof(NumberInput, base) == 0, "NumberInput must inherit Panel
  */
 
 ;;GETTER
-static Panel *niBaseMut(NumberInput *ni)
+static Panel niBaseMut(NumberInput ni)
 {
-    if (!ni)
+    NumberInputData *d = ni.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
+
+    Panel out = Panel_zero();
+    out.id = ni.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
+}
+
+;;GETTER
+static Panel niBaseConst(NumberInput ni)
+{
+    NumberInputData *d = ni.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
+
+    Panel out = Panel_zero();
+    out.id = ni.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
+}
+
+;;GETTER
+static Button niDecBtnField(NumberInput ni)
+{
+    NumberInputData *d = ni.pointer;
+    if (!d || d == FREED)
+        return Button_zero();
+
+    return (*d).decBtn;
+}
+
+;;GETTER
+static Button niIncBtnField(NumberInput ni)
+{
+    NumberInputData *d = ni.pointer;
+    if (!d || d == FREED)
+        return Button_zero();
+
+    return (*d).incBtn;
+}
+
+;;SETTER
+static fn niSetButtons(NumberInput ni, Button decBtn, Button incBtn)
+{
+    NumberInputData *d = ni.pointer;
+    if (!d || d == FREED)
+        return;
+
+    (*d).decBtn = decBtn;
+    (*d).incBtn = incBtn;
+}
+
+;;GETTER
+static Label niValueLabelField(NumberInput ni)
+{
+    NumberInputData *d = ni.pointer;
+    if (!d || d == FREED)
+        return Label_zero();
+
+    return (*d).valueLabel;
+}
+
+;;SETTER
+static fn niSetValueLabelField(NumberInput ni, Label lbl)
+{
+    NumberInputData *d = ni.pointer;
+    if (d && d != FREED)
+        (*d).valueLabel = lbl;
+}
+
+;;GETTER
+static f32 niMinField(NumberInput ni)
+{
+    NumberInputData *d = ni.pointer;
+    if (!d || d == FREED)
+        return NI_DEFAULT_MIN;
+
+    return (*d).minVal;
+}
+
+;;GETTER
+static f32 niMaxField(NumberInput ni)
+{
+    NumberInputData *d = ni.pointer;
+    if (!d || d == FREED)
+        return NI_DEFAULT_MAX;
+
+    return (*d).maxVal;
+}
+
+;;SETTER
+static fn niSetRangeFields(NumberInput ni, f32 lo, f32 hi)
+{
+    NumberInputData *d = ni.pointer;
+    if (!d || d == FREED)
+        return;
+
+    (*d).minVal = lo;
+    (*d).maxVal = hi;
+}
+
+;;GETTER
+static f32 niStepField(NumberInput ni)
+{
+    NumberInputData *d = ni.pointer;
+    if (!d || d == FREED)
+        return NI_DEFAULT_STEP;
+
+    return (*d).step;
+}
+
+;;SETTER
+static fn niSetStepField(NumberInput ni, f32 st)
+{
+    NumberInputData *d = ni.pointer;
+    if (d && d != FREED)
+        (*d).step = st;
+}
+
+;;GETTER
+static f32 niValueField(NumberInput ni)
+{
+    NumberInputData *d = ni.pointer;
+    if (!d || d == FREED)
+        return 0.0f;
+
+    return (*d).currentVal;
+}
+
+;;SETTER
+static fn niSetValueField(NumberInput ni, f32 v)
+{
+    NumberInputData *d = ni.pointer;
+    if (d && d != FREED)
+        (*d).currentVal = v;
+}
+
+;;GETTER
+static u32 niDecimalsField(NumberInput ni)
+{
+    NumberInputData *d = ni.pointer;
+    if (!d || d == FREED)
+        return 0u;
+
+    return (*d).decimals;
+}
+
+;;SETTER
+static fn niSetDecimalsField(NumberInput ni, u32 d)
+{
+    NumberInputData *_d = ni.pointer;
+    if (_d && _d != FREED)
+        (*_d).decimals = d;
+}
+
+;;GETTER
+static utf8 *niDisplayBufMut(NumberInput ni)
+{
+    NumberInputData *d = ni.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (Panel*) &(*ni).base;
+    return (*d).displayBuf;
 }
 
 ;;GETTER
-static const Panel *niBaseConst(const NumberInput *ni)
+static NumberInputChangeFn niOnChangeFn(NumberInput ni)
 {
-    if (!ni)
+    NumberInputData *d = ni.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (Panel*) &(*ni).base;
+    return (*d).onChangeCb;
 }
 
 ;;GETTER
-static Button *niDecBtnField(const NumberInput *ni)
+static any niOnChangeUd(NumberInput ni)
 {
-    return ni ? (*ni).decBtn : nullptr;
-}
+    NumberInputData *d = ni.pointer;
+    if (!d || d == FREED)
+        return nullptr;
 
-;;GETTER
-static Button *niIncBtnField(const NumberInput *ni)
-{
-    return ni ? (*ni).incBtn : nullptr;
+    return (*d).onChangeUd;
 }
 
 ;;SETTER
-static fn niSetButtons(NumberInput *ni, Button *decBtn, Button *incBtn)
+static fn niSetOnChangeFields(NumberInput ni, NumberInputChangeFn cb, any ud)
 {
-    if (!ni)
+    NumberInputData *d = ni.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*ni).decBtn = decBtn;
-    (*ni).incBtn = incBtn;
+    (*d).onChangeCb = cb;
+    (*d).onChangeUd = ud;
 }
 
-;;GETTER
-static Label *niValueLabelField(const NumberInput *ni)
-{
-    return ni ? (*ni).valueLabel : nullptr;
-}
-
-;;SETTER
-static fn niSetValueLabelField(NumberInput *ni, Label *lbl)
-{
-    if (ni)
-        (*ni).valueLabel = lbl;
-}
-
-;;GETTER
-static f32 niMinField(const NumberInput *ni)
-{
-    return ni ? (*ni).minVal : NI_DEFAULT_MIN;
-}
-
-;;GETTER
-static f32 niMaxField(const NumberInput *ni)
-{
-    return ni ? (*ni).maxVal : NI_DEFAULT_MAX;
-}
-
-;;SETTER
-static fn niSetRangeFields(NumberInput *ni, f32 lo, f32 hi)
-{
-    if (!ni)
-        return;
-
-    (*ni).minVal = lo;
-    (*ni).maxVal = hi;
-}
-
-;;GETTER
-static f32 niStepField(const NumberInput *ni)
-{
-    return ni ? (*ni).step : NI_DEFAULT_STEP;
-}
-
-;;SETTER
-static fn niSetStepField(NumberInput *ni, f32 st)
-{
-    if (ni)
-        (*ni).step = st;
-}
-
-;;GETTER
-static f32 niValueField(const NumberInput *ni)
-{
-    return ni ? (*ni).currentVal : 0.0f;
-}
-
-;;SETTER
-static fn niSetValueField(NumberInput *ni, f32 v)
-{
-    if (ni)
-        (*ni).currentVal = v;
-}
-
-;;GETTER
-static u32 niDecimalsField(const NumberInput *ni)
-{
-    return ni ? (*ni).decimals : 0u;
-}
-
-;;SETTER
-static fn niSetDecimalsField(NumberInput *ni, u32 d)
-{
-    if (ni)
-        (*ni).decimals = d;
-}
-
-;;GETTER
-static utf8 *niDisplayBufMut(NumberInput *ni)
-{
-    return ni ? (*ni).displayBuf : nullptr;
-}
-
-;;GETTER
-static NumberInputChangeFn niOnChangeFn(const NumberInput *ni)
-{
-    return ni ? (*ni).onChangeCb : nullptr;
-}
-
-;;GETTER
-static any niOnChangeUd(const NumberInput *ni)
-{
-    return ni ? (*ni).onChangeUd : nullptr;
-}
-
-;;SETTER
-static fn niSetOnChangeFields(NumberInput *ni, NumberInputChangeFn cb, any ud)
-{
-    if (!ni)
-        return;
-
-    (*ni).onChangeCb = cb;
-    (*ni).onChangeUd = ud;
-}
-
-static f32 niClampValue(const NumberInput *ni, f32 raw)
+static f32 niClampValue(NumberInput ni, f32 raw)
 {
     f32 lo = niMinField(ni);
     f32 hi = niMaxField(ni);
@@ -238,9 +295,9 @@ static f32 niClampValue(const NumberInput *ni, f32 raw)
     return v;
 }
 
-static fn niSyncLayout(NumberInput *ni, f32 width, f32 height)
+static fn niSyncLayout(NumberInput ni, f32 width, f32 height)
 {
-    if (!ni)
+    if (!ni.pointer)
         return;
 
     f32 w = width > 0.0f ? width : NI_DEFAULT_W;
@@ -263,29 +320,29 @@ static fn niSyncLayout(NumberInput *ni, f32 width, f32 height)
         btnH = 16.0f;
 
     f32 by = (h - btnH) * 0.5f;
-    Button *dec = niDecBtnField(ni);
-    Button *inc = niIncBtnField(ni);
-    if (dec) {
+    Button dec = niDecBtnField(ni);
+    Button inc = niIncBtnField(ni);
+    if (dec.pointer) {
         Button_setSize(dec, btnW, btnH);
         (Panel_setLocation)(Button_panel(dec), 4.0f, by);
     }
-    if (inc) {
+    if (inc.pointer) {
         Button_setSize(inc, btnW, btnH);
         (Panel_setLocation)(Button_panel(inc), w - btnW - 4.0f, by);
     }
 
-    Label *lbl = niValueLabelField(ni);
-    if (lbl) {
+    Label lbl = niValueLabelField(ni);
+    if (lbl.pointer) {
         f32 lw = Label_width(lbl);
         f32 lh = Label_height(lbl);
         Label_setOffset(lbl, (w - lw) * 0.5f, (h - lh) * 0.5f);
     }
 }
 
-static fn niSyncCurrentLayout(NumberInput *ni)
+static fn niSyncCurrentLayout(NumberInput ni)
 {
-    Panel *p = niBaseMut(ni);
-    if (!p)
+    Panel p = niBaseMut(ni);
+    if (!p.pointer)
         return;
 
     f32 childUis = (Panel_effectiveUiScale)(p);
@@ -298,14 +355,14 @@ static fn niSyncCurrentLayout(NumberInput *ni)
     niSyncLayout(ni, w, h);
 }
 
-static fn niRefreshDisplay(NumberInput *ni)
+static fn niRefreshDisplay(NumberInput ni)
 {
-    if (!ni)
+    if (!ni.pointer)
         return;
 
     utf8 *buf = niDisplayBufMut(ni);
-    Label *lbl = niValueLabelField(ni);
-    if (!buf || !lbl)
+    Label lbl = niValueLabelField(ni);
+    if (!buf || !lbl.pointer)
         return;
 
     u32 dec = niDecimalsField(ni);
@@ -322,9 +379,9 @@ static fn niRefreshDisplay(NumberInput *ni)
     niSyncCurrentLayout(ni);
 }
 
-static fn niApplyValue(NumberInput *ni, f32 raw, bool fireChange)
+static fn niApplyValue(NumberInput ni, f32 raw, bool fireChange)
 {
-    if (!ni)
+    if (!ni.pointer)
         return;
 
     f32 prev = niValueField(ni);
@@ -339,29 +396,35 @@ static fn niApplyValue(NumberInput *ni, f32 raw, bool fireChange)
     }
 }
 
-static fn niOnDecClick([[maybe_unused]] Button *btn, any ud)
+static fn niOnDecClick([[maybe_unused]] Button btn, any ud)
 {
-    NumberInput *ni = (NumberInput*) ud;
-    if (!ni)
+    NumberInput ni = NumberInput_zero();
+    ni.id = TYPE_BYTE_ARRAY;
+    ni.pointer = (NumberInputData*) ud;
+    if (!ni.pointer)
         return;
 
     niApplyValue(ni, niValueField(ni) - niStepField(ni), true);
 }
 
-static fn niOnIncClick([[maybe_unused]] Button *btn, any ud)
+static fn niOnIncClick([[maybe_unused]] Button btn, any ud)
 {
-    NumberInput *ni = (NumberInput*) ud;
-    if (!ni)
+    NumberInput ni = NumberInput_zero();
+    ni.id = TYPE_BYTE_ARRAY;
+    ni.pointer = (NumberInputData*) ud;
+    if (!ni.pointer)
         return;
 
     niApplyValue(ni, niValueField(ni) + niStepField(ni), true);
 }
 
-static bool niOnKey([[maybe_unused]] Panel *panel, i32 keyCode, [[maybe_unused]] u32 modifiers,
+static bool niOnKey([[maybe_unused]] Panel panel, i32 keyCode, [[maybe_unused]] u32 modifiers,
                     [[maybe_unused]] bool isRepeat, any ud)
 {
-    NumberInput *ni = (NumberInput*) ud;
-    if (!ni)
+    NumberInput ni = NumberInput_zero();
+    ni.id = TYPE_BYTE_ARRAY;
+    ni.pointer = (NumberInputData*) ud;
+    if (!ni.pointer)
         return false;
 
     if (keyCode == KEY_UP || keyCode == KEY_RIGHT) {
@@ -383,10 +446,12 @@ static bool niOnKey([[maybe_unused]] Panel *panel, i32 keyCode, [[maybe_unused]]
     return false;
 }
 
-static bool niOnScroll([[maybe_unused]] Panel *panel, f32 dx, f32 dy, any ud)
+static bool niOnScroll([[maybe_unused]] Panel panel, f32 dx, f32 dy, any ud)
 {
-    NumberInput *ni = (NumberInput*) ud;
-    if (!ni)
+    NumberInput ni = NumberInput_zero();
+    ni.id = TYPE_BYTE_ARRAY;
+    ni.pointer = (NumberInputData*) ud;
+    if (!ni.pointer)
         return false;
 
     f32 delta = dy != 0.0f ? dy : dx;
@@ -398,9 +463,9 @@ static bool niOnScroll([[maybe_unused]] Panel *panel, f32 dx, f32 dy, any ud)
     return true;
 }
 
-static fn niOnFocus(Panel *panel, bool focused, [[maybe_unused]] any ud)
+static fn niOnFocus(Panel panel, bool focused, [[maybe_unused]] any ud)
 {
-    if (!panel)
+    if (!panel.pointer)
         return;
 
     u32 border = focused ? Theme_color(THEME_COLOR_ACCENT) : Theme_color(THEME_COLOR_BORDER);
@@ -408,20 +473,23 @@ static fn niOnFocus(Panel *panel, bool focused, [[maybe_unused]] any ud)
     (Panel_setBorder)(panel, border, bw);
 }
 
-static fn niLayoutHook(Panel *panel, Rect resolvedRect, any ud)
+static fn niLayoutHook(Panel panel, Rect resolvedRect, any ud)
 {
-    f32 childUis = panel ? (Panel_effectiveUiScale)(panel) : 1.0f;
+    f32 childUis = panel.pointer ? (Panel_effectiveUiScale)(panel) : 1.0f;
     if (childUis < 0.05f)
         childUis = 1.0f;
 
-    niSyncLayout((NumberInput*) ud, resolvedRect.width / childUis, resolvedRect.height / childUis);
+    NumberInput _h = NumberInput_zero();
+    _h.id = TYPE_BYTE_ARRAY;
+    _h.pointer = (NumberInputData*) ud;
+    niSyncLayout(_h, resolvedRect.width / childUis, resolvedRect.height / childUis);
 }
 
-static fn niCleanupHook([[maybe_unused]] Panel *panel, [[maybe_unused]] any ud)
+static fn niCleanupHook([[maybe_unused]] Panel panel, [[maybe_unused]] any ud)
 {
 }
 
-static NumberInput *NumberInput_init(f32 width, f32 height)
+static NumberInput NumberInput_init(f32 width, f32 height)
 {
     f32 w = (isfinite(width) && width > 0.0f) ? width : NI_DEFAULT_W;
     f32 h = (isfinite(height) && height > 0.0f) ? height : NI_DEFAULT_H;
@@ -431,52 +499,55 @@ static NumberInput *NumberInput_init(f32 width, f32 height)
     if (h < NI_MIN_H)
         h = NI_MIN_H;
 
-    NumberInput *ni = (NumberInput*) MemoryArena_alloc(Darling_arena(), 0, sizeof(NumberInput));
-    if (!ni)
-        return nullptr;
+    NumberInputData *d = (NumberInputData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(NumberInputData));
+    if (!d)
+        return NumberInput_zero();
 
-    memset(ni, 0, sizeof(NumberInput));
-    Panel *p = niBaseMut(ni);
+    memset(d, 0, sizeof(NumberInputData));
+    NumberInput ni = NumberInput_zero();
+    ni.id = TYPE_BYTE_ARRAY;
+    ni.pointer = d;
+    Panel p = niBaseMut(ni);
     PanelHandler handler;
     memset(&handler, 0, sizeof(PanelHandler));
     handler.panel = p;
-    handler.instance = ni;
+    handler.instance = ni.pointer;
     handler.kind = PANEL_KIND_PANEL;
 
-    if (!ContentPanel_initBase((ContentPanel*) p, w, h, handler)) {
-        MemoryArena_free(Darling_arena(), ni);
-        return nullptr;
+    if (!ContentPanel_initBase(ContentPanel_fromPanel(Panel_as(p)), w, h, handler)) {
+        MemoryArena_free(Darling_arena(), ni.pointer);
+        return NumberInput_zero();
     }
 
-    (Panel_setOnCleanup)(p, niCleanupHook, ni);
+    (Panel_setOnCleanup)(p, niCleanupHook, ni.pointer);
 
-    Button *dec = Button("-", 28.0f, 28.0f);
-    Button *inc = Button("+", 28.0f, 28.0f);
-    Label *valLbl = Label("0", Theme_color(THEME_COLOR_TEXT));
-    if (!dec || !inc || !valLbl) {
-        Button_destroy(dec);
-        Button_destroy(inc);
-        Label_destroy(valLbl);
-        Panel_destroy(p);
-        return nullptr;
+    Button dec = Button("-", 28.0f, 28.0f);
+    Button inc = Button("+", 28.0f, 28.0f);
+    Label valLbl = Label("0", Theme_color(THEME_COLOR_TEXT));
+    if (!dec.pointer || !inc.pointer || !valLbl.pointer) {
+        Button_destroy(&dec);
+        Button_destroy(&inc);
+        Label_destroy(&valLbl);
+        Panel_destroy(&p);
+        return NumberInput_zero();
     }
     if (!(Panel_addLabel)(p, valLbl)) {
-        Button_destroy(dec);
-        Button_destroy(inc);
-        Label_destroy(valLbl);
-        Panel_destroy(p);
-        return nullptr;
+        Button_destroy(&dec);
+        Button_destroy(&inc);
+        Label_destroy(&valLbl);
+        Panel_destroy(&p);
+        return NumberInput_zero();
     }
     if (!(Panel_add)(p, Button_panel(dec))) {
-        Button_destroy(dec);
-        Button_destroy(inc);
-        Panel_destroy(p);
-        return nullptr;
+        Button_destroy(&dec);
+        Button_destroy(&inc);
+        Panel_destroy(&p);
+        return NumberInput_zero();
     }
     if (!(Panel_add)(p, Button_panel(inc))) {
-        Button_destroy(inc);
-        Panel_destroy(p);
-        return nullptr;
+        Button_destroy(&inc);
+        Panel_destroy(&p);
+        return NumberInput_zero();
     }
 
     Button_setFont(dec, "Menlo", 15.0f, true);
@@ -495,8 +566,8 @@ static NumberInput *NumberInput_init(f32 width, f32 height)
     Button_setTextColor(inc, Theme_color(THEME_COLOR_TEXT));
     (Panel_setRadius)(Button_panel(dec), 6.0f);
     (Panel_setRadius)(Button_panel(inc), 6.0f);
-    Button_onClick(dec, niOnDecClick, ni);
-    Button_onClick(inc, niOnIncClick, ni);
+    Button_onClick(dec, niOnDecClick, ni.pointer);
+    Button_onClick(inc, niOnIncClick, ni.pointer);
 
     Label_setFont(valLbl, "Menlo", 14.0f, true);
     niSetButtons(ni, dec, inc);
@@ -508,26 +579,26 @@ static NumberInput *NumberInput_init(f32 width, f32 height)
 
     (Panel_setBackground)(p, Theme_color(THEME_COLOR_SURFACE));
     (Panel_setBorder)(p, Theme_color(THEME_COLOR_BORDER), 1.5f);
-    (Panel_setRadius)(p, Theme_radius(nullptr, 1u));
+    (Panel_setRadius)(p, Theme_radius(Theme_zero(), 1u));
     (Panel_setHoverStyle)(p, Theme_color(THEME_COLOR_ACCENT), 1.5f, 0.0f);
     (Panel_setFocusable)(p, true);
-    (Panel_setOnKey)(p, niOnKey, ni);
-    (Panel_onScroll)(p, niOnScroll, ni);
-    (Panel_setOnFocus)(p, niOnFocus, ni);
-    (Panel_setOnLayout)(p, niLayoutHook, ni);
+    (Panel_setOnKey)(p, niOnKey, ni.pointer);
+    (Panel_onScroll)(p, niOnScroll, ni.pointer);
+    (Panel_setOnFocus)(p, niOnFocus, ni.pointer);
+    (Panel_setOnLayout)(p, niLayoutHook, ni.pointer);
 
     niRefreshDisplay(ni);
     return ni;
 }
 
 ;;CONSTRUCTOR
-NumberInput *NumberInput_0()
+NumberInput NumberInput_0()
 {
     return NumberInput_init(NI_DEFAULT_W, NI_DEFAULT_H);
 }
 
 ;;CONSTRUCTOR
-NumberInput *NumberInput_2(f32 width, f32 height)
+NumberInput NumberInput_2(f32 width, f32 height)
 {
     return NumberInput_init(width, height);
 }
@@ -538,20 +609,20 @@ fn NumberInput_destroy(NumberInput *ni)
     if (!ni)
         return;
 
-    Panel *p = NumberInput_panel(ni);
-    if (p && !Panel_parent(p) && !Panel_isOwnedByFrame(p))
-        Panel_destroy(p);
+    Panel p = NumberInput_panel(*ni);
+    if (p.pointer && !Panel_parent(p).pointer && !Panel_isOwnedByFrame(p))
+        Panel_destroy(&p);
 }
 
 ;;GETTER
-Panel *NumberInput_panel(const NumberInput *ni)
+Panel NumberInput_panel(NumberInput ni)
 {
-    return (Panel*) niBaseConst(ni);
+    return (Panel ) niBaseConst(ni);
 }
 
-fn NumberInput_setRange(NumberInput *ni, f32 minVal, f32 maxVal)
+fn NumberInput_setRange(NumberInput ni, f32 minVal, f32 maxVal)
 {
-    if (!ni)
+    if (!ni.pointer)
         return;
 
     bool minOk = isfinite(minVal);
@@ -579,18 +650,18 @@ fn NumberInput_setRange(NumberInput *ni, f32 minVal, f32 maxVal)
     niApplyValue(ni, niValueField(ni), false);
 }
 
-fn NumberInput_setStep(NumberInput *ni, f32 step)
+fn NumberInput_setStep(NumberInput ni, f32 step)
 {
-    if (!ni)
+    if (!ni.pointer)
         return;
 
     f32 st = (isfinite(step) && step > 0.0f) ? step : NI_DEFAULT_STEP;
     niSetStepField(ni, st);
 }
 
-fn NumberInput_setPrecision(NumberInput *ni, u32 decimals)
+fn NumberInput_setPrecision(NumberInput ni, u32 decimals)
 {
-    if (!ni)
+    if (!ni.pointer)
         return;
 
     u32 d = decimals > NI_MAX_DECIMALS ? NI_MAX_DECIMALS : decimals;
@@ -598,37 +669,37 @@ fn NumberInput_setPrecision(NumberInput *ni, u32 decimals)
     niRefreshDisplay(ni);
 }
 
-fn NumberInput_setValue(NumberInput *ni, f32 val)
+fn NumberInput_setValue(NumberInput ni, f32 val)
 {
     niApplyValue(ni, val, false);
 }
 
-f32 NumberInput_value(const NumberInput *ni)
+f32 NumberInput_value(NumberInput ni)
 {
     return niValueField(ni);
 }
 
-f32 NumberInput_min(const NumberInput *ni)
+f32 NumberInput_min(NumberInput ni)
 {
     return niMinField(ni);
 }
 
-f32 NumberInput_max(const NumberInput *ni)
+f32 NumberInput_max(NumberInput ni)
 {
     return niMaxField(ni);
 }
 
-f32 NumberInput_step(const NumberInput *ni)
+f32 NumberInput_step(NumberInput ni)
 {
     return niStepField(ni);
 }
 
-u32 NumberInput_precision(const NumberInput *ni)
+u32 NumberInput_precision(NumberInput ni)
 {
     return niDecimalsField(ni);
 }
 
-fn NumberInput_onChange(NumberInput *ni, NumberInputChangeFn cb, any userdata)
+fn NumberInput_onChange(NumberInput ni, NumberInputChangeFn cb, any userdata)
 {
     niSetOnChangeFields(ni, cb, userdata);
 }

@@ -2,8 +2,7 @@
 #define DARLING_INPUT_SLIDER_INTERNAL_H
 
 /**
- * darling/input/slider_internal.h -- internal storage layout for Slider
- * inheriting ProgressBar at offset 0.
+ * darling/input/slider_internal.h -- internal storage layout for Slider inheriting ProgressBar at offset 0.
  */
 
 #include "vex.h"
@@ -14,7 +13,7 @@
  * Slider storage inheriting ProgressBar at offset 0.
  *
  * ProgressBar base         - embedded ProgressBar track and fill
- * Panel *handle            - owned child Panel acting as thumb/lever
+ * Panel handle            - owned child Panel acting as thumb/lever
  * f32 minVal               - minimum range value (default 0.0)
  * f32 maxVal               - maximum range value (default 1.0)
  * f32 step                 - snap step increment (0.0 = continuous)
@@ -29,9 +28,9 @@
  * u64 boundVersion         - last observed version of boundValue
  * bool ownsBound           - true when Slider allocated boundValue
  */
-struct Slider {
-    ProgressBar base;
-    Panel *handle;
+struct SliderData {
+    ProgressBarData base;
+    Panel handle;
     f32 minVal;
     f32 maxVal;
     f32 step;

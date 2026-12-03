@@ -23,26 +23,25 @@
 /**
  * State container for the MenuBar & StatusBarItem exhibit.
  *
- * Panel *root               - scrollable root panel
- * FlexPanel *flow           - vertical page flow
- * Frame *frame              - borrowed host Frame
- * MenuBar *menuBar          - in-window MenuBar with File/Edit/View/Help
- * StatusBarItem *statusItem - macOS menu bar app status item
- * Window *popoverWin        - borderless popover Window for statusItem
- * Button *statusToggleBtn   - toggle button for showing/hiding statusItem
- * Label *readout            - last menu or status bar action readout
+ * Panel root               - scrollable root panel
+ * FlexPanel flow           - vertical page flow
+ * Frame frame              - borrowed host Frame  MenuBar menuBar          - in-window MenuBar with File/Edit/View/Help
+ * StatusBarItem statusItem - macOS menu bar app status item
+ * Window popoverWin        - borderless popover Window for statusItem
+ * Button statusToggleBtn   - toggle button for showing/hiding statusItem
+ * Label readout            - last menu or status bar action readout
  * bool statusVisible        - whether statusItem is currently visible
  * utf8 readoutBuf[]         - formatted readout string buffer
  */
 typedef struct MenuBarPage {
-    Panel *root;
-    FlexPanel *flow;
-    Frame *frame;
-    MenuBar *menuBar;
-    StatusBarItem *statusItem;
-    Window *popoverWin;
-    Button *statusToggleBtn;
-    Label *readout;
+    Panel root;
+    FlexPanel flow;
+    Frame frame;
+    MenuBar menuBar;
+    StatusBarItem statusItem;
+    Window popoverWin;
+    Button statusToggleBtn;
+    Label readout;
     bool statusVisible;
     utf8 readoutBuf[160];
 } MenuBarPage;
@@ -50,7 +49,7 @@ typedef struct MenuBarPage {
 MenuBarPage *MenuBarPage_3(const DemoTheme *theme, f32 width, f32 height);
 #define MenuBarPage(theme, w, h) MenuBarPage_3((theme), (w), (h))
 fn MenuBarPage_destroy(MenuBarPage *page);
-Panel *MenuBarPage_panel(const MenuBarPage *page);
-fn MenuBarPage_bindFrame(MenuBarPage *page, Frame *frame);
+Panel MenuBarPage_panel(const MenuBarPage *page);
+fn MenuBarPage_bindFrame(MenuBarPage *page, Frame frame);
 
 #endif

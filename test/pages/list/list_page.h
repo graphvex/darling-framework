@@ -20,23 +20,23 @@
 /**
  * State container for the ListPanel exhibit.
  *
- * Panel *root          - scrollable root panel
- * FlexPanel *flow      - vertical page flow
- * ListPanel *vertList  - LIST_VERTICAL showcase list
- * ListPanel *horizList - LIST_HORIZONTAL showcase list
- * ListPanel *wrapList  - LIST_WRAP showcase list
- * Label *readout       - live spacing and selection readout
+ * Panel root          - scrollable root panel
+ * FlexPanel flow      - vertical page flow
+ * ListPanel vertList  - LIST_VERTICAL showcase list
+ * ListPanel horizList - LIST_HORIZONTAL showcase list
+ * ListPanel wrapList  - LIST_WRAP showcase list
+ * Label readout       - live spacing and selection readout
  * f32 spacingH         - vertical item spacing in pixels
  * f32 spacingW         - horizontal item spacing in pixels
  * utf8 readoutBuf[]    - formatted readout string buffer
  */
 typedef struct ListPage {
-    Panel *root;
-    FlexPanel *flow;
-    ListPanel *vertList;
-    ListPanel *horizList;
-    ListPanel *wrapList;
-    Label *readout;
+    Panel root;
+    FlexPanel flow;
+    ListPanel vertList;
+    ListPanel horizList;
+    ListPanel wrapList;
+    Label readout;
     f32 spacingH;
     f32 spacingW;
     utf8 readoutBuf[160];
@@ -45,6 +45,6 @@ typedef struct ListPage {
 ListPage *ListPage_3(const DemoTheme *theme, f32 width, f32 height);
 #define ListPage(theme, w, h) ListPage_3((theme), (w), (h))
 fn ListPage_destroy(ListPage *page);
-Panel *ListPage_panel(const ListPage *page);
+Panel ListPage_panel(const ListPage *page);
 
 #endif

@@ -14,35 +14,43 @@
 
 ;;CLASSNAME("ElementMove")
 
-typedef struct ElementMove ElementMove;
+CLASS(ElementMove);
+static inline ElementMove ElementMove_zero()
+{
+    ElementMove out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
 
-ElementMove *ElementMove_1(Panel *panel);
-ElementMove *ElementMove_2(Panel *panel, SimLoop *loop);
+
+ElementMove ElementMove_1(Panel panel);
+ElementMove ElementMove_2(Panel panel, SimLoop loop);
 #define ElementMove(...) CONSTRUCTOR_DISPATCH(ElementMove, __VA_ARGS__)
 fn ElementMove_destroy(ElementMove *em);
 
 /** High-level Darling motion verbs backed by ramon's SimLoop */
-fn ElementMove_move(ElementMove *em, f32 toX, f32 toY, f32 durationSec,
+fn ElementMove_move(ElementMove em, f32 toX, f32 toY, f32 durationSec,
                     CurveKind kind, CurveDir dir);
-fn ElementMove_moveSpring(ElementMove *em, f32 toX, f32 toY,
+fn ElementMove_moveSpring(ElementMove em, f32 toX, f32 toY,
                           f32 stiffness, f32 damping);
-fn ElementMove_scale(ElementMove *em, f32 toScaleX, f32 toScaleY,
+fn ElementMove_scale(ElementMove em, f32 toScaleX, f32 toScaleY,
                      f32 durationSec, CurveKind kind, CurveDir dir);
-fn ElementMove_rotate(ElementMove *em, f32 toDegZ, f32 durationSec,
+fn ElementMove_rotate(ElementMove em, f32 toDegZ, f32 durationSec,
                       CurveKind kind, CurveDir dir);
-fn ElementMove_fade(ElementMove *em, f32 toOpacity, f32 durationSec,
+fn ElementMove_fade(ElementMove em, f32 toOpacity, f32 durationSec,
                     CurveKind kind, CurveDir dir);
-fn ElementMove_color(ElementMove *em, u32 toRGBA, f32 durationSec,
+fn ElementMove_color(ElementMove em, u32 toRGBA, f32 durationSec,
                      CurveKind kind, CurveDir dir);
 
 /** Plug a Panel directly into a ramon 2D/3D physics Body */
-fn ElementMove_attachBody(ElementMove *em, Body *body);
-fn ElementMove_detachBody(ElementMove *em);
+fn ElementMove_attachBody(ElementMove em, Body body);
+fn ElementMove_detachBody(ElementMove em);
 
 /** Main-thread paint sync (reads snapshots only; returns true while active) */
-bool ElementMove_sync(ElementMove *em);
-bool ElementMove_isActive(const ElementMove *em);
-Panel *ElementMove_panel(const ElementMove *em);
-Body *ElementMove_body(const ElementMove *em);
+bool ElementMove_sync(ElementMove em);
+bool ElementMove_isActive(ElementMove em);
+Panel ElementMove_panel(ElementMove em);
+Body ElementMove_body(ElementMove em);
 
 #endif

@@ -15,17 +15,15 @@
  * SearchField storage inheriting TextInput at offset 0.
  *
  * TextInput base                 - embedded TextInput at offset 0
- * Label *iconLbl                 - owned leading "Search" Label
- * Button *clearBtn               - owned trailing "x" clear child Button
- * SearchFieldSearchFn onSearchCb - search callback fired on Enter or change
+ * Label iconLbl                 - owned leading "Search" Label Button clearBtn               - owned trailing "x" clear child Button SearchFieldSearchFn onSearchCb - search callback fired on Enter or change
  * any onSearchUd                 - search callback userdata
  * SearchFieldChangeFn onChangeCb - text change callback
  * any onChangeUd                 - change callback userdata
  */
-struct SearchField {
-    TextInput base;
-    Label *iconLbl;
-    Button *clearBtn;
+struct SearchFieldData {
+    TextInputData base;
+    Label iconLbl;
+    Button clearBtn;
     SearchFieldSearchFn onSearchCb;
     any onSearchUd;
     SearchFieldChangeFn onChangeCb;

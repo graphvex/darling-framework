@@ -14,9 +14,7 @@
  * RangeSlider storage inheriting ProgressBar at offset 0.
  *
  * ProgressBar base               - embedded ProgressBar track and range fill
- * Panel *lowHandle               - owned lower-bound thumb Panel
- * Panel *highHandle              - owned upper-bound thumb Panel
- * f32 minVal                     - minimum range bound
+ * Panel lowHandle               - owned lower-bound thumb Panel Panel highHandle              - owned upper-bound thumb Panel f32 minVal                     - minimum range bound
  * f32 maxVal                     - maximum range bound
  * f32 lowVal                     - clamped lower selected value
  * f32 highVal                    - clamped upper selected value
@@ -27,10 +25,10 @@
  * RangeSliderChangeFn onChangeCb - optional interval change callback
  * any onChangeUd                 - caller context forwarded to onChangeCb
  */
-struct RangeSlider {
-    ProgressBar base;
-    Panel *lowHandle;
-    Panel *highHandle;
+struct RangeSliderData {
+    ProgressBarData base;
+    Panel lowHandle;
+    Panel highHandle;
     f32 minVal;
     f32 maxVal;
     f32 lowVal;

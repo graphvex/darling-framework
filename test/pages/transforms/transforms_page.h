@@ -18,11 +18,11 @@
 /**
  * State container for the interactive Transforms exhibit.
  *
- * Panel *root          - scrollable root panel
- * FlexPanel *flow      - vertical page flow
- * Panel *sandboxCard   - live transform target card
- * Label *readout       - live parameter telemetry label
- * Button *lockBtn      - lockAspectRatio toggle button
+ * Panel root          - scrollable root panel
+ * FlexPanel flow      - vertical page flow
+ * Panel sandboxCard   - live transform target card
+ * Label readout       - live parameter telemetry label
+ * Button lockBtn      - lockAspectRatio toggle button
  * f32 scaleX / scaleY  - geometry scale multiplier
  * f32 uiScale          - uniform UI scale multiplier
  * f32 rotationDeg      - clockwise rotation angle in degrees
@@ -31,11 +31,11 @@
  * utf8 readoutBuf[]    - formatted readout string buffer
  */
 typedef struct TransformsPage {
-    Panel *root;
-    FlexPanel *flow;
-    Panel *sandboxCard;
-    Label *readout;
-    Button *lockBtn;
+    Panel root;
+    FlexPanel flow;
+    Panel sandboxCard;
+    Label readout;
+    Button lockBtn;
     f32 scaleX;
     f32 scaleY;
     f32 uiScale;
@@ -50,7 +50,7 @@ typedef struct TransformsPage {
 TransformsPage *TransformsPage_3(const DemoTheme *theme, f32 width, f32 height);
 #define TransformsPage(theme, w, h) TransformsPage_3((theme), (w), (h))
 fn TransformsPage_destroy(TransformsPage *page);
-Panel *TransformsPage_panel(const TransformsPage *page);
-Panel *TransformsPage_sandboxCard(const TransformsPage *page);
+Panel TransformsPage_panel(const TransformsPage *page);
+Panel TransformsPage_sandboxCard(const TransformsPage *page);
 
 #endif

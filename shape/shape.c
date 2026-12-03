@@ -1,6 +1,7 @@
 /** darling/shape/shape.c -- retained 2D vector path Shape and 4x supersampled CPU rasterizer. */
 
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "shape/shape_internal.h"
 #include "nio/darling_memory.h"
 
@@ -54,10 +55,7 @@
  * private  f32 opacity              overall opacity in [0, 1]
  *
  * --CONSTRUCTORS-------------------------
- * public   Shape_0                  constructs an empty Shape
- * public   Shape_destroy            frees command stream and Shape
- *
- * --FUNCTIONS----------------------------
+ * public   Shape_0                  constructs an empty Shape public   Shape_destroy            frees command stream and Shape * --FUNCTIONS----------------------------
  * public   Shape_clear              resets commands while preserving capacity
  * public   Shape_moveTo             starts a new subpath
  * public   Shape_lineTo             appends a line segment
@@ -85,336 +83,372 @@
  */
 
 ;;GETTER
-static ShapeCmd *Shape_cmdsField(const Shape *s)
+static ShapeCmd *Shape_cmdsField(Shape s)
 {
-    if (!s)
+    ShapeData *d = s.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*s).cmds;
+    return (*d).cmds;
 }
 
 ;;SETTER
-static fn Shape_setCmdsField(Shape *s, ShapeCmd *v)
+static fn Shape_setCmdsField(Shape s, ShapeCmd *v)
 {
-    if (!s)
+    ShapeData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).cmds = v;
+    (*d).cmds = v;
 }
 
 ;;GETTER
-static u32 Shape_cmdCountField(const Shape *s)
+static u32 Shape_cmdCountField(Shape s)
 {
-    if (!s)
+    ShapeData *d = s.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*s).cmdCount;
+    return (*d).cmdCount;
 }
 
 ;;SETTER
-static fn Shape_setCmdCountField(Shape *s, u32 v)
+static fn Shape_setCmdCountField(Shape s, u32 v)
 {
-    if (!s)
+    ShapeData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).cmdCount = v;
+    (*d).cmdCount = v;
 }
 
 ;;GETTER
-static u32 Shape_cmdCapField(const Shape *s)
+static u32 Shape_cmdCapField(Shape s)
 {
-    if (!s)
+    ShapeData *d = s.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*s).cmdCap;
+    return (*d).cmdCap;
 }
 
 ;;SETTER
-static fn Shape_setCmdCapField(Shape *s, u32 v)
+static fn Shape_setCmdCapField(Shape s, u32 v)
 {
-    if (!s)
+    ShapeData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).cmdCap = v;
+    (*d).cmdCap = v;
 }
 
 ;;GETTER
-static ShapeFillRule Shape_fillRuleField(const Shape *s)
+static ShapeFillRule Shape_fillRuleField(Shape s)
 {
-    if (!s)
+    ShapeData *d = s.pointer;
+    if (!d || d == FREED)
         return SHAPE_FILL_NONZERO;
 
-    return (*s).fillRule;
+    return (*d).fillRule;
 }
 
 ;;SETTER
-static fn Shape_setFillRuleField(Shape *s, ShapeFillRule v)
+static fn Shape_setFillRuleField(Shape s, ShapeFillRule v)
 {
-    if (!s)
+    ShapeData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).fillRule = v;
+    (*d).fillRule = v;
 }
 
 ;;GETTER
-static u32 Shape_fillRGBAField(const Shape *s)
+static u32 Shape_fillRGBAField(Shape s)
 {
-    if (!s)
+    ShapeData *d = s.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*s).fillRGBA;
+    return (*d).fillRGBA;
 }
 
 ;;SETTER
-static fn Shape_setFillRGBAField(Shape *s, u32 v)
+static fn Shape_setFillRGBAField(Shape s, u32 v)
 {
-    if (!s)
+    ShapeData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).fillRGBA = v;
+    (*d).fillRGBA = v;
 }
 
 ;;GETTER
-static Gradient Shape_fillGradientField(const Shape *s)
+static Gradient Shape_fillGradientField(Shape s)
 {
+    ShapeData *d = s.pointer;
     Gradient zero;
     memset(&zero, 0, sizeof(Gradient));
-    if (!s)
+    if (!d || d == FREED)
         return zero;
 
-    return (*s).fillGradient;
+    return (*d).fillGradient;
 }
 
 ;;SETTER
-static fn Shape_setFillGradientField(Shape *s, Gradient v)
+static fn Shape_setFillGradientField(Shape s, Gradient v)
 {
-    if (!s)
+    ShapeData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).fillGradient = v;
+    (*d).fillGradient = v;
 }
 
 ;;GETTER
-static bool Shape_hasFillField(const Shape *s)
+static bool Shape_hasFillField(Shape s)
 {
-    if (!s)
+    ShapeData *d = s.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*s).hasFill;
+    return (*d).hasFill;
 }
 
 ;;SETTER
-static fn Shape_setHasFillField(Shape *s, bool v)
+static fn Shape_setHasFillField(Shape s, bool v)
 {
-    if (!s)
+    ShapeData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).hasFill = v;
+    (*d).hasFill = v;
 }
 
 ;;GETTER
-static bool Shape_hasFillGradField(const Shape *s)
+static bool Shape_hasFillGradField(Shape s)
 {
-    if (!s)
+    ShapeData *d = s.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*s).hasFillGradient;
+    return (*d).hasFillGradient;
 }
 
 ;;SETTER
-static fn Shape_setHasFillGradField(Shape *s, bool v)
+static fn Shape_setHasFillGradField(Shape s, bool v)
 {
-    if (!s)
+    ShapeData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).hasFillGradient = v;
+    (*d).hasFillGradient = v;
 }
 
 ;;GETTER
-static u32 Shape_strokeRGBAField(const Shape *s)
+static u32 Shape_strokeRGBAField(Shape s)
 {
-    if (!s)
+    ShapeData *d = s.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*s).strokeRGBA;
+    return (*d).strokeRGBA;
 }
 
 ;;SETTER
-static fn Shape_setStrokeRGBAField(Shape *s, u32 v)
+static fn Shape_setStrokeRGBAField(Shape s, u32 v)
 {
-    if (!s)
+    ShapeData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).strokeRGBA = v;
+    (*d).strokeRGBA = v;
 }
 
 ;;GETTER
-static Gradient Shape_strokeGradientField(const Shape *s)
+static Gradient Shape_strokeGradientField(Shape s)
 {
+    ShapeData *d = s.pointer;
     Gradient zero;
     memset(&zero, 0, sizeof(Gradient));
-    if (!s)
+    if (!d || d == FREED)
         return zero;
 
-    return (*s).strokeGradient;
+    return (*d).strokeGradient;
 }
 
 ;;SETTER
-static fn Shape_setStrokeGradientField(Shape *s, Gradient v)
+static fn Shape_setStrokeGradientField(Shape s, Gradient v)
 {
-    if (!s)
+    ShapeData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).strokeGradient = v;
+    (*d).strokeGradient = v;
 }
 
 ;;GETTER
-static f32 Shape_strokeWidthField(const Shape *s)
+static f32 Shape_strokeWidthField(Shape s)
 {
-    if (!s)
+    ShapeData *d = s.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*s).strokeWidth;
+    return (*d).strokeWidth;
 }
 
 ;;SETTER
-static fn Shape_setStrokeWidthField(Shape *s, f32 v)
+static fn Shape_setStrokeWidthField(Shape s, f32 v)
 {
-    if (!s)
+    ShapeData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).strokeWidth = v;
+    (*d).strokeWidth = v;
 }
 
 ;;GETTER
-static bool Shape_hasStrokeField(const Shape *s)
+static bool Shape_hasStrokeField(Shape s)
 {
-    if (!s)
+    ShapeData *d = s.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*s).hasStroke;
+    return (*d).hasStroke;
 }
 
 ;;SETTER
-static fn Shape_setHasStrokeField(Shape *s, bool v)
+static fn Shape_setHasStrokeField(Shape s, bool v)
 {
-    if (!s)
+    ShapeData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).hasStroke = v;
+    (*d).hasStroke = v;
 }
 
 ;;GETTER
-static bool Shape_hasStrokeGradField(const Shape *s)
+static bool Shape_hasStrokeGradField(Shape s)
 {
-    if (!s)
+    ShapeData *d = s.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*s).hasStrokeGradient;
+    return (*d).hasStrokeGradient;
 }
 
 ;;SETTER
-static fn Shape_setHasStrokeGradField(Shape *s, bool v)
+static fn Shape_setHasStrokeGradField(Shape s, bool v)
 {
-    if (!s)
+    ShapeData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).hasStrokeGradient = v;
+    (*d).hasStrokeGradient = v;
 }
 
 ;;GETTER
-static f32 Shape_opacityField(const Shape *s)
+static f32 Shape_opacityField(Shape s)
 {
-    if (!s)
+    ShapeData *d = s.pointer;
+    if (!d || d == FREED)
         return 1.0f;
 
-    return (*s).opacity;
+    return (*d).opacity;
 }
 
 ;;SETTER
-static fn Shape_setOpacityField(Shape *s, f32 v)
+static fn Shape_setOpacityField(Shape s, f32 v)
 {
-    if (!s)
+    ShapeData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).opacity = v;
+    (*d).opacity = v;
 }
 
 ;;SETTER
-static fn Shape_setCurXField(Shape *s, f32 v)
+static fn Shape_setCurXField(Shape s, f32 v)
 {
-    if (!s)
+    ShapeData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).curX = v;
+    (*d).curX = v;
 }
 
 ;;SETTER
-static fn Shape_setCurYField(Shape *s, f32 v)
+static fn Shape_setCurYField(Shape s, f32 v)
 {
-    if (!s)
+    ShapeData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).curY = v;
+    (*d).curY = v;
 }
 
 ;;GETTER
-static f32 Shape_startXField(const Shape *s)
+static f32 Shape_startXField(Shape s)
 {
-    if (!s)
+    ShapeData *d = s.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*s).startX;
+    return (*d).startX;
 }
 
 ;;SETTER
-static fn Shape_setStartXField(Shape *s, f32 v)
+static fn Shape_setStartXField(Shape s, f32 v)
 {
-    if (!s)
+    ShapeData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).startX = v;
+    (*d).startX = v;
 }
 
 ;;GETTER
-static f32 Shape_startYField(const Shape *s)
+static f32 Shape_startYField(Shape s)
 {
-    if (!s)
+    ShapeData *d = s.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*s).startY;
+    return (*d).startY;
 }
 
 ;;SETTER
-static fn Shape_setStartYField(Shape *s, f32 v)
+static fn Shape_setStartYField(Shape s, f32 v)
 {
-    if (!s)
+    ShapeData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).startY = v;
+    (*d).startY = v;
 }
 
 ;;GETTER
-static bool Shape_hasCurrentField(const Shape *s)
+static bool Shape_hasCurrentField(Shape s)
 {
-    if (!s)
+    ShapeData *d = s.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*s).hasCurrent;
+    return (*d).hasCurrent;
 }
 
 ;;SETTER
-static fn Shape_setHasCurrentField(Shape *s, bool v)
+static fn Shape_setHasCurrentField(Shape s, bool v)
 {
-    if (!s)
+    ShapeData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).hasCurrent = v;
+    (*d).hasCurrent = v;
 }
 
-static bool shapePushCmd(Shape *s, ShapeCmd cmd)
+static bool shapePushCmd(Shape s, ShapeCmd cmd)
 {
-    if (!s)
+    if (!s.pointer)
         return false;
 
     u32 count = Shape_cmdCountField(s);
@@ -445,13 +479,16 @@ static bool shapePushCmd(Shape *s, ShapeCmd cmd)
 }
 
 ;;CONSTRUCTOR
-Shape *Shape_0()
+Shape Shape_0()
 {
-    Shape *s = (Shape*) MemoryArena_alloc(Darling_arena(), 0, sizeof(Shape));
-    if (!s)
-        return nullptr;
+    ShapeData *d = (ShapeData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(ShapeData));
+    if (!d)
+        return Shape_zero();
 
-    memset(s, 0, sizeof(Shape));
+    memset(d, 0, sizeof(ShapeData));
+    Shape s = Shape_zero();
+    s.id = TYPE_BYTE_ARRAY;
+    s.pointer = d;
     Shape_setFillRuleField(s, SHAPE_FILL_NONZERO);
     Shape_setStrokeWidthField(s, 1.0f);
     Shape_setOpacityField(s, 1.0f);
@@ -463,17 +500,20 @@ fn Shape_destroy(Shape *s)
 {
     if (!s)
         return;
+    Shape _h = *s;
+    if (!_h.pointer)
+        return;
 
-    ShapeCmd *cmds = Shape_cmdsField(s);
+    ShapeCmd *cmds = Shape_cmdsField(*s);
     if (cmds)
         MemoryArena_free(Darling_arena(), cmds);
 
-    MemoryArena_free(Darling_arena(), s);
+    (discard) Object_free(*s);
 }
 
-fn Shape_clear(Shape *s)
+fn Shape_clear(Shape s)
 {
-    if (!s)
+    if (!s.pointer)
         return;
 
     Shape_setCmdCountField(s, 0u);
@@ -484,9 +524,9 @@ fn Shape_clear(Shape *s)
     Shape_setHasCurrentField(s, false);
 }
 
-bool Shape_moveTo(Shape *s, f32 x, f32 y)
+bool Shape_moveTo(Shape s, f32 x, f32 y)
 {
-    if (!s || !isfinite(x) || !isfinite(y))
+    if (!s.pointer || !isfinite(x) || !isfinite(y))
         return false;
 
     ShapeCmd cmd;
@@ -505,9 +545,9 @@ bool Shape_moveTo(Shape *s, f32 x, f32 y)
     return true;
 }
 
-bool Shape_lineTo(Shape *s, f32 x, f32 y)
+bool Shape_lineTo(Shape s, f32 x, f32 y)
 {
-    if (!s || !isfinite(x) || !isfinite(y))
+    if (!s.pointer || !isfinite(x) || !isfinite(y))
         return false;
 
     if (!Shape_hasCurrentField(s))
@@ -526,9 +566,9 @@ bool Shape_lineTo(Shape *s, f32 x, f32 y)
     return true;
 }
 
-bool Shape_quadTo(Shape *s, f32 cx, f32 cy, f32 x, f32 y)
+bool Shape_quadTo(Shape s, f32 cx, f32 cy, f32 x, f32 y)
 {
-    if (!s || !isfinite(cx) || !isfinite(cy) || !isfinite(x) || !isfinite(y))
+    if (!s.pointer || !isfinite(cx) || !isfinite(cy) || !isfinite(x) || !isfinite(y))
         return false;
 
     if (!Shape_hasCurrentField(s)) {
@@ -551,9 +591,9 @@ bool Shape_quadTo(Shape *s, f32 cx, f32 cy, f32 x, f32 y)
     return true;
 }
 
-bool Shape_cubicTo(Shape *s, f32 c1x, f32 c1y, f32 c2x, f32 c2y, f32 x, f32 y)
+bool Shape_cubicTo(Shape s, f32 c1x, f32 c1y, f32 c2x, f32 c2y, f32 x, f32 y)
 {
-    if (!s || !isfinite(c1x) || !isfinite(c1y) ||
+    if (!s.pointer || !isfinite(c1x) || !isfinite(c1y) ||
         !isfinite(c2x) || !isfinite(c2y) || !isfinite(x) || !isfinite(y)) {
         return false;
     }
@@ -580,10 +620,10 @@ bool Shape_cubicTo(Shape *s, f32 c1x, f32 c1y, f32 c2x, f32 c2y, f32 x, f32 y)
     return true;
 }
 
-bool Shape_arcTo(Shape *s, f32 rx, f32 ry, f32 xAxisRotDeg,
+bool Shape_arcTo(Shape s, f32 rx, f32 ry, f32 xAxisRotDeg,
                  bool largeArc, bool sweep, f32 x, f32 y)
 {
-    if (!s || !isfinite(rx) || !isfinite(ry) ||
+    if (!s.pointer || !isfinite(rx) || !isfinite(ry) ||
         !isfinite(xAxisRotDeg) || !isfinite(x) || !isfinite(y)) {
         return false;
     }
@@ -608,9 +648,9 @@ bool Shape_arcTo(Shape *s, f32 rx, f32 ry, f32 xAxisRotDeg,
     return true;
 }
 
-bool Shape_close(Shape *s)
+bool Shape_close(Shape s)
 {
-    if (!s || !Shape_hasCurrentField(s))
+    if (!s.pointer || !Shape_hasCurrentField(s))
         return false;
 
     ShapeCmd cmd;
@@ -624,9 +664,9 @@ bool Shape_close(Shape *s)
     return true;
 }
 
-bool Shape_addRect(Shape *s, f32 x, f32 y, f32 w, f32 h, f32 rx, f32 ry)
+bool Shape_addRect(Shape s, f32 x, f32 y, f32 w, f32 h, f32 rx, f32 ry)
 {
-    if (!s || !isfinite(x) || !isfinite(y) || !isfinite(w) || !isfinite(h) ||
+    if (!s.pointer || !isfinite(x) || !isfinite(y) || !isfinite(w) || !isfinite(h) ||
         !isfinite(rx) || !isfinite(ry) || w <= 0.0f || h <= 0.0f) {
         return false;
     }
@@ -674,9 +714,9 @@ bool Shape_addRect(Shape *s, f32 x, f32 y, f32 w, f32 h, f32 rx, f32 ry)
     return Shape_close(s);
 }
 
-bool Shape_addEllipse(Shape *s, f32 cx, f32 cy, f32 rx, f32 ry)
+bool Shape_addEllipse(Shape s, f32 cx, f32 cy, f32 rx, f32 ry)
 {
-    if (!s || !isfinite(cx) || !isfinite(cy) || !isfinite(rx) || !isfinite(ry) ||
+    if (!s.pointer || !isfinite(cx) || !isfinite(cy) || !isfinite(rx) || !isfinite(ry) ||
         rx <= 0.0f || ry <= 0.0f) {
         return false;
     }
@@ -696,14 +736,14 @@ bool Shape_addEllipse(Shape *s, f32 cx, f32 cy, f32 rx, f32 ry)
     return Shape_close(s);
 }
 
-bool Shape_addCircle(Shape *s, f32 cx, f32 cy, f32 r)
+bool Shape_addCircle(Shape s, f32 cx, f32 cy, f32 r)
 {
     return Shape_addEllipse(s, cx, cy, r, r);
 }
 
-bool Shape_addPolygon(Shape *s, const f32 *xy, u32 ptCount, bool closed)
+bool Shape_addPolygon(Shape s, const f32 *xy, u32 ptCount, bool closed)
 {
-    if (!s || !xy || ptCount == 0u)
+    if (!s.pointer || !xy || ptCount == 0u)
         return false;
 
     if (!Shape_moveTo(s, xy[0], xy[1]))
@@ -721,9 +761,10 @@ bool Shape_addPolygon(Shape *s, const f32 *xy, u32 ptCount, bool closed)
 }
 
 ;;SETTER
-fn Shape_setFillColor(Shape *s, u32 rgba)
+fn Shape_setFillColor(Shape s, u32 rgba)
 {
-    if (!s)
+    ShapeData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
     Shape_setFillRGBAField(s, rgba);
@@ -732,9 +773,10 @@ fn Shape_setFillColor(Shape *s, u32 rgba)
 }
 
 ;;SETTER
-fn Shape_setFillGradient(Shape *s, Gradient grad)
+fn Shape_setFillGradient(Shape s, Gradient grad)
 {
-    if (!s)
+    ShapeData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
     Shape_setFillGradientField(s, grad);
@@ -743,18 +785,20 @@ fn Shape_setFillGradient(Shape *s, Gradient grad)
 }
 
 ;;SETTER
-fn Shape_setFillRule(Shape *s, ShapeFillRule rule)
+fn Shape_setFillRule(Shape s, ShapeFillRule rule)
 {
-    if (!s)
+    ShapeData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
     Shape_setFillRuleField(s, rule);
 }
 
 ;;SETTER
-fn Shape_setStrokeColor(Shape *s, u32 rgba)
+fn Shape_setStrokeColor(Shape s, u32 rgba)
 {
-    if (!s)
+    ShapeData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
     Shape_setStrokeRGBAField(s, rgba);
@@ -763,9 +807,10 @@ fn Shape_setStrokeColor(Shape *s, u32 rgba)
 }
 
 ;;SETTER
-fn Shape_setStrokeGradient(Shape *s, Gradient grad)
+fn Shape_setStrokeGradient(Shape s, Gradient grad)
 {
-    if (!s)
+    ShapeData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
     Shape_setStrokeGradientField(s, grad);
@@ -774,25 +819,27 @@ fn Shape_setStrokeGradient(Shape *s, Gradient grad)
 }
 
 ;;SETTER
-fn Shape_setStrokeWidth(Shape *s, f32 w)
+fn Shape_setStrokeWidth(Shape s, f32 w)
 {
-    if (!s || !isfinite(w))
+    ShapeData *d = s.pointer;
+    if (!d || d == FREED || !isfinite(w))
         return;
 
     Shape_setStrokeWidthField(s, w > 0.0f ? w : 0.0f);
 }
 
 ;;SETTER
-fn Shape_setOpacity(Shape *s, f32 op)
+fn Shape_setOpacity(Shape s, f32 op)
 {
-    if (!s || !isfinite(op))
+    ShapeData *d = s.pointer;
+    if (!d || d == FREED || !isfinite(op))
         return;
 
     f32 clamped = op < 0.0f ? 0.0f : (op > 1.0f ? 1.0f : op);
     Shape_setOpacityField(s, clamped);
 }
 
-u32 Shape_commandCount(const Shape *s)
+u32 Shape_commandCount(Shape s)
 {
     return Shape_cmdCountField(s);
 }
@@ -1130,7 +1177,7 @@ static bool flattenArc(ShapeFlatCtx *ctx, f32 x0, f32 y0, f32 rx, f32 ry,
     return true;
 }
 
-static bool shapeFlatten(const Shape *s, f32 scaleX, f32 scaleY,
+static bool shapeFlatten(Shape s, f32 scaleX, f32 scaleY,
                          f32 offsetX, f32 offsetY, ShapeFlatCtx *out)
 {
     memset(out, 0, sizeof(ShapeFlatCtx));
@@ -1269,9 +1316,9 @@ static fn flatFree(ShapeFlatCtx *ctx)
     FlatCtx_setSubs(ctx, nullptr);
 }
 
-Rect Shape_bounds(const Shape *s)
+Rect Shape_bounds(Shape s)
 {
-    if (!s || Shape_cmdCountField(s) == 0u)
+    if (!s.pointer || Shape_cmdCountField(s) == 0u)
         return Rect(0.0f, 0.0f, 0.0f, 0.0f);
 
     ShapeFlatCtx flat;
@@ -1572,10 +1619,10 @@ static fn stampStrokeSegment(f32 *covBuf, u32 dstW, u32 dstH,
     }
 }
 
-bool Shape_rasterize(const Shape *s, u8 *rgbaDst, u32 dstW, u32 dstH,
+bool Shape_rasterize(Shape s, u8 *rgbaDst, u32 dstW, u32 dstH,
                      f32 scaleX, f32 scaleY, f32 offsetX, f32 offsetY)
 {
-    if (!s || !rgbaDst || dstW == 0u || dstH == 0u ||
+    if (!s.pointer || !rgbaDst || dstW == 0u || dstH == 0u ||
         !isfinite(scaleX) || !isfinite(scaleY) ||
         !isfinite(offsetX) || !isfinite(offsetY)) {
         return false;

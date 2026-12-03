@@ -19,7 +19,7 @@
  * bool ready                    - true once result is ready for pollResult
  * bool accepted                 - true if user selected a path
  */
-struct NativeFileDialog {
+struct NativeFileDialogData {
     pthread_mutex_t lock;
     ReFileDialogMode mode;
     utf8 title[RE_FILE_DIALOG_TITLE_CAP];

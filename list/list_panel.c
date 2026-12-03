@@ -2,6 +2,7 @@
 
 #define DARLING_PANEL_IMPL
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "list/list_panel_internal.h"
 #include "nio/darling_memory.h"
 
@@ -12,14 +13,13 @@
 #define LIST_DEFAULT_WIDTH      240.0f
 #define LIST_DEFAULT_HEIGHT     200.0f
 
-_Static_assert(offsetof(ListPanel, base) == 0, "ListPanel must inherit Panel at offset 0");
+_Static_assert(offsetof(ListPanelData, base) == 0, "ListPanel must inherit Panel at offset 0");
 
 ;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * ============================================================================
- * DEFINITION: ListPanel
- * ============================================================================
+ * DEFINITION: ListPanel ============================================================================
  * Indexed list container inheriting Panel at offset 0. Arranges mounted
  * child Panels in vertical, horizontal, or wrapping flow with configurable
  * row/column spacing, container padding, selection state, and automatic
@@ -55,8 +55,7 @@ _Static_assert(offsetof(ListPanel, base) == 0, "ListPanel must inherit Panel at 
  * private  ListPanel_init(...)                 shared arena-backed initializer
  *
  * --FUNCTIONS----------------------------
- * public   ListPanel_destroy                   destroys detached ListPanel
- * public   ListPanel_addItemRaw                mounts child Panel and reflows
+ * public   ListPanel_destroy                   destroys detached ListPanel public   ListPanel_addItemRaw                mounts child Panel and reflows
  * public   ListPanel_addTextItem               creates styled text row and mounts
  * public   ListPanel_clear                     destroys all items and resets index
  * public   ListPanel_onResolveLayout           reflows items and sizes content
@@ -85,141 +84,162 @@ _Static_assert(offsetof(ListPanel, base) == 0, "ListPanel must inherit Panel at 
  */
 
 ;;GETTER
-static Panel *ListPanel_baseMut(ListPanel *l)
+static Panel ListPanel_baseMut(ListPanel l)
 {
-    if (!l)
-        return nullptr;
+    ListPanelData *d = l.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*l).base;
+    Panel out = Panel_zero();
+    out.id = l.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static const Panel *ListPanel_baseConst(const ListPanel *l)
+static Panel ListPanel_baseConst(ListPanel l)
 {
-    if (!l)
-        return nullptr;
+    ListPanelData *d = l.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*l).base;
+    Panel out = Panel_zero();
+    out.id = l.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static ListOrientation ListPanel_orientField(const ListPanel *l)
+static ListOrientation ListPanel_orientField(ListPanel l)
 {
-    if (!l)
+    ListPanelData *d = l.pointer;
+    if (!d || d == FREED)
         return LIST_VERTICAL;
 
-    return (*l).orient;
+    return (*d).orient;
 }
 
 ;;SETTER
-static fn ListPanel_setOrientField(ListPanel *l, ListOrientation o)
+static fn ListPanel_setOrientField(ListPanel l, ListOrientation o)
 {
-    if (!l)
+    ListPanelData *d = l.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*l).orient = o;
+    (*d).orient = o;
 }
 
 ;;GETTER
-static f32 ListPanel_spacingHField(const ListPanel *l)
+static f32 ListPanel_spacingHField(ListPanel l)
 {
-    if (!l)
+    ListPanelData *d = l.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*l).spacingHeight;
+    return (*d).spacingHeight;
 }
 
 ;;GETTER
-static f32 ListPanel_spacingWField(const ListPanel *l)
+static f32 ListPanel_spacingWField(ListPanel l)
 {
-    if (!l)
+    ListPanelData *d = l.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*l).spacingWidth;
+    return (*d).spacingWidth;
 }
 
 ;;SETTER
-static fn ListPanel_setSpacingFields(ListPanel *l, f32 h, f32 w)
+static fn ListPanel_setSpacingFields(ListPanel l, f32 h, f32 w)
 {
-    if (!l)
+    ListPanelData *d = l.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*l).spacingHeight = h;
-    (*l).spacingWidth = w;
+    (*d).spacingHeight = h;
+    (*d).spacingWidth = w;
 }
 
 ;;GETTER
-static f32 ListPanel_padXField(const ListPanel *l)
+static f32 ListPanel_padXField(ListPanel l)
 {
-    if (!l)
+    ListPanelData *d = l.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*l).padX;
+    return (*d).padX;
 }
 
 ;;GETTER
-static f32 ListPanel_padYField(const ListPanel *l)
+static f32 ListPanel_padYField(ListPanel l)
 {
-    if (!l)
+    ListPanelData *d = l.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*l).padY;
+    return (*d).padY;
 }
 
 ;;SETTER
-static fn ListPanel_setPadFields(ListPanel *l, f32 px, f32 py)
+static fn ListPanel_setPadFields(ListPanel l, f32 px, f32 py)
 {
-    if (!l)
+    ListPanelData *d = l.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*l).padX = px;
-    (*l).padY = py;
+    (*d).padX = px;
+    (*d).padY = py;
 }
 
 ;;GETTER
-static i32 ListPanel_selField(const ListPanel *l)
+static i32 ListPanel_selField(ListPanel l)
 {
-    if (!l)
+    ListPanelData *d = l.pointer;
+    if (!d || d == FREED)
         return -1;
 
-    return (*l).selectedIndex;
+    return (*d).selectedIndex;
 }
 
 ;;SETTER
-static fn ListPanel_setSelField(ListPanel *l, i32 idx)
+static fn ListPanel_setSelField(ListPanel l, i32 idx)
 {
-    if (!l)
+    ListPanelData *d = l.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*l).selectedIndex = idx;
+    (*d).selectedIndex = idx;
 }
 
 ;;GETTER
-static ListSelectFn ListPanel_onSelectFn(const ListPanel *l)
+static ListSelectFn ListPanel_onSelectFn(ListPanel l)
 {
-    if (!l)
+    ListPanelData *d = l.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*l).onSelectCb;
+    return (*d).onSelectCb;
 }
 
 ;;GETTER
-static any ListPanel_onSelectData(const ListPanel *l)
+static any ListPanel_onSelectData(ListPanel l)
 {
-    if (!l)
+    ListPanelData *d = l.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*l).onSelectUd;
+    return (*d).onSelectUd;
 }
 
 ;;SETTER
-static fn ListPanel_setOnSelectFields(ListPanel *l, ListSelectFn cb, any ud)
+static fn ListPanel_setOnSelectFields(ListPanel l, ListSelectFn cb, any ud)
 {
-    if (!l)
+    ListPanelData *d = l.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*l).onSelectCb = cb;
-    (*l).onSelectUd = ud;
+    (*d).onSelectCb = cb;
+    (*d).onSelectUd = ud;
 }
 
 static f32 listSanitizeNonNeg(f32 v)
@@ -230,20 +250,20 @@ static f32 listSanitizeNonNeg(f32 v)
     return v;
 }
 
-static PanelHandler listPanelHandler(ListPanel *l)
+static PanelHandler listPanelHandler(ListPanel l)
 {
     PanelHandler h;
     memset(&h, 0, sizeof(PanelHandler));
     h.panel = ListPanel_baseMut(l);
-    h.instance = l;
-    h.kind = l ? PANEL_KIND_LIST : PANEL_KIND_NONE;
+    h.instance = l.pointer;
+    h.kind = l.pointer ? PANEL_KIND_LIST : PANEL_KIND_NONE;
     return h;
 }
 
-static fn listSyncItemVisuals(ListPanel *l)
+static fn listSyncItemVisuals(ListPanel l)
 {
-    Panel *base = ListPanel_baseMut(l);
-    if (!base)
+    Panel base = ListPanel_baseMut(l);
+    if (!base.pointer)
         return;
 
     i32 count = Panel_childCount(base);
@@ -255,8 +275,8 @@ static fn listSyncItemVisuals(ListPanel *l)
     u32 borderSelected = ColorRGBA_pack(110u, 168u, 255u, 255u);
 
     for (i32 i = 0; i < count; i++) {
-        Panel *row = Panel_child(base, i);
-        if (!row)
+        Panel row = Panel_child(base, i);
+        if (!row.pointer)
             continue;
 
         string tag = Panel_tag(row);
@@ -276,16 +296,21 @@ static fn listSyncItemVisuals(ListPanel *l)
     }
 }
 
-static fn listRowOnHover([[maybe_unused]] Panel *panel, [[maybe_unused]] bool hovered, any ud)
+static fn listRowOnHover([[maybe_unused]] Panel panel, [[maybe_unused]] bool hovered, any ud)
 {
-    listSyncItemVisuals((ListPanel*) ud);
+    ListPanel _h = ListPanel_zero();
+    _h.id = TYPE_BYTE_ARRAY;
+    _h.pointer = (ListPanelData*) ud;
+    listSyncItemVisuals(_h);
 }
 
-static fn listRowOnRelease(Panel *panel, f32 lx, f32 ly, any ud)
+static fn listRowOnRelease(Panel panel, f32 lx, f32 ly, any ud)
 {
-    ListPanel *l = (ListPanel*) ud;
-    Panel *base = ListPanel_baseMut(l);
-    if (!l || !base || !panel)
+    ListPanel l = ListPanel_zero();
+    l.id = TYPE_BYTE_ARRAY;
+    l.pointer = (ListPanelData*) ud;
+    Panel base = ListPanel_baseMut(l);
+    if (!l.pointer || !base.pointer || !panel.pointer)
         return;
 
     f32 w = Panel_width(panel);
@@ -296,7 +321,7 @@ static fn listRowOnRelease(Panel *panel, f32 lx, f32 ly, any ud)
     i32 count = Panel_childCount(base);
     i32 found = -1;
     for (i32 i = 0; i < count; i++) {
-        if (Panel_child(base, i) == panel) {
+        if (Panel_child(base, i).pointer == panel.pointer) {
             found = i;
             break;
         }
@@ -311,9 +336,9 @@ static fn listRowOnRelease(Panel *panel, f32 lx, f32 ly, any ud)
         cb(l, found, ListPanel_onSelectData(l));
 }
 
-static fn listLayoutVertical(ListPanel *l, f32 availW)
+static fn listLayoutVertical(ListPanel l, f32 availW)
 {
-    Panel *base = ListPanel_baseMut(l);
+    Panel base = ListPanel_baseMut(l);
     f32 padX = ListPanel_padXField(l);
     f32 padY = ListPanel_padYField(l);
     f32 gapY = ListPanel_spacingHField(l);
@@ -328,8 +353,8 @@ static fn listLayoutVertical(ListPanel *l, f32 availW)
     u32 visibleCount = 0u;
 
     for (i32 i = 0; i < count; i++) {
-        Panel *c = Panel_child(base, i);
-        if (!c || !Panel_isVisible(c) || Panel_visibility(c) == PANEL_COLLAPSED)
+        Panel c = Panel_child(base, i);
+        if (!c.pointer || !Panel_isVisible(c) || Panel_visibility(c) == PANEL_COLLAPSED)
             continue;
 
         f32 cw = Panel_width(c);
@@ -360,9 +385,9 @@ static fn listLayoutVertical(ListPanel *l, f32 availW)
         Panel_setWidth(base, maxRight + padX);
 }
 
-static fn listLayoutHorizontal(ListPanel *l, f32 availH)
+static fn listLayoutHorizontal(ListPanel l, f32 availH)
 {
-    Panel *base = ListPanel_baseMut(l);
+    Panel base = ListPanel_baseMut(l);
     f32 padX = ListPanel_padXField(l);
     f32 padY = ListPanel_padYField(l);
     f32 gapX = ListPanel_spacingWField(l);
@@ -377,8 +402,8 @@ static fn listLayoutHorizontal(ListPanel *l, f32 availH)
     u32 visibleCount = 0u;
 
     for (i32 i = 0; i < count; i++) {
-        Panel *c = Panel_child(base, i);
-        if (!c || !Panel_isVisible(c) || Panel_visibility(c) == PANEL_COLLAPSED)
+        Panel c = Panel_child(base, i);
+        if (!c.pointer || !Panel_isVisible(c) || Panel_visibility(c) == PANEL_COLLAPSED)
             continue;
 
         f32 cw = Panel_width(c);
@@ -407,9 +432,9 @@ static fn listLayoutHorizontal(ListPanel *l, f32 availH)
         Panel_setHeight(base, maxBottom + padY);
 }
 
-static fn listLayoutWrap(ListPanel *l, f32 availW)
+static fn listLayoutWrap(ListPanel l, f32 availW)
 {
-    Panel *base = ListPanel_baseMut(l);
+    Panel base = ListPanel_baseMut(l);
     f32 padX = ListPanel_padXField(l);
     f32 padY = ListPanel_padYField(l);
     f32 gapX = ListPanel_spacingWField(l);
@@ -422,8 +447,8 @@ static fn listLayoutWrap(ListPanel *l, f32 availW)
     u32 visibleCount = 0u;
 
     for (i32 i = 0; i < count; i++) {
-        Panel *c = Panel_child(base, i);
-        if (!c || !Panel_isVisible(c) || Panel_visibility(c) == PANEL_COLLAPSED)
+        Panel c = Panel_child(base, i);
+        if (!c.pointer || !Panel_isVisible(c) || Panel_visibility(c) == PANEL_COLLAPSED)
             continue;
 
         f32 cw = Panel_width(c);
@@ -457,15 +482,13 @@ static fn listLayoutWrap(ListPanel *l, f32 availW)
 }
 
 /**
- * Reflows mounted items and updates content size on base so ScrollPanel
- * scrolls naturally.
- * @param list         target ListPanel
- * @param resolvedRect resolved rectangle of the ListPanel
+ * Reflows mounted items and updates content size on base so ScrollPanel scrolls naturally.
+ * @param list         target ListPanel @param resolvedRect resolved rectangle of the ListPanel
  */
-fn ListPanel_onResolveLayout(ListPanel *list, Rect resolvedRect)
+fn ListPanel_onResolveLayout(ListPanel list, Rect resolvedRect)
 {
-    Panel *base = ListPanel_baseMut(list);
-    if (!list || !base)
+    Panel base = ListPanel_baseMut(list);
+    if (!list.pointer || !base.pointer)
         return;
 
     f32 availW = resolvedRect.width > 0.0f ? resolvedRect.width : Panel_width(base);
@@ -480,17 +503,20 @@ fn ListPanel_onResolveLayout(ListPanel *list, Rect resolvedRect)
         listLayoutVertical(list, availW);
 }
 
-static ListPanel *ListPanel_init(f32 width, f32 height)
+static ListPanel ListPanel_init(f32 width, f32 height)
 {
-    ListPanel *l = (ListPanel*) MemoryArena_alloc(Darling_arena(), 0, sizeof(ListPanel));
-    if (!l)
-        return nullptr;
+    ListPanelData *d = (ListPanelData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(ListPanelData));
+    if (!d)
+        return ListPanel_zero();
 
-    memset(l, 0, sizeof(ListPanel));
-    Panel *base = ListPanel_baseMut(l);
-    if (!ContentPanel_initBase((ContentPanel*) base, width, height, listPanelHandler(l))) {
-        MemoryArena_free(Darling_arena(), l);
-        return nullptr;
+    memset(d, 0, sizeof(ListPanelData));
+    ListPanel l = ListPanel_zero();
+    l.id = TYPE_BYTE_ARRAY;
+    l.pointer = d;
+    Panel base = ListPanel_baseMut(l);
+    if (!ContentPanel_initBase(ContentPanel_fromPanel(Panel_as(base)), width, height, listPanelHandler(l))) {
+        MemoryArena_free(Darling_arena(), l.pointer);
+        return ListPanel_zero();
     }
 
     ListPanel_setOrientField(l, LIST_VERTICAL);
@@ -506,7 +532,7 @@ static ListPanel *ListPanel_init(f32 width, f32 height)
  * Constructs a ListPanel with default dimensions.
  * @return newly allocated ListPanel, or nullptr on allocation failure
  */
-ListPanel *ListPanel_0()
+ListPanel ListPanel_0()
 {
     return ListPanel_init(LIST_DEFAULT_WIDTH, LIST_DEFAULT_HEIGHT);
 }
@@ -518,7 +544,7 @@ ListPanel *ListPanel_0()
  * @param height initial height in Frame units
  * @return newly allocated ListPanel, or nullptr on allocation failure
  */
-ListPanel *ListPanel_2(f32 width, f32 height)
+ListPanel ListPanel_2(f32 width, f32 height)
 {
     return ListPanel_init(width, height);
 }
@@ -533,31 +559,30 @@ fn ListPanel_destroy(ListPanel *list)
     if (!list)
         return;
 
-    Panel_destroy(ListPanel_baseMut(list));
+    Panel lp = ListPanel_baseMut(*list);
+    Panel_destroy(&lp);
 }
 
 ;;GETTER
 /**
  * Returns the embedded base Panel pointer for a ListPanel.
- * @param list target ListPanel
- * @return base Panel pointer, or nullptr
+ * @param list target ListPanel @return base Panel pointer, or nullptr
  */
-Panel *ListPanel_panel(const ListPanel *list)
+Panel ListPanel_panel(ListPanel list)
 {
-    return (Panel*) ListPanel_baseConst(list);
+    return (Panel ) ListPanel_baseConst(list);
 }
 
 ;;SETTER
 /**
  * Sets vertical row gap (height) and horizontal item/column gap (width).
  * Negative or non-finite values are sanitized to 0.0f.
- * @param list   target ListPanel
- * @param height vertical row spacing in Frame units
+ * @param list   target ListPanel @param height vertical row spacing in Frame units
  * @param width  horizontal item/column spacing in Frame units
  */
-fn ListPanel_setListSpacing(ListPanel *list, f32 height, f32 width)
+fn ListPanel_setListSpacing(ListPanel list, f32 height, f32 width)
 {
-    if (!list)
+    if (!list.pointer)
         return;
 
     f32 sh = listSanitizeNonNeg(height);
@@ -574,13 +599,12 @@ fn ListPanel_setListSpacing(ListPanel *list, f32 height, f32 width)
 ;;SETTER
 /**
  * Sets outer horizontal and vertical container padding.
- * @param list target ListPanel
- * @param padX horizontal padding in Frame units
+ * @param list target ListPanel @param padX horizontal padding in Frame units
  * @param padY vertical padding in Frame units
  */
-fn ListPanel_setPadding(ListPanel *list, f32 padX, f32 padY)
+fn ListPanel_setPadding(ListPanel list, f32 padX, f32 padY)
 {
-    if (!list)
+    if (!list.pointer)
         return;
 
     ListPanel_setPadFields(list, listSanitizeNonNeg(padX), listSanitizeNonNeg(padY));
@@ -595,12 +619,11 @@ fn ListPanel_setPadding(ListPanel *list, f32 padX, f32 padY)
 ;;SETTER
 /**
  * Sets the flow orientation (LIST_VERTICAL, LIST_HORIZONTAL, or LIST_WRAP).
- * @param list   target ListPanel
- * @param orient target ListOrientation
+ * @param list   target ListPanel @param orient target ListOrientation
  */
-fn ListPanel_setOrientation(ListPanel *list, ListOrientation orient)
+fn ListPanel_setOrientation(ListPanel list, ListOrientation orient)
 {
-    if (!list)
+    if (!list.pointer)
         return;
 
     ListPanel_setOrientField(list, orient);
@@ -614,14 +637,13 @@ fn ListPanel_setOrientation(ListPanel *list, ListOrientation orient)
 
 /**
  * Appends an arbitrary child Panel to the list and reflows layout.
- * @param list target ListPanel
- * @param item child Panel to mount
+ * @param list target ListPanel @param item child Panel to mount
  * @return true on success, false on invalid arguments
  */
-bool ListPanel_addItemRaw(ListPanel *list, Panel *item)
+bool ListPanel_addItemRaw(ListPanel list, Panel item)
 {
-    Panel *base = ListPanel_baseMut(list);
-    if (!base || !item)
+    Panel base = ListPanel_baseMut(list);
+    if (!base.pointer || !item.pointer)
         return false;
 
     if (!Panel_add(base, item))
@@ -637,40 +659,39 @@ bool ListPanel_addItemRaw(ListPanel *list, Panel *item)
 
 /**
  * Creates a styled selectable text row and appends it to the list.
- * @param list target ListPanel
- * @param text UTF-8 label string
+ * @param list target ListPanel @param text UTF-8 label string
  * @return 0-based item index, or -1 on failure
  */
-i32 ListPanel_addTextItem(ListPanel *list, string text)
+i32 ListPanel_addTextItem(ListPanel list, string text)
 {
-    Panel *base = ListPanel_baseMut(list);
-    if (!list || !base)
+    Panel base = ListPanel_baseMut(list);
+    if (!list.pointer || !base.pointer)
         return -1;
 
-    Panel *row = Panel(0.0f, LIST_DEFAULT_ROW_HEIGHT);
-    if (!row)
+    Panel row = Panel(0.0f, LIST_DEFAULT_ROW_HEIGHT);
+    if (!row.pointer)
         return -1;
 
-    Label *lbl = Label(text ? text : "", ColorRGBA_pack(226u, 234u, 248u, 255u));
-    if (!lbl) {
-        Panel_destroy(row);
+    Label lbl = Label(text ? text : "", ColorRGBA_pack(226u, 234u, 248u, 255u));
+    if (!lbl.pointer) {
+        Panel_destroy(&row);
         return -1;
     }
 
     Label_setOffset(lbl, 10.0f, 8.0f);
     if (!Panel_addLabel(row, lbl)) {
-        Label_destroy(lbl);
-        Panel_destroy(row);
+        Label_destroy(&lbl);
+        Panel_destroy(&row);
         return -1;
     }
 
     Panel_setTag(row, "LI");
     Panel_setRadius(row, 4.0f);
-    Panel_onHover(row, listRowOnHover, list);
-    Panel_onRelease(row, listRowOnRelease, list);
+    Panel_onHover(row, listRowOnHover, list.pointer);
+    Panel_onRelease(row, listRowOnRelease, list.pointer);
 
     if (!ListPanel_addItemRaw(list, row)) {
-        Panel_destroy(row);
+        Panel_destroy(&row);
         return -1;
     }
 
@@ -682,10 +703,10 @@ i32 ListPanel_addTextItem(ListPanel *list, string text)
  * Destroys all mounted items and resets selectedIndex to -1.
  * @param list target ListPanel
  */
-fn ListPanel_clear(ListPanel *list)
+fn ListPanel_clear(ListPanel list)
 {
-    Panel *base = ListPanel_baseMut(list);
-    if (!list || !base)
+    Panel base = ListPanel_baseMut(list);
+    if (!list.pointer || !base.pointer)
         return;
 
     Panel_clearChildren(base);
@@ -701,13 +722,12 @@ fn ListPanel_clear(ListPanel *list)
 ;;GETTER
 /**
  * Returns the number of mounted items in the list.
- * @param list target ListPanel
- * @return item count (0 when null)
+ * @param list target ListPanel @return item count (0 when null)
  */
-u32 ListPanel_count(const ListPanel *list)
+u32 ListPanel_count(ListPanel list)
 {
-    const Panel *base = ListPanel_baseConst(list);
-    if (!base)
+    Panel base = ListPanel_baseConst(list);
+    if (!base.pointer)
         return 0u;
 
     i32 n = Panel_childCount(base);
@@ -720,15 +740,14 @@ u32 ListPanel_count(const ListPanel *list)
 ;;GETTER
 /**
  * Returns the mounted item Panel at the given index.
- * @param list  target ListPanel
- * @param index 0-based item index
+ * @param list  target ListPanel @param index 0-based item index
  * @return child Panel pointer, or nullptr if out of bounds
  */
-Panel *ListPanel_item(const ListPanel *list, u32 index)
+Panel ListPanel_item(ListPanel list, u32 index)
 {
-    const Panel *base = ListPanel_baseConst(list);
-    if (!base)
-        return nullptr;
+    Panel base = ListPanel_baseConst(list);
+    if (!base.pointer)
+        return Panel_zero();
 
     return Panel_child(base, (i32) index);
 }
@@ -736,12 +755,11 @@ Panel *ListPanel_item(const ListPanel *list, u32 index)
 ;;SETTER
 /**
  * Sets the selected item index (-1 clears selection) and refreshes row visuals.
- * @param list  target ListPanel
- * @param index 0-based item index or -1
+ * @param list  target ListPanel @param index 0-based item index or -1
  */
-fn ListPanel_setSelectedIndex(ListPanel *list, i32 index)
+fn ListPanel_setSelectedIndex(ListPanel list, i32 index)
 {
-    if (!list)
+    if (!list.pointer)
         return;
 
     i32 count = (i32) ListPanel_count(list);
@@ -755,10 +773,9 @@ fn ListPanel_setSelectedIndex(ListPanel *list, i32 index)
 ;;GETTER
 /**
  * Returns the currently selected item index, or -1 if none.
- * @param list target ListPanel
- * @return selected item index
+ * @param list target ListPanel @return selected item index
  */
-i32 ListPanel_selectedIndex(const ListPanel *list)
+i32 ListPanel_selectedIndex(ListPanel list)
 {
     return ListPanel_selField(list);
 }
@@ -766,11 +783,10 @@ i32 ListPanel_selectedIndex(const ListPanel *list)
 ;;SETTER
 /**
  * Registers a callback invoked when a text item is selected by the user.
- * @param list     target ListPanel
- * @param cb       callback function pointer
+ * @param list     target ListPanel @param cb       callback function pointer
  * @param userdata caller context pointer
  */
-fn ListPanel_onSelect(ListPanel *list, ListSelectFn cb, any userdata)
+fn ListPanel_onSelect(ListPanel list, ListSelectFn cb, any userdata)
 {
     ListPanel_setOnSelectFields(list, cb, userdata);
 }

@@ -2,8 +2,7 @@
 #define DARLING_PANEL_ACCORDION_INTERNAL_H
 
 /**
- * darling/panel/accordion_internal.h -- internal storage layout for Accordion
- * inheriting Panel at offset 0.
+ * darling/panel/accordion_internal.h -- internal storage layout for Accordion inheriting Panel at offset 0.
  */
 
 #include "vex.h"
@@ -15,26 +14,21 @@
 /**
  * Single collapsible section record inside an Accordion.
  *
- * Accordion *owner    - borrowed owning Accordion
- * u32 index           - 0-based section index
+ * Accordion owner    - borrowed owning Accordion u32 index           - 0-based section index
  * utf8 title[]        - NUL-terminated owned title text
- * Panel *header       - clickable header row Panel
- * Label *chevronLabel - 'v' / '>' disclosure chevron Label
- * Label *titleLabel   - section title Label
- * Panel *contentWrap  - clipped collapsible body wrapper Panel
- * Panel *content      - mounted caller content Panel (owned by contentWrap)
+ * Panel header       - clickable header row Panel Label chevronLabel - 'v' / '>' disclosure chevron Label Label titleLabel   - section title Label Panel contentWrap  - clipped collapsible body wrapper Panel Panel content      - mounted caller content Panel (owned by contentWrap)
  * f32 contentH        - expanded height of content in Frame units
  * bool expanded       - current disclosure state
  */
 typedef struct AccordionSection {
-    Accordion *owner;
+    Accordion owner;
     u32 index;
     utf8 title[ACCORDION_TITLE_CAP];
-    Panel *header;
-    Label *chevronLabel;
-    Label *titleLabel;
-    Panel *contentWrap;
-    Panel *content;
+    Panel header;
+    Label chevronLabel;
+    Label titleLabel;
+    Panel contentWrap;
+    Panel content;
     f32 contentH;
     bool expanded;
 } AccordionSection;
@@ -42,8 +36,7 @@ typedef struct AccordionSection {
 /**
  * Accordion storage inheriting Panel at offset 0.
  *
- * Panel base                  - embedded vertical disclosure container Panel
- * AccordionSection *sections  - arena-owned growable section array
+ * Panel base                  - embedded vertical disclosure container Panel AccordionSection *sections  - arena-owned growable section array
  * u32 count                   - active section count
  * u32 capacity                - allocated section capacity
  * bool allowMultiple          - true to allow multiple expanded sections
@@ -51,8 +44,8 @@ typedef struct AccordionSection {
  * AccordionChangeFn onChangeCb - optional expansion state change callback
  * any onChangeUd              - callback userdata
  */
-struct Accordion {
-    ContentPanel base;
+struct AccordionData {
+    ContentPanelData base;
     AccordionSection *sections;
     u32 count;
     u32 capacity;

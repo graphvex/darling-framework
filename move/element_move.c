@@ -1,4 +1,5 @@
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "move/element_move_internal.h"
 #include "nio/darling_memory.h"
 
@@ -25,9 +26,7 @@
  *
  * --CONSTRUCTORS-------------------------
  * public   ElementMove_1(...)        binds Panel to SimLoop_default()
- * public   ElementMove_2(...)        binds Panel to explicit SimLoop
- *
- * --FUNCTIONS----------------------------
+ * public   ElementMove_2(...)        binds Panel to explicit SimLoop * --FUNCTIONS----------------------------
  * public   ElementMove_destroy(...)  frees owned Anim channels and wrapper
  * public   ElementMove_move(...)     curve-eased XY move on background thread
  * public   ElementMove_moveSpring(...) spring-driven XY move
@@ -35,179 +34,242 @@
  * public   ElementMove_rotate(...)   curve-eased Z rotation
  * public   ElementMove_fade(...)     curve-eased opacity fade
  * public   ElementMove_color(...)    curve-eased RGBA8 background transition
- * public   ElementMove_attachBody(...) plugs Panel into a ramon Body
- * public   ElementMove_sync(...)     copies latest ramon snapshots to Panel
- * ============================================================================
+ * public   ElementMove_attachBody(...) plugs Panel into a ramon Body public   ElementMove_sync(...)     copies latest ramon snapshots to Panel ============================================================================
  */
 
 ;;GETTER
-static Panel *emPanel(const ElementMove *e)
+static Panel emPanel(ElementMove e)
 {
-    return e ? (*e).panel : nullptr;
+    ElementMoveData *d = e.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
+
+    return (*d).panel;
 }
 
 ;;GETTER
-static SimLoop *emLoop(const ElementMove *e)
+static SimLoop emLoop(ElementMove e)
 {
-    return e ? (*e).loop : nullptr;
+    ElementMoveData *d = e.pointer;
+    if (!d || d == FREED)
+        return SimLoop_zero();
+
+    return (*d).loop;
 }
 
 ;;SETTER
-static fn emSetTarget(ElementMove *e, Panel *panel, SimLoop *loop)
+static fn emSetTarget(ElementMove e, Panel panel, SimLoop loop)
 {
-    if (!e)
+    ElementMoveData *d = e.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*e).panel = panel;
-    (*e).loop = loop;
+    (*d).panel = panel;
+    (*d).loop = loop;
 }
 
 ;;GETTER
-static Anim *emPosAnim(const ElementMove *e)
+static Anim emPosAnim(ElementMove e)
 {
-    return e ? (*e).posAnim : nullptr;
+    ElementMoveData *d = e.pointer;
+    if (!d || d == FREED)
+        return Anim_zero();
+
+    return (*d).posAnim;
 }
 
 ;;SETTER
-static fn emSetPosAnim(ElementMove *e, Anim *a, bool active)
+static fn emSetPosAnim(ElementMove e, Anim a, bool active)
 {
-    if (!e)
+    ElementMoveData *d = e.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*e).posAnim = a;
-    (*e).hasPosAnim = active;
+    (*d).posAnim = a;
+    (*d).hasPosAnim = active;
 }
 
 ;;GETTER
-static bool emHasPos(const ElementMove *e)
+static bool emHasPos(ElementMove e)
 {
-    return e ? (*e).hasPosAnim : false;
+    ElementMoveData *d = e.pointer;
+    if (!d || d == FREED)
+        return false;
+
+    return (*d).hasPosAnim;
 }
 
 ;;GETTER
-static Anim *emScaleAnim(const ElementMove *e)
+static Anim emScaleAnim(ElementMove e)
 {
-    return e ? (*e).scaleAnim : nullptr;
+    ElementMoveData *d = e.pointer;
+    if (!d || d == FREED)
+        return Anim_zero();
+
+    return (*d).scaleAnim;
 }
 
 ;;SETTER
-static fn emSetScaleAnim(ElementMove *e, Anim *a, bool active)
+static fn emSetScaleAnim(ElementMove e, Anim a, bool active)
 {
-    if (!e)
+    ElementMoveData *d = e.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*e).scaleAnim = a;
-    (*e).hasScaleAnim = active;
+    (*d).scaleAnim = a;
+    (*d).hasScaleAnim = active;
 }
 
 ;;GETTER
-static bool emHasScale(const ElementMove *e)
+static bool emHasScale(ElementMove e)
 {
-    return e ? (*e).hasScaleAnim : false;
+    ElementMoveData *d = e.pointer;
+    if (!d || d == FREED)
+        return false;
+
+    return (*d).hasScaleAnim;
 }
 
 ;;GETTER
-static Anim *emRotAnim(const ElementMove *e)
+static Anim emRotAnim(ElementMove e)
 {
-    return e ? (*e).rotAnim : nullptr;
+    ElementMoveData *d = e.pointer;
+    if (!d || d == FREED)
+        return Anim_zero();
+
+    return (*d).rotAnim;
 }
 
 ;;SETTER
-static fn emSetRotAnim(ElementMove *e, Anim *a, bool active)
+static fn emSetRotAnim(ElementMove e, Anim a, bool active)
 {
-    if (!e)
+    ElementMoveData *d = e.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*e).rotAnim = a;
-    (*e).hasRotAnim = active;
+    (*d).rotAnim = a;
+    (*d).hasRotAnim = active;
 }
 
 ;;GETTER
-static bool emHasRot(const ElementMove *e)
+static bool emHasRot(ElementMove e)
 {
-    return e ? (*e).hasRotAnim : false;
+    ElementMoveData *d = e.pointer;
+    if (!d || d == FREED)
+        return false;
+
+    return (*d).hasRotAnim;
 }
 
 ;;GETTER
-static Anim *emOpacityAnim(const ElementMove *e)
+static Anim emOpacityAnim(ElementMove e)
 {
-    return e ? (*e).opacityAnim : nullptr;
+    ElementMoveData *d = e.pointer;
+    if (!d || d == FREED)
+        return Anim_zero();
+
+    return (*d).opacityAnim;
 }
 
 ;;SETTER
-static fn emSetOpacityAnim(ElementMove *e, Anim *a, bool active)
+static fn emSetOpacityAnim(ElementMove e, Anim a, bool active)
 {
-    if (!e)
+    ElementMoveData *d = e.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*e).opacityAnim = a;
-    (*e).hasOpacityAnim = active;
+    (*d).opacityAnim = a;
+    (*d).hasOpacityAnim = active;
 }
 
 ;;GETTER
-static bool emHasOpacity(const ElementMove *e)
+static bool emHasOpacity(ElementMove e)
 {
-    return e ? (*e).hasOpacityAnim : false;
+    ElementMoveData *d = e.pointer;
+    if (!d || d == FREED)
+        return false;
+
+    return (*d).hasOpacityAnim;
 }
 
 ;;GETTER
-static Anim *emColorAnim(const ElementMove *e)
+static Anim emColorAnim(ElementMove e)
 {
-    return e ? (*e).colorAnim : nullptr;
+    ElementMoveData *d = e.pointer;
+    if (!d || d == FREED)
+        return Anim_zero();
+
+    return (*d).colorAnim;
 }
 
 ;;SETTER
-static fn emSetColorAnim(ElementMove *e, Anim *a, bool active)
+static fn emSetColorAnim(ElementMove e, Anim a, bool active)
 {
-    if (!e)
+    ElementMoveData *d = e.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*e).colorAnim = a;
-    (*e).hasColorAnim = active;
+    (*d).colorAnim = a;
+    (*d).hasColorAnim = active;
 }
 
 ;;GETTER
-static bool emHasColor(const ElementMove *e)
+static bool emHasColor(ElementMove e)
 {
-    return e ? (*e).hasColorAnim : false;
+    ElementMoveData *d = e.pointer;
+    if (!d || d == FREED)
+        return false;
+
+    return (*d).hasColorAnim;
 }
 
 ;;GETTER
-static Body *emBody(const ElementMove *e)
+static Body emBody(ElementMove e)
 {
-    return e ? (*e).body : nullptr;
+    ElementMoveData *d = e.pointer;
+    if (!d || d == FREED)
+        return Body_zero();
+
+    return (*d).body;
 }
 
 ;;SETTER
-static fn emSetBody(ElementMove *e, Body *b)
+static fn emSetBody(ElementMove e, Body b)
 {
-    if (e)
-        (*e).body = b;
+    ElementMoveData *d = e.pointer;
+    if (d && d != FREED)
+        (*d).body = b;
 }
 
 ;;CONSTRUCTOR
-ElementMove *ElementMove_2(Panel *panel, SimLoop *loop)
+ElementMove ElementMove_2(Panel panel, SimLoop loop)
 {
-    if (!panel)
-        return nullptr;
+    if (!panel.pointer)
+        return ElementMove_zero();
 
-    SimLoop *targetLoop = loop ? loop : SimLoop_default();
-    if (!targetLoop)
-        return nullptr;
+    SimLoop targetLoop = loop.pointer ? loop : SimLoop_default();
+    if (!targetLoop.pointer)
+        return ElementMove_zero();
 
-    ElementMove *em = (ElementMove*) MemoryArena_alloc(Darling_arena(), 0, sizeof(ElementMove));
-    if (!em)
-        return nullptr;
+    ElementMoveData *d = (ElementMoveData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(ElementMoveData));
+    if (!d)
+        return ElementMove_zero();
 
-    memset(em, 0, sizeof(ElementMove));
+    memset(d, 0, sizeof(ElementMoveData));
+    ElementMove em = ElementMove_zero();
+    em.id = TYPE_BYTE_ARRAY;
+    em.pointer = d;
     emSetTarget(em, panel, targetLoop);
     return em;
 }
 
 ;;CONSTRUCTOR
-ElementMove *ElementMove_1(Panel *panel)
+ElementMove ElementMove_1(Panel panel)
 {
-    return ElementMove_2(panel, nullptr);
+    SimLoop emptyLoop;
+    emptyLoop.id = 0;
+    emptyLoop.pointer = nullptr;
+    return ElementMove_2(panel, emptyLoop);
 }
 
 ;;DECONSTRUCT
@@ -215,28 +277,36 @@ fn ElementMove_destroy(ElementMove *em)
 {
     if (!em)
         return;
+    ElementMove _h = *em;
+    if (!_h.pointer)
+        return;
 
-    Anim_destroy(emPosAnim(em));
-    Anim_destroy(emScaleAnim(em));
-    Anim_destroy(emRotAnim(em));
-    Anim_destroy(emOpacityAnim(em));
-    Anim_destroy(emColorAnim(em));
-    MemoryArena_free(Darling_arena(), em);
+    Anim aPos = emPosAnim(*em);
+    Anim_destroy(&aPos);
+    Anim aScale = emScaleAnim(*em);
+    Anim_destroy(&aScale);
+    Anim aRot = emRotAnim(*em);
+    Anim_destroy(&aRot);
+    Anim aOp = emOpacityAnim(*em);
+    Anim_destroy(&aOp);
+    Anim aCol = emColorAnim(*em);
+    Anim_destroy(&aCol);
+    (discard) Object_free(*em);
 }
 
-fn ElementMove_move(ElementMove *em, f32 toX, f32 toY, f32 durationSec,
+fn ElementMove_move(ElementMove em, f32 toX, f32 toY, f32 durationSec,
                     CurveKind kind, CurveDir dir)
 {
-    Panel *p = emPanel(em);
-    if (!em || !p)
+    Panel p = emPanel(em);
+    if (!em.pointer || !p.pointer)
         return;
 
     vec2f from = vec2f(Panel_locationX(p), Panel_locationY(p));
     vec2f to = vec2f(toX, toY);
-    Anim *a = emPosAnim(em);
-    if (!a) {
+    Anim a = emPosAnim(em);
+    if (!a.pointer) {
         a = Anim_vec2(from, to, durationSec, kind, dir);
-        if (!a)
+        if (!a.pointer)
             return;
         (discard) Anim_attach(a, emLoop(em));
     } else {
@@ -248,19 +318,19 @@ fn ElementMove_move(ElementMove *em, f32 toX, f32 toY, f32 durationSec,
     Anim_restart(a);
 }
 
-fn ElementMove_moveSpring(ElementMove *em, f32 toX, f32 toY,
+fn ElementMove_moveSpring(ElementMove em, f32 toX, f32 toY,
                           f32 stiffness, f32 damping)
 {
-    Panel *p = emPanel(em);
-    if (!em || !p)
+    Panel p = emPanel(em);
+    if (!em.pointer || !p.pointer)
         return;
 
     vec2f from = vec2f(Panel_locationX(p), Panel_locationY(p));
     vec2f to = vec2f(toX, toY);
-    Anim *a = emPosAnim(em);
-    if (!a) {
+    Anim a = emPosAnim(em);
+    if (!a.pointer) {
         a = Anim_vec2(from, to, 0.8f, CURVE_EASE, CURVE_OUT);
-        if (!a)
+        if (!a.pointer)
             return;
         (discard) Anim_attach(a, emLoop(em));
     } else {
@@ -271,19 +341,19 @@ fn ElementMove_moveSpring(ElementMove *em, f32 toX, f32 toY,
     Anim_restart(a);
 }
 
-fn ElementMove_scale(ElementMove *em, f32 toScaleX, f32 toScaleY,
+fn ElementMove_scale(ElementMove em, f32 toScaleX, f32 toScaleY,
                      f32 durationSec, CurveKind kind, CurveDir dir)
 {
-    Panel *p = emPanel(em);
-    if (!em || !p)
+    Panel p = emPanel(em);
+    if (!em.pointer || !p.pointer)
         return;
 
     vec2f from = vec2f(Panel_scaleX(p), Panel_scaleY(p));
     vec2f to = vec2f(toScaleX, toScaleY);
-    Anim *a = emScaleAnim(em);
-    if (!a) {
+    Anim a = emScaleAnim(em);
+    if (!a.pointer) {
         a = Anim_vec2(from, to, durationSec, kind, dir);
-        if (!a)
+        if (!a.pointer)
             return;
         (discard) Anim_attach(a, emLoop(em));
     } else {
@@ -295,18 +365,18 @@ fn ElementMove_scale(ElementMove *em, f32 toScaleX, f32 toScaleY,
     Anim_restart(a);
 }
 
-fn ElementMove_rotate(ElementMove *em, f32 toDegZ, f32 durationSec,
+fn ElementMove_rotate(ElementMove em, f32 toDegZ, f32 durationSec,
                       CurveKind kind, CurveDir dir)
 {
-    Panel *p = emPanel(em);
-    if (!em || !p)
+    Panel p = emPanel(em);
+    if (!em.pointer || !p.pointer)
         return;
 
     f32 from = Panel_rotation(p);
-    Anim *a = emRotAnim(em);
-    if (!a) {
+    Anim a = emRotAnim(em);
+    if (!a.pointer) {
         a = Anim(from, toDegZ, durationSec, kind, dir);
-        if (!a)
+        if (!a.pointer)
             return;
         (discard) Anim_attach(a, emLoop(em));
     } else {
@@ -318,18 +388,18 @@ fn ElementMove_rotate(ElementMove *em, f32 toDegZ, f32 durationSec,
     Anim_restart(a);
 }
 
-fn ElementMove_fade(ElementMove *em, f32 toOpacity, f32 durationSec,
+fn ElementMove_fade(ElementMove em, f32 toOpacity, f32 durationSec,
                     CurveKind kind, CurveDir dir)
 {
-    Panel *p = emPanel(em);
-    if (!em || !p)
+    Panel p = emPanel(em);
+    if (!em.pointer || !p.pointer)
         return;
 
     f32 from = Panel_opacity(p);
-    Anim *a = emOpacityAnim(em);
-    if (!a) {
+    Anim a = emOpacityAnim(em);
+    if (!a.pointer) {
         a = Anim(from, toOpacity, durationSec, kind, dir);
-        if (!a)
+        if (!a.pointer)
             return;
         (discard) Anim_attach(a, emLoop(em));
     } else {
@@ -341,18 +411,18 @@ fn ElementMove_fade(ElementMove *em, f32 toOpacity, f32 durationSec,
     Anim_restart(a);
 }
 
-fn ElementMove_color(ElementMove *em, u32 toRGBA, f32 durationSec,
+fn ElementMove_color(ElementMove em, u32 toRGBA, f32 durationSec,
                      CurveKind kind, CurveDir dir)
 {
-    Panel *p = emPanel(em);
-    if (!em || !p)
+    Panel p = emPanel(em);
+    if (!em.pointer || !p.pointer)
         return;
 
     u32 from = Panel_backgroundColor(p);
-    Anim *a = emColorAnim(em);
-    if (!a) {
+    Anim a = emColorAnim(em);
+    if (!a.pointer) {
         a = Anim_color(from, toRGBA, durationSec, kind, dir);
-        if (!a)
+        if (!a.pointer)
             return;
         (discard) Anim_attach(a, emLoop(em));
     } else {
@@ -364,70 +434,73 @@ fn ElementMove_color(ElementMove *em, u32 toRGBA, f32 durationSec,
     Anim_restart(a);
 }
 
-fn ElementMove_attachBody(ElementMove *em, Body *body)
+fn ElementMove_attachBody(ElementMove em, Body body)
 {
-    if (!em)
+    if (!em.pointer)
         return;
 
     emSetBody(em, body);
 }
 
-fn ElementMove_detachBody(ElementMove *em)
+fn ElementMove_detachBody(ElementMove em)
 {
-    if (!em)
+    if (!em.pointer)
         return;
 
-    emSetBody(em, nullptr);
+    Body emptyBody;
+    emptyBody.id = 0;
+    emptyBody.pointer = nullptr;
+    emSetBody(em, emptyBody);
 }
 
-bool ElementMove_sync(ElementMove *em)
+bool ElementMove_sync(ElementMove em)
 {
-    Panel *p = emPanel(em);
-    if (!em || !p)
+    Panel p = emPanel(em);
+    if (!em.pointer || !p.pointer)
         return false;
 
     bool active = false;
 
-    Body *b = emBody(em);
-    if (b) {
+    Body b = emBody(em);
+    if (b.pointer) {
         vec3f pos = Body_position(b);
         f32 halfW = Panel_width(p) * 0.5f;
         f32 halfH = Panel_height(p) * 0.5f;
         Panel_setLocation(p, vec3f_x(pos) - halfW, vec3f_y(pos) - halfH);
         if (Body_kind(b) != BODY_STATIC && !Body_isSleeping(b))
             active = true;
-    } else if (emHasPos(em) && emPosAnim(em)) {
-        Anim *a = emPosAnim(em);
+    } else if (emHasPos(em) && emPosAnim(em).pointer) {
+        Anim a = emPosAnim(em);
         vec2f pos = Anim_vec2Value(a);
         Panel_setLocation(p, vec2f_x(pos), vec2f_y(pos));
         if (Anim_isRunning(a))
             active = true;
     }
 
-    if (emHasScale(em) && emScaleAnim(em)) {
-        Anim *a = emScaleAnim(em);
+    if (emHasScale(em) && emScaleAnim(em).pointer) {
+        Anim a = emScaleAnim(em);
         vec2f sc = Anim_vec2Value(a);
         Panel_setScale(p, vec2f_x(sc), vec2f_y(sc));
         if (Anim_isRunning(a))
             active = true;
     }
 
-    if (emHasRot(em) && emRotAnim(em)) {
-        Anim *a = emRotAnim(em);
+    if (emHasRot(em) && emRotAnim(em).pointer) {
+        Anim a = emRotAnim(em);
         Panel_setRotation(p, Anim_value(a));
         if (Anim_isRunning(a))
             active = true;
     }
 
-    if (emHasOpacity(em) && emOpacityAnim(em)) {
-        Anim *a = emOpacityAnim(em);
+    if (emHasOpacity(em) && emOpacityAnim(em).pointer) {
+        Anim a = emOpacityAnim(em);
         Panel_setOpacity(p, Anim_value(a));
         if (Anim_isRunning(a))
             active = true;
     }
 
-    if (emHasColor(em) && emColorAnim(em)) {
-        Anim *a = emColorAnim(em);
+    if (emHasColor(em) && emColorAnim(em).pointer) {
+        Anim a = emColorAnim(em);
         Panel_setBackground(p, Anim_colorValue(a));
         if (Anim_isRunning(a))
             active = true;
@@ -436,13 +509,13 @@ bool ElementMove_sync(ElementMove *em)
     return active;
 }
 
-bool ElementMove_isActive(const ElementMove *em)
+bool ElementMove_isActive(ElementMove em)
 {
-    if (!em)
+    if (!em.pointer)
         return false;
 
-    Body *b = emBody(em);
-    if (b && Body_kind(b) != BODY_STATIC && !Body_isSleeping(b))
+    Body b = emBody(em);
+    if (b.pointer && Body_kind(b) != BODY_STATIC && !Body_isSleeping(b))
         return true;
     if (emHasPos(em) && Anim_isRunning(emPosAnim(em)))
         return true;
@@ -458,12 +531,12 @@ bool ElementMove_isActive(const ElementMove *em)
     return false;
 }
 
-Panel *ElementMove_panel(const ElementMove *em)
+Panel ElementMove_panel(ElementMove em)
 {
     return emPanel(em);
 }
 
-Body *ElementMove_body(const ElementMove *em)
+Body ElementMove_body(ElementMove em)
 {
     return emBody(em);
 }

@@ -32,22 +32,22 @@ typedef enum BadgeVariant {
 
 ;;CLASSNAME("Badge")
 
-typedef struct Badge Badge;
 
-Badge *Badge_0();
-Badge *Badge_1(string text);
-Badge *Badge_2(string text, BadgeVariant variant);
+
+Badge Badge_0();
+Badge Badge_1(string text);
+Badge Badge_2(string text, BadgeVariant variant);
 #define Badge(...) CONSTRUCTOR_DISPATCH(Badge, __VA_ARGS__)
 fn Badge_destroy(Badge *badge);
 
-Panel *Badge_panel(const Badge *badge);
-fn Badge_setText(Badge *badge, string text);
-fn Badge_setTextArgs(Badge *badge, const PrintArg *args, bytes count);
+Panel Badge_panel(Badge badge);
+fn Badge_setText(Badge badge, string text);
+fn Badge_setTextArgs(Badge badge, const PrintArg *args, bytes count);
 #define Badge_setText(badge, ...) \
     Badge_setTextArgs((badge), PRINT_ARGS(__VA_ARGS__), (bytes) PRINT_COUNT(__VA_ARGS__))
-string Badge_text(const Badge *badge);
-fn Badge_setVariant(Badge *badge, BadgeVariant variant);
-BadgeVariant Badge_variant(const Badge *badge);
-fn Badge_setFontSize(Badge *badge, f32 px);
+string Badge_text(Badge badge);
+fn Badge_setVariant(Badge badge, BadgeVariant variant);
+BadgeVariant Badge_variant(Badge badge);
+fn Badge_setFontSize(Badge badge, f32 px);
 
 #endif

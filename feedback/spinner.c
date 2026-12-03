@@ -1,5 +1,6 @@
 #define DARLING_PANEL_IMPL
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "feedback/spinner_internal.h"
 #include "nio/darling_memory.h"
 
@@ -9,14 +10,13 @@
 #define SPINNER_DEFAULT_COLOR 0x38BDF8FFu
 #define SPINNER_TWO_PI        6.28318530718f
 
-_Static_assert(offsetof(Spinner, base) == 0, "Spinner must embed Panel at offset 0");
+_Static_assert(offsetof(SpinnerData, base) == 0, "Spinner must embed Panel at offset 0");
 
 ;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * ============================================================================
- * DEFINITION: Spinner
- * ============================================================================
+ * DEFINITION: Spinner ============================================================================
  * Orbital dot-ring loading indicator embedding Panel at offset 0. Owns 8
  * circular dot child Panels positioned radially around center and driven by
  * Panel_onTick without background threads or hot-path allocations.
@@ -37,7 +37,7 @@ _Static_assert(offsetof(Spinner, base) == 0, "Spinner must embed Panel at offset
  *
  * --FIELDS-------------------------------
  * public   Panel base             embedded container Panel at offset 0
- * private  Panel *dots[]          owns 8 circular dot child Panels
+ * private  Panel dots[]          owns 8 circular dot child Panels
  * private  f32 size               configured dimension
  * private  u32 colorRGBA          packed RGBA8 dot fill color
  * private  f32 speed              rotation speed in cycles/sec
@@ -45,10 +45,7 @@ _Static_assert(offsetof(Spinner, base) == 0, "Spinner must embed Panel at offset
  * private  bool spinning          active animation toggle
  *
  * --CONSTRUCTORS-------------------------
- * public   Spinner_0()            default 32x32 Spinner
- * public   Spinner_1(size)        explicit-sized Spinner
- *
- * --FUNCTIONS----------------------------
+ * public   Spinner_0()            default 32x32 Spinner public   Spinner_1(size)        explicit-sized Spinner * --FUNCTIONS----------------------------
  * public   Spinner_destroy        destroys detached Spinner and dot children
  * public   Spinner_step           advances phase and updates dot transforms
  * public   Spinner_onResolveLayout syncs dot orbit to resolved bounds
@@ -71,113 +68,129 @@ _Static_assert(offsetof(Spinner, base) == 0, "Spinner must embed Panel at offset
  */
 
 ;;GETTER
-Panel *Spinner_panel(const Spinner *sp)
+Panel Spinner_panel(Spinner sp)
 {
-    if (!sp)
-        return nullptr;
+    SpinnerData *d = sp.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*sp).base;
+    Panel out = Panel_zero();
+    out.id = sp.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static Panel *Spinner_dotAt(const Spinner *sp, u32 index)
+static Panel Spinner_dotAt(Spinner sp, u32 index)
 {
-    if (!sp || index >= SPINNER_DOT_COUNT)
-        return nullptr;
+    SpinnerData *d = sp.pointer;
+    if (!d || d == FREED || index >= SPINNER_DOT_COUNT)
+        return Panel_zero();
 
-    return (*sp).dots[index];
+    return (*d).dots[index];
 }
 
 ;;SETTER
-static fn Spinner_setDotAt(Spinner *sp, u32 index, Panel *dot)
+static fn Spinner_setDotAt(Spinner sp, u32 index, Panel dot)
 {
-    if (sp && index < SPINNER_DOT_COUNT)
-        (*sp).dots[index] = dot;
+    SpinnerData *d = sp.pointer;
+    if (sp.pointer && index < SPINNER_DOT_COUNT)
+        (*d).dots[index] = dot;
 }
 
 ;;GETTER
-static f32 Spinner_sizeField(const Spinner *sp)
+static f32 Spinner_sizeField(Spinner sp)
 {
-    if (!sp)
+    SpinnerData *d = sp.pointer;
+    if (!d || d == FREED)
         return SPINNER_DEFAULT_SIZE;
 
-    return (*sp).size;
+    return (*d).size;
 }
 
 ;;SETTER
-static fn Spinner_setSizeField(Spinner *sp, f32 size)
+static fn Spinner_setSizeField(Spinner sp, f32 size)
 {
-    if (sp)
-        (*sp).size = size;
+    SpinnerData *d = sp.pointer;
+    if (d && d != FREED)
+        (*d).size = size;
 }
 
 ;;GETTER
-u32 Spinner_color(const Spinner *sp)
+u32 Spinner_color(Spinner sp)
 {
-    if (!sp)
+    SpinnerData *d = sp.pointer;
+    if (!d || d == FREED)
         return SPINNER_DEFAULT_COLOR;
 
-    return (*sp).colorRGBA;
+    return (*d).colorRGBA;
 }
 
 ;;SETTER
-static fn Spinner_setColorField(Spinner *sp, u32 rgba)
+static fn Spinner_setColorField(Spinner sp, u32 rgba)
 {
-    if (sp)
-        (*sp).colorRGBA = rgba;
+    SpinnerData *d = sp.pointer;
+    if (d && d != FREED)
+        (*d).colorRGBA = rgba;
 }
 
 ;;GETTER
-f32 Spinner_speed(const Spinner *sp)
+f32 Spinner_speed(Spinner sp)
 {
-    if (!sp)
+    SpinnerData *d = sp.pointer;
+    if (!d || d == FREED)
         return SPINNER_DEFAULT_SPEED;
 
-    return (*sp).speed;
+    return (*d).speed;
 }
 
 ;;SETTER
-static fn Spinner_setSpeedField(Spinner *sp, f32 speed)
+static fn Spinner_setSpeedField(Spinner sp, f32 speed)
 {
-    if (sp)
-        (*sp).speed = speed;
+    SpinnerData *d = sp.pointer;
+    if (d && d != FREED)
+        (*d).speed = speed;
 }
 
 ;;GETTER
-f32 Spinner_phase(const Spinner *sp)
+f32 Spinner_phase(Spinner sp)
 {
-    if (!sp)
+    SpinnerData *d = sp.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*sp).phase;
+    return (*d).phase;
 }
 
 ;;SETTER
-static fn Spinner_setPhaseField(Spinner *sp, f32 phase)
+static fn Spinner_setPhaseField(Spinner sp, f32 phase)
 {
-    if (sp)
-        (*sp).phase = phase;
+    SpinnerData *d = sp.pointer;
+    if (d && d != FREED)
+        (*d).phase = phase;
 }
 
 ;;GETTER
-bool Spinner_isSpinning(const Spinner *sp)
+bool Spinner_isSpinning(Spinner sp)
 {
-    if (!sp)
+    SpinnerData *d = sp.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*sp).spinning;
+    return (*d).spinning;
 }
 
 ;;SETTER
-static fn Spinner_setSpinningField(Spinner *sp, bool spinning)
+static fn Spinner_setSpinningField(Spinner sp, bool spinning)
 {
-    if (sp)
-        (*sp).spinning = spinning;
+    SpinnerData *d = sp.pointer;
+    if (d && d != FREED)
+        (*d).spinning = spinning;
 }
 
-static fn spinnerSyncDots(Spinner *sp, f32 boxW, f32 boxH)
+static fn spinnerSyncDots(Spinner sp, f32 boxW, f32 boxH)
 {
-    if (!sp)
+    if (!sp.pointer)
         return;
 
     f32 w = boxW > 0.0f ? boxW : Spinner_sizeField(sp);
@@ -197,8 +210,8 @@ static fn spinnerSyncDots(Spinner *sp, f32 boxW, f32 boxH)
     u32 rgba = Spinner_color(sp);
 
     for (u32 i = 0u; i < SPINNER_DOT_COUNT; i++) {
-        Panel *dot = Spinner_dotAt(sp, i);
-        if (!dot)
+        Panel dot = Spinner_dotAt(sp, i);
+        if (!dot.pointer)
             continue;
 
         f32 t = (f32) i / (f32) SPINNER_DOT_COUNT;
@@ -218,68 +231,77 @@ static fn spinnerSyncDots(Spinner *sp, f32 boxW, f32 boxH)
     }
 }
 
-static bool spinnerTickHook(Panel *panel, f32 dtSeconds, any userdata)
+static bool spinnerTickHook(Panel panel, f32 dtSeconds, any userdata)
 {
     (discard) panel;
-    return Spinner_step((Spinner*) userdata, dtSeconds);
+    Spinner sp = Spinner_zero();
+    sp.id = TYPE_BYTE_ARRAY;
+    sp.pointer = (SpinnerData*) userdata;
+    return Spinner_step(sp, dtSeconds);
 }
 
-static fn spinnerLayoutHook(Panel *panel, Rect resolvedRect, any userdata)
+static fn spinnerLayoutHook(Panel panel, Rect resolvedRect, any userdata)
 {
     (discard) panel;
-    Spinner_onResolveLayout((Spinner*) userdata, resolvedRect);
+    Spinner _h = Spinner_zero();
+    _h.id = TYPE_BYTE_ARRAY;
+    _h.pointer = (SpinnerData*) userdata;
+    Spinner_onResolveLayout(_h, resolvedRect);
 }
 
 ;;CONSTRUCTOR
-Spinner *Spinner_1(f32 size)
+Spinner Spinner_1(f32 size)
 {
     f32 dim = (isfinite(size) && size > 0.0f) ? size : SPINNER_DEFAULT_SIZE;
 
-    Spinner *sp = (Spinner*) MemoryArena_alloc(Darling_arena(), 0, sizeof(Spinner));
-    if (!sp)
-        return nullptr;
+    SpinnerData *d = (SpinnerData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(SpinnerData));
+    if (!d)
+        return Spinner_zero();
 
-    memset(sp, 0, sizeof(Spinner));
+    memset(d, 0, sizeof(SpinnerData));
+    Spinner sp = Spinner_zero();
+    sp.id = TYPE_BYTE_ARRAY;
+    sp.pointer = d;
     Spinner_setSizeField(sp, dim);
     Spinner_setColorField(sp, SPINNER_DEFAULT_COLOR);
     Spinner_setSpeedField(sp, SPINNER_DEFAULT_SPEED);
     Spinner_setPhaseField(sp, 0.0f);
     Spinner_setSpinningField(sp, true);
 
-    Panel *base = Spinner_panel(sp);
+    Panel base = Spinner_panel(sp);
     PanelHandler handler;
     memset(&handler, 0, sizeof(PanelHandler));
     handler.panel = base;
-    handler.instance = sp;
+    handler.instance = sp.pointer;
     handler.kind = PANEL_KIND_PANEL;
 
-    if (!ContentPanel_initBase((ContentPanel*) base, dim, dim, handler)) {
-        MemoryArena_free(Darling_arena(), sp);
-        return nullptr;
+    if (!ContentPanel_initBase(ContentPanel_fromPanel(Panel_as(base)), dim, dim, handler)) {
+        MemoryArena_free(Darling_arena(), sp.pointer);
+        return Spinner_zero();
     }
 
     (Panel_setBackground)(base, 0u);
     (Panel_setClipsChildren)(base, false);
 
     for (u32 i = 0u; i < SPINNER_DOT_COUNT; i++) {
-        Panel *dot = Panel(4.0f, 4.0f);
-        if (!dot || !(Panel_add)(base, dot)) {
-            Panel_destroy(dot);
-            Panel_destroy(base);
-            return nullptr;
+        Panel dot = Panel(4.0f, 4.0f);
+        if (!dot.pointer || !(Panel_add)(base, dot)) {
+            Panel_destroy(&dot);
+            Panel_destroy(&base);
+            return Spinner_zero();
         }
         (Panel_setPointerEvents)(dot, PANEL_POINTER_NONE);
         Spinner_setDotAt(sp, i, dot);
     }
 
-    Panel_setOnLayout(base, spinnerLayoutHook, sp);
-    Panel_onTick(base, spinnerTickHook, sp);
+    Panel_setOnLayout(base, spinnerLayoutHook, sp.pointer);
+    Panel_onTick(base, spinnerTickHook, sp.pointer);
     spinnerSyncDots(sp, dim, dim);
     return sp;
 }
 
 ;;CONSTRUCTOR
-Spinner *Spinner_0()
+Spinner Spinner_0()
 {
     return Spinner_1(SPINNER_DEFAULT_SIZE);
 }
@@ -290,43 +312,43 @@ fn Spinner_destroy(Spinner *sp)
     if (!sp)
         return;
 
-    Panel *base = Spinner_panel(sp);
-    if (base && !(Panel_parent)(base) && !(Panel_isOwnedByFrame)(base))
-        Panel_destroy(base);
+    Panel base = Spinner_panel(*sp);
+    if (base.pointer && !(Panel_parent)(base).pointer && !(Panel_isOwnedByFrame)(base))
+        Panel_destroy(&base);
 }
 
-fn Spinner_setColor(Spinner *sp, u32 rgba)
+fn Spinner_setColor(Spinner sp, u32 rgba)
 {
-    if (!sp)
+    if (!sp.pointer)
         return;
 
     Spinner_setColorField(sp, rgba);
-    Panel *base = Spinner_panel(sp);
+    Panel base = Spinner_panel(sp);
     Rect r = (Panel_resolvedRect)(base);
     spinnerSyncDots(sp, r.width > 0.0f ? r.width : (Panel_width)(base),
                     r.height > 0.0f ? r.height : (Panel_height)(base));
 }
 
-fn Spinner_setSpeed(Spinner *sp, f32 cyclesPerSec)
+fn Spinner_setSpeed(Spinner sp, f32 cyclesPerSec)
 {
-    if (!sp)
+    if (!sp.pointer)
         return;
 
     f32 s = (isfinite(cyclesPerSec) && cyclesPerSec >= 0.0f) ? cyclesPerSec : 0.0f;
     Spinner_setSpeedField(sp, s);
 }
 
-fn Spinner_setSpinning(Spinner *sp, bool spinning)
+fn Spinner_setSpinning(Spinner sp, bool spinning)
 {
-    if (!sp)
+    if (!sp.pointer)
         return;
 
     Spinner_setSpinningField(sp, spinning);
 }
 
-bool Spinner_step(Spinner *sp, f32 dtSeconds)
+bool Spinner_step(Spinner sp, f32 dtSeconds)
 {
-    if (!sp || !Spinner_isSpinning(sp))
+    if (!sp.pointer || !Spinner_isSpinning(sp))
         return false;
 
     if (isfinite(dtSeconds) && dtSeconds > 0.0f) {
@@ -338,7 +360,7 @@ bool Spinner_step(Spinner *sp, f32 dtSeconds)
             phase = 0.0f;
 
         Spinner_setPhaseField(sp, phase);
-        Panel *base = Spinner_panel(sp);
+        Panel base = Spinner_panel(sp);
         Rect r = (Panel_resolvedRect)(base);
         spinnerSyncDots(sp, r.width > 0.0f ? r.width : (Panel_width)(base),
                         r.height > 0.0f ? r.height : (Panel_height)(base));
@@ -347,9 +369,9 @@ bool Spinner_step(Spinner *sp, f32 dtSeconds)
     return true;
 }
 
-fn Spinner_onResolveLayout(Spinner *sp, Rect resolvedRect)
+fn Spinner_onResolveLayout(Spinner sp, Rect resolvedRect)
 {
-    if (!sp)
+    if (!sp.pointer)
         return;
 
     spinnerSyncDots(sp, resolvedRect.width, resolvedRect.height);

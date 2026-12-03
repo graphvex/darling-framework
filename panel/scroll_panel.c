@@ -2,6 +2,7 @@
 
 #define DARLING_PANEL_IMPL
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "panel/panel_element.h"
 #include "nio/darling_memory.h"
 #include "ramon/move/scroll_physics.h"
@@ -16,14 +17,13 @@
 #define SCROLL_MIN_THUMB_LENGTH        28.0f
 #define SCROLL_CHAIN_LATCH_MS          260u
 
-_Static_assert(offsetof(ScrollPanel, base) == 0, "ScrollPanel must inherit Panel at offset 0");
+_Static_assert(offsetof(ScrollPanelData, base) == 0, "ScrollPanel must inherit Panel at offset 0");
 
 ;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * ============================================================================
- * DEFINITION: ScrollPanel
- * ============================================================================
+ * DEFINITION: ScrollPanel ============================================================================
  * Clipped viewport ScrollPanel inheriting ContentPanel at offset 0. Clipping
  * belongs strictly to the base ScrollPanel viewport Panel, never to internal
  * wrappers, and content is never scaled or distorted. All scroll velocity,
@@ -47,8 +47,7 @@ _Static_assert(offsetof(ScrollPanel, base) == 0, "ScrollPanel must inherit Panel
  * public   ScrollPanel(...)                     0/1/2-arity viewport constructors
  *
  * --FUNCTIONS----------------------------
- * public   ScrollPanel_destroy                  tears down viewport and ScrollPhysics
- * public   ScrollPanel_setContent               mounts scrollable content inside contentHost
+ * public   ScrollPanel_destroy                  tears down viewport and ScrollPhysics public   ScrollPanel_setContent               mounts scrollable content inside contentHost
  * public   ScrollPanel_setOffset/scrollBy       sets/nudges scrollable origin via ramon
  * public   ScrollPanel_applyWheel/At            routes wheel delta into ramon with edge latch
  * public   ScrollPanel_resetLatch               clears nested scroll gesture latch
@@ -68,9 +67,7 @@ _Static_assert(offsetof(ScrollPanel, base) == 0, "ScrollPanel must inherit Panel
  * public   ScrollPanel_setHorizontalScroll      sets horizontal AUTO/ON/OFF policy
  * public   ScrollPanel_setVerticalScroll        sets vertical AUTO/ON/OFF policy
  * public   ScrollPanel_setKeystone              selects DEADSTOP/BLIT/STRETCH/INERTIA
- * public   ScrollPanel_setScrollFriction        forwards friction to ramon ScrollPhysics
- * public   ScrollPanel_setScrollAcceleration    forwards acceleration to ramon ScrollPhysics
- * public   ScrollPanel_setThumbThickness/Radius/Color/Inset  thumb appearance
+ * public   ScrollPanel_setScrollFriction        forwards friction to ramon ScrollPhysics public   ScrollPanel_setScrollAcceleration    forwards acceleration to ramon ScrollPhysics public   ScrollPanel_setThumbThickness/Radius/Color/Inset  thumb appearance
  * ============================================================================
  */
 
@@ -82,382 +79,425 @@ _Static_assert(offsetof(ScrollPanel, base) == 0, "ScrollPanel must inherit Panel
  */
 
 ;;GETTER
-static Panel *ScrollPanel_viewportField(const ScrollPanel *s)
+static Panel ScrollPanel_viewportField(ScrollPanel s)
 {
-    if (!s)
-        return nullptr;
+    ScrollPanelData *d = s.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*s).base;
+    Panel out = Panel_zero();
+    out.id = s.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static ScrollPhysics *ScrollPanel_physicsField(const ScrollPanel *s)
+static ScrollPhysics ScrollPanel_physicsField(ScrollPanel s)
 {
-    if (!s)
-        return nullptr;
+    ScrollPanelData *d = s.pointer;
+    if (!d || d == FREED)
+        return ScrollPhysics_zero();
 
-    return (*s).physics;
+    return (*d).physics;
 }
 
 ;;SETTER
-static fn ScrollPanel_setPhysicsField(ScrollPanel *s, ScrollPhysics *phys)
+static fn ScrollPanel_setPhysicsField(ScrollPanel s, ScrollPhysics phys)
 {
-    if (!s)
+    ScrollPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).physics = phys;
+    (*d).physics = phys;
 }
 
 ;;GETTER
-static ScrollAxisPolicy ScrollPanel_horizPolicyField(const ScrollPanel *s)
+static ScrollAxisPolicy ScrollPanel_horizPolicyField(ScrollPanel s)
 {
-    if (!s)
+    ScrollPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return SCROLL_AXIS_AUTO;
 
-    return (*s).horizontalScroll;
+    return (*d).horizontalScroll;
 }
 
 ;;SETTER
-static fn ScrollPanel_setHorizPolicyField(ScrollPanel *s, ScrollAxisPolicy p)
+static fn ScrollPanel_setHorizPolicyField(ScrollPanel s, ScrollAxisPolicy p)
 {
-    if (!s)
+    ScrollPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).horizontalScroll = p;
+    (*d).horizontalScroll = p;
 }
 
 ;;GETTER
-static ScrollAxisPolicy ScrollPanel_vertPolicyField(const ScrollPanel *s)
+static ScrollAxisPolicy ScrollPanel_vertPolicyField(ScrollPanel s)
 {
-    if (!s)
+    ScrollPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return SCROLL_AXIS_AUTO;
 
-    return (*s).verticalScroll;
+    return (*d).verticalScroll;
 }
 
 ;;SETTER
-static fn ScrollPanel_setVertPolicyField(ScrollPanel *s, ScrollAxisPolicy p)
+static fn ScrollPanel_setVertPolicyField(ScrollPanel s, ScrollAxisPolicy p)
 {
-    if (!s)
+    ScrollPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).verticalScroll = p;
+    (*d).verticalScroll = p;
 }
 
 ;;GETTER
-static u64 ScrollPanel_lastActiveMsField(const ScrollPanel *s)
+static u64 ScrollPanel_lastActiveMsField(ScrollPanel s)
 {
-    if (!s)
+    ScrollPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*s).lastScrollActiveMs;
+    return (*d).lastScrollActiveMs;
 }
 
 ;;GETTER
-static i8 ScrollPanel_lastDirXField(const ScrollPanel *s)
+static i8 ScrollPanel_lastDirXField(ScrollPanel s)
 {
-    if (!s)
+    ScrollPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return 0;
 
-    return (*s).lastScrollDirX;
+    return (*d).lastScrollDirX;
 }
 
 ;;GETTER
-static i8 ScrollPanel_lastDirYField(const ScrollPanel *s)
+static i8 ScrollPanel_lastDirYField(ScrollPanel s)
 {
-    if (!s)
+    ScrollPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return 0;
 
-    return (*s).lastScrollDirY;
+    return (*d).lastScrollDirY;
 }
 
 ;;SETTER
-static fn ScrollPanel_setLatchFields(ScrollPanel *s, u64 ms, i8 dirX, i8 dirY)
+static fn ScrollPanel_setLatchFields(ScrollPanel s, u64 ms, i8 dirX, i8 dirY)
 {
-    if (!s)
+    ScrollPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).lastScrollActiveMs = ms;
-    (*s).lastScrollDirX = dirX;
-    (*s).lastScrollDirY = dirY;
+    (*d).lastScrollActiveMs = ms;
+    (*d).lastScrollDirX = dirX;
+    (*d).lastScrollDirY = dirY;
 }
 
 ;;GETTER
-static Panel *ScrollPanel_contentHostField(const ScrollPanel *s)
+static Panel ScrollPanel_contentHostField(ScrollPanel s)
 {
-    if (!s)
-        return nullptr;
+    ScrollPanelData *d = s.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (*s).contentHost;
+    return (*d).contentHost;
 }
 
 ;;SETTER
-static fn ScrollPanel_setContentHostField(ScrollPanel *s, Panel *p)
+static fn ScrollPanel_setContentHostField(ScrollPanel s, Panel p)
 {
-    if (!s)
+    ScrollPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).contentHost = p;
+    (*d).contentHost = p;
 }
 
 ;;GETTER
-static Panel *ScrollPanel_contentField(const ScrollPanel *s)
+static Panel ScrollPanel_contentField(ScrollPanel s)
 {
-    if (!s)
-        return nullptr;
+    ScrollPanelData *d = s.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (*s).content;
+    return (*d).content;
 }
 
 ;;SETTER
-static fn ScrollPanel_setContentField(ScrollPanel *s, Panel *p)
+static fn ScrollPanel_setContentField(ScrollPanel s, Panel p)
 {
-    if (!s)
+    ScrollPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).content = p;
+    (*d).content = p;
 }
 
 ;;GETTER
-static Panel *ScrollPanel_hThumbField(const ScrollPanel *s)
+static Panel ScrollPanel_hThumbField(ScrollPanel s)
 {
-    if (!s)
-        return nullptr;
+    ScrollPanelData *d = s.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (*s).hThumb;
+    return (*d).hThumb;
 }
 
 ;;SETTER
-static fn ScrollPanel_setHThumbField(ScrollPanel *s, Panel *p)
+static fn ScrollPanel_setHThumbField(ScrollPanel s, Panel p)
 {
-    if (!s)
+    ScrollPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).hThumb = p;
+    (*d).hThumb = p;
 }
 
 ;;GETTER
-static Panel *ScrollPanel_vThumbField(const ScrollPanel *s)
+static Panel ScrollPanel_vThumbField(ScrollPanel s)
 {
-    if (!s)
-        return nullptr;
+    ScrollPanelData *d = s.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (*s).vThumb;
+    return (*d).vThumb;
 }
 
 ;;SETTER
-static fn ScrollPanel_setVThumbField(ScrollPanel *s, Panel *p)
+static fn ScrollPanel_setVThumbField(ScrollPanel s, Panel p)
 {
-    if (!s)
+    ScrollPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).vThumb = p;
+    (*d).vThumb = p;
 }
 
 ;;GETTER
-static f32 ScrollPanel_viewWField(const ScrollPanel *s)
+static f32 ScrollPanel_viewWField(ScrollPanel s)
 {
-    if (!s)
+    ScrollPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*s).viewW;
+    return (*d).viewW;
 }
 
 ;;GETTER
-static f32 ScrollPanel_viewHField(const ScrollPanel *s)
+static f32 ScrollPanel_viewHField(ScrollPanel s)
 {
-    if (!s)
+    ScrollPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*s).viewH;
+    return (*d).viewH;
 }
 
 ;;SETTER
-static fn ScrollPanel_setViewFields(ScrollPanel *s, f32 w, f32 h)
+static fn ScrollPanel_setViewFields(ScrollPanel s, f32 w, f32 h)
 {
-    if (!s)
+    ScrollPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).viewW = w > 0.0f ? w : 0.0f;
-    (*s).viewH = h > 0.0f ? h : 0.0f;
+    (*d).viewW = w > 0.0f ? w : 0.0f;
+    (*d).viewH = h > 0.0f ? h : 0.0f;
 }
 
 ;;GETTER
-static f32 ScrollPanel_contentWField(const ScrollPanel *s)
+static f32 ScrollPanel_contentWField(ScrollPanel s)
 {
-    if (!s)
+    ScrollPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*s).contentW;
+    return (*d).contentW;
 }
 
 ;;GETTER
-static f32 ScrollPanel_contentHField(const ScrollPanel *s)
+static f32 ScrollPanel_contentHField(ScrollPanel s)
 {
-    if (!s)
+    ScrollPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*s).contentH;
+    return (*d).contentH;
 }
 
 ;;SETTER
-static fn ScrollPanel_setContentSizeFields(ScrollPanel *s, f32 w, f32 h)
+static fn ScrollPanel_setContentSizeFields(ScrollPanel s, f32 w, f32 h)
 {
-    if (!s)
+    ScrollPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).contentW = w > 0.0f ? w : 0.0f;
-    (*s).contentH = h > 0.0f ? h : 0.0f;
+    (*d).contentW = w > 0.0f ? w : 0.0f;
+    (*d).contentH = h > 0.0f ? h : 0.0f;
 }
 
 ;;GETTER
-static f32 ScrollPanel_minContentWField(const ScrollPanel *s)
+static f32 ScrollPanel_minContentWField(ScrollPanel s)
 {
-    if (!s)
+    ScrollPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*s).minContentW;
+    return (*d).minContentW;
 }
 
 ;;GETTER
-static f32 ScrollPanel_minContentHField(const ScrollPanel *s)
+static f32 ScrollPanel_minContentHField(ScrollPanel s)
 {
-    if (!s)
+    ScrollPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*s).minContentH;
+    return (*d).minContentH;
 }
 
 ;;SETTER
-static fn ScrollPanel_setMinContentFields(ScrollPanel *s, f32 w, f32 h)
+static fn ScrollPanel_setMinContentFields(ScrollPanel s, f32 w, f32 h)
 {
-    if (!s)
+    ScrollPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).minContentW = w > 0.0f ? w : 0.0f;
-    (*s).minContentH = h > 0.0f ? h : 0.0f;
+    (*d).minContentW = w > 0.0f ? w : 0.0f;
+    (*d).minContentH = h > 0.0f ? h : 0.0f;
 }
 
 ;;GETTER
-static ScrollKeystone ScrollPanel_keystoneField(const ScrollPanel *s)
+static ScrollKeystone ScrollPanel_keystoneField(ScrollPanel s)
 {
-    if (!s)
+    ScrollPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return SCROLL_KEYSTONE_DEADSTOP;
 
-    return (*s).keystone;
+    return (*d).keystone;
 }
 
 ;;SETTER
-static fn ScrollPanel_setKeystoneField(ScrollPanel *s, ScrollKeystone k)
+static fn ScrollPanel_setKeystoneField(ScrollPanel s, ScrollKeystone k)
 {
-    if (!s)
+    ScrollPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).keystone = k;
+    (*d).keystone = k;
 }
 
 ;;GETTER
-static f32 ScrollPanel_thumbThicknessField(const ScrollPanel *s)
+static f32 ScrollPanel_thumbThicknessField(ScrollPanel s)
 {
-    if (!s)
+    ScrollPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return SCROLL_DEFAULT_THUMB_THICKNESS;
 
-    return (*s).thumbThickness;
+    return (*d).thumbThickness;
 }
 
 ;;SETTER
-static fn ScrollPanel_setThumbThicknessField(ScrollPanel *s, f32 t)
+static fn ScrollPanel_setThumbThicknessField(ScrollPanel s, f32 t)
 {
-    if (!s)
+    ScrollPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).thumbThickness = t > 1.0f ? t : 1.0f;
+    (*d).thumbThickness = t > 1.0f ? t : 1.0f;
 }
 
 ;;GETTER
-static f32 ScrollPanel_thumbRadiusField(const ScrollPanel *s)
+static f32 ScrollPanel_thumbRadiusField(ScrollPanel s)
 {
-    if (!s)
+    ScrollPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return SCROLL_DEFAULT_THUMB_RADIUS;
 
-    return (*s).thumbRadius;
+    return (*d).thumbRadius;
 }
 
 ;;SETTER
-static fn ScrollPanel_setThumbRadiusField(ScrollPanel *s, f32 r)
+static fn ScrollPanel_setThumbRadiusField(ScrollPanel s, f32 r)
 {
-    if (!s)
+    ScrollPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).thumbRadius = r >= 0.0f ? r : 0.0f;
+    (*d).thumbRadius = r >= 0.0f ? r : 0.0f;
 }
 
 ;;GETTER
-static f32 ScrollPanel_thumbInsetField(const ScrollPanel *s)
+static f32 ScrollPanel_thumbInsetField(ScrollPanel s)
 {
-    if (!s)
+    ScrollPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return SCROLL_DEFAULT_THUMB_INSET;
 
-    return (*s).thumbInset;
+    return (*d).thumbInset;
 }
 
 ;;SETTER
-static fn ScrollPanel_setThumbInsetField(ScrollPanel *s, f32 inset)
+static fn ScrollPanel_setThumbInsetField(ScrollPanel s, f32 inset)
 {
-    if (!s)
+    ScrollPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).thumbInset = inset >= 0.0f ? inset : 0.0f;
+    (*d).thumbInset = inset >= 0.0f ? inset : 0.0f;
 }
 
 ;;GETTER
-static u32 ScrollPanel_thumbColorField(const ScrollPanel *s)
+static u32 ScrollPanel_thumbColorField(ScrollPanel s)
 {
-    if (!s)
+    ScrollPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return ColorRGBA_pack(148u, 174u, 214u, 190u);
 
-    return (*s).thumbColorRGBA;
+    return (*d).thumbColorRGBA;
 }
 
 ;;SETTER
-static fn ScrollPanel_setThumbColorField(ScrollPanel *s, u32 rgba)
+static fn ScrollPanel_setThumbColorField(ScrollPanel s, u32 rgba)
 {
-    if (!s)
+    ScrollPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).thumbColorRGBA = rgba;
+    (*d).thumbColorRGBA = rgba;
 }
 
 ;;GETTER
-static bool ScrollPanel_fitWidthField(const ScrollPanel *s)
+static bool ScrollPanel_fitWidthField(ScrollPanel s)
 {
-    if (!s)
+    ScrollPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*s).fitWidth;
+    return (*d).fitWidth;
 }
 
 ;;SETTER
-static fn ScrollPanel_setFitWidthField(ScrollPanel *s, bool v)
+static fn ScrollPanel_setFitWidthField(ScrollPanel s, bool v)
 {
-    if (!s)
+    ScrollPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).fitWidth = v;
+    (*d).fitWidth = v;
 }
 
-static fn scrollSyncPhysicsBounds(ScrollPanel *s)
+static fn scrollSyncPhysicsBounds(ScrollPanel s)
 {
-    ScrollPhysics *phys = ScrollPanel_physicsField(s);
-    if (!s || !phys)
+    ScrollPhysics phys = ScrollPanel_physicsField(s);
+    if (!s.pointer || !phys.pointer)
         return;
 
     ScrollPhysics_setBounds(phys, ScrollPanel_maxX(s), ScrollPanel_maxY(s));
 }
 
-static fn scrollSyncThumbs(ScrollPanel *s)
+static fn scrollSyncThumbs(ScrollPanel s)
 {
-    if (!s)
+    if (!s.pointer)
         return;
 
     f32 vw = ScrollPanel_viewWField(s);
@@ -478,8 +518,8 @@ static fn scrollSyncThumbs(ScrollPanel *s)
     u32 color = ScrollPanel_thumbColorField(s);
     f32 cornerReserve = (showX && showY) ? (thick + inset) : 0.0f;
 
-    Panel *hThumb = ScrollPanel_hThumbField(s);
-    if (hThumb) {
+    Panel hThumb = ScrollPanel_hThumbField(s);
+    if (hThumb.pointer) {
         Panel_setVisible(hThumb, showX);
         if (showX) {
             f32 trackLen = vw - inset * 2.0f - cornerReserve;
@@ -508,8 +548,8 @@ static fn scrollSyncThumbs(ScrollPanel *s)
         }
     }
 
-    Panel *vThumb = ScrollPanel_vThumbField(s);
-    if (vThumb) {
+    Panel vThumb = ScrollPanel_vThumbField(s);
+    if (vThumb.pointer) {
         Panel_setVisible(vThumb, showY);
         if (showY) {
             f32 trackLen = vh - inset * 2.0f - cornerReserve;
@@ -539,16 +579,16 @@ static fn scrollSyncThumbs(ScrollPanel *s)
     }
 }
 
-static fn scrollApplyToPanels(ScrollPanel *s)
+static fn scrollApplyToPanels(ScrollPanel s)
 {
-    Panel *vp = ScrollPanel_viewportField(s);
+    Panel vp = ScrollPanel_viewportField(s);
     f32 vw = ScrollPanel_viewWField(s);
     f32 vh = ScrollPanel_viewHField(s);
-    if (vp)
+    if (vp.pointer)
         Panel_setClipsChildren(vp, true);
 
-    Panel *host = ScrollPanel_contentHostField(s);
-    if (host) {
+    Panel host = ScrollPanel_contentHostField(s);
+    if (host.pointer) {
         Panel_setLayoutSize(host, vw, vh);
         Panel_setLayoutLocation(host, 0.0f, 0.0f);
         Panel_setClipsChildren(host, false);
@@ -558,8 +598,8 @@ static fn scrollApplyToPanels(ScrollPanel *s)
     }
 
     ScrollPhysicsSnapshot snap = ScrollPhysics_snapshot(ScrollPanel_physicsField(s));
-    Panel *content = ScrollPanel_contentField(s);
-    if (content) {
+    Panel content = ScrollPanel_contentField(s);
+    if (content.pointer) {
         f32 ox = snap.offsetX + snap.overshootX;
         f32 oy = snap.offsetY + snap.overshootY;
         if (ScrollPanel_keystoneField(s) == SCROLL_KEYSTONE_BLIT) {
@@ -573,10 +613,12 @@ static fn scrollApplyToPanels(ScrollPanel *s)
     scrollSyncThumbs(s);
 }
 
-static fn scrollOnHThumbDrag([[maybe_unused]] Panel *panel, f32 dx, [[maybe_unused]] f32 dy, any userdata)
+static fn scrollOnHThumbDrag([[maybe_unused]] Panel panel, f32 dx, [[maybe_unused]] f32 dy, any userdata)
 {
-    ScrollPanel *s = (ScrollPanel*) userdata;
-    if (!s)
+    ScrollPanel s = ScrollPanel_zero();
+    s.id = TYPE_BYTE_ARRAY;
+    s.pointer = (ScrollPanelData*) userdata;
+    if (!s.pointer)
         return;
 
     f32 mx = ScrollPanel_maxX(s);
@@ -608,10 +650,12 @@ static fn scrollOnHThumbDrag([[maybe_unused]] Panel *panel, f32 dx, [[maybe_unus
         scrollSyncThumbs(s);
 }
 
-static fn scrollOnVThumbDrag([[maybe_unused]] Panel *panel, [[maybe_unused]] f32 dx, f32 dy, any userdata)
+static fn scrollOnVThumbDrag([[maybe_unused]] Panel panel, [[maybe_unused]] f32 dx, f32 dy, any userdata)
 {
-    ScrollPanel *s = (ScrollPanel*) userdata;
-    if (!s)
+    ScrollPanel s = ScrollPanel_zero();
+    s.id = TYPE_BYTE_ARRAY;
+    s.pointer = (ScrollPanelData*) userdata;
+    if (!s.pointer)
         return;
 
     f32 my = ScrollPanel_maxY(s);
@@ -643,33 +687,41 @@ static fn scrollOnVThumbDrag([[maybe_unused]] Panel *panel, [[maybe_unused]] f32
         scrollSyncThumbs(s);
 }
 
-static fn scrollOnCleanup([[maybe_unused]] Panel *panel, any userdata)
+static fn scrollOnCleanup([[maybe_unused]] Panel panel, any userdata)
 {
-    ScrollPanel *s = (ScrollPanel*) userdata;
-    if (!s)
+    ScrollPanel s = ScrollPanel_zero();
+    s.id = TYPE_BYTE_ARRAY;
+    s.pointer = (ScrollPanelData*) userdata;
+    if (!s.pointer)
         return;
 
-    ScrollPhysics *phys = ScrollPanel_physicsField(s);
-    if (phys) {
-        ScrollPhysics_destroy(phys);
-        ScrollPanel_setPhysicsField(s, nullptr);
+    ScrollPhysics phys = ScrollPanel_physicsField(s);
+    if (phys.pointer) {
+        ScrollPhysics_destroy(&phys);
+        ScrollPhysics emptyPhys;
+        emptyPhys.id = 0;
+        emptyPhys.pointer = nullptr;
+        ScrollPanel_setPhysicsField(s, emptyPhys);
     }
 }
 
-bool ScrollPanel_onTickStep(ScrollPanel *scroll, f32 dtSeconds)
+bool ScrollPanel_onTickStep(ScrollPanel scroll, f32 dtSeconds)
 {
     return ScrollPanel_step(scroll, dtSeconds);
 }
 
-static f32 scrollMeasureContentHeight(const Panel *content)
+static f32 scrollMeasureContentHeight(Panel content)
 {
-    if (!content)
+    if (!content.pointer)
         return 0.0f;
 
     PanelKind k = Panel_kind(content);
     if (k == PANEL_KIND_FLEX) {
         f32 fh = 0.0f;
-        FlexPanel_contentExtent((const FlexPanel*) content, nullptr, &fh);
+        FlexPanel _h = FlexPanel_zero();
+        _h.id = TYPE_BYTE_ARRAY;
+        _h.pointer = (FlexPanelData*) content.pointer;
+        FlexPanel_contentExtent(_h, nullptr, &fh);
         return fh;
     }
 
@@ -679,13 +731,16 @@ static f32 scrollMeasureContentHeight(const Panel *content)
     f32 reqH = 0.0f;
     i32 n = Panel_childCount(content);
     for (i32 i = 0; i < n; i++) {
-        Panel *child = Panel_child(content, i);
-        if (!child || !Panel_isVisible(child) || Panel_overridePlacement(child))
+        Panel child = Panel_child(content, i);
+        if (!child.pointer || !Panel_isVisible(child) || Panel_overridePlacement(child))
             continue;
 
         if (Panel_kind(child) == PANEL_KIND_FLEX && Panel_fillsParent(child)) {
             f32 fh = 0.0f;
-            FlexPanel_contentExtent((const FlexPanel*) child, nullptr, &fh);
+            FlexPanel _h = FlexPanel_zero();
+            _h.id = TYPE_BYTE_ARRAY;
+            _h.pointer = (FlexPanelData*) child.pointer;
+            FlexPanel_contentExtent(_h, nullptr, &fh);
             if (fh > reqH)
                 reqH = fh;
         }
@@ -693,10 +748,10 @@ static f32 scrollMeasureContentHeight(const Panel *content)
     return reqH;
 }
 
-static fn scrollSyncFitBounds(ScrollPanel *s)
+static fn scrollSyncFitBounds(ScrollPanel s)
 {
-    Panel *content = ScrollPanel_contentField(s);
-    if (!s || !content || !ScrollPanel_fitWidthField(s))
+    Panel content = ScrollPanel_contentField(s);
+    if (!s.pointer || !content.pointer || !ScrollPanel_fitWidthField(s))
         return;
 
     f32 vw = ScrollPanel_viewWField(s);
@@ -713,9 +768,9 @@ static fn scrollSyncFitBounds(ScrollPanel *s)
     }
 }
 
-fn ScrollPanel_onResolveLayout(ScrollPanel *s, Rect resolvedRect)
+fn ScrollPanel_onResolveLayout(ScrollPanel s, Rect resolvedRect)
 {
-    if (!s || resolvedRect.width <= 0.0f || resolvedRect.height <= 0.0f)
+    if (!s.pointer || resolvedRect.width <= 0.0f || resolvedRect.height <= 0.0f)
         return;
 
     if (resolvedRect.width == ScrollPanel_viewWField(s) &&
@@ -724,8 +779,8 @@ fn ScrollPanel_onResolveLayout(ScrollPanel *s, Rect resolvedRect)
     }
 
     ScrollPanel_setViewFields(s, resolvedRect.width, resolvedRect.height);
-    Panel *host = ScrollPanel_contentHostField(s);
-    if (host)
+    Panel host = ScrollPanel_contentHostField(s);
+    if (host.pointer)
         Panel_setLayoutSize(host, resolvedRect.width, resolvedRect.height);
 
     scrollSyncFitBounds(s);
@@ -733,10 +788,10 @@ fn ScrollPanel_onResolveLayout(ScrollPanel *s, Rect resolvedRect)
     scrollApplyToPanels(s);
 }
 
-bool ScrollPanel_onPostResolveLayout(ScrollPanel *s)
+bool ScrollPanel_onPostResolveLayout(ScrollPanel s)
 {
-    Panel *content = ScrollPanel_contentField(s);
-    if (!s || !content)
+    Panel content = ScrollPanel_contentField(s);
+    if (!s.pointer || !content.pointer)
         return false;
 
     f32 curW = ScrollPanel_contentWField(s);
@@ -778,32 +833,35 @@ bool ScrollPanel_onPostResolveLayout(ScrollPanel *s)
     return true;
 }
 
-static ScrollPanel *ScrollPanel_init(f32 viewW, f32 viewH)
+static ScrollPanel ScrollPanel_init(f32 viewW, f32 viewH)
 {
-    ScrollPanel *s = (ScrollPanel*) MemoryArena_alloc(Darling_arena(), 0, sizeof(ScrollPanel));
-    if (!s)
-        return nullptr;
+    ScrollPanelData *d = (ScrollPanelData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(ScrollPanelData));
+    if (!d)
+        return ScrollPanel_zero();
 
-    memset(s, 0, sizeof(ScrollPanel));
-    Panel *vp = ScrollPanel_viewportField(s);
-    if (!ContentPanel_initBase((ContentPanel*) vp, viewW, viewH, PanelHandler_fromScroll(s))) {
-        MemoryArena_free(Darling_arena(), s);
-        return nullptr;
+    memset(d, 0, sizeof(ScrollPanelData));
+    ScrollPanel s = ScrollPanel_zero();
+    s.id = TYPE_BYTE_ARRAY;
+    s.pointer = d;
+    Panel vp = ScrollPanel_viewportField(s);
+    if (!ContentPanel_initBase(ContentPanel_fromPanel(Panel_as(vp)), viewW, viewH, PanelHandler_fromScroll(s))) {
+        MemoryArena_free(Darling_arena(), s.pointer);
+        return ScrollPanel_zero();
     }
 
-    ScrollPhysics *phys = ScrollPhysics();
-    Panel *host = Panel(viewW, viewH);
-    Panel *defaultContent = Panel(viewW, viewH);
-    Panel *hThumb = Panel(SCROLL_MIN_THUMB_LENGTH, SCROLL_DEFAULT_THUMB_THICKNESS);
-    Panel *vThumb = Panel(SCROLL_DEFAULT_THUMB_THICKNESS, SCROLL_MIN_THUMB_LENGTH);
-    if (!phys || !host || !defaultContent || !hThumb || !vThumb) {
-        ScrollPhysics_destroy(phys);
-        Panel_destroy(vThumb);
-        Panel_destroy(hThumb);
-        Panel_destroy(defaultContent);
-        Panel_destroy(host);
-        Panel_destroy(vp);
-        return nullptr;
+    ScrollPhysics phys = ScrollPhysics();
+    Panel host = Panel(viewW, viewH);
+    Panel defaultContent = Panel(viewW, viewH);
+    Panel hThumb = Panel(SCROLL_MIN_THUMB_LENGTH, SCROLL_DEFAULT_THUMB_THICKNESS);
+    Panel vThumb = Panel(SCROLL_DEFAULT_THUMB_THICKNESS, SCROLL_MIN_THUMB_LENGTH);
+    if (!phys.pointer || !host.pointer || !defaultContent.pointer || !hThumb.pointer || !vThumb.pointer) {
+        ScrollPhysics_destroy(&phys);
+        Panel_destroy(&vThumb);
+        Panel_destroy(&hThumb);
+        Panel_destroy(&defaultContent);
+        Panel_destroy(&host);
+        Panel_destroy(&vp);
+        return ScrollPanel_zero();
     }
 
     Panel_setClipsChildren(vp, true);
@@ -820,17 +878,17 @@ static ScrollPanel *ScrollPanel_init(f32 viewW, f32 viewH)
 
     Panel_setVisible(hThumb, false);
     Panel_setDraggable(hThumb, true);
-    Panel_onDrag(hThumb, scrollOnHThumbDrag, s);
+    Panel_onDrag(hThumb, scrollOnHThumbDrag, s.pointer);
 
     Panel_setVisible(vThumb, false);
     Panel_setDraggable(vThumb, true);
-    Panel_onDrag(vThumb, scrollOnVThumbDrag, s);
+    Panel_onDrag(vThumb, scrollOnVThumbDrag, s.pointer);
 
     if (!Panel_add(host, defaultContent) || !Panel_add(vp, host) ||
         !Panel_add(vp, hThumb) || !Panel_add(vp, vThumb)) {
-        ScrollPhysics_destroy(phys);
-        Panel_destroy(vp);
-        return nullptr;
+        ScrollPhysics_destroy(&phys);
+        Panel_destroy(&vp);
+        return ScrollPanel_zero();
     }
 
     ScrollPanel_setPhysicsField(s, phys);
@@ -849,24 +907,24 @@ static ScrollPanel *ScrollPanel_init(f32 viewW, f32 viewH)
     ScrollPanel_setThumbInsetField(s, SCROLL_DEFAULT_THUMB_INSET);
     ScrollPanel_setThumbColorField(s, ColorRGBA_pack(148u, 174u, 214u, 190u));
     ScrollPanel_setLatchFields(s, 0u, 0, 0);
-    Panel_setOnCleanup(vp, scrollOnCleanup, s);
+    Panel_setOnCleanup(vp, scrollOnCleanup, s.pointer);
     return s;
 }
 
 ;;CONSTRUCTOR
-ScrollPanel *ScrollPanel_0()
+ScrollPanel ScrollPanel_0()
 {
     return ScrollPanel_init(300.0f, 200.0f);
 }
 
 ;;CONSTRUCTOR
-ScrollPanel *ScrollPanel_1(f32 viewSize)
+ScrollPanel ScrollPanel_1(f32 viewSize)
 {
     return ScrollPanel_init(viewSize, viewSize);
 }
 
 ;;CONSTRUCTOR
-ScrollPanel *ScrollPanel_2(f32 viewW, f32 viewH)
+ScrollPanel ScrollPanel_2(f32 viewW, f32 viewH)
 {
     return ScrollPanel_init(viewW, viewH);
 }
@@ -877,45 +935,45 @@ fn ScrollPanel_destroy(ScrollPanel *scroll)
     if (!scroll)
         return;
 
-    Panel *vp = ScrollPanel_viewportField(scroll);
-    if (!Panel_parent(vp) && !Panel_isOwnedByFrame(vp))
-        Panel_destroy(vp);
+    Panel vp = ScrollPanel_viewportField(*scroll);
+    if (!Panel_parent(vp).pointer && !Panel_isOwnedByFrame(vp))
+        Panel_destroy(&vp);
 }
 
-Panel *ScrollPanel_panel(const ScrollPanel *scroll)
+Panel ScrollPanel_panel(ScrollPanel scroll)
 {
     return ScrollPanel_viewportField(scroll);
 }
 
-Panel *ScrollPanel_content(const ScrollPanel *scroll)
+Panel ScrollPanel_content(ScrollPanel scroll)
 {
     return ScrollPanel_contentField(scroll);
 }
 
-Panel *ScrollPanel_horizontalThumb(const ScrollPanel *scroll)
+Panel ScrollPanel_horizontalThumb(ScrollPanel scroll)
 {
     return ScrollPanel_hThumbField(scroll);
 }
 
-Panel *ScrollPanel_verticalThumb(const ScrollPanel *scroll)
+Panel ScrollPanel_verticalThumb(ScrollPanel scroll)
 {
     return ScrollPanel_vThumbField(scroll);
 }
 
-ScrollPhysics *ScrollPanel_physics(const ScrollPanel *scroll)
+ScrollPhysics ScrollPanel_physics(ScrollPanel scroll)
 {
     return ScrollPanel_physicsField(scroll);
 }
 
-bool ScrollPanel_setContent(ScrollPanel *scroll, Panel *content)
+bool ScrollPanel_setContent(ScrollPanel scroll, Panel content)
 {
-    if (!scroll || !content)
+    if (!scroll.pointer || !content.pointer)
         return false;
 
-    Panel *host = ScrollPanel_contentHostField(scroll);
-    Panel *prev = ScrollPanel_contentField(scroll);
-    bool changing = (prev != content);
-    if (prev && changing) {
+    Panel host = ScrollPanel_contentHostField(scroll);
+    Panel prev = ScrollPanel_contentField(scroll);
+    bool changing = (prev.pointer != content.pointer);
+    if (prev.pointer && changing) {
         if (ScrollPanel_fitWidthField(scroll)) {
             f32 prevMinW = ScrollPanel_minContentWField(scroll);
             f32 prevMinH = ScrollPanel_minContentHField(scroll);
@@ -924,7 +982,7 @@ bool ScrollPanel_setContent(ScrollPanel *scroll, Panel *content)
         }
         Panel_setVisible(prev, false);
     }
-    if (Panel_parent(content) != host) {
+    if (Panel_parent(content).pointer != host.pointer) {
         if (!Panel_add(host, content))
             return false;
     }
@@ -949,13 +1007,13 @@ bool ScrollPanel_setContent(ScrollPanel *scroll, Panel *content)
     return true;
 }
 
-fn ScrollPanel_setViewportSize(ScrollPanel *scroll, f32 w, f32 h)
+fn ScrollPanel_setViewportSize(ScrollPanel scroll, f32 w, f32 h)
 {
-    if (!scroll)
+    if (!scroll.pointer)
         return;
 
-    Panel *vp = ScrollPanel_viewportField(scroll);
-    if (vp)
+    Panel vp = ScrollPanel_viewportField(scroll);
+    if (vp.pointer)
         Panel_setSize(vp, w, h);
 
     ScrollPanel_setViewFields(scroll, w, h);
@@ -964,9 +1022,9 @@ fn ScrollPanel_setViewportSize(ScrollPanel *scroll, f32 w, f32 h)
     scrollApplyToPanels(scroll);
 }
 
-fn ScrollPanel_setContentSize(ScrollPanel *scroll, f32 w, f32 h)
+fn ScrollPanel_setContentSize(ScrollPanel scroll, f32 w, f32 h)
 {
-    if (!scroll)
+    if (!scroll.pointer)
         return;
 
     ScrollPanel_setMinContentFields(scroll, w, h);
@@ -974,16 +1032,16 @@ fn ScrollPanel_setContentSize(ScrollPanel *scroll, f32 w, f32 h)
         scrollSyncFitBounds(scroll);
     } else {
         ScrollPanel_setContentSizeFields(scroll, w, h);
-        if (ScrollPanel_contentField(scroll))
+        if (ScrollPanel_contentField(scroll).pointer)
             Panel_setSize(ScrollPanel_contentField(scroll), w, h);
     }
     scrollSyncPhysicsBounds(scroll);
     scrollApplyToPanels(scroll);
 }
 
-fn ScrollPanel_setFitWidth(ScrollPanel *scroll, bool fitWidth)
+fn ScrollPanel_setFitWidth(ScrollPanel scroll, bool fitWidth)
 {
-    if (!scroll)
+    if (!scroll.pointer)
         return;
 
     ScrollPanel_setFitWidthField(scroll, fitWidth);
@@ -994,34 +1052,34 @@ fn ScrollPanel_setFitWidth(ScrollPanel *scroll, bool fitWidth)
     }
 }
 
-bool ScrollPanel_fitWidth(const ScrollPanel *scroll)
+bool ScrollPanel_fitWidth(ScrollPanel scroll)
 {
     return ScrollPanel_fitWidthField(scroll);
 }
 
-f32 ScrollPanel_viewportWidth(const ScrollPanel *scroll)
+f32 ScrollPanel_viewportWidth(ScrollPanel scroll)
 {
     return ScrollPanel_viewWField(scroll);
 }
 
-f32 ScrollPanel_viewportHeight(const ScrollPanel *scroll)
+f32 ScrollPanel_viewportHeight(ScrollPanel scroll)
 {
     return ScrollPanel_viewHField(scroll);
 }
 
-f32 ScrollPanel_contentWidth(const ScrollPanel *scroll)
+f32 ScrollPanel_contentWidth(ScrollPanel scroll)
 {
     return ScrollPanel_contentWField(scroll);
 }
 
-f32 ScrollPanel_contentHeight(const ScrollPanel *scroll)
+f32 ScrollPanel_contentHeight(ScrollPanel scroll)
 {
     return ScrollPanel_contentHField(scroll);
 }
 
-fn ScrollPanel_setHorizontalScroll(ScrollPanel *scroll, ScrollAxisPolicy policy)
+fn ScrollPanel_setHorizontalScroll(ScrollPanel scroll, ScrollAxisPolicy policy)
 {
-    if (!scroll)
+    if (!scroll.pointer)
         return;
 
     ScrollPanel_setHorizPolicyField(scroll, policy);
@@ -1032,14 +1090,14 @@ fn ScrollPanel_setHorizontalScroll(ScrollPanel *scroll, ScrollAxisPolicy policy)
     scrollApplyToPanels(scroll);
 }
 
-ScrollAxisPolicy ScrollPanel_horizontalScroll(const ScrollPanel *scroll)
+ScrollAxisPolicy ScrollPanel_horizontalScroll(ScrollPanel scroll)
 {
     return ScrollPanel_horizPolicyField(scroll);
 }
 
-fn ScrollPanel_setVerticalScroll(ScrollPanel *scroll, ScrollAxisPolicy policy)
+fn ScrollPanel_setVerticalScroll(ScrollPanel scroll, ScrollAxisPolicy policy)
 {
-    if (!scroll)
+    if (!scroll.pointer)
         return;
 
     ScrollPanel_setVertPolicyField(scroll, policy);
@@ -1050,32 +1108,32 @@ fn ScrollPanel_setVerticalScroll(ScrollPanel *scroll, ScrollAxisPolicy policy)
     scrollApplyToPanels(scroll);
 }
 
-ScrollAxisPolicy ScrollPanel_verticalScroll(const ScrollPanel *scroll)
+ScrollAxisPolicy ScrollPanel_verticalScroll(ScrollPanel scroll)
 {
     return ScrollPanel_vertPolicyField(scroll);
 }
 
-f32 ScrollPanel_maxX(const ScrollPanel *scroll)
+f32 ScrollPanel_maxX(ScrollPanel scroll)
 {
-    if (!scroll || ScrollPanel_horizPolicyField(scroll) == SCROLL_AXIS_OFF)
+    if (!scroll.pointer || ScrollPanel_horizPolicyField(scroll) == SCROLL_AXIS_OFF)
         return 0.0f;
 
     f32 diff = ScrollPanel_contentWField(scroll) - ScrollPanel_viewWField(scroll);
     return diff > 0.0f ? diff : 0.0f;
 }
 
-f32 ScrollPanel_maxY(const ScrollPanel *scroll)
+f32 ScrollPanel_maxY(ScrollPanel scroll)
 {
-    if (!scroll || ScrollPanel_vertPolicyField(scroll) == SCROLL_AXIS_OFF)
+    if (!scroll.pointer || ScrollPanel_vertPolicyField(scroll) == SCROLL_AXIS_OFF)
         return 0.0f;
 
     f32 diff = ScrollPanel_contentHField(scroll) - ScrollPanel_viewHField(scroll);
     return diff > 0.0f ? diff : 0.0f;
 }
 
-bool ScrollPanel_canScrollX(const ScrollPanel *scroll)
+bool ScrollPanel_canScrollX(ScrollPanel scroll)
 {
-    if (!scroll)
+    if (!scroll.pointer)
         return false;
 
     ScrollAxisPolicy p = ScrollPanel_horizPolicyField(scroll);
@@ -1088,9 +1146,9 @@ bool ScrollPanel_canScrollX(const ScrollPanel *scroll)
     return ScrollPanel_maxX(scroll) > 0.0f;
 }
 
-bool ScrollPanel_canScrollY(const ScrollPanel *scroll)
+bool ScrollPanel_canScrollY(ScrollPanel scroll)
 {
-    if (!scroll)
+    if (!scroll.pointer)
         return false;
 
     ScrollAxisPolicy p = ScrollPanel_vertPolicyField(scroll);
@@ -1103,9 +1161,9 @@ bool ScrollPanel_canScrollY(const ScrollPanel *scroll)
     return ScrollPanel_maxY(scroll) > 0.0f;
 }
 
-fn ScrollPanel_setOffset(ScrollPanel *scroll, f32 x, f32 y)
+fn ScrollPanel_setOffset(ScrollPanel scroll, f32 x, f32 y)
 {
-    if (!scroll)
+    if (!scroll.pointer)
         return;
 
     scrollSyncPhysicsBounds(scroll);
@@ -1113,28 +1171,28 @@ fn ScrollPanel_setOffset(ScrollPanel *scroll, f32 x, f32 y)
     scrollApplyToPanels(scroll);
 }
 
-f32 ScrollPanel_getOffsetX(const ScrollPanel *scroll)
+f32 ScrollPanel_getOffsetX(ScrollPanel scroll)
 {
     return ScrollPhysics_offsetX(ScrollPanel_physicsField(scroll));
 }
 
-f32 ScrollPanel_getOffsetY(const ScrollPanel *scroll)
+f32 ScrollPanel_getOffsetY(ScrollPanel scroll)
 {
     return ScrollPhysics_offsetY(ScrollPanel_physicsField(scroll));
 }
 
-fn ScrollPanel_scrollBy(ScrollPanel *scroll, f32 dx, f32 dy)
+fn ScrollPanel_scrollBy(ScrollPanel scroll, f32 dx, f32 dy)
 {
-    if (!scroll)
+    if (!scroll.pointer)
         return;
 
     ScrollPhysicsSnapshot snap = ScrollPhysics_snapshot(ScrollPanel_physicsField(scroll));
     ScrollPanel_setOffset(scroll, snap.offsetX + dx, snap.offsetY + dy);
 }
 
-fn ScrollPanel_setKeystone(ScrollPanel *scroll, ScrollKeystone keystone)
+fn ScrollPanel_setKeystone(ScrollPanel scroll, ScrollKeystone keystone)
 {
-    if (!scroll)
+    if (!scroll.pointer)
         return;
 
     ScrollPanel_setKeystoneField(scroll, keystone);
@@ -1142,49 +1200,49 @@ fn ScrollPanel_setKeystone(ScrollPanel *scroll, ScrollKeystone keystone)
     scrollApplyToPanels(scroll);
 }
 
-ScrollKeystone ScrollPanel_keystone(const ScrollPanel *scroll)
+ScrollKeystone ScrollPanel_keystone(ScrollPanel scroll)
 {
     return ScrollPanel_keystoneField(scroll);
 }
 
-fn ScrollPanel_setScrollFriction(ScrollPanel *scroll, f32 friction)
+fn ScrollPanel_setScrollFriction(ScrollPanel scroll, f32 friction)
 {
-    if (!scroll)
+    if (!scroll.pointer)
         return;
 
     ScrollPhysics_setFriction(ScrollPanel_physicsField(scroll), friction);
 }
 
-f32 ScrollPanel_scrollFriction(const ScrollPanel *scroll)
+f32 ScrollPanel_scrollFriction(ScrollPanel scroll)
 {
     return ScrollPhysics_friction(ScrollPanel_physicsField(scroll));
 }
 
-fn ScrollPanel_setScrollAcceleration(ScrollPanel *scroll, f32 acceleration)
+fn ScrollPanel_setScrollAcceleration(ScrollPanel scroll, f32 acceleration)
 {
-    if (!scroll)
+    if (!scroll.pointer)
         return;
 
     ScrollPhysics_setAcceleration(ScrollPanel_physicsField(scroll), acceleration);
 }
 
-f32 ScrollPanel_scrollAcceleration(const ScrollPanel *scroll)
+f32 ScrollPanel_scrollAcceleration(ScrollPanel scroll)
 {
     return ScrollPhysics_acceleration(ScrollPanel_physicsField(scroll));
 }
 
-fn ScrollPanel_resetLatch(ScrollPanel *scroll)
+fn ScrollPanel_resetLatch(ScrollPanel scroll)
 {
     ScrollPanel_setLatchFields(scroll, 0u, 0, 0);
 }
 
-bool ScrollPanel_applyWheelAt(ScrollPanel *scroll, f32 dx, f32 dy, u64 nowMs)
+bool ScrollPanel_applyWheelAt(ScrollPanel scroll, f32 dx, f32 dy, u64 nowMs)
 {
-    if (!scroll)
+    if (!scroll.pointer)
         return false;
 
-    ScrollPhysics *phys = ScrollPanel_physicsField(scroll);
-    if (!phys)
+    ScrollPhysics phys = ScrollPanel_physicsField(scroll);
+    if (!phys.pointer)
         return false;
 
     bool canX = ScrollPanel_canScrollX(scroll);
@@ -1239,19 +1297,19 @@ bool ScrollPanel_applyWheelAt(ScrollPanel *scroll, f32 dx, f32 dy, u64 nowMs)
     return true;
 }
 
-bool ScrollPanel_applyWheel(ScrollPanel *scroll, f32 dx, f32 dy)
+bool ScrollPanel_applyWheel(ScrollPanel scroll, f32 dx, f32 dy)
 {
     u64 nowMs = NanoTime_now() / 1000000ull;
     return ScrollPanel_applyWheelAt(scroll, dx, dy, nowMs > 0u ? nowMs : 1u);
 }
 
-bool ScrollPanel_step(ScrollPanel *scroll, f32 dtSeconds)
+bool ScrollPanel_step(ScrollPanel scroll, f32 dtSeconds)
 {
-    if (!scroll || dtSeconds <= 0.0f)
+    if (!scroll.pointer || dtSeconds <= 0.0f)
         return false;
 
-    ScrollPhysics *phys = ScrollPanel_physicsField(scroll);
-    if (!phys)
+    ScrollPhysics phys = ScrollPanel_physicsField(scroll);
+    if (!phys.pointer)
         return false;
 
     scrollSyncPhysicsBounds(scroll);
@@ -1260,89 +1318,89 @@ bool ScrollPanel_step(ScrollPanel *scroll, f32 dtSeconds)
     return active;
 }
 
-f32 ScrollPanel_velocityX(const ScrollPanel *scroll)
+f32 ScrollPanel_velocityX(ScrollPanel scroll)
 {
     return ScrollPhysics_velocityX(ScrollPanel_physicsField(scroll));
 }
 
-f32 ScrollPanel_velocityY(const ScrollPanel *scroll)
+f32 ScrollPanel_velocityY(ScrollPanel scroll)
 {
     return ScrollPhysics_velocityY(ScrollPanel_physicsField(scroll));
 }
 
-f32 ScrollPanel_overshootX(const ScrollPanel *scroll)
+f32 ScrollPanel_overshootX(ScrollPanel scroll)
 {
     return ScrollPhysics_overshootX(ScrollPanel_physicsField(scroll));
 }
 
-f32 ScrollPanel_overshootY(const ScrollPanel *scroll)
+f32 ScrollPanel_overshootY(ScrollPanel scroll)
 {
     return ScrollPhysics_overshootY(ScrollPanel_physicsField(scroll));
 }
 
-fn ScrollPanel_setThumbThickness(ScrollPanel *scroll, f32 thickness)
+fn ScrollPanel_setThumbThickness(ScrollPanel scroll, f32 thickness)
 {
-    if (!scroll)
+    if (!scroll.pointer)
         return;
 
     ScrollPanel_setThumbThicknessField(scroll, thickness);
     scrollSyncThumbs(scroll);
 }
 
-f32 ScrollPanel_thumbThickness(const ScrollPanel *scroll)
+f32 ScrollPanel_thumbThickness(ScrollPanel scroll)
 {
     return ScrollPanel_thumbThicknessField(scroll);
 }
 
-fn ScrollPanel_setThumbRadius(ScrollPanel *scroll, f32 radius)
+fn ScrollPanel_setThumbRadius(ScrollPanel scroll, f32 radius)
 {
-    if (!scroll)
+    if (!scroll.pointer)
         return;
 
     ScrollPanel_setThumbRadiusField(scroll, radius);
     scrollSyncThumbs(scroll);
 }
 
-f32 ScrollPanel_thumbRadius(const ScrollPanel *scroll)
+f32 ScrollPanel_thumbRadius(ScrollPanel scroll)
 {
     return ScrollPanel_thumbRadiusField(scroll);
 }
 
-fn ScrollPanel_setThumbColor(ScrollPanel *scroll, u32 rgba)
+fn ScrollPanel_setThumbColor(ScrollPanel scroll, u32 rgba)
 {
-    if (!scroll)
+    if (!scroll.pointer)
         return;
 
     ScrollPanel_setThumbColorField(scroll, rgba);
     scrollSyncThumbs(scroll);
 }
 
-u32 ScrollPanel_thumbColor(const ScrollPanel *scroll)
+u32 ScrollPanel_thumbColor(ScrollPanel scroll)
 {
     return ScrollPanel_thumbColorField(scroll);
 }
 
-fn ScrollPanel_setThumbInset(ScrollPanel *scroll, f32 inset)
+fn ScrollPanel_setThumbInset(ScrollPanel scroll, f32 inset)
 {
-    if (!scroll)
+    if (!scroll.pointer)
         return;
 
     ScrollPanel_setThumbInsetField(scroll, inset);
     scrollSyncThumbs(scroll);
 }
 
-f32 ScrollPanel_thumbInset(const ScrollPanel *scroll)
+f32 ScrollPanel_thumbInset(ScrollPanel scroll)
 {
     return ScrollPanel_thumbInsetField(scroll);
 }
 
-fn ScrollPanel_revalidate(ScrollPanel *scroll)
+fn ScrollPanel_revalidate(ScrollPanel scroll)
 {
-    if (!scroll)
+    if (!scroll.pointer)
         return;
 
-    Panel *content = ScrollPanel_contentField(scroll);
-    if (content) {
+    Panel content = ScrollPanel_contentField(scroll);
+    if (content.pointer) {
         if (ScrollPanel_fitWidthField(scroll))
             scrollSyncFitBounds(scroll);
         else

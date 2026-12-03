@@ -118,16 +118,11 @@
  * private  edgeRandU32(...)                deterministic xorshift64 PRNG
  * private  edgeVerifyTransformCase         checks child projection & inverse hit
  * private  edgeTestTransforms              runs 2^6 + 59 pairwise + chaos vectors
- * private  edgeTestControls                sweeps ProgressBar, Slider, ComboBox
- * private  edgeTestDataViews               sweeps List, CollapseList, TablePanel
- * private  edgeTestVectorMarkdown          sweeps Shape, SVG, SvgPanel, Markdown
+ * private  edgeTestControls                sweeps ProgressBar, Slider, ComboBox  private  edgeTestDataViews               sweeps List, CollapseList, TablePanel  private  edgeTestVectorMarkdown          sweeps Shape, SVG, SvgPanel, Markdown
  * private  edgeTestDialogsMenus            sweeps Dialogs, Menu, MenuBar, StatusBar
  * private  edgeTestReCveAndVars            sweeps double-free, UAF, variable/varchar
  * private  edgeTestTextInputs              sweeps TextInput, Password, OTP, Number
- * private  edgeTestTogglesPickers          sweeps Checkbox..DatePicker, FileDialog
- * private  edgeTestOverlaysFeedback        sweeps Tooltip..CommandPalette, Spinner
- * private  edgeTestKitCharts               sweeps Plot modes/poison, RichLabel
- * private  edgeTestMediaSceneGifFlavors    sweeps Markdown flavors, GIF, Video, 3D
+ * private  edgeTestTogglesPickers          sweeps Checkbox..DatePicker, FileDialog  private  edgeTestOverlaysFeedback        sweeps Tooltip..CommandPalette, Spinner  private  edgeTestKitCharts               sweeps Plot modes/poison, RichLabel  private  edgeTestMediaSceneGifFlavors    sweeps Markdown flavors, GIF, Video, 3D
  * ============================================================================
  */
 
@@ -150,12 +145,12 @@ static bool edgeRectFinite(Rect r)
 
 static bool edgeVerifyTransformCase(u8 locM, u8 scM, u8 uiM, u8 rzM, u8 rxyM, u8 clpM)
 {
-    Panel *root = Panel(800.0f, 600.0f);
-    Panel *parent = Panel(200.0f, 120.0f);
-    Panel *child = Panel(80.0f, 40.0f);
-    Button *btn = Button("Hit", 60.0f, 28.0f);
-    if (!root || !parent || !child || !btn) {
-        Panel_destroy(root);
+    Panel root = Panel(800.0f, 600.0f);
+    Panel parent = Panel(200.0f, 120.0f);
+    Panel child = Panel(80.0f, 40.0f);
+    Button btn = Button("Hit", 60.0f, 28.0f);
+    if (!root.pointer || !parent.pointer || !child.pointer || !btn.pointer) {
+        Panel_destroy(&root);
         return false;
     }
 
@@ -263,11 +258,11 @@ static bool edgeVerifyTransformCase(u8 locM, u8 scM, u8 uiM, u8 rzM, u8 rxyM, u8
         }
     }
 
-    Panel_destroy(root);
+    Panel_destroy(&root);
     return ok;
 }
 
-static bool edgeTestTransforms(Frame *frame, u64 seed)
+static bool edgeTestTransforms(Frame frame, u64 seed)
 {
     for (u32 mask = 0u; mask < 64u; mask++) {
         u8 loc = (u8) ((mask >> 0u) & 1u);
@@ -305,11 +300,11 @@ static bool edgeTestTransforms(Frame *frame, u64 seed)
         }
     }
 
-    Panel *hitStage = Panel(400.0f, 300.0f);
-    Panel *card = Panel(160.0f, 100.0f);
-    Button *childBtn = Button("Target", 80.0f, 32.0f);
-    if (!hitStage || !card || !childBtn) {
-        Panel_destroy(hitStage);
+    Panel hitStage = Panel(400.0f, 300.0f);
+    Panel card = Panel(160.0f, 100.0f);
+    Button childBtn = Button("Target", 80.0f, 32.0f);
+    if (!hitStage.pointer || !card.pointer || !childBtn.pointer) {
+        Panel_destroy(&hitStage);
         return false;
     }
     Panel_setPivot(card, PART_CENTER);
@@ -331,12 +326,12 @@ static bool edgeTestTransforms(Frame *frame, u64 seed)
     if (!hitOk)
         return false;
 
-    Panel *uRoot = Panel(800.0f, 600.0f);
-    Panel *uParent = Panel(200.0f, 120.0f);
-    Panel *uChild = Panel(80.0f, 40.0f);
-    Panel *uGrand = Panel(20.0f, 10.0f);
-    if (!uRoot || !uParent || !uChild || !uGrand) {
-        Panel_destroy(uRoot);
+    Panel uRoot = Panel(800.0f, 600.0f);
+    Panel uParent = Panel(200.0f, 120.0f);
+    Panel uChild = Panel(80.0f, 40.0f);
+    Panel uGrand = Panel(20.0f, 10.0f);
+    if (!uRoot.pointer || !uParent.pointer || !uChild.pointer || !uGrand.pointer) {
+        Panel_destroy(&uRoot);
         return false;
     }
     Panel_setUiScale(uParent, 2.0f);
@@ -371,14 +366,14 @@ static bool edgeTestTransforms(Frame *frame, u64 seed)
         fabsf(Panel_width(uGrand) - 40.0f) > 0.05f) {
         uOk = false;
     }
-    Panel_destroy(uRoot);
+    Panel_destroy(&uRoot);
     if (!uOk)
         return false;
 
-    Panel *rStage = Panel(600.0f, 400.0f);
-    Panel *rBox = Panel(100.0f, 100.0f);
-    if (!rStage || !rBox) {
-        Panel_destroy(rStage);
+    Panel rStage = Panel(600.0f, 400.0f);
+    Panel rBox = Panel(100.0f, 100.0f);
+    if (!rStage.pointer || !rBox.pointer) {
+        Panel_destroy(&rStage);
         return false;
     }
     Panel_setLocation(rBox, 100.0f, 100.0f);
@@ -414,15 +409,15 @@ static bool edgeTestTransforms(Frame *frame, u64 seed)
     return rOk;
 }
 
-static bool edgeTestControls(Frame *frame)
+static bool edgeTestControls(Frame frame)
 {
-    ProgressBar *pb = ProgressBar(200.0f, 24.0f);
-    Slider *sl = Slider(200.0f, 32.0f);
-    ComboBox *cb = ComboBox(180.0f, 34.0f);
-    if (!pb || !sl || !cb) {
-        ProgressBar_destroy(pb);
-        Slider_destroy(sl);
-        ComboBox_destroy(cb);
+    ProgressBar pb = ProgressBar(200.0f, 24.0f);
+    Slider sl = Slider(200.0f, 32.0f);
+    ComboBox cb = ComboBox(180.0f, 34.0f);
+    if (!pb.pointer || !sl.pointer || !cb.pointer) {
+        ProgressBar_destroy(&pb);
+        Slider_destroy(&sl);
+        ComboBox_destroy(&cb);
         return false;
     }
 
@@ -448,7 +443,7 @@ static bool edgeTestControls(Frame *frame)
     if (!isfinite(Slider_value(sl)))
         return false;
     Slider_setShowHandle(sl, true);
-    Slider_setHandle(sl, nullptr);
+    Slider_setHandle(sl, Panel_zero());
 
     ComboBox_bindFrame(cb, frame);
     ComboBox_setSelectedIndex(cb, -1);
@@ -461,21 +456,21 @@ static bool edgeTestControls(Frame *frame)
     ComboBox_close(cb);
     ComboBox_clearItems(cb);
 
-    ProgressBar_destroy(pb);
-    Slider_destroy(sl);
-    ComboBox_destroy(cb);
+    ProgressBar_destroy(&pb);
+    Slider_destroy(&sl);
+    ComboBox_destroy(&cb);
     return true;
 }
 
 static bool edgeTestDataViews()
 {
-    ListPanel *lp = ListPanel(300.0f, 200.0f);
-    CollapseListPanel *cp = CollapseListPanel(300.0f, 240.0f);
-    TablePanel *tp = TablePanel(400.0f, 240.0f);
-    if (!lp || !cp || !tp) {
-        ListPanel_destroy(lp);
-        CollapseListPanel_destroy(cp);
-        TablePanel_destroy(tp);
+    ListPanel lp = ListPanel(300.0f, 200.0f);
+    CollapseListPanel cp = CollapseListPanel(300.0f, 240.0f);
+    TablePanel tp = TablePanel(400.0f, 240.0f);
+    if (!lp.pointer || !cp.pointer || !tp.pointer) {
+        ListPanel_destroy(&lp);
+        CollapseListPanel_destroy(&cp);
+        TablePanel_destroy(&tp);
         return false;
     }
 
@@ -495,24 +490,24 @@ static bool edgeTestDataViews()
     CollapseListPanel_collapseAll(cp);
     CollapseListPanel_onResolveLayout(cp, Rect_4(0.0f, 0.0f, 300.0f, 240.0f));
 
-    ScrollPanel *defSp = ScrollPanel(200.0f, 120.0f);
-    if (!defSp || !ScrollPanel_content(defSp)) {
-        ScrollPanel_destroy(defSp);
-        ListPanel_destroy(lp);
-        CollapseListPanel_destroy(cp);
-        TablePanel_destroy(tp);
+    ScrollPanel defSp = ScrollPanel(200.0f, 120.0f);
+    if (!defSp.pointer || !ScrollPanel_content(defSp).pointer) {
+        ScrollPanel_destroy(&defSp);
+        ListPanel_destroy(&lp);
+        CollapseListPanel_destroy(&cp);
+        TablePanel_destroy(&tp);
         return false;
     }
-    ScrollPanel_destroy(defSp);
+    ScrollPanel_destroy(&defSp);
 
     TablePanel_sortByColumn(tp, 0u, true);
     (discard) TablePanel_addColumn(tp, "Col", -50.0f, TABLE_ALIGN_LEFT, true);
     string row[1] = { "Val" };
     i32 addedRow = TablePanel_addRow(tp, row, 1u);
     if (addedRow != 0 || TablePanel_rowCount(tp) != 1u) {
-        ListPanel_destroy(lp);
-        CollapseListPanel_destroy(cp);
-        TablePanel_destroy(tp);
+        ListPanel_destroy(&lp);
+        CollapseListPanel_destroy(&cp);
+        TablePanel_destroy(&tp);
         return false;
     }
     TablePanel_setCellText(tp, 99u, 99u, "OOB");
@@ -520,21 +515,21 @@ static bool edgeTestDataViews()
     TablePanel_onResolveLayout(tp, Rect_4(0.0f, 0.0f, 400.0f, 240.0f));
     TablePanel_clearRows(tp);
 
-    ListPanel_destroy(lp);
-    CollapseListPanel_destroy(cp);
-    TablePanel_destroy(tp);
+    ListPanel_destroy(&lp);
+    CollapseListPanel_destroy(&cp);
+    TablePanel_destroy(&tp);
     return true;
 }
 
 static bool edgeTestVectorMarkdown()
 {
-    Shape *sh = Shape();
-    SvgPanel *sp = SvgPanel(200.0f, 200.0f);
-    MarkdownPanel *mp = MarkdownPanel(400.0f, 300.0f);
-    if (!sh || !sp || !mp) {
-        Shape_destroy(sh);
-        SvgPanel_destroy(sp);
-        MarkdownPanel_destroy(mp);
+    Shape sh = Shape();
+    SvgPanel sp = SvgPanel(200.0f, 200.0f);
+    MarkdownPanel mp = MarkdownPanel(400.0f, 300.0f);
+    if (!sh.pointer || !sp.pointer || !mp.pointer) {
+        Shape_destroy(&sh);
+        SvgPanel_destroy(&sp);
+        MarkdownPanel_destroy(&mp);
         return false;
     }
 
@@ -548,8 +543,8 @@ static bool edgeTestVectorMarkdown()
     memset(px, 0, sizeof(px));
     (discard) Shape_rasterize(sh, px, 64u, 64u, 1.0f, 1.0f, 0.0f, 0.0f);
 
-    SvgDocument *bad = Svg_parse("<svg><path d='M NaN Inf L'/></svg>");
-    if (bad)
+    SvgDocument bad = Svg_parse("<svg><path d='M NaN Inf L'/></svg>");
+    if (bad.pointer)
         Svg_destroy(bad);
     (discard) SvgPanel_setSvg(sp, nullptr);
     (discard) SvgPanel_setSvg(sp, "<svg viewBox='0 0 100 100'><circle cx='50' cy='50' r='30' fill='#ff5500'/></svg>");
@@ -560,31 +555,31 @@ static bool edgeTestVectorMarkdown()
     MarkdownPanel_setMarkdown(mp, "# Title\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\n```c\nu32 x = 1;\n");
     Panel_resolveLayout(Panel_as(mp), Rect_4(0.0f, 0.0f, 400.0f, 300.0f));
 
-    Shape_destroy(sh);
-    SvgPanel_destroy(sp);
-    MarkdownPanel_destroy(mp);
+    Shape_destroy(&sh);
+    SvgPanel_destroy(&sp);
+    MarkdownPanel_destroy(&mp);
     return true;
 }
 
-static bool edgeTestDialogsMenus(Frame *frame)
+static bool edgeTestDialogsMenus(Frame frame)
 {
-    Dialog *d = Dialog("Edge", 320.0f, 200.0f);
-    AlertDialog *ad = AlertDialog("Alert", "Msg");
-    OptionDialog *od = OptionDialog("Opt", "Pick");
-    InputDialog *id = InputDialog("In", "Prompt", "Default");
-    Menu *m = Menu(180.0f);
-    MenuBar *mb = MenuBar(400.0f, 28.0f);
-    OsMenuBar *omb = OsMenuBar();
-    StatusBarItem *sbi = StatusBarItem("EdgeApp");
-    if (!d || !ad || !od || !id || !m || !mb || !omb || !sbi) {
-        Dialog_destroy(d);
-        AlertDialog_destroy(ad);
-        OptionDialog_destroy(od);
-        InputDialog_destroy(id);
-        Menu_destroy(m);
-        MenuBar_destroy(mb);
-        OsMenuBar_destroy(omb);
-        StatusBarItem_destroy(sbi);
+    Dialog d = Dialog("Edge", 320.0f, 200.0f);
+    AlertDialog ad = AlertDialog("Alert", "Msg");
+    OptionDialog od = OptionDialog("Opt", "Pick");
+    InputDialog id = InputDialog("In", "Prompt", "Default");
+    Menu m = Menu(180.0f);
+    MenuBar mb = MenuBar(400.0f, 28.0f);
+    OsMenuBar omb = OsMenuBar();
+    StatusBarItem sbi = StatusBarItem("EdgeApp");
+    if (!d.pointer || !ad.pointer || !od.pointer || !id.pointer || !m.pointer || !mb.pointer || !omb.pointer || !sbi.pointer) {
+        Dialog_destroy(&d);
+        AlertDialog_destroy(&ad);
+        OptionDialog_destroy(&od);
+        InputDialog_destroy(&id);
+        Menu_destroy(&m);
+        MenuBar_destroy(&mb);
+        OsMenuBar_destroy(&omb);
+        StatusBarItem_destroy(&sbi);
         return false;
     }
 
@@ -613,14 +608,14 @@ static bool edgeTestDialogsMenus(Frame *frame)
     StatusBarItem_triggerClickForTest(sbi);
     StatusBarItem_setVisible(sbi, false);
 
-    Dialog_destroy(d);
-    AlertDialog_destroy(ad);
-    OptionDialog_destroy(od);
-    InputDialog_destroy(id);
-    Menu_destroy(m);
-    MenuBar_destroy(mb);
-    OsMenuBar_destroy(omb);
-    StatusBarItem_destroy(sbi);
+    Dialog_destroy(&d);
+    AlertDialog_destroy(&ad);
+    OptionDialog_destroy(&od);
+    InputDialog_destroy(&id);
+    Menu_destroy(&m);
+    MenuBar_destroy(&mb);
+    OsMenuBar_destroy(&omb);
+    StatusBarItem_destroy(&sbi);
     return true;
 }
 
@@ -734,39 +729,39 @@ static bool edgeTestReCveAndVars()
     return true;
 }
 
-static u32 edgeCountDirectTables(const Panel *parent)
+static u32 edgeCountDirectTables(Panel parent)
 {
-    if (!parent)
+    if (!parent.pointer)
         return 0u;
 
     u32 tables = 0u;
     i32 n = Panel_childCount(parent);
     for (i32 i = 0; i < n; i++) {
-        Panel *ch = Panel_child(parent, i);
+        Panel ch = Panel_child(parent, i);
         if (Panel_kind(ch) == PANEL_KIND_TABLE)
             tables++;
     }
     return tables;
 }
 
-static bool edgeTestTextInputs(Frame *frame)
+static bool edgeTestTextInputs(Frame frame)
 {
-    if (!frame)
+    if (!frame.pointer)
         return false;
 
-    Panel *host = Panel(600.0f, 400.0f);
-    TextInput *ti = TextInput(TEXT_INPUT_SINGLE, 260.0f, 36.0f);
-    TextInput *ta = TextInput(TEXT_INPUT_MULTILINE, 260.0f, 96.0f);
-    PasswordField *pf = PasswordField(260.0f, 36.0f);
-    InputOTP *otp = InputOTP(6u, 260.0f, 44.0f);
-    NumberInput *ni = NumberInput(180.0f, 36.0f);
-    if (!host || !ti || !ta || !pf || !otp || !ni) {
-        TextInput_destroy(ti);
-        TextInput_destroy(ta);
-        PasswordField_destroy(pf);
-        InputOTP_destroy(otp);
-        NumberInput_destroy(ni);
-        Panel_destroy(host);
+    Panel host = Panel(600.0f, 400.0f);
+    TextInput ti = TextInput(TEXT_INPUT_SINGLE, 260.0f, 36.0f);
+    TextInput ta = TextInput(TEXT_INPUT_MULTILINE, 260.0f, 96.0f);
+    PasswordField pf = PasswordField(260.0f, 36.0f);
+    InputOTP otp = InputOTP(6u, 260.0f, 44.0f);
+    NumberInput ni = NumberInput(180.0f, 36.0f);
+    if (!host.pointer || !ti.pointer || !ta.pointer || !pf.pointer || !otp.pointer || !ni.pointer) {
+        TextInput_destroy(&ti);
+        TextInput_destroy(&ta);
+        PasswordField_destroy(&pf);
+        InputOTP_destroy(&otp);
+        NumberInput_destroy(&ni);
+        Panel_destroy(&host);
         return false;
     }
 
@@ -785,13 +780,13 @@ static bool edgeTestTextInputs(Frame *frame)
     if (!Frame_handleChar(frame, (u32) 'H') ||
         !Frame_handleChar(frame, (u32) 'i') ||
         !string_equals(TextInput_text(ti), "Hi")) {
-        Frame_setFocus(frame, nullptr);
+        Frame_setFocus(frame, Panel_zero());
         Frame_removePanels(frame);
         return false;
     }
     if (!Frame_handleKey(frame, KEY_BACKSPACE, 0u, false) ||
         !string_equals(TextInput_text(ti), "H")) {
-        Frame_setFocus(frame, nullptr);
+        Frame_setFocus(frame, Panel_zero());
         Frame_removePanels(frame);
         return false;
     }
@@ -800,28 +795,28 @@ static bool edgeTestTextInputs(Frame *frame)
     TextInput_setMaxLength(ti, 3u);
     TextInput_setText(ti, "abcdef");
     if (strlen(TextInput_text(ti)) > 3u) {
-        Frame_setFocus(frame, nullptr);
+        Frame_setFocus(frame, Panel_zero());
         Frame_removePanels(frame);
         return false;
     }
     TextInput_setReadOnly(ti, true);
     (discard) Frame_handleChar(frame, (u32) 'X');
     if (strlen(TextInput_text(ti)) > 3u) {
-        Frame_setFocus(frame, nullptr);
+        Frame_setFocus(frame, Panel_zero());
         Frame_removePanels(frame);
         return false;
     }
     TextInput_setReadOnly(ti, false);
     TextInput_setText(ti, nullptr);
     if (!TextInput_text(ti)) {
-        Frame_setFocus(frame, nullptr);
+        Frame_setFocus(frame, Panel_zero());
         Frame_removePanels(frame);
         return false;
     }
 
     TextInput_setText(ta, "line1\nline2\nline3");
     if (TextInput_lineCount(ta) != 3u) {
-        Frame_setFocus(frame, nullptr);
+        Frame_setFocus(frame, Panel_zero());
         Frame_removePanels(frame);
         return false;
     }
@@ -836,27 +831,27 @@ static bool edgeTestTextInputs(Frame *frame)
         memset(clipBuf, 0, sizeof(clipBuf));
         bytes got = DarlingClipboard_getText(clipBuf, sizeof(clipBuf));
         if (got > 0u && string_equals((string) clipBuf, "TopSecret99!")) {
-            Frame_setFocus(frame, nullptr);
+            Frame_setFocus(frame, Panel_zero());
             Frame_removePanels(frame);
             return false;
         }
     }
     PasswordField_setRevealed(pf, true);
     if (!PasswordField_isRevealed(pf)) {
-        Frame_setFocus(frame, nullptr);
+        Frame_setFocus(frame, Panel_zero());
         Frame_removePanels(frame);
         return false;
     }
 
     InputOTP_setValue(otp, "123456");
     if (!InputOTP_isComplete(otp) || !string_equals(InputOTP_value(otp), "123456")) {
-        Frame_setFocus(frame, nullptr);
+        Frame_setFocus(frame, Panel_zero());
         Frame_removePanels(frame);
         return false;
     }
     InputOTP_clear(otp);
     if (InputOTP_isComplete(otp)) {
-        Frame_setFocus(frame, nullptr);
+        Frame_setFocus(frame, Panel_zero());
         Frame_removePanels(frame);
         return false;
     }
@@ -867,30 +862,30 @@ static bool edgeTestTextInputs(Frame *frame)
     NumberInput_setValue(ni, INFINITY);
     NumberInput_setValue(ni, -INFINITY);
     if (!isfinite(NumberInput_value(ni))) {
-        Frame_setFocus(frame, nullptr);
+        Frame_setFocus(frame, Panel_zero());
         Frame_removePanels(frame);
         return false;
     }
 
-    Frame_setFocus(frame, nullptr);
+    Frame_setFocus(frame, Panel_zero());
     Frame_removePanels(frame);
     return true;
 }
 
 static bool edgeTestTogglesPickers()
 {
-    Checkbox *cb = Checkbox("Accept");
-    Switch *sw = Switch("Enable");
-    RadioGroup *rg = RadioGroup(240.0f, 120.0f);
-    ToggleGroup *tg = ToggleGroup(240.0f, 36.0f);
-    RangeSlider *rs = RangeSlider(220.0f, 32.0f);
-    Knob *kb = Knob(64.0f);
-    ColorSwatch *cs = ColorSwatch(0xFF00AAFFu, 28.0f);
-    ColorPicker *cp = ColorPicker(240.0f, 180.0f);
-    DatePicker *dp = DatePicker(260.0f, 220.0f);
-    FileDialog *fd = FileDialog(FILE_DIALOG_OPEN, "Edge Mock");
+    Checkbox cb = Checkbox("Accept");
+    Switch sw = Switch("Enable");
+    RadioGroup rg = RadioGroup(240.0f, 120.0f);
+    ToggleGroup tg = ToggleGroup(240.0f, 36.0f);
+    RangeSlider rs = RangeSlider(220.0f, 32.0f);
+    Knob kb = Knob(64.0f);
+    ColorSwatch cs = ColorSwatch(0xFF00AAFFu, 28.0f);
+    ColorPicker cp = ColorPicker(240.0f, 180.0f);
+    DatePicker dp = DatePicker(260.0f, 220.0f);
+    FileDialog fd = FileDialog(FILE_DIALOG_OPEN, "Edge Mock");
 
-    bool ok = cb && sw && rg && tg && rs && kb && cs && cp && dp && fd;
+    bool ok = cb.pointer && sw.pointer && rg.pointer && tg.pointer && rs.pointer && kb.pointer && cs.pointer && cp.pointer && dp.pointer && fd.pointer;
     if (ok) {
         Checkbox_setState(cb, CHECK_INDETERMINATE);
         if (Checkbox_state(cb) != CHECK_INDETERMINATE || Checkbox_isChecked(cb))
@@ -959,53 +954,53 @@ static bool edgeTestTogglesPickers()
         FileDialog_setHeadlessMockPath(nullptr);
     }
 
-    Checkbox_destroy(cb);
-    Switch_destroy(sw);
-    RadioGroup_destroy(rg);
-    ToggleGroup_destroy(tg);
-    RangeSlider_destroy(rs);
-    Knob_destroy(kb);
-    ColorSwatch_destroy(cs);
-    ColorPicker_destroy(cp);
-    DatePicker_destroy(dp);
-    FileDialog_destroy(fd);
+    Checkbox_destroy(&cb);
+    Switch_destroy(&sw);
+    RadioGroup_destroy(&rg);
+    ToggleGroup_destroy(&tg);
+    RangeSlider_destroy(&rs);
+    Knob_destroy(&kb);
+    ColorSwatch_destroy(&cs);
+    ColorPicker_destroy(&cp);
+    DatePicker_destroy(&dp);
+    FileDialog_destroy(&fd);
     return ok;
 }
 
-static bool edgeTestOverlaysFeedback(Frame *frame)
+static bool edgeTestOverlaysFeedback(Frame frame)
 {
-    if (!frame)
+    if (!frame.pointer)
         return false;
 
-    Panel *host = Panel(800.0f, 600.0f);
-    Panel *anchor = Panel(120.0f, 36.0f);
-    Spinner *sp = Spinner(32.0f);
-    Skeleton *sk = Skeleton(200.0f, 24.0f);
-    AlertBanner *ab = AlertBanner(ALERT_WARNING, "Warn", "Edge alert", 320.0f);
+    Panel host = Panel(800.0f, 600.0f);
+    Panel anchor = Panel(120.0f, 36.0f);
+    Spinner sp = Spinner(32.0f);
+    Skeleton sk = Skeleton(200.0f, 24.0f);
+    AlertBanner ab = AlertBanner(ALERT_WARNING, "Warn", "Edge alert", 320.0f);
 
-    Tooltip *tt = Tooltip("Tip text", 0.1f);
-    Popover *pop = Popover(180.0f, 80.0f);
-    Panel *popBody = Panel(160.0f, 60.0f);
-    ContextMenu *cm = ContextMenu();
-    ToastStack *ts = ToastStack(320.0f);
-    Sheet *sh = Sheet(SHEET_RIGHT, 300.0f, "Edge Sheet");
-    CommandPalette *cp = CommandPalette(420.0f, 260.0f);
+    Tooltip tt = Tooltip("Tip text", 0.1f);
+    Popover pop = Popover(180.0f, 80.0f);
+    Panel popBody = Panel(160.0f, 60.0f);
+    ContextMenu cm = ContextMenu();
+    ToastStack ts = ToastStack(320.0f);
+    Sheet sh = Sheet(SHEET_RIGHT, 300.0f, "Edge Sheet");
+    CommandPalette cp = CommandPalette(420.0f, 260.0f);
 
-    if (!host || !anchor || !sp || !sk || !ab ||
-        !tt || !pop || !popBody || !cm || !ts || !sh || !cp) {
-        Tooltip_destroy(tt);
-        Popover_destroy(pop);
-        if (pop && Popover_content(pop) != popBody)
-            Panel_destroy(popBody);
-        ContextMenu_destroy(cm);
-        ToastStack_destroy(ts);
-        Sheet_destroy(sh);
-        CommandPalette_destroy(cp);
-        Panel_destroy(anchor);
-        Spinner_destroy(sp);
-        Skeleton_destroy(sk);
-        AlertBanner_destroy(ab);
-        Panel_destroy(host);
+    if (!host.pointer || !anchor.pointer || !sp.pointer || !sk.pointer || !ab.pointer ||
+        !tt.pointer || !pop.pointer || !popBody.pointer || !cm.pointer || !ts.pointer || !sh.pointer || !cp.pointer) {
+        Tooltip_destroy(&tt);
+        Popover_destroy(&pop);
+        if (pop.pointer && Popover_content(pop).pointer != popBody.pointer)
+            Panel_destroy(&popBody);
+        ContextMenu_destroy(&cm);
+        ToastStack_destroy(&ts);
+        Sheet_destroy(&sh);
+        CommandPalette_destroy(&cp);
+        Panel_destroy(&anchor);
+        Spinner_destroy(&sp);
+        Skeleton_destroy(&sk);
+        AlertBanner_destroy(&ab);
+        Panel_destroy(&host);
         return false;
     }
 
@@ -1041,15 +1036,15 @@ static bool edgeTestOverlaysFeedback(Frame *frame)
         ContextMenu_detach(cm);
 
         ToastStack_bindFrame(ts, frame);
-        Toast *t = ToastStack_push(ts, "Build", "Done", TOAST_INFO, 2.0f);
-        if (!t || ToastStack_count(ts) != 1u)
+        Toast t = ToastStack_push(ts, "Build", "Done", TOAST_INFO, 2.0f);
+        if (!t.pointer || ToastStack_count(ts) != 1u)
             ok = false;
 
         (discard) Panel_tickTree(ToastStack_panel(ts), NAN);
         (discard) Panel_tickTree(ToastStack_panel(ts), -1.0f);
         (discard) Panel_tickTree(ToastStack_panel(ts), 0.25f);
         ToastStack_clear(ts);
-        ToastStack_bindFrame(ts, nullptr);
+        ToastStack_bindFrame(ts, Frame_zero());
 
         if (!Sheet_open(sh, frame) || !Sheet_isOpen(sh))
             ok = false;
@@ -1089,22 +1084,22 @@ static bool edgeTestOverlaysFeedback(Frame *frame)
             ok = false;
     }
 
-    Tooltip_destroy(tt);
-    Popover_destroy(pop);
-    ContextMenu_destroy(cm);
-    ToastStack_destroy(ts);
-    Sheet_destroy(sh);
-    CommandPalette_destroy(cp);
-    Frame_setFocus(frame, nullptr);
+    Tooltip_destroy(&tt);
+    Popover_destroy(&pop);
+    ContextMenu_destroy(&cm);
+    ToastStack_destroy(&ts);
+    Sheet_destroy(&sh);
+    CommandPalette_destroy(&cp);
+    Frame_setFocus(frame, Panel_zero());
     Frame_removePanels(frame);
     return ok;
 }
 
 static bool edgeTestKitCharts()
 {
-    Plot *pl = Plot(320.0f, 180.0f);
-    RichLabel *rl = RichLabel(280.0f, 80.0f);
-    bool ok = pl && rl;
+    Plot pl = Plot(320.0f, 180.0f);
+    RichLabel rl = RichLabel(280.0f, 80.0f);
+    bool ok = pl.pointer && rl.pointer;
     if (ok) {
         f32 good[4] = { 1.0f, 3.0f, 2.0f, 4.0f };
         f32 bad[3] = { NAN, INFINITY, -INFINITY };
@@ -1129,86 +1124,86 @@ static bool edgeTestKitCharts()
             ok = false;
     }
 
-    Plot_destroy(pl);
-    RichLabel_destroy(rl);
+    Plot_destroy(&pl);
+    RichLabel_destroy(&rl);
     return ok;
 }
 
-static bool edgeTestMediaSceneGifFlavors(Frame *frame)
+static bool edgeTestMediaSceneGifFlavors(Frame frame)
 {
-    if (!frame)
+    if (!frame.pointer)
         return false;
 
-    MarkdownPanel *mp = MarkdownPanel(600.0f, 300.0f);
-    if (!mp) {
+    MarkdownPanel mp = MarkdownPanel(600.0f, 300.0f);
+    if (!mp.pointer) {
         fprint(stderr, "EdgeExhaust media: mp null");
         return false;
     }
 
-    Panel *mpBase = MarkdownPanel_panel(mp);
+    Panel mpBase = MarkdownPanel_panel(mp);
     MarkdownPanel_setFlavor(mp, MARKDOWN_FLAVOR_GITHUB);
     MarkdownPanel_setMarkdown(mp, "| A | B |\n| --- |\n| 1 | 2 |\n");
     if (edgeCountDirectTables(mpBase) != 0u) {
         fprint(stderr, "EdgeExhaust media: gfm malformed count=", edgeCountDirectTables(mpBase));
-        MarkdownPanel_destroy(mp);
+        MarkdownPanel_destroy(&mp);
         return false;
     }
     MarkdownPanel_setMarkdown(mp, "| A | B |\n| --- | --- |\n| 1 | 2 |\n");
     if (edgeCountDirectTables(mpBase) != 1u) {
         fprint(stderr, "EdgeExhaust media: gfm valid count=", edgeCountDirectTables(mpBase));
-        MarkdownPanel_destroy(mp);
+        MarkdownPanel_destroy(&mp);
         return false;
     }
     MarkdownPanel_setFlavor(mp, MARKDOWN_FLAVOR_DISCORD);
     if (edgeCountDirectTables(mpBase) != 0u) {
         fprint(stderr, "EdgeExhaust media: discord table count=", edgeCountDirectTables(mpBase));
-        MarkdownPanel_destroy(mp);
+        MarkdownPanel_destroy(&mp);
         return false;
     }
     MarkdownPanel_setMarkdown(mp, "||redacted|| and -# discord subtext\n");
     if (!isfinite(MarkdownPanel_contentHeight(mp)) || MarkdownPanel_contentHeight(mp) <= 0.0f) {
         fprint(stderr, "EdgeExhaust media: discord height=", MarkdownPanel_contentHeight(mp));
-        MarkdownPanel_destroy(mp);
+        MarkdownPanel_destroy(&mp);
         return false;
     }
-    MarkdownPanel_destroy(mp);
+    MarkdownPanel_destroy(&mp);
 
-    Graphics *g = Frame_graphics(frame);
-    ImageArena *arena = Frame_assetArena(frame);
-    AnimatedImage *anim = Compositor_proceduralAnimatedImage(g, arena, 32u, 32u, 8u);
-    Panel *animPanel = Panel(64.0f, 64.0f);
-    if (!anim || !animPanel || AnimatedImage_frameCount(anim) != 8u) {
+    Graphics g = Frame_graphics(frame);
+    ImageArena arena = Frame_assetArena(frame);
+    AnimatedImage anim = Compositor_proceduralAnimatedImage(g, arena, 32u, 32u, 8u);
+    Panel animPanel = Panel(64.0f, 64.0f);
+    if (!anim.pointer || !animPanel.pointer || AnimatedImage_frameCount(anim) != 8u) {
         fprint(stderr, "EdgeExhaust media: anim init failed");
-        Panel_destroy(animPanel);
-        AnimatedImage_destroy(anim);
+        Panel_destroy(&animPanel);
+        AnimatedImage_destroy(&anim);
         return false;
     }
     if (!Panel_addAnimatedImage(animPanel, anim, 0.0f, 0.0f,
                                 64.0f, 64.0f, IMAGE_FIT_CONTAIN, 1.0f, false)) {
         fprint(stderr, "EdgeExhaust media: Panel_addAnimatedImage failed");
-        Panel_destroy(animPanel);
-        AnimatedImage_destroy(anim);
+        Panel_destroy(&animPanel);
+        AnimatedImage_destroy(&anim);
         return false;
     }
     if (Panel_tickTree(animPanel, NAN) || Panel_tickTree(animPanel, -1.0f)) {
         fprint(stderr, "EdgeExhaust media: poison anim tick returned true");
-        Panel_destroy(animPanel);
-        AnimatedImage_destroy(anim);
+        Panel_destroy(&animPanel);
+        AnimatedImage_destroy(&anim);
         return false;
     }
     f32 stepSec = ((f32) AnimatedImage_frameDelayMs(anim, 0u) + 5.0f) / 1000.0f;
     if (!Panel_tickTree(animPanel, stepSec)) {
         fprint(stderr, "EdgeExhaust media: anim tick failed stepSec=", stepSec,
                " delayMs=", AnimatedImage_frameDelayMs(anim, 0u));
-        Panel_destroy(animPanel);
-        AnimatedImage_destroy(anim);
+        Panel_destroy(&animPanel);
+        AnimatedImage_destroy(&anim);
         return false;
     }
-    Panel_destroy(animPanel);
-    AnimatedImage_destroy(anim);
+    Panel_destroy(&animPanel);
+    AnimatedImage_destroy(&anim);
 
-    VideoPanel *vp = VideoPanel(320.0f, 180.0f);
-    if (!vp) {
+    VideoPanel vp = VideoPanel(320.0f, 180.0f);
+    if (!vp.pointer) {
         fprint(stderr, "EdgeExhaust media: vp null");
         return false;
     }
@@ -1217,20 +1212,20 @@ static bool edgeTestMediaSceneGifFlavors(Frame *frame)
     if (VideoPanel_openFile(vp, "/nonexistent/darling_missing.mp4") ||
         !VideoPanel_openSynthetic(vp, 64u, 36u, 30u, 30u)) {
         fprint(stderr, "EdgeExhaust media: vp open failed");
-        VideoPanel_destroy(vp);
+        VideoPanel_destroy(&vp);
         return false;
     }
     VideoPanel_setRate(vp, NAN);
     VideoPanel_setRate(vp, -5.0f);
     if (!VideoPanel_seekUs(vp, 500000u) || !isfinite(VideoPanel_progress(vp))) {
         fprint(stderr, "EdgeExhaust media: vp seek/progress failed");
-        VideoPanel_destroy(vp);
+        VideoPanel_destroy(&vp);
         return false;
     }
-    VideoPanel_destroy(vp);
+    VideoPanel_destroy(&vp);
 
-    ScenePanel *sp = ScenePanel(240.0f, 180.0f);
-    if (!sp) {
+    ScenePanel sp = ScenePanel(240.0f, 180.0f);
+    if (!sp.pointer) {
         fprint(stderr, "EdgeExhaust media: sp null");
         return false;
     }
@@ -1239,7 +1234,7 @@ static bool edgeTestMediaSceneGifFlavors(Frame *frame)
     u64 v0 = ScenePanel_publishedVersion(sp);
     if (!ScenePanel_meldView(sp) || v0 == 0u) {
         fprint(stderr, "EdgeExhaust media: sp bind v0=", v0);
-        ScenePanel_destroy(sp);
+        ScenePanel_destroy(&sp);
         return false;
     }
     ScenePanel_setOrbit(sp, NAN, INFINITY, -10.0f);
@@ -1248,10 +1243,10 @@ static bool edgeTestMediaSceneGifFlavors(Frame *frame)
     if (ScenePanel_publishedVersion(sp) <= v0) {
         fprint(stderr, "EdgeExhaust media: sp render v0=", v0,
                " v1=", ScenePanel_publishedVersion(sp));
-        ScenePanel_destroy(sp);
+        ScenePanel_destroy(&sp);
         return false;
     }
-    ScenePanel_destroy(sp);
+    ScenePanel_destroy(&sp);
     return true;
 }
 
@@ -1293,11 +1288,11 @@ static bool edgeTestCatSnprintSetText()
     }
     string_free(s100);
 
-    Label *lbl = Label("init");
-    Button *btn = Button("init", 120.0f, 32.0f);
-    if (!lbl || !btn) {
-        Label_destroy(lbl);
-        Button_destroy(btn);
+    Label lbl = Label("init");
+    Button btn = Button("init", 120.0f, 32.0f);
+    if (!lbl.pointer || !btn.pointer) {
+        Label_destroy(&lbl);
+        Button_destroy(&btn);
         return false;
     }
 
@@ -1309,8 +1304,8 @@ static bool edgeTestCatSnprintSetText()
     if (!string_equals(Label_text(lbl), "literal"))
         ok = false;
 
-    Label_destroy(lbl);
-    Button_destroy(btn);
+    Label_destroy(&lbl);
+    Button_destroy(&btn);
     return ok;
 }
 
@@ -1331,8 +1326,8 @@ static fn edgeOnGoldSet(u32 value)
     s_edgeGoldSetLast = value;
 }
 
-static fn edgeImmediatePass([[maybe_unused]] Frame *frame, [[maybe_unused]] RectBatch *rectBatch,
-                            [[maybe_unused]] TextBatch *textBatch, [[maybe_unused]] Image *target,
+static fn edgeImmediatePass([[maybe_unused]] Frame frame, [[maybe_unused]] RectBatch rectBatch,
+                            [[maybe_unused]] TextBatch textBatch, [[maybe_unused]] Image *target,
                             [[maybe_unused]] f32 scale, [[maybe_unused]] f32 dtSeconds, any ud)
 {
     u32 *counter = (u32*) ud;
@@ -1340,7 +1335,7 @@ static fn edgeImmediatePass([[maybe_unused]] Frame *frame, [[maybe_unused]] Rect
         *counter = *counter + 1u;
 }
 
-static bool edgeTestReactiveAndImmediate(Frame *frame)
+static bool edgeTestReactiveAndImmediate(Frame frame)
 {
     struct EdgeWhatProbe {
         ;;WHAT(u32) ru32 *gold;
@@ -1406,21 +1401,21 @@ static bool edgeTestReactiveAndImmediate(Frame *frame)
     }
 
     if (ok) {
-        Panel *host = Panel(320.0f, 200.0f);
-        Label *lbl = Label("");
-        Button *btn = Button("", 120.0f, 32.0f);
-        Badge *bdg = Badge("init");
-        Switch *sw = Switch("init");
-        Slider *sl = Slider(160.0f, 20.0f);
-        ProgressBar *pb = ProgressBar(160.0f, 16.0f);
-        if (!host || !lbl || !btn || !bdg || !sw || !sl || !pb) {
-            Label_destroy(lbl);
-            Button_destroy(btn);
-            Badge_destroy(bdg);
-            Switch_destroy(sw);
-            Slider_destroy(sl);
-            ProgressBar_destroy(pb);
-            Panel_destroy(host);
+        Panel host = Panel(320.0f, 200.0f);
+        Label lbl = Label("");
+        Button btn = Button("", 120.0f, 32.0f);
+        Badge bdg = Badge("init");
+        Switch sw = Switch("init");
+        Slider sl = Slider(160.0f, 20.0f);
+        ProgressBar pb = ProgressBar(160.0f, 16.0f);
+        if (!host.pointer || !lbl.pointer || !btn.pointer || !bdg.pointer || !sw.pointer || !sl.pointer || !pb.pointer) {
+            Label_destroy(&lbl);
+            Button_destroy(&btn);
+            Badge_destroy(&bdg);
+            Switch_destroy(&sw);
+            Slider_destroy(&sl);
+            ProgressBar_destroy(&pb);
+            Panel_destroy(&host);
             ok = false;
         } else {
             Label_setText(lbl, "Gold: ", gold);
@@ -1472,9 +1467,9 @@ static bool edgeTestReactiveAndImmediate(Frame *frame)
                 }
 
                 ru32 *ephemeral = ru32_in(Darling_arena(), 7u);
-                Label *tombLbl = Label("");
-                if (!ephemeral || !tombLbl) {
-                    Label_destroy(tombLbl);
+                Label tombLbl = Label("");
+                if (!ephemeral || !tombLbl.pointer) {
+                    Label_destroy(&tombLbl);
                     rfree(ephemeral);
                     ok = false;
                 } else {
@@ -1482,7 +1477,7 @@ static bool edgeTestReactiveAndImmediate(Frame *frame)
                     rfree(ephemeral);
                     if (Label_syncReactive(tombLbl) || Label_hasReactive(tombLbl))
                         ok = false;
-                    Label_destroy(tombLbl);
+                    Label_destroy(&tombLbl);
                 }
 
                 u32 immCount = 0u;
@@ -1508,15 +1503,15 @@ static bool edgeTestReactiveAndImmediate(Frame *frame)
     return ok;
 }
 
-static bool edgeTestLayeringOverrideComboAndNativeDialog(Frame *frame)
+static bool edgeTestLayeringOverrideComboAndNativeDialog(Frame frame)
 {
-    Panel *root = Panel(400.0f, 300.0f);
-    Panel *midHighZ = Panel(120.0f, 80.0f);
-    Panel *topLowZ = Panel(120.0f, 80.0f);
-    if (!root || !midHighZ || !topLowZ) {
-        Panel_destroy(topLowZ);
-        Panel_destroy(midHighZ);
-        Panel_destroy(root);
+    Panel root = Panel(400.0f, 300.0f);
+    Panel midHighZ = Panel(120.0f, 80.0f);
+    Panel topLowZ = Panel(120.0f, 80.0f);
+    if (!root.pointer || !midHighZ.pointer || !topLowZ.pointer) {
+        Panel_destroy(&topLowZ);
+        Panel_destroy(&midHighZ);
+        Panel_destroy(&root);
         return false;
     }
 
@@ -1541,15 +1536,15 @@ static bool edgeTestLayeringOverrideComboAndNativeDialog(Frame *frame)
     if (!layerOk)
         return false;
 
-    ScrollPanel *sp = ScrollPanel(300.0f, 200.0f);
-    Panel *content = Panel(300.0f, 600.0f);
-    Panel *sliding = Panel(100.0f, 40.0f);
-    Panel *sticky = Panel(100.0f, 40.0f);
-    if (!sp || !content || !sliding || !sticky) {
-        Panel_destroy(sticky);
-        Panel_destroy(sliding);
-        Panel_destroy(content);
-        ScrollPanel_destroy(sp);
+    ScrollPanel sp = ScrollPanel(300.0f, 200.0f);
+    Panel content = Panel(300.0f, 600.0f);
+    Panel sliding = Panel(100.0f, 40.0f);
+    Panel sticky = Panel(100.0f, 40.0f);
+    if (!sp.pointer || !content.pointer || !sliding.pointer || !sticky.pointer) {
+        Panel_destroy(&sticky);
+        Panel_destroy(&sliding);
+        Panel_destroy(&content);
+        ScrollPanel_destroy(&sp);
         return false;
     }
     Panel_setLocation(sliding, 10.0f, 20.0f);
@@ -1564,17 +1559,17 @@ static bool edgeTestLayeringOverrideComboAndNativeDialog(Frame *frame)
     Panel_resolveLayout(ScrollPanel_panel(sp), Rect_4(0.0f, 0.0f, 300.0f, 200.0f));
     bool overrideOk = fabsf(Panel_resolvedRect(sticky).y - stickyY0) < 0.5f &&
                       fabsf(Panel_resolvedRect(sliding).y - (stickyY0 - 120.0f)) < 0.5f;
-    ScrollPanel_destroy(sp);
+    ScrollPanel_destroy(&sp);
     if (!overrideOk)
         return false;
 
-    Panel *cbHost = Panel(400.0f, 300.0f);
-    Panel *behind = Panel(220.0f, 160.0f);
-    ComboBox *cb = ComboBox(180.0f, 34.0f);
-    if (!cbHost || !behind || !cb) {
-        ComboBox_destroy(cb);
-        Panel_destroy(behind);
-        Panel_destroy(cbHost);
+    Panel cbHost = Panel(400.0f, 300.0f);
+    Panel behind = Panel(220.0f, 160.0f);
+    ComboBox cb = ComboBox(180.0f, 34.0f);
+    if (!cbHost.pointer || !behind.pointer || !cb.pointer) {
+        ComboBox_destroy(&cb);
+        Panel_destroy(&behind);
+        Panel_destroy(&cbHost);
         return false;
     }
     Panel_setLocation(behind, 20.0f, 50.0f);
@@ -1606,11 +1601,11 @@ static bool edgeTestLayeringOverrideComboAndNativeDialog(Frame *frame)
     if (!comboSelectOk || !comboHideOk)
         return false;
 
-    Dialog *dlg = Dialog("Native Modal", 320.0f, 180.0f);
-    Panel *dlgBody = Panel(320.0f, 180.0f);
-    if (!dlg || !dlgBody) {
-        Panel_destroy(dlgBody);
-        Dialog_destroy(dlg);
+    Dialog dlg = Dialog("Native Modal", 320.0f, 180.0f);
+    Panel dlgBody = Panel(320.0f, 180.0f);
+    if (!dlg.pointer || !dlgBody.pointer) {
+        Panel_destroy(&dlgBody);
+        Dialog_destroy(&dlg);
         return false;
     }
     Dialog_setModal(dlg, true);
@@ -1622,8 +1617,8 @@ static bool edgeTestLayeringOverrideComboAndNativeDialog(Frame *frame)
                  Frame_remove(frame, dlg) &&
                  !Dialog_isOpen(dlg) &&
                  !Frame_hasModalDialog(frame);
-    Dialog_destroy(dlg);
-    Panel_destroy(dlgBody);
+    Dialog_destroy(&dlg);
+    Panel_destroy(&dlgBody);
     return dlgOk;
 }
 
@@ -1648,11 +1643,11 @@ static bool edgeAssertLayerRejectLoudMessage()
         (discard) dup2(pipeFd[1], STDERR_FILENO);
         close(pipeFd[1]);
 
-        Panel *p = Panel(60.0f, 30.0f);
+        Panel p = Panel(60.0f, 30.0f);
         Element_setLayer(p, LAYER_TOP2);
         Element_setLayer(p, (PanelLayer) 5);
         i32 kept = (Element_layer(p) == LAYER_TOP2) ? 0 : 1;
-        Panel_destroy(p);
+        Panel_destroy(&p);
         _exit(kept);
     }
 
@@ -1682,9 +1677,9 @@ static bool edgeAssertLayerRejectLoudMessage()
 #endif
 }
 
-static bool edgeVerifyPanelLayerZContract(Panel *p)
+static bool edgeVerifyPanelLayerZContract(Panel p)
 {
-    if (!p)
+    if (!p.pointer)
         return false;
 
     if (Element_layer(p) != LAYER_MIDDLE || Element_z(p) != 0 || Element_zIndex(p) != 0)
@@ -1729,8 +1724,8 @@ static bool edgeVerifyPanelLayerZContract(Panel *p)
 }
 
 #define EDGE_CHECK_ELEMENT_LAYER_Z(TYPE, EXPR, DESTROY_FN) do { \
-    TYPE *_el = (EXPR); \
-    if (!_el) \
+    TYPE _el = (EXPR); \
+    if (!_el.pointer) \
         return false; \
     bool _ok = edgeVerifyPanelLayerZContract(Panel_as(_el)); \
     if (_ok) { \
@@ -1755,7 +1750,7 @@ static bool edgeVerifyPanelLayerZContract(Panel *p)
             fabsf(Element_rotationZ(_el) - 15.0f) > 0.05f) \
             _ok = false; \
     } \
-    DESTROY_FN(_el); \
+    DESTROY_FN(&_el); \
     if (!_ok) \
         return false; \
 } while (0)
@@ -1827,8 +1822,8 @@ static bool edgeTestAllElementsLayeringAndZ()
     EDGE_CHECK_ELEMENT_LAYER_Z(ToggleGroup, ToggleGroup(180.0f, 32.0f), ToggleGroup_destroy);
     EDGE_CHECK_ELEMENT_LAYER_Z(VideoPanel, VideoPanel(180.0f, 100.0f), VideoPanel_destroy);
 
-    OverlayRoot *ov = OverlayRoot(400.0f, 300.0f);
-    if (!ov)
+    OverlayRoot ov = OverlayRoot(400.0f, 300.0f);
+    if (!ov.pointer)
         return false;
 
     bool ovOk = ((i32) Element_layer(ov) == 5);
@@ -1840,22 +1835,22 @@ static bool edgeTestAllElementsLayeringAndZ()
     if (Element_z(ov) != 11 || Panel_z(ov) != 11)
         ovOk = false;
 
-    OverlayRoot_destroy(ov);
+    OverlayRoot_destroy(&ov);
     return ovOk;
 }
 
-static bool edgeTestZCollisionAndOver128(Frame *frame)
+static bool edgeTestZCollisionAndOver128(Frame frame)
 {
-    Panel *host = Panel(400.0f, 300.0f);
-    if (!host)
+    Panel host = Panel(400.0f, 300.0f);
+    if (!host.pointer)
         return false;
 
-    Panel *chain[8];
+    Panel chain[8];
     memset(chain, 0, sizeof(chain));
     for (u32 i = 0u; i < 8u; i++) {
         chain[i] = Panel(80.0f, 40.0f);
-        if (!chain[i] || !Panel_add(host, chain[i])) {
-            Panel_destroy(host);
+        if (!chain[i].pointer || !Panel_add(host, chain[i])) {
+            Panel_destroy(&host);
             return false;
         }
         Element_setLayer(chain[i], LAYER_TOP2);
@@ -1879,9 +1874,9 @@ static bool edgeTestZCollisionAndOver128(Frame *frame)
     Element_setLayer(chain[7], LAYER_TOP3);
     Element_setZ(chain[7], 10);
 
-    Panel *challenger = Panel(80.0f, 40.0f);
-    if (!challenger || !Panel_add(host, challenger)) {
-        Panel_destroy(host);
+    Panel challenger = Panel(80.0f, 40.0f);
+    if (!challenger.pointer || !Panel_add(host, challenger)) {
+        Panel_destroy(&host);
         return false;
     }
     Element_setLayer(challenger, LAYER_TOP2);
@@ -1895,15 +1890,15 @@ static bool edgeTestZCollisionAndOver128(Frame *frame)
         chainOk = false;
     }
 
-    Panel *minA = Panel(20.0f, 20.0f);
-    Panel *minB = Panel(20.0f, 20.0f);
-    Panel *minC = Panel(20.0f, 20.0f);
-    Panel *maxA = Panel(20.0f, 20.0f);
-    Panel *maxB = Panel(20.0f, 20.0f);
-    if (!minA || !minB || !minC || !maxA || !maxB ||
+    Panel minA = Panel(20.0f, 20.0f);
+    Panel minB = Panel(20.0f, 20.0f);
+    Panel minC = Panel(20.0f, 20.0f);
+    Panel maxA = Panel(20.0f, 20.0f);
+    Panel maxB = Panel(20.0f, 20.0f);
+    if (!minA.pointer || !minB.pointer || !minC.pointer || !maxA.pointer || !maxB.pointer ||
         !Panel_add(host, minA) || !Panel_add(host, minB) || !Panel_add(host, minC) ||
         !Panel_add(host, maxA) || !Panel_add(host, maxB)) {
-        Panel_destroy(host);
+        Panel_destroy(&host);
         return false;
     }
     Element_setLayer(minA, LAYER_BOTTOM4);
@@ -1922,19 +1917,19 @@ static bool edgeTestZCollisionAndOver128(Frame *frame)
     if (Element_z(maxA) != INT32_MAX - 1 || Element_z(maxB) != INT32_MAX)
         chainOk = false;
 
-    Panel_destroy(host);
+    Panel_destroy(&host);
     if (!chainOk)
         return false;
 
-    Panel *crowd = Panel(400.0f, 300.0f);
-    if (!crowd)
+    Panel crowd = Panel(400.0f, 300.0f);
+    if (!crowd.pointer)
         return false;
 
-    Panel *winner = nullptr;
+    Panel winner = Panel_zero();
     for (i32 i = 0; i < 140; i++) {
-        Panel *c = Panel(120.0f, 80.0f);
-        if (!c || !Panel_add(crowd, c)) {
-            Panel_destroy(crowd);
+        Panel c = Panel(120.0f, 80.0f);
+        if (!c.pointer || !Panel_add(crowd, c)) {
+            Panel_destroy(&crowd);
             return false;
         }
         Panel_setLocation(c, 40.0f, 40.0f);
@@ -1958,17 +1953,17 @@ static bool edgeTestZCollisionAndOver128(Frame *frame)
     GraphicsImage img = GraphicsImage();
     bool renderOk = Frame_renderInto(frame, 400u, 300u, &img);
     (discard) Frame_handlePointer(frame, 80.0f, 70.0f, false);
-    bool over128Ok = renderOk && winner != nullptr && Panel_isHovered(winner);
+    bool over128Ok = renderOk && winner.pointer != nullptr && Panel_isHovered(winner);
     Frame_removePanels(frame);
     return over128Ok;
 }
 
-static bool edgeOverlayChildrenAreTopMaximum(const OverlayRoot *ov)
+static bool edgeOverlayChildrenAreTopMaximum(OverlayRoot ov)
 {
-    if (!ov)
+    if (!ov.pointer)
         return false;
 
-    Panel *ovBase = OverlayRoot_panel(ov);
+    Panel ovBase = OverlayRoot_panel(ov);
     if ((i32) Element_layer(ovBase) != 5)
         return false;
 
@@ -1977,24 +1972,24 @@ static bool edgeOverlayChildrenAreTopMaximum(const OverlayRoot *ov)
         return false;
 
     for (i32 i = 0; i < n; i++) {
-        Panel *ch = Panel_child(ovBase, i);
+        Panel ch = Panel_child(ovBase, i);
         if ((i32) Element_layer(ch) != 5)
             return false;
     }
     return true;
 }
 
-static bool edgeTestOverlayTopMaximumPrivilege(Frame *frame)
+static bool edgeTestOverlayTopMaximumPrivilege(Frame frame)
 {
-    Panel *stage = Panel(600.0f, 400.0f);
-    Panel *top4Blocker = Panel(300.0f, 240.0f);
-    Panel *anchor = Panel(120.0f, 32.0f);
-    ComboBox *cb = ComboBox(180.0f, 34.0f);
-    if (!stage || !top4Blocker || !anchor || !cb) {
-        ComboBox_destroy(cb);
-        Panel_destroy(anchor);
-        Panel_destroy(top4Blocker);
-        Panel_destroy(stage);
+    Panel stage = Panel(600.0f, 400.0f);
+    Panel top4Blocker = Panel(300.0f, 240.0f);
+    Panel anchor = Panel(120.0f, 32.0f);
+    ComboBox cb = ComboBox(180.0f, 34.0f);
+    if (!stage.pointer || !top4Blocker.pointer || !anchor.pointer || !cb.pointer) {
+        ComboBox_destroy(&cb);
+        Panel_destroy(&anchor);
+        Panel_destroy(&top4Blocker);
+        Panel_destroy(&stage);
         return false;
     }
 
@@ -2015,7 +2010,7 @@ static bool edgeTestOverlayTopMaximumPrivilege(Frame *frame)
     }
     Panel_resolveLayout(stage, Frame_root(frame));
 
-    OverlayRoot *ov = Frame_overlay(frame);
+    OverlayRoot ov = Frame_overlay(frame);
     bool ok = true;
 
     ComboBox_open(cb);
@@ -2026,14 +2021,14 @@ static bool edgeTestOverlayTopMaximumPrivilege(Frame *frame)
         ok = false;
     ComboBox_close(cb);
 
-    Menu *m = Menu(180.0f);
-    Popover *pop = Popover(180.0f, 80.0f);
-    Tooltip *tt = Tooltip("TopTip", 0.1f);
-    ContextMenu *cm = ContextMenu();
-    ToastStack *ts = ToastStack(260.0f);
-    Sheet *sh = Sheet(SHEET_RIGHT, 240.0f, "TopSheet");
-    CommandPalette *cp = CommandPalette(320.0f, 200.0f);
-    if (!m || !pop || !tt || !cm || !ts || !sh || !cp)
+    Menu m = Menu(180.0f);
+    Popover pop = Popover(180.0f, 80.0f);
+    Tooltip tt = Tooltip("TopTip", 0.1f);
+    ContextMenu cm = ContextMenu();
+    ToastStack ts = ToastStack(260.0f);
+    Sheet sh = Sheet(SHEET_RIGHT, 240.0f, "TopSheet");
+    CommandPalette cp = CommandPalette(320.0f, 200.0f);
+    if (!m.pointer || !pop.pointer || !tt.pointer || !cm.pointer || !ts.pointer || !sh.pointer || !cp.pointer)
         ok = false;
 
     if (ok) {
@@ -2066,7 +2061,7 @@ static bool edgeTestOverlayTopMaximumPrivilege(Frame *frame)
         if (!edgeOverlayChildrenAreTopMaximum(ov))
             ok = false;
         ToastStack_clear(ts);
-        ToastStack_bindFrame(ts, nullptr);
+        ToastStack_bindFrame(ts, Frame_zero());
 
         if (Sheet_open(sh, frame)) {
             if (!edgeOverlayChildrenAreTopMaximum(ov))
@@ -2082,49 +2077,49 @@ static bool edgeTestOverlayTopMaximumPrivilege(Frame *frame)
         CommandPalette_close(cp);
     }
 
-    Menu_destroy(m);
-    Popover_destroy(pop);
-    Tooltip_destroy(tt);
-    ContextMenu_destroy(cm);
-    ToastStack_destroy(ts);
-    Sheet_destroy(sh);
-    CommandPalette_destroy(cp);
+    Menu_destroy(&m);
+    Popover_destroy(&pop);
+    Tooltip_destroy(&tt);
+    ContextMenu_destroy(&cm);
+    ToastStack_destroy(&ts);
+    Sheet_destroy(&sh);
+    CommandPalette_destroy(&cp);
     Frame_removePanels(frame);
     return ok;
 }
 
-static bool edgeVerifyLayeringVector(Frame *frame, u8 elKind, u8 layerMode, u8 zMode,
+static bool edgeVerifyLayeringVector(Frame frame, u8 elKind, u8 layerMode, u8 zMode,
                                      u8 sibMode, u8 ovMode, u8 hitMode)
 {
-    Panel *root = Panel(400.0f, 300.0f);
-    Panel *target = nullptr;
-    if (!root)
+    Panel root = Panel(400.0f, 300.0f);
+    Panel target = Panel_zero();
+    if (!root.pointer)
         return false;
 
     if (elKind == 1u) {
-        Button *b = Button("Btn", 100.0f, 40.0f);
-        target = b ? Button_panel(b) : nullptr;
+        Button b = Button("Btn", 100.0f, 40.0f);
+        target = b.pointer ? Button_panel(b) : Panel_zero();
     } else if (elKind == 2u) {
-        ScrollPanel *sp = ScrollPanel(120.0f, 60.0f);
-        target = sp ? ScrollPanel_panel(sp) : nullptr;
+        ScrollPanel sp = ScrollPanel(120.0f, 60.0f);
+        target = sp.pointer ? ScrollPanel_panel(sp) : Panel_zero();
     } else if (elKind == 3u) {
-        TextInput *ti = TextInput(TEXT_INPUT_SINGLE, 120.0f, 32.0f);
-        target = ti ? TextInput_panel(ti) : nullptr;
+        TextInput ti = TextInput(TEXT_INPUT_SINGLE, 120.0f, 32.0f);
+        target = ti.pointer ? TextInput_panel(ti) : Panel_zero();
     } else if (elKind == 4u) {
-        Popover *pop = Popover(120.0f, 60.0f);
-        target = pop ? Popover_panel(pop) : nullptr;
-        if (target)
+        Popover pop = Popover(120.0f, 60.0f);
+        target = pop.pointer ? Popover_panel(pop) : Panel_zero();
+        if (target.pointer)
             Panel_setVisible(target, true);
     } else if (elKind == 5u) {
-        Canvas *cv = Canvas(100.0f, 60.0f);
-        target = cv ? Canvas_panel(cv) : nullptr;
+        Canvas cv = Canvas(100.0f, 60.0f);
+        target = cv.pointer ? Canvas_panel(cv) : Panel_zero();
     } else {
         target = Panel(100.0f, 60.0f);
     }
 
-    if (!target || !Panel_add(root, target)) {
-        Panel_destroy(target);
-        Panel_destroy(root);
+    if (!target.pointer || !Panel_add(root, target)) {
+        Panel_destroy(&target);
+        Panel_destroy(&root);
         return false;
     }
     Panel_setLocation(target, 40.0f, 40.0f);
@@ -2158,9 +2153,9 @@ static bool edgeVerifyLayeringVector(Frame *frame, u8 elKind, u8 layerMode, u8 z
 
     if (sibMode == 1u) {
         for (i32 zv = 6; zv <= 10; zv++) {
-            Panel *s = Panel(100.0f, 60.0f);
-            if (!s || !Panel_add(root, s)) {
-                Panel_destroy(root);
+            Panel s = Panel(100.0f, 60.0f);
+            if (!s.pointer || !Panel_add(root, s)) {
+                Panel_destroy(&root);
                 return false;
             }
             Panel_setLocation(s, 40.0f, 40.0f);
@@ -2168,9 +2163,9 @@ static bool edgeVerifyLayeringVector(Frame *frame, u8 elKind, u8 layerMode, u8 z
             Element_setZ(s, zv);
         }
     } else if (sibMode == 2u) {
-        Panel *other = Panel(100.0f, 60.0f);
-        if (!other || !Panel_add(root, other)) {
-            Panel_destroy(root);
+        Panel other = Panel(100.0f, 60.0f);
+        if (!other.pointer || !Panel_add(root, other)) {
+            Panel_destroy(&root);
             return false;
         }
         Panel_setLocation(other, 40.0f, 40.0f);
@@ -2178,9 +2173,9 @@ static bool edgeVerifyLayeringVector(Frame *frame, u8 elKind, u8 layerMode, u8 z
         Element_setZ(other, 10);
     } else if (sibMode == 3u) {
         for (i32 i = 0; i < 130; i++) {
-            Panel *s = Panel(40.0f, 40.0f);
-            if (!s || !Panel_add(root, s)) {
-                Panel_destroy(root);
+            Panel s = Panel(40.0f, 40.0f);
+            if (!s.pointer || !Panel_add(root, s)) {
+                Panel_destroy(&root);
                 return false;
             }
             Panel_setLocation(s, 40.0f, 40.0f);
@@ -2218,55 +2213,55 @@ static bool edgeVerifyLayeringVector(Frame *frame, u8 elKind, u8 layerMode, u8 z
         }
         Panel_resolveLayout(root, Frame_root(frame));
         if (ovMode == 1u) {
-            ComboBox *cb = ComboBox(120.0f, 30.0f);
-            if (cb) {
+            ComboBox cb = ComboBox(120.0f, 30.0f);
+            if (cb.pointer) {
                 (discard) ComboBox_addItem(cb, "X");
                 ComboBox_bindFrame(cb, frame);
                 ComboBox_open(cb);
                 if (!edgeOverlayChildrenAreTopMaximum(Frame_overlay(frame)))
                     ok = false;
                 ComboBox_close(cb);
-                ComboBox_destroy(cb);
+                ComboBox_destroy(&cb);
             }
         } else if (ovMode == 2u) {
-            Menu *m = Menu(140.0f);
-            if (m) {
+            Menu m = Menu(140.0f);
+            if (m.pointer) {
                 Menu_openAt(m, frame, 40.0f, 40.0f);
                 if (!edgeOverlayChildrenAreTopMaximum(Frame_overlay(frame)))
                     ok = false;
                 Menu_close(m);
-                Menu_destroy(m);
+                Menu_destroy(&m);
             }
         } else if (ovMode == 3u) {
-            Popover *p = Popover(140.0f, 60.0f);
-            if (p) {
+            Popover p = Popover(140.0f, 60.0f);
+            if (p.pointer) {
                 Popover_openAt(p, frame, 40.0f, 40.0f);
                 if (!edgeOverlayChildrenAreTopMaximum(Frame_overlay(frame)))
                     ok = false;
                 Popover_close(p);
-                Popover_destroy(p);
+                Popover_destroy(&p);
             }
         } else if (ovMode == 4u) {
-            CommandPalette *cp = CommandPalette(260.0f, 160.0f);
-            if (cp) {
+            CommandPalette cp = CommandPalette(260.0f, 160.0f);
+            if (cp.pointer) {
                 CommandPalette_open(cp, frame);
                 if (!edgeOverlayChildrenAreTopMaximum(Frame_overlay(frame)))
                     ok = false;
                 CommandPalette_close(cp);
-                CommandPalette_destroy(cp);
+                CommandPalette_destroy(&cp);
             }
         }
         (discard) Frame_handlePointer(frame, 60.0f, 55.0f, false);
         Frame_removePanels(frame);
     } else {
         Panel_resolveLayout(root, Rect_4(0.0f, 0.0f, 400.0f, 300.0f));
-        Panel_destroy(root);
+        Panel_destroy(&root);
     }
 
     return ok;
 }
 
-static bool edgeTestLayeringMatrix(Frame *frame, u64 seed)
+static bool edgeTestLayeringMatrix(Frame frame, u64 seed)
 {
     if (!edgeTestAllElementsLayeringAndZ())
         return false;
@@ -2317,9 +2312,9 @@ static bool edgeTestLayeringMatrix(Frame *frame, u64 seed)
     return true;
 }
 
-bool EdgeExhaust_runAll(Frame *frame, u64 seed)
+bool EdgeExhaust_runAll(Frame frame, u64 seed)
 {
-    if (!frame)
+    if (!frame.pointer)
         return false;
 
     if (!edgeTestLayeringOverrideComboAndNativeDialog(frame)) {

@@ -1,6 +1,7 @@
 /** darling/input/input_otp.c -- segmented InputOTP passcode widget. */
 
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "input/input_otp_internal.h"
 #include "bridge/clipboard.h"
 #include "theme/theme.h"
@@ -17,14 +18,13 @@
 #define OTP_SLOT_GAP  8.0f
 #define OTP_PASTE_CAP 256u
 
-_Static_assert(offsetof(InputOTP, base) == 0, "InputOTP must inherit Panel at offset 0");
+_Static_assert(offsetof(InputOTPData, base) == 0, "InputOTP must inherit Panel at offset 0");
 
 ;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * ============================================================================
- * DEFINITION: InputOTP
- * ============================================================================
+ * DEFINITION: InputOTP  ============================================================================
  * Passcode entry widget inheriting Panel at offset 0 with 1..12 rounded digit
  * boxes, focusable keyboard digit capture, Backspace step-back, multi-digit
  * clipboard paste distribution, and onChange/onComplete notifications.
@@ -49,8 +49,8 @@ _Static_assert(offsetof(InputOTP, base) == 0, "InputOTP must inherit Panel at of
  * public   Panel base              embedded host Panel at offset 0
  * private  u32 slotCount           configured digit slot count
  * private  u32 activeSlot          currently selected slot index
- * private  Panel **slotPanels      owns slot Panel pointer array, 1:N
- * private  Label **slotLabels      owns slot Label pointer array, 1:N
+ * private  Panel *slotPanels      owns slot Panel pointer array, 1:N
+ * private  Label *slotLabels      owns slot Label pointer array, 1:N
  * private  utf8 digits[]           per-slot ASCII digit or '\0'
  * private  utf8 valueBuf[]         contiguous NUL-terminated digit buffer
  *
@@ -58,8 +58,7 @@ _Static_assert(offsetof(InputOTP, base) == 0, "InputOTP must inherit Panel at of
  * public   InputOTP(...)           0/1/3-arity constructors
  *
  * --FUNCTIONS----------------------------
- * public   InputOTP_destroy        destroys detached InputOTP
- * public   InputOTP_clear          clears all digits and resets active slot
+ * public   InputOTP_destroy        destroys detached InputOTP  public   InputOTP_clear          clears all digits and resets active slot
  *
  * --GETTERS------------------------------
  * public   InputOTP_panel          returns base Panel pointer
@@ -75,160 +74,188 @@ _Static_assert(offsetof(InputOTP, base) == 0, "InputOTP must inherit Panel at of
  */
 
 ;;GETTER
-static Panel *otpBaseMut(InputOTP *otp)
+static Panel otpBaseMut(InputOTP otp)
 {
-    if (!otp)
-        return nullptr;
+    InputOTPData *_d = otp.pointer;
+    if (!_d || _d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*otp).base;
+    Panel out = Panel_zero();
+    out.id = TYPE_BYTE_ARRAY;
+    ContentPanelData *base = &(*_d).base;
+    out.pointer = &(*base).base;
+    return out;
 }
 
 ;;GETTER
-static const Panel *otpBaseConst(const InputOTP *otp)
+static Panel otpBaseConst(InputOTP otp)
 {
-    if (!otp)
-        return nullptr;
+    InputOTPData *_d = otp.pointer;
+    if (!_d || _d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*otp).base;
+    Panel out = Panel_zero();
+    out.id = TYPE_BYTE_ARRAY;
+    ContentPanelData *base = &(*_d).base;
+    out.pointer = &(*base).base;
+    return out;
 }
 
 ;;GETTER
-static u32 otpSlotCountField(const InputOTP *otp)
+static u32 otpSlotCountField(InputOTP otp)
 {
-    return otp ? (*otp).slotCount : 0u;
+    InputOTPData *_d = otp.pointer;
+    return (_d && _d != FREED) ? (*_d).slotCount : 0u;
 }
 
 ;;SETTER
-static fn otpSetSlotCountField(InputOTP *otp, u32 count)
+static fn otpSetSlotCountField(InputOTP otp, u32 count)
 {
-    if (otp)
-        (*otp).slotCount = count;
+    InputOTPData *_d = otp.pointer;
+    if (_d && _d != FREED)
+        (*_d).slotCount = count;
 }
 
 ;;GETTER
-static u32 otpActiveSlotField(const InputOTP *otp)
+static u32 otpActiveSlotField(InputOTP otp)
 {
-    return otp ? (*otp).activeSlot : 0u;
+    InputOTPData *_d = otp.pointer;
+    return (_d && _d != FREED) ? (*_d).activeSlot : 0u;
 }
 
 ;;SETTER
-static fn otpSetActiveSlotField(InputOTP *otp, u32 idx)
+static fn otpSetActiveSlotField(InputOTP otp, u32 idx)
 {
-    if (otp)
-        (*otp).activeSlot = idx;
+    InputOTPData *_d = otp.pointer;
+    if (_d && _d != FREED)
+        (*_d).activeSlot = idx;
 }
 
 ;;GETTER
-static Panel **otpSlotPanelsField(const InputOTP *otp)
+static Panel *otpSlotPanelsField(InputOTP otp)
 {
-    return otp ? (*otp).slotPanels : nullptr;
+    InputOTPData *_d = otp.pointer;
+    return (_d && _d != FREED) ? (*_d).slotPanels : nullptr;
 }
 
 ;;GETTER
-static Label **otpSlotLabelsField(const InputOTP *otp)
+static Label *otpSlotLabelsField(InputOTP otp)
 {
-    return otp ? (*otp).slotLabels : nullptr;
+    InputOTPData *_d = otp.pointer;
+    return (_d && _d != FREED) ? (*_d).slotLabels : nullptr;
 }
 
 ;;SETTER
-static fn otpSetSlotArrays(InputOTP *otp, Panel **panels, Label **labels)
+static fn otpSetSlotArrays(InputOTP otp, Panel *panels, Label *labels)
 {
-    if (!otp)
+    InputOTPData *_d = otp.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*otp).slotPanels = panels;
-    (*otp).slotLabels = labels;
+    (*_d).slotPanels = panels;
+    (*_d).slotLabels = labels;
 }
 
 ;;GETTER
-static utf8 otpDigitAt(const InputOTP *otp, u32 idx)
+static utf8 otpDigitAt(InputOTP otp, u32 idx)
 {
-    if (!otp || idx >= INPUT_OTP_MAX_SLOTS)
+    InputOTPData *_d = otp.pointer;
+    if (!otp.pointer || idx >= INPUT_OTP_MAX_SLOTS)
         return '\0';
 
-    return (*otp).digits[idx];
+    return (*_d).digits[idx];
 }
 
 ;;SETTER
-static fn otpSetDigitAt(InputOTP *otp, u32 idx, utf8 ch)
+static fn otpSetDigitAt(InputOTP otp, u32 idx, utf8 ch)
 {
-    if (!otp || idx >= INPUT_OTP_MAX_SLOTS)
+    InputOTPData *_d = otp.pointer;
+    if (!otp.pointer || idx >= INPUT_OTP_MAX_SLOTS)
         return;
 
-    (*otp).digits[idx] = ch;
-    (*otp).digitStrings[idx][0] = ch;
-    (*otp).digitStrings[idx][1] = '\0';
+    (*_d).digits[idx] = ch;
+    (*_d).digitStrings[idx][0] = ch;
+    (*_d).digitStrings[idx][1] = '\0';
 }
 
 ;;GETTER
-static string otpDigitStrAt(const InputOTP *otp, u32 idx)
+static string otpDigitStrAt(InputOTP otp, u32 idx)
 {
-    if (!otp || idx >= INPUT_OTP_MAX_SLOTS)
+    InputOTPData *_d = otp.pointer;
+    if (!otp.pointer || idx >= INPUT_OTP_MAX_SLOTS)
         return "";
 
-    return (*otp).digitStrings[idx];
+    return (*_d).digitStrings[idx];
 }
 
 ;;GETTER
-static string otpValueBufConst(const InputOTP *otp)
+static string otpValueBufConst(InputOTP otp)
 {
-    return otp ? (*otp).valueBuf : "";
+    InputOTPData *_d = otp.pointer;
+    return (_d && _d != FREED) ? (*_d).valueBuf : "";
 }
 
 ;;SETTER
-static fn otpSetValueBufChar(InputOTP *otp, u32 idx, utf8 ch)
+static fn otpSetValueBufChar(InputOTP otp, u32 idx, utf8 ch)
 {
-    if (otp && idx <= INPUT_OTP_MAX_SLOTS)
-        (*otp).valueBuf[idx] = ch;
+    InputOTPData *_d = otp.pointer;
+    if (otp.pointer && idx <= INPUT_OTP_MAX_SLOTS)
+        (*_d).valueBuf[idx] = ch;
 }
 
 ;;GETTER
-static InputOTPChangeFn otpOnChangeFn(const InputOTP *otp)
+static InputOTPChangeFn otpOnChangeFn(InputOTP otp)
 {
-    return otp ? (*otp).onChangeCb : nullptr;
+    InputOTPData *_d = otp.pointer;
+    return (_d && _d != FREED) ? (*_d).onChangeCb : nullptr;
 }
 
 ;;GETTER
-static any otpOnChangeUd(const InputOTP *otp)
+static any otpOnChangeUd(InputOTP otp)
 {
-    return otp ? (*otp).onChangeUd : nullptr;
+    InputOTPData *_d = otp.pointer;
+    return (_d && _d != FREED) ? (*_d).onChangeUd : nullptr;
 }
 
 ;;SETTER
-static fn otpSetOnChangeFields(InputOTP *otp, InputOTPChangeFn cb, any ud)
+static fn otpSetOnChangeFields(InputOTP otp, InputOTPChangeFn cb, any ud)
 {
-    if (!otp)
+    InputOTPData *_d = otp.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*otp).onChangeCb = cb;
-    (*otp).onChangeUd = ud;
+    (*_d).onChangeCb = cb;
+    (*_d).onChangeUd = ud;
 }
 
 ;;GETTER
-static InputOTPCompleteFn otpOnCompleteFn(const InputOTP *otp)
+static InputOTPCompleteFn otpOnCompleteFn(InputOTP otp)
 {
-    return otp ? (*otp).onCompleteCb : nullptr;
+    InputOTPData *_d = otp.pointer;
+    return (_d && _d != FREED) ? (*_d).onCompleteCb : nullptr;
 }
 
 ;;GETTER
-static any otpOnCompleteUd(const InputOTP *otp)
+static any otpOnCompleteUd(InputOTP otp)
 {
-    return otp ? (*otp).onCompleteUd : nullptr;
+    InputOTPData *_d = otp.pointer;
+    return (_d && _d != FREED) ? (*_d).onCompleteUd : nullptr;
 }
 
 ;;SETTER
-static fn otpSetOnCompleteFields(InputOTP *otp, InputOTPCompleteFn cb, any ud)
+static fn otpSetOnCompleteFields(InputOTP otp, InputOTPCompleteFn cb, any ud)
 {
-    if (!otp)
+    InputOTPData *_d = otp.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*otp).onCompleteCb = cb;
-    (*otp).onCompleteUd = ud;
+    (*_d).onCompleteCb = cb;
+    (*_d).onCompleteUd = ud;
 }
 
-static fn otpRebuildValueBuf(InputOTP *otp)
+static fn otpRebuildValueBuf(InputOTP otp)
 {
-    if (!otp)
+    if (!otp.pointer)
         return;
 
     u32 n = otpSlotCountField(otp);
@@ -243,14 +270,14 @@ static fn otpRebuildValueBuf(InputOTP *otp)
     otpSetValueBufChar(otp, out, '\0');
 }
 
-static fn otpSyncSlotsLayoutAndVisual(InputOTP *otp, f32 width, f32 height)
+static fn otpSyncSlotsLayoutAndVisual(InputOTP otp, f32 width, f32 height)
 {
-    if (!otp)
+    if (!otp.pointer)
         return;
 
     u32 n = otpSlotCountField(otp);
-    Panel **boxes = otpSlotPanelsField(otp);
-    Label **lbls = otpSlotLabelsField(otp);
+    Panel *boxes = otpSlotPanelsField(otp);
+    Label *lbls = otpSlotLabelsField(otp);
     if (n == 0u || !boxes || !lbls)
         return;
 
@@ -266,9 +293,9 @@ static fn otpSyncSlotsLayoutAndVisual(InputOTP *otp, f32 width, f32 height)
     u32 active = otpActiveSlotField(otp);
 
     for (u32 i = 0u; i < n; i++) {
-        Panel *box = boxes[i];
-        Label *lbl = lbls[i];
-        if (!box || !lbl)
+        Panel box = boxes[i];
+        Label lbl = lbls[i];
+        if (!box.pointer || !lbl.pointer)
             continue;
 
         f32 x = (f32) i * (boxW + OTP_SLOT_GAP);
@@ -288,10 +315,10 @@ static fn otpSyncSlotsLayoutAndVisual(InputOTP *otp, f32 width, f32 height)
     }
 }
 
-static fn otpSyncCurrent(InputOTP *otp)
+static fn otpSyncCurrent(InputOTP otp)
 {
-    Panel *p = otpBaseMut(otp);
-    if (!p)
+    Panel p = otpBaseMut(otp);
+    if (!p.pointer)
         return;
 
     Rect r = (Panel_resolvedRect)(p);
@@ -300,7 +327,7 @@ static fn otpSyncCurrent(InputOTP *otp)
     otpSyncSlotsLayoutAndVisual(otp, w, h);
 }
 
-static fn otpFireNotifications(InputOTP *otp)
+static fn otpFireNotifications(InputOTP otp)
 {
     string val = InputOTP_value(otp);
     InputOTPChangeFn ccb = otpOnChangeFn(otp);
@@ -314,10 +341,12 @@ static fn otpFireNotifications(InputOTP *otp)
     }
 }
 
-static fn otpOnPress(Panel *panel, f32 localX, [[maybe_unused]] f32 localY, any ud)
+static fn otpOnPress(Panel panel, f32 localX, [[maybe_unused]] f32 localY, any ud)
 {
-    InputOTP *otp = (InputOTP*) ud;
-    if (!otp || !panel)
+    InputOTP otp = InputOTP_zero();
+    otp.id = TYPE_BYTE_ARRAY;
+    otp.pointer = (InputOTPData*) ud;
+    if (!otp.pointer || !panel.pointer)
         return;
 
     u32 n = otpSlotCountField(otp);
@@ -337,15 +366,20 @@ static fn otpOnPress(Panel *panel, f32 localX, [[maybe_unused]] f32 localY, any 
     otpSyncCurrent(otp);
 }
 
-static fn otpOnFocus([[maybe_unused]] Panel *panel, [[maybe_unused]] bool focused, any ud)
+static fn otpOnFocus([[maybe_unused]] Panel panel, [[maybe_unused]] bool focused, any ud)
 {
-    otpSyncCurrent((InputOTP*) ud);
+    InputOTP otp = InputOTP_zero();
+    otp.id = TYPE_BYTE_ARRAY;
+    otp.pointer = (InputOTPData*) ud;
+    otpSyncCurrent(otp);
 }
 
-static bool otpOnChar([[maybe_unused]] Panel *panel, u32 codepoint, any ud)
+static bool otpOnChar([[maybe_unused]] Panel panel, u32 codepoint, any ud)
 {
-    InputOTP *otp = (InputOTP*) ud;
-    if (!otp || codepoint < '0' || codepoint > '9')
+    InputOTP otp = InputOTP_zero();
+    otp.id = TYPE_BYTE_ARRAY;
+    otp.pointer = (InputOTPData*) ud;
+    if (!otp.pointer || codepoint < '0' || codepoint > '9')
         return false;
 
     if (Key_isDown(KEY_LEFT_SUPER) || Key_isDown(KEY_RIGHT_SUPER) ||
@@ -368,11 +402,13 @@ static bool otpOnChar([[maybe_unused]] Panel *panel, u32 codepoint, any ud)
     return true;
 }
 
-static bool otpOnKey([[maybe_unused]] Panel *panel, i32 keyCode, u32 modifiers,
+static bool otpOnKey([[maybe_unused]] Panel panel, i32 keyCode, u32 modifiers,
                      [[maybe_unused]] bool isRepeat, any ud)
 {
-    InputOTP *otp = (InputOTP*) ud;
-    if (!otp)
+    InputOTP otp = InputOTP_zero();
+    otp.id = TYPE_BYTE_ARRAY;
+    otp.pointer = (InputOTPData*) ud;
+    if (!otp.pointer)
         return false;
 
     u32 n = otpSlotCountField(otp);
@@ -476,19 +512,24 @@ static bool otpOnKey([[maybe_unused]] Panel *panel, i32 keyCode, u32 modifiers,
     return false;
 }
 
-static fn otpLayoutHook([[maybe_unused]] Panel *panel, Rect resolvedRect, any ud)
+static fn otpLayoutHook([[maybe_unused]] Panel panel, Rect resolvedRect, any ud)
 {
-    otpSyncSlotsLayoutAndVisual((InputOTP*) ud, resolvedRect.width, resolvedRect.height);
+    InputOTP otp = InputOTP_zero();
+    otp.id = TYPE_BYTE_ARRAY;
+    otp.pointer = (InputOTPData*) ud;
+    otpSyncSlotsLayoutAndVisual(otp, resolvedRect.width, resolvedRect.height);
 }
 
-static fn otpCleanupHook([[maybe_unused]] Panel *panel, any ud)
+static fn otpCleanupHook([[maybe_unused]] Panel panel, any ud)
 {
-    InputOTP *otp = (InputOTP*) ud;
-    if (!otp)
+    InputOTP otp = InputOTP_zero();
+    otp.id = TYPE_BYTE_ARRAY;
+    otp.pointer = (InputOTPData*) ud;
+    if (!otp.pointer)
         return;
 
-    Panel **boxes = otpSlotPanelsField(otp);
-    Label **lbls = otpSlotLabelsField(otp);
+    Panel *boxes = otpSlotPanelsField(otp);
+    Label *lbls = otpSlotLabelsField(otp);
     if (boxes)
         MemoryArena_free(Darling_arena(), boxes);
 
@@ -498,7 +539,7 @@ static fn otpCleanupHook([[maybe_unused]] Panel *panel, any ud)
     otpSetSlotArrays(otp, nullptr, nullptr);
 }
 
-static InputOTP *InputOTP_init(u32 slotCount, f32 width, f32 height)
+static InputOTP InputOTP_init(u32 slotCount, f32 width, f32 height)
 {
     u32 n = slotCount;
     if (n < INPUT_OTP_MIN_SLOTS)
@@ -515,27 +556,30 @@ static InputOTP *InputOTP_init(u32 slotCount, f32 width, f32 height)
     if (h < OTP_MIN_H)
         h = OTP_MIN_H;
 
-    InputOTP *otp = (InputOTP*) MemoryArena_alloc(Darling_arena(), 0, sizeof(InputOTP));
-    if (!otp)
-        return nullptr;
+    InputOTPData *d = (InputOTPData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(InputOTPData));
+    if (!d)
+        return InputOTP_zero();
 
-    memset(otp, 0, sizeof(InputOTP));
-    Panel *p = otpBaseMut(otp);
+    memset(d, 0, sizeof(InputOTPData));
+    InputOTP otp = InputOTP_zero();
+    otp.id = TYPE_BYTE_ARRAY;
+    otp.pointer = d;
+    Panel p = otpBaseMut(otp);
     PanelHandler handler;
     memset(&handler, 0, sizeof(PanelHandler));
     handler.panel = p;
-    handler.instance = otp;
+    handler.instance = otp.pointer;
     handler.kind = PANEL_KIND_PANEL;
 
-    if (!ContentPanel_initBase((ContentPanel*) p, w, h, handler)) {
-        MemoryArena_free(Darling_arena(), otp);
-        return nullptr;
+    if (!ContentPanel_initBase(ContentPanel_fromPanel(Panel_as(p)), w, h, handler)) {
+        MemoryArena_free(Darling_arena(), otp.pointer);
+        return InputOTP_zero();
     }
 
-    (Panel_setOnCleanup)(p, otpCleanupHook, otp);
+    (Panel_setOnCleanup)(p, otpCleanupHook, otp.pointer);
 
-    Panel **boxes = (Panel**) MemoryArena_alloc(Darling_arena(), 0, (bytes) n * sizeof(Panel*));
-    Label **lbls = (Label**) MemoryArena_alloc(Darling_arena(), 0, (bytes) n * sizeof(Label*));
+    Panel *boxes = (Panel*) MemoryArena_alloc(Darling_arena(), 0, (bytes) n * sizeof(Panel));
+    Label *lbls = (Label*) MemoryArena_alloc(Darling_arena(), 0, (bytes) n * sizeof(Label));
     if (!boxes || !lbls) {
         if (boxes)
             MemoryArena_free(Darling_arena(), boxes);
@@ -543,37 +587,37 @@ static InputOTP *InputOTP_init(u32 slotCount, f32 width, f32 height)
         if (lbls)
             MemoryArena_free(Darling_arena(), lbls);
 
-        Panel_destroy(p);
-        return nullptr;
+        Panel_destroy(&p);
+        return InputOTP_zero();
     }
-    memset(boxes, 0, (bytes) n * sizeof(Panel*));
-    memset(lbls, 0, (bytes) n * sizeof(Label*));
+    memset(boxes, 0, (bytes) n * sizeof(Panel));
+    memset(lbls, 0, (bytes) n * sizeof(Label));
     otpSetSlotArrays(otp, boxes, lbls);
     otpSetSlotCountField(otp, n);
     otpSetActiveSlotField(otp, 0u);
 
     for (u32 i = 0u; i < n; i++) {
-        Panel *box = Panel(40.0f, h);
-        Label *lbl = Label("", Theme_color(THEME_COLOR_TEXT));
-        if (!box || !lbl) {
-            Label_destroy(lbl);
-            Panel_destroy(box);
-            Panel_destroy(p);
-            return nullptr;
+        Panel box = Panel(40.0f, h);
+        Label lbl = Label("", Theme_color(THEME_COLOR_TEXT));
+        if (!box.pointer || !lbl.pointer) {
+            Label_destroy(&lbl);
+            Panel_destroy(&box);
+            Panel_destroy(&p);
+            return InputOTP_zero();
         }
         Label_setFont(lbl, "Menlo", 18.0f, true);
-        (Panel_setRadius)(box, Theme_radius(nullptr, 1u));
+        (Panel_setRadius)(box, Theme_radius(Theme_zero(), 1u));
         (Panel_setPointerEvents)(box, PANEL_POINTER_NONE);
         if (!(Panel_addLabel)(box, lbl)) {
-            Label_destroy(lbl);
-            Panel_destroy(box);
-            Panel_destroy(p);
-            return nullptr;
+            Label_destroy(&lbl);
+            Panel_destroy(&box);
+            Panel_destroy(&p);
+            return InputOTP_zero();
         }
         if (!(Panel_add)(p, box)) {
-            Panel_destroy(box);
-            Panel_destroy(p);
-            return nullptr;
+            Panel_destroy(&box);
+            Panel_destroy(&p);
+            return InputOTP_zero();
         }
         boxes[i] = box;
         lbls[i] = lbl;
@@ -581,30 +625,30 @@ static InputOTP *InputOTP_init(u32 slotCount, f32 width, f32 height)
 
     (Panel_setBackground)(p, 0u);
     (Panel_setFocusable)(p, true);
-    (Panel_onPress)(p, otpOnPress, otp);
-    (Panel_setOnKey)(p, otpOnKey, otp);
-    (Panel_setOnChar)(p, otpOnChar, otp);
-    (Panel_setOnFocus)(p, otpOnFocus, otp);
-    (Panel_setOnLayout)(p, otpLayoutHook, otp);
+    (Panel_onPress)(p, otpOnPress, otp.pointer);
+    (Panel_setOnKey)(p, otpOnKey, otp.pointer);
+    (Panel_setOnChar)(p, otpOnChar, otp.pointer);
+    (Panel_setOnFocus)(p, otpOnFocus, otp.pointer);
+    (Panel_setOnLayout)(p, otpLayoutHook, otp.pointer);
 
     otpSyncSlotsLayoutAndVisual(otp, w, h);
     return otp;
 }
 
 ;;CONSTRUCTOR
-InputOTP *InputOTP_0()
+InputOTP InputOTP_0()
 {
     return InputOTP_init(INPUT_OTP_DEFAULT_SLOTS, OTP_DEFAULT_W, OTP_DEFAULT_H);
 }
 
 ;;CONSTRUCTOR
-InputOTP *InputOTP_1(u32 slotCount)
+InputOTP InputOTP_1(u32 slotCount)
 {
     return InputOTP_init(slotCount, 0.0f, OTP_DEFAULT_H);
 }
 
 ;;CONSTRUCTOR
-InputOTP *InputOTP_3(u32 slotCount, f32 width, f32 height)
+InputOTP InputOTP_3(u32 slotCount, f32 width, f32 height)
 {
     return InputOTP_init(slotCount, width, height);
 }
@@ -615,20 +659,20 @@ fn InputOTP_destroy(InputOTP *otp)
     if (!otp)
         return;
 
-    Panel *p = InputOTP_panel(otp);
-    if (p && !Panel_parent(p) && !Panel_isOwnedByFrame(p))
-        Panel_destroy(p);
+    Panel p = InputOTP_panel(*otp);
+    if (p.pointer && !Panel_parent(p).pointer && !Panel_isOwnedByFrame(p))
+        Panel_destroy(&p);
 }
 
 ;;GETTER
-Panel *InputOTP_panel(const InputOTP *otp)
+Panel InputOTP_panel(InputOTP otp)
 {
-    return (Panel*) otpBaseConst(otp);
+    return (Panel ) otpBaseConst(otp);
 }
 
-fn InputOTP_setValue(InputOTP *otp, string code)
+fn InputOTP_setValue(InputOTP otp, string code)
 {
-    if (!otp)
+    if (!otp.pointer)
         return;
 
     u32 n = otpSlotCountField(otp);
@@ -649,14 +693,14 @@ fn InputOTP_setValue(InputOTP *otp, string code)
     otpSyncCurrent(otp);
 }
 
-string InputOTP_value(const InputOTP *otp)
+string InputOTP_value(InputOTP otp)
 {
     return otpValueBufConst(otp);
 }
 
-fn InputOTP_clear(InputOTP *otp)
+fn InputOTP_clear(InputOTP otp)
 {
-    if (!otp)
+    if (!otp.pointer)
         return;
 
     bool hadDigits = InputOTP_value(otp)[0] != '\0';
@@ -674,14 +718,14 @@ fn InputOTP_clear(InputOTP *otp)
     }
 }
 
-u32 InputOTP_slotCount(const InputOTP *otp)
+u32 InputOTP_slotCount(InputOTP otp)
 {
     return otpSlotCountField(otp);
 }
 
-bool InputOTP_isComplete(const InputOTP *otp)
+bool InputOTP_isComplete(InputOTP otp)
 {
-    if (!otp)
+    if (!otp.pointer)
         return false;
 
     u32 n = otpSlotCountField(otp);
@@ -696,12 +740,12 @@ bool InputOTP_isComplete(const InputOTP *otp)
     return true;
 }
 
-fn InputOTP_onChange(InputOTP *otp, InputOTPChangeFn cb, any userdata)
+fn InputOTP_onChange(InputOTP otp, InputOTPChangeFn cb, any userdata)
 {
     otpSetOnChangeFields(otp, cb, userdata);
 }
 
-fn InputOTP_onComplete(InputOTP *otp, InputOTPCompleteFn cb, any userdata)
+fn InputOTP_onComplete(InputOTP otp, InputOTPCompleteFn cb, any userdata)
 {
     otpSetOnCompleteFields(otp, cb, userdata);
 }

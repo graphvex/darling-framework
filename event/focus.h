@@ -19,7 +19,7 @@
  * @param reverse   true for Shift+Tab backward traversal, false for forward
  * @return next Panel to focus, or nullptr if no focusable panel exists
  */
-Panel *Focus_findNext(Panel *const *roots, i32 rootCount, const Panel *current, bool reverse);
+Panel Focus_findNext(Panel const *roots, i32 rootCount, Panel current, bool reverse);
 
 /**
  * Verifies whether target currently belongs to one of the mounted trees under
@@ -29,6 +29,6 @@ Panel *Focus_findNext(Panel *const *roots, i32 rootCount, const Panel *current, 
  * @param target    candidate panel pointer
  * @return true when target is mounted, visible, and enabled
  */
-bool Focus_isLiveTarget(Panel *const *roots, i32 rootCount, const Panel *target);
+bool Focus_isLiveTarget(Panel const *roots, i32 rootCount, Panel target);
 
 #endif

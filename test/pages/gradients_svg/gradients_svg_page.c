@@ -30,47 +30,53 @@
  *
  * --FUNCTIONS----------------------------
  * public   GradientsSvgPage_destroy(...) frees page wrapper and unmounted root
- * public   GradientsSvgPage_panel(...)   returns root Panel
- * private  addSectionTitle(...)          adds a section heading label
+ * public   GradientsSvgPage_panel(...)   returns root Panel  private  addSectionTitle(...)          adds a section heading label
  *
  * --GETTERS------------------------------
- * private  gsvgGetRoot(...)              returns root Panel
- *
+ * private  gsvgGetRoot(...)              returns root Panel 
  * --SETTERS------------------------------
- * private  gsvgSetRoot(...)              stores root Panel
- * private  gsvgSetFlow(...)              stores vertical FlexPanel
- * ============================================================================
+ * private  gsvgSetRoot(...)              stores root Panel  private  gsvgSetFlow(...)              stores vertical FlexPanel  ============================================================================
  */
 
 ;;GETTER
-static Graphics *themeGraphics(const DemoTheme *t)
+static Graphics themeGraphics(const DemoTheme *t)
 {
     if (!t)
-        return nullptr;
+    {
+        Graphics _z;
+        _z.id = 0;
+        _z.pointer = nullptr;
+        return _z;
+    }
 
     return (*t).graphics;
 }
 
 ;;GETTER
-static ImageArena *themeArena(const DemoTheme *t)
+static ImageArena themeArena(const DemoTheme *t)
 {
     if (!t)
-        return nullptr;
+    {
+        ImageArena _z;
+        _z.id = 0;
+        _z.pointer = nullptr;
+        return _z;
+    }
 
     return (*t).assetArena;
 }
 
 ;;GETTER
-static Panel *gsvgGetRoot(const GradientsSvgPage *p)
+static Panel gsvgGetRoot(const GradientsSvgPage *p)
 {
     if (!p)
-        return nullptr;
+        return Panel_zero();
 
     return (*p).root;
 }
 
 ;;SETTER
-static fn gsvgSetRoot(GradientsSvgPage *p, Panel *root)
+static fn gsvgSetRoot(GradientsSvgPage *p, Panel root)
 {
     if (!p)
         return;
@@ -79,7 +85,7 @@ static fn gsvgSetRoot(GradientsSvgPage *p, Panel *root)
 }
 
 ;;SETTER
-static fn gsvgSetFlow(GradientsSvgPage *p, FlexPanel *flow)
+static fn gsvgSetFlow(GradientsSvgPage *p, FlexPanel flow)
 {
     if (!p)
         return;
@@ -87,15 +93,15 @@ static fn gsvgSetFlow(GradientsSvgPage *p, FlexPanel *flow)
     (*p).flow = flow;
 }
 
-static fn addSectionTitle(FlexPanel *flow, f32 width, string text)
+static fn addSectionTitle(FlexPanel flow, f32 width, string text)
 {
-    Panel *wrap = Panel(width, 28.0f);
-    if (!wrap)
+    Panel wrap = Panel(width, 28.0f);
+    if (!wrap.pointer)
         return;
 
     Panel_setBackground(wrap, ColorRGBA_pack(0u, 0u, 0u, 0u));
-    Label *l = Label(text, ColorRGBA_pack(146u, 174u, 214u, 255u));
-    if (l) {
+    Label l = Label(text, ColorRGBA_pack(146u, 174u, 214u, 255u));
+    if (l.pointer) {
         Label_setFont(l, "Helvetica Neue", 16.0f, true);
         Label_setOffset(l, 0.0f, 2.0f);
         Panel_addLabel(wrap, l);
@@ -116,11 +122,11 @@ GradientsSvgPage *GradientsSvgPage_3(const DemoTheme *theme, f32 width, f32 heig
     memset(page, 0, sizeof(GradientsSvgPage));
 
     f32 pageH = height > 980.0f ? height : 980.0f;
-    Panel *root = Panel(width, pageH);
-    FlexPanel *flow = FlexPanel(FLEX_COLUMN, width, pageH);
-    if (!root || !flow) {
-        Panel_destroy(root);
-        FlexPanel_destroy(flow);
+    Panel root = Panel(width, pageH);
+    FlexPanel flow = FlexPanel(FLEX_COLUMN, width, pageH);
+    if (!root.pointer || !flow.pointer) {
+        Panel_destroy(&root);
+        FlexPanel_destroy(&flow);
         MemoryArena_free(Darling_arena(), page);
         return nullptr;
     }
@@ -141,18 +147,18 @@ GradientsSvgPage *GradientsSvgPage_3(const DemoTheme *theme, f32 width, f32 heig
 
     f32 innerW = width - 48.0f;
 
-    Panel *hdr = Panel(innerW, 70.0f);
-    if (hdr) {
+    Panel hdr = Panel(innerW, 70.0f);
+    if (hdr.pointer) {
         Panel_setBackground(hdr, ColorRGBA_pack(0u, 0u, 0u, 0u));
-        Label *t = Label("GPU Gradients, Shapes & Live SVG", ColorRGBA_pack(240u, 246u, 255u, 255u));
-        Label *s = Label("Multi-stop linear/radial/conic gradients, Shape vector paths, and parsed SvgPanel rendering",
+        Label t = Label("GPU Gradients, Shapes & Live SVG", ColorRGBA_pack(240u, 246u, 255u, 255u));
+        Label s = Label("Multi-stop linear/radial/conic gradients, Shape vector paths, and parsed SvgPanel rendering",
                          ColorRGBA_pack(146u, 174u, 214u, 255u));
-        if (t) {
+        if (t.pointer) {
             Label_setFont(t, "Helvetica Neue", 28.0f, true);
             Label_setOffset(t, 0.0f, 0.0f);
             Panel_addLabel(hdr, t);
         }
-        if (s) {
+        if (s.pointer) {
             Label_setFont(s, "Helvetica Neue", 17.0f, false);
             Label_setOffset(s, 0.0f, 40.0f);
             Panel_addLabel(hdr, s);
@@ -162,8 +168,8 @@ GradientsSvgPage *GradientsSvgPage_3(const DemoTheme *theme, f32 width, f32 heig
 
     addSectionTitle(flow, innerW, "1. GPU Multi-Stop Panel Gradients (Linear / Radial / Conic)");
 
-    GridPanel *gradGrid = GridPanel(4u, innerW, 200.0f);
-    if (gradGrid) {
+    GridPanel gradGrid = GridPanel(4u, innerW, 200.0f);
+    if (gradGrid.pointer) {
         Panel_setBackground(gradGrid, ColorRGBA_pack(0u, 0u, 0u, 0u));
         GridPanel_setGap(gradGrid, 16.0f, 16.0f);
 
@@ -189,15 +195,15 @@ GradientsSvgPage *GradientsSvgPage_3(const DemoTheme *theme, f32 width, f32 heig
         };
 
         for (u32 i = 0u; i < 4u; i++) {
-            Panel *cell = Panel(220.0f, 190.0f);
-            if (!cell)
+            Panel cell = Panel(220.0f, 190.0f);
+            if (!cell.pointer)
                 continue;
             Panel_setRadius(cell, 6.0f);
             Panel_setBackground(cell, ColorRGBA_pack(19u, 26u, 42u, 255u));
             Panel_setBorder(cell, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
-            Panel *swatch = Panel(176.0f, 112.0f);
-            if (swatch) {
+            Panel swatch = Panel(176.0f, 112.0f);
+            if (swatch.pointer) {
                 Panel_setLocation(swatch, 22.0f, 18.0f);
                 Panel_setRadius(swatch, 5.0f);
                 Panel_setBackgroundGradient(swatch, grads[i]);
@@ -205,8 +211,8 @@ GradientsSvgPage *GradientsSvgPage_3(const DemoTheme *theme, f32 width, f32 heig
                 Panel_add(cell, swatch);
             }
 
-            Label *gl = Label(gNames[i], ColorRGBA_pack(236u, 243u, 255u, 255u));
-            if (gl) {
+            Label gl = Label(gNames[i], ColorRGBA_pack(236u, 243u, 255u, 255u));
+            if (gl.pointer) {
                 Label_setFont(gl, "Menlo", 14.0f, false);
                 Label_setOffset(gl, 22.0f, 148.0f);
                 Panel_addLabel(cell, gl);
@@ -218,29 +224,29 @@ GradientsSvgPage *GradientsSvgPage_3(const DemoTheme *theme, f32 width, f32 heig
 
     addSectionTitle(flow, innerW, "2. Shape Vector Primitives (Circle, Cubic Bezier, Polygon)");
 
-    GridPanel *shapeGrid = GridPanel(3u, innerW, 220.0f);
-    if (shapeGrid) {
+    GridPanel shapeGrid = GridPanel(3u, innerW, 220.0f);
+    if (shapeGrid.pointer) {
         Panel_setBackground(shapeGrid, ColorRGBA_pack(0u, 0u, 0u, 0u));
         GridPanel_setGap(shapeGrid, 16.0f, 16.0f);
 
         for (u32 i = 0u; i < 3u; i++) {
-            Panel *cell = Panel(290.0f, 206.0f);
-            if (!cell)
+            Panel cell = Panel(290.0f, 206.0f);
+            if (!cell.pointer)
                 continue;
             Panel_setRadius(cell, 6.0f);
             Panel_setBackground(cell, ColorRGBA_pack(19u, 26u, 42u, 255u));
             Panel_setBorder(cell, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
-            SvgPanel *sp = SvgPanel(240.0f, 140.0f);
-            if (sp) {
+            SvgPanel sp = SvgPanel(240.0f, 140.0f);
+            if (sp.pointer) {
                 SvgPanel_bindGraphics(sp, themeGraphics(theme), themeArena(theme));
-                Panel *spp = SvgPanel_panel(sp);
+                Panel spp = SvgPanel_panel(sp);
                 Panel_setLocation(spp, 24.0f, 14.0f);
                 Panel_setBackground(spp, ColorRGBA_pack(12u, 18u, 30u, 255u));
                 Panel_setRadius(spp, 8.0f);
 
-                Shape *sh = Shape();
-                if (sh) {
+                Shape sh = Shape();
+                if (sh.pointer) {
                     if (i == 0u) {
                         Shape_addCircle(sh, 120.0f, 70.0f, 48.0f);
                         Gradient sg = Gradient_radial(0.38f, 0.35f, 0.65f, 0x67E8F9FFu, 0x1D4ED8FFu);
@@ -277,8 +283,8 @@ GradientsSvgPage *GradientsSvgPage_3(const DemoTheme *theme, f32 width, f32 heig
             static string sNames[3] = {
                 "Shape_addCircle + Radial", "Shape_cubicTo + Linear", "Shape_addPolygon + Conic"
             };
-            Label *sl = Label(sNames[i], ColorRGBA_pack(236u, 243u, 255u, 255u));
-            if (sl) {
+            Label sl = Label(sNames[i], ColorRGBA_pack(236u, 243u, 255u, 255u));
+            if (sl.pointer) {
                 Label_setFont(sl, "Menlo", 13.0f, false);
                 Label_setOffset(sl, 24.0f, 168.0f);
                 Panel_addLabel(cell, sl);
@@ -290,8 +296,8 @@ GradientsSvgPage *GradientsSvgPage_3(const DemoTheme *theme, f32 width, f32 heig
 
     addSectionTitle(flow, innerW, "3. Live Parsed <svg> Gallery via SvgPanel_setSvg");
 
-    GridPanel *svgGrid = GridPanel(3u, innerW, 220.0f);
-    if (svgGrid) {
+    GridPanel svgGrid = GridPanel(3u, innerW, 220.0f);
+    if (svgGrid.pointer) {
         Panel_setBackground(svgGrid, ColorRGBA_pack(0u, 0u, 0u, 0u));
         GridPanel_setGap(svgGrid, 16.0f, 16.0f);
 
@@ -329,26 +335,26 @@ GradientsSvgPage *GradientsSvgPage_3(const DemoTheme *theme, f32 width, f32 heig
         };
 
         for (u32 i = 0u; i < 3u; i++) {
-            Panel *cell = Panel(290.0f, 206.0f);
-            if (!cell)
+            Panel cell = Panel(290.0f, 206.0f);
+            if (!cell.pointer)
                 continue;
             Panel_setRadius(cell, 6.0f);
             Panel_setBackground(cell, ColorRGBA_pack(19u, 26u, 42u, 255u));
             Panel_setBorder(cell, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
-            SvgPanel *sp = SvgPanel(240.0f, 140.0f);
-            if (sp) {
+            SvgPanel sp = SvgPanel(240.0f, 140.0f);
+            if (sp.pointer) {
                 SvgPanel_bindGraphics(sp, themeGraphics(theme), themeArena(theme));
                 SvgPanel_setSvg(sp, svgs[i]);
-                Panel *spp = SvgPanel_panel(sp);
+                Panel spp = SvgPanel_panel(sp);
                 Panel_setLocation(spp, 24.0f, 14.0f);
                 Panel_setBackground(spp, ColorRGBA_pack(12u, 18u, 30u, 255u));
                 Panel_setRadius(spp, 8.0f);
                 Panel_add(cell, spp);
             }
 
-            Label *sl = Label(svgLabels[i], ColorRGBA_pack(236u, 243u, 255u, 255u));
-            if (sl) {
+            Label sl = Label(svgLabels[i], ColorRGBA_pack(236u, 243u, 255u, 255u));
+            if (sl.pointer) {
                 Label_setFont(sl, "Menlo", 12.0f, false);
                 Label_setOffset(sl, 18.0f, 168.0f);
                 Panel_addLabel(cell, sl);
@@ -367,14 +373,14 @@ fn GradientsSvgPage_destroy(GradientsSvgPage *page)
     if (!page)
         return;
 
-    Panel *root = gsvgGetRoot(page);
-    if (root && !Panel_parent(root) && !Panel_isOwnedByFrame(root))
-        Panel_destroy(root);
+    Panel root = gsvgGetRoot(page);
+    if (root.pointer && !Panel_parent(root).pointer && !Panel_isOwnedByFrame(root))
+        Panel_destroy(&root);
 
     MemoryArena_free(Darling_arena(), page);
 }
 
-Panel *GradientsSvgPage_panel(const GradientsSvgPage *page)
+Panel GradientsSvgPage_panel(const GradientsSvgPage *page)
 {
     return gsvgGetRoot(page);
 }

@@ -3,6 +3,7 @@
  */
 
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "bridge/clipboard.h"
 #include "label/label.h"
 #include "nio/darling_memory.h"
@@ -39,15 +40,15 @@
  * ============================================================================
  */
 
-static fn clipboardCollectPanel(const Panel *panel, utf8 *buf, bytes cap, bytes *used)
+static fn clipboardCollectPanel(Panel panel, utf8 *buf, bytes cap, bytes *used)
 {
-    if (!panel || !Panel_isVisible(panel) || !buf || !used)
+    if (!panel.pointer || !Panel_isVisible(panel) || !buf || !used)
         return;
 
     u32 lcount = Panel_labelCount(panel);
     for (u32 i = 0u; i < lcount; i++) {
-        const Label *lbl = Panel_label(panel, i);
-        if (!lbl || !Label_isVisible(lbl) || !Label_isHighlightable(lbl))
+        Label lbl = Panel_label(panel, i);
+        if (!lbl.pointer || !Label_isVisible(lbl) || !Label_isHighlightable(lbl))
             continue;
 
         i32 s0 = Label_selectionStart(lbl);
@@ -91,16 +92,16 @@ static fn clipboardCollectPanel(const Panel *panel, utf8 *buf, bytes cap, bytes 
         clipboardCollectPanel(Panel_child(panel, i), buf, cap, used);
 }
 
-static bool clipboardSelectAllRecursive(Panel *panel)
+static bool clipboardSelectAllRecursive(Panel panel)
 {
-    if (!panel || !Panel_isVisible(panel))
+    if (!panel.pointer || !Panel_isVisible(panel))
         return false;
 
     bool any = false;
     u32 lcount = Panel_labelCount(panel);
     for (u32 i = 0u; i < lcount; i++) {
-        Label *lbl = Panel_label(panel, i);
-        if (!lbl || !Label_isVisible(lbl) || !Label_isHighlightable(lbl))
+        Label lbl = Panel_label(panel, i);
+        if (!lbl.pointer || !Label_isVisible(lbl) || !Label_isHighlightable(lbl))
             continue;
 
         string txt = Label_text(lbl);
@@ -148,12 +149,12 @@ fn DarlingClipboard_clear()
 
 static utf8 *ClipboardBuf_init(bytes cap)
 {
-    return (utf8*) Memory_alloc(0, Darling_arena(), cap);
+    return (utf8*) MemoryArena_alloc(Darling_arena(), 0, cap);
 }
 
-bool DarlingClipboard_copyPanelSelection(const Panel *scope)
+bool DarlingClipboard_copyPanelSelection(Panel scope)
 {
-    if (!scope)
+    if (!scope.pointer)
         return false;
 
     bytes cap = 16384u;
@@ -173,9 +174,9 @@ bool DarlingClipboard_copyPanelSelection(const Panel *scope)
     return ok;
 }
 
-bool DarlingClipboard_selectAllInPanel(Panel *scope)
+bool DarlingClipboard_selectAllInPanel(Panel scope)
 {
-    if (!scope)
+    if (!scope.pointer)
         return false;
 
     return clipboardSelectAllRecursive(scope);

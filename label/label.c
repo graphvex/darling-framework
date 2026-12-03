@@ -1,6 +1,7 @@
 /** darling/label/label.c -- Swing-style Label widget backed by collage TextBatch + cached TextAtlas. */
 
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "label/label.h"
 #include "nio/darling_memory.h"
 
@@ -14,7 +15,7 @@
 /**
  * Opaque Label backing storage.
  *
- * const TextAtlas *explicitAtlas - optional caller-supplied TextAtlas override
+ * TextAtlas explicitAtlas - optional caller-supplied TextAtlas override
  * string text                    - borrowed UTF-8/ASCII display text
  * string fontFamily              - borrowed font family name
  * f32 fontSize                   - font height in Frame units
@@ -33,9 +34,7 @@
  * f32 height                     - explicit height or SIZE_AUTO
  * f32 padX                       - horizontal inner padding
  * f32 padY                       - vertical inner padding
- * f32 offsetX                    - X offset inside parent Panel
- * f32 offsetY                    - Y offset inside parent Panel
- * u32 colorRGBA                  - packed RGBA8 glyph fill color
+ * f32 offsetX                    - X offset inside parent Panel f32 offsetY                    - Y offset inside parent Panel u32 colorRGBA                  - packed RGBA8 glyph fill color
  * bool visible                   - visibility flag
  * utf8 *ownedText                - reusable arena buffer for variadic Label_setText
  * bytes ownedCap                 - byte capacity of ownedText
@@ -44,8 +43,8 @@
  * bytes reactiveArgCount         - number of entries in reactiveArgs/reactiveVersions
  * bool hasReactive               - true when Label_setText captured at least one reactive
  */
-struct Label {
-    const TextAtlas *explicitAtlas;
+struct LabelData {
+    TextAtlas explicitAtlas;
     string text;
     string fontFamily;
     f32 fontSize;
@@ -76,8 +75,32 @@ struct Label {
     bool hasReactive;
 };
 
-static Graphics *s_fontGraphics = nullptr;
-static ImageArena *s_fontArena = nullptr;
+static Graphics s_fontGraphics = { 0, nullptr };
+static ImageArena s_fontArena = { 0, nullptr };
+
+static Graphics labelZeroGraphics()
+{
+    Graphics out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+static ImageArena labelZeroArena()
+{
+    ImageArena out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+static TextAtlas labelZeroAtlas()
+{
+    TextAtlas out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
 static LabelAtlasEntry *s_atlasCache = nullptr;
 static u32 s_atlasCacheCount = 0u;
 static u32 s_atlasCacheCap = 0u;
@@ -108,314 +131,444 @@ static u32 s_atlasCacheCap = 0u;
 /** ---------------------------------------------------------------- Internal accessors */
 
 ;;GETTER
-static const TextAtlas *Label_explicitAtlasField(const Label *l)
+static TextAtlas Label_explicitAtlasField(Label l)
 {
-    return l ? (*l).explicitAtlas : nullptr;
+    LabelData *d = l.pointer;
+    if (!d || d == FREED)
+        return labelZeroAtlas();
+
+    return (*d).explicitAtlas;
 }
 ;;SETTER
-static fn Label_setExplicitAtlasField(Label *l, const TextAtlas *a)
+static fn Label_setExplicitAtlasField(Label l, TextAtlas a)
 {
-    if (l)
-        (*l).explicitAtlas = a;
+    LabelData *d = l.pointer;
+    if (d && d != FREED)
+        (*d).explicitAtlas = a;
 }
 ;;GETTER
-static string Label_textField(const Label *l)
+static string Label_textField(Label l)
 {
-    return l ? (*l).text : nullptr;
-}
-;;SETTER
-static fn Label_setTextField(Label *l, string t)
-{
-    if (l)
-        (*l).text = t;
-}
-;;GETTER
-static string Label_fontFamilyField(const Label *l)
-{
-    return l ? (*l).fontFamily : nullptr;
-}
-;;SETTER
-static fn Label_setFontFamilyField(Label *l, string f)
-{
-    if (l)
-        (*l).fontFamily = f;
-}
-;;GETTER
-static f32 Label_fontSizeField(const Label *l)
-{
-    return l ? (*l).fontSize : LABEL_DEFAULT_FONT_SIZE;
-}
-;;SETTER
-static fn Label_setFontSizeField(Label *l, f32 sz)
-{
-    if (l)
-        (*l).fontSize = sz;
-}
-;;GETTER
-static bool Label_boldField(const Label *l)
-{
-    return l ? (*l).bold : false;
-}
-;;SETTER
-static fn Label_setBoldField(Label *l, bool b)
-{
-    if (l)
-        (*l).bold = b;
-}
-;;GETTER
-static LabelWrap Label_wrapField(const Label *l)
-{
-    return l ? (*l).wrap : LABEL_WRAP_NONE;
-}
-;;SETTER
-static fn Label_setWrapField(Label *l, LabelWrap w)
-{
-    if (l)
-        (*l).wrap = w;
-}
-;;GETTER
-static f32 Label_maxWidthField(const Label *l)
-{
-    return l ? (*l).maxWidth : 0.0f;
-}
-;;SETTER
-static fn Label_setMaxWidthField(Label *l, f32 w)
-{
-    if (l)
-        (*l).maxWidth = w > 0.0f ? w : 0.0f;
-}
-;;GETTER
-static bool Label_ligaturesField(const Label *l)
-{
-    return l ? (*l).ligatures : false;
-}
-;;SETTER
-static fn Label_setLigaturesField(Label *l, bool v)
-{
-    if (l)
-        (*l).ligatures = v;
-}
-;;GETTER
-static bool Label_underlineField(const Label *l)
-{
-    return l ? (*l).underline : false;
-}
-;;SETTER
-static fn Label_setUnderlineField(Label *l, bool v)
-{
-    if (l)
-        (*l).underline = v;
-}
-;;GETTER
-static utf8 Label_mnemonicField(const Label *l)
-{
-    return l ? (*l).mnemonic : '\0';
-}
-;;SETTER
-static fn Label_setMnemonicField(Label *l, utf8 ch)
-{
-    if (l)
-        (*l).mnemonic = ch;
-}
-;;GETTER
-static i32 Label_mnemonicIndexField(const Label *l)
-{
-    return l ? (*l).mnemonicIndex : -1;
-}
-;;SETTER
-static fn Label_setMnemonicIndexField(Label *l, i32 idx)
-{
-    if (l)
-        (*l).mnemonicIndex = idx;
-}
-;;GETTER
-static bool Label_highlightableField(const Label *l)
-{
-    return l ? (*l).highlightable : false;
-}
-;;SETTER
-static fn Label_setHighlightableField(Label *l, bool v)
-{
-    if (l)
-        (*l).highlightable = v;
-}
-;;GETTER
-static u32 Label_highlightColorField(const Label *l)
-{
-    return l ? (*l).highlightColorRGBA : LABEL_DEFAULT_HIGHLIGHT;
-}
-;;SETTER
-static fn Label_setHighlightColorField(Label *l, u32 rgba)
-{
-    if (l)
-        (*l).highlightColorRGBA = rgba;
-}
-;;GETTER
-static i32 Label_selStartField(const Label *l)
-{
-    return l ? (*l).selStart : 0;
-}
-;;GETTER
-static i32 Label_selEndField(const Label *l)
-{
-    return l ? (*l).selEnd : 0;
-}
-;;SETTER
-static fn Label_setSelFields(Label *l, i32 start, i32 end) {
-    if (!l)
-        return;
-    (*l).selStart = start;
-    (*l).selEnd = end;
-}
-;;GETTER
-static f32 Label_widthField(const Label *l)
-{
-    return l ? (*l).width : SIZE_AUTO;
-}
-;;GETTER
-static f32 Label_heightField(const Label *l)
-{
-    return l ? (*l).height : SIZE_AUTO;
-}
-;;SETTER
-static fn Label_setSizeFields(Label *l, f32 w, f32 h) {
-    if (!l)
-        return;
-    (*l).width = w;
-    (*l).height = h;
-}
-;;GETTER
-static f32 Label_padXField(const Label *l)
-{
-    return l ? (*l).padX : 0.0f;
-}
-;;GETTER
-static f32 Label_padYField(const Label *l)
-{
-    return l ? (*l).padY : 0.0f;
-}
-;;SETTER
-static fn Label_setPadFields(Label *l, f32 px, f32 py) {
-    if (!l)
-        return;
-    (*l).padX = px;
-    (*l).padY = py;
-}
-;;GETTER
-static f32 Label_offXField(const Label *l)
-{
-    return l ? (*l).offsetX : 0.0f;
-}
-;;GETTER
-static f32 Label_offYField(const Label *l)
-{
-    return l ? (*l).offsetY : 0.0f;
-}
-;;SETTER
-static fn Label_setOffFields(Label *l, f32 x, f32 y) {
-    if (!l)
-        return;
-    (*l).offsetX = x;
-    (*l).offsetY = y;
-}
-;;GETTER
-static u32 Label_colorField(const Label *l)
-{
-    return l ? (*l).colorRGBA : 0u;
-}
-;;SETTER
-static fn Label_setColorField(Label *l, u32 rgba)
-{
-    if (l)
-        (*l).colorRGBA = rgba;
-}
-;;GETTER
-static bool Label_visibleField(const Label *l)
-{
-    return l ? (*l).visible : false;
-}
-;;SETTER
-static fn Label_setVisibleField(Label *l, bool v) {
-    if (l)
-        (*l).visible = v;
-}
-;;GETTER
-static utf8 *Label_ownedTextField(const Label *l)
-{
-    if (!l)
+    LabelData *d = l.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*l).ownedText;
-}
-;;GETTER
-static bytes Label_ownedCapField(const Label *l)
-{
-    if (!l)
-        return 0u;
-
-    return (*l).ownedCap;
+    return (*d).text;
 }
 ;;SETTER
-static fn Label_setOwnedTextFields(Label *l, utf8 *buf, bytes cap)
+static fn Label_setTextField(Label l, string t)
 {
-    if (!l)
-        return;
-
-    (*l).ownedText = buf;
-    (*l).ownedCap = cap;
+    LabelData *d = l.pointer;
+    if (d && d != FREED)
+        (*d).text = t;
 }
 ;;GETTER
-static PrintArg *Label_reactiveArgsField(const Label *l)
+static string Label_fontFamilyField(Label l)
 {
-    if (!l)
+    LabelData *d = l.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*l).reactiveArgs;
+    return (*d).fontFamily;
+}
+;;SETTER
+static fn Label_setFontFamilyField(Label l, string f)
+{
+    LabelData *d = l.pointer;
+    if (d && d != FREED)
+        (*d).fontFamily = f;
 }
 ;;GETTER
-static u64 *Label_reactiveVersionsField(const Label *l)
+static f32 Label_fontSizeField(Label l)
 {
-    if (!l)
-        return nullptr;
+    LabelData *d = l.pointer;
+    if (!d || d == FREED)
+        return LABEL_DEFAULT_FONT_SIZE;
 
-    return (*l).reactiveVersions;
+    return (*d).fontSize;
+}
+;;SETTER
+static fn Label_setFontSizeField(Label l, f32 sz)
+{
+    LabelData *d = l.pointer;
+    if (d && d != FREED)
+        (*d).fontSize = sz;
 }
 ;;GETTER
-static bytes Label_reactiveArgCountField(const Label *l)
+static bool Label_boldField(Label l)
 {
-    if (!l)
-        return 0u;
-
-    return (*l).reactiveArgCount;
-}
-;;GETTER
-static bool Label_hasReactiveField(const Label *l)
-{
-    if (!l)
+    LabelData *d = l.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*l).hasReactive;
+    return (*d).bold;
 }
 ;;SETTER
-static fn Label_setReactiveFields(Label *l, PrintArg *args, u64 *vers, bytes count, bool active)
+static fn Label_setBoldField(Label l, bool b)
 {
-    if (!l)
+    LabelData *d = l.pointer;
+    if (d && d != FREED)
+        (*d).bold = b;
+}
+;;GETTER
+static LabelWrap Label_wrapField(Label l)
+{
+    LabelData *d = l.pointer;
+    if (!d || d == FREED)
+        return LABEL_WRAP_NONE;
+
+    return (*d).wrap;
+}
+;;SETTER
+static fn Label_setWrapField(Label l, LabelWrap w)
+{
+    LabelData *d = l.pointer;
+    if (d && d != FREED)
+        (*d).wrap = w;
+}
+;;GETTER
+static f32 Label_maxWidthField(Label l)
+{
+    LabelData *d = l.pointer;
+    if (!d || d == FREED)
+        return 0.0f;
+
+    return (*d).maxWidth;
+}
+;;SETTER
+static fn Label_setMaxWidthField(Label l, f32 w)
+{
+    LabelData *d = l.pointer;
+    if (d && d != FREED)
+        (*d).maxWidth = w > 0.0f ? w : 0.0f;
+}
+;;GETTER
+static bool Label_ligaturesField(Label l)
+{
+    LabelData *d = l.pointer;
+    if (!d || d == FREED)
+        return false;
+
+    return (*d).ligatures;
+}
+;;SETTER
+static fn Label_setLigaturesField(Label l, bool v)
+{
+    LabelData *d = l.pointer;
+    if (d && d != FREED)
+        (*d).ligatures = v;
+}
+;;GETTER
+static bool Label_underlineField(Label l)
+{
+    LabelData *d = l.pointer;
+    if (!d || d == FREED)
+        return false;
+
+    return (*d).underline;
+}
+;;SETTER
+static fn Label_setUnderlineField(Label l, bool v)
+{
+    LabelData *d = l.pointer;
+    if (d && d != FREED)
+        (*d).underline = v;
+}
+;;GETTER
+static utf8 Label_mnemonicField(Label l)
+{
+    LabelData *d = l.pointer;
+    if (!d || d == FREED)
+        return '\0';
+
+    return (*d).mnemonic;
+}
+;;SETTER
+static fn Label_setMnemonicField(Label l, utf8 ch)
+{
+    LabelData *d = l.pointer;
+    if (d && d != FREED)
+        (*d).mnemonic = ch;
+}
+;;GETTER
+static i32 Label_mnemonicIndexField(Label l)
+{
+    LabelData *d = l.pointer;
+    if (!d || d == FREED)
+        return -1;
+
+    return (*d).mnemonicIndex;
+}
+;;SETTER
+static fn Label_setMnemonicIndexField(Label l, i32 idx)
+{
+    LabelData *d = l.pointer;
+    if (d && d != FREED)
+        (*d).mnemonicIndex = idx;
+}
+;;GETTER
+static bool Label_highlightableField(Label l)
+{
+    LabelData *d = l.pointer;
+    if (!d || d == FREED)
+        return false;
+
+    return (*d).highlightable;
+}
+;;SETTER
+static fn Label_setHighlightableField(Label l, bool v)
+{
+    LabelData *d = l.pointer;
+    if (d && d != FREED)
+        (*d).highlightable = v;
+}
+;;GETTER
+static u32 Label_highlightColorField(Label l)
+{
+    LabelData *d = l.pointer;
+    if (!d || d == FREED)
+        return LABEL_DEFAULT_HIGHLIGHT;
+
+    return (*d).highlightColorRGBA;
+}
+;;SETTER
+static fn Label_setHighlightColorField(Label l, u32 rgba)
+{
+    LabelData *d = l.pointer;
+    if (d && d != FREED)
+        (*d).highlightColorRGBA = rgba;
+}
+;;GETTER
+static i32 Label_selStartField(Label l)
+{
+    LabelData *d = l.pointer;
+    if (!d || d == FREED)
+        return 0;
+
+    return (*d).selStart;
+}
+;;GETTER
+static i32 Label_selEndField(Label l)
+{
+    LabelData *d = l.pointer;
+    if (!d || d == FREED)
+        return 0;
+
+    return (*d).selEnd;
+}
+;;SETTER
+static fn Label_setSelFields(Label l, i32 start, i32 end) {
+    LabelData *d = l.pointer;
+    if (!d || d == FREED)
+    {
+        return;
+    }
+        (*d).selStart = start;
+    (*d).selEnd = end;
+}
+;;GETTER
+static f32 Label_widthField(Label l)
+{
+    LabelData *d = l.pointer;
+    if (!d || d == FREED)
+        return SIZE_AUTO;
+
+    return (*d).width;
+}
+;;GETTER
+static f32 Label_heightField(Label l)
+{
+    LabelData *d = l.pointer;
+    if (!d || d == FREED)
+        return SIZE_AUTO;
+
+    return (*d).height;
+}
+;;SETTER
+static fn Label_setSizeFields(Label l, f32 w, f32 h) {
+    LabelData *d = l.pointer;
+    if (!d || d == FREED)
+    {
+        return;
+    }
+        (*d).width = w;
+    (*d).height = h;
+}
+;;GETTER
+static f32 Label_padXField(Label l)
+{
+    LabelData *d = l.pointer;
+    if (!d || d == FREED)
+        return 0.0f;
+
+    return (*d).padX;
+}
+;;GETTER
+static f32 Label_padYField(Label l)
+{
+    LabelData *d = l.pointer;
+    if (!d || d == FREED)
+        return 0.0f;
+
+    return (*d).padY;
+}
+;;SETTER
+static fn Label_setPadFields(Label l, f32 px, f32 py) {
+    LabelData *d = l.pointer;
+    if (!d || d == FREED)
+    {
+        return;
+    }
+        (*d).padX = px;
+    (*d).padY = py;
+}
+;;GETTER
+static f32 Label_offXField(Label l)
+{
+    LabelData *d = l.pointer;
+    if (!d || d == FREED)
+        return 0.0f;
+
+    return (*d).offsetX;
+}
+;;GETTER
+static f32 Label_offYField(Label l)
+{
+    LabelData *d = l.pointer;
+    if (!d || d == FREED)
+        return 0.0f;
+
+    return (*d).offsetY;
+}
+;;SETTER
+static fn Label_setOffFields(Label l, f32 x, f32 y) {
+    LabelData *d = l.pointer;
+    if (!d || d == FREED)
+    {
+        return;
+    }
+        (*d).offsetX = x;
+    (*d).offsetY = y;
+}
+;;GETTER
+static u32 Label_colorField(Label l)
+{
+    LabelData *d = l.pointer;
+    if (!d || d == FREED)
+        return 0u;
+
+    return (*d).colorRGBA;
+}
+;;SETTER
+static fn Label_setColorField(Label l, u32 rgba)
+{
+    LabelData *d = l.pointer;
+    if (d && d != FREED)
+        (*d).colorRGBA = rgba;
+}
+;;GETTER
+static bool Label_visibleField(Label l)
+{
+    LabelData *d = l.pointer;
+    if (!d || d == FREED)
+        return false;
+
+    return (*d).visible;
+}
+;;SETTER
+static fn Label_setVisibleField(Label l, bool v) {
+    LabelData *d = l.pointer;
+    if (!d || d == FREED)
+    {
+        return;
+    }
+            (*d).visible = v;
+}
+;;GETTER
+static utf8 *Label_ownedTextField(Label l)
+{
+    LabelData *d = l.pointer;
+    if (!d || d == FREED)
+        return nullptr;
+
+    return (*d).ownedText;
+}
+;;GETTER
+static bytes Label_ownedCapField(Label l)
+{
+    LabelData *d = l.pointer;
+    if (!d || d == FREED)
+        return 0u;
+
+    return (*d).ownedCap;
+}
+;;SETTER
+static fn Label_setOwnedTextFields(Label l, utf8 *buf, bytes cap)
+{
+    LabelData *d = l.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*l).reactiveArgs = args;
-    (*l).reactiveVersions = vers;
-    (*l).reactiveArgCount = count;
-    (*l).hasReactive = active;
+    (*d).ownedText = buf;
+    (*d).ownedCap = cap;
+}
+;;GETTER
+static PrintArg *Label_reactiveArgsField(Label l)
+{
+    LabelData *d = l.pointer;
+    if (!d || d == FREED)
+        return nullptr;
+
+    return (*d).reactiveArgs;
+}
+;;GETTER
+static u64 *Label_reactiveVersionsField(Label l)
+{
+    LabelData *d = l.pointer;
+    if (!d || d == FREED)
+        return nullptr;
+
+    return (*d).reactiveVersions;
+}
+;;GETTER
+static bytes Label_reactiveArgCountField(Label l)
+{
+    LabelData *d = l.pointer;
+    if (!d || d == FREED)
+        return 0u;
+
+    return (*d).reactiveArgCount;
+}
+;;GETTER
+static bool Label_hasReactiveField(Label l)
+{
+    LabelData *d = l.pointer;
+    if (!d || d == FREED)
+        return false;
+
+    return (*d).hasReactive;
+}
+;;SETTER
+static fn Label_setReactiveFields(Label l, PrintArg *args, u64 *vers, bytes count, bool active)
+{
+    LabelData *d = l.pointer;
+    if (!d || d == FREED)
+        return;
+
+    (*d).reactiveArgs = args;
+    (*d).reactiveVersions = vers;
+    (*d).reactiveArgCount = count;
+    (*d).hasReactive = active;
 }
 
 ;;GETTER
-static Graphics *LabelAtlasEntry_graphics(const LabelAtlasEntry *e) {
-    return e ? (*e).graphics : nullptr;
+static Graphics LabelAtlasEntry_graphics(const LabelAtlasEntry *e) {
+    return e ? (*e).graphics : labelZeroGraphics();
 }
 ;;GETTER
-static ImageArena *LabelAtlasEntry_arena(const LabelAtlasEntry *e)
+static ImageArena LabelAtlasEntry_arena(const LabelAtlasEntry *e)
 {
-    return e ? (*e).arena : nullptr;
+    return e ? (*e).arena : labelZeroArena();
 }
 ;;GETTER
 static string LabelAtlasEntry_family(const LabelAtlasEntry *e)
@@ -433,13 +586,13 @@ static bool LabelAtlasEntry_bold(const LabelAtlasEntry *e)
     return e ? (*e).bold : false;
 }
 ;;GETTER
-static TextAtlas *LabelAtlasEntry_atlas(const LabelAtlasEntry *e)
+static TextAtlas LabelAtlasEntry_atlas(const LabelAtlasEntry *e)
 {
-    return e ? (*e).atlas : nullptr;
+    return e ? (*e).atlas : labelZeroAtlas();
 }
 ;;SETTER
-static fn LabelAtlasEntry_setFields(LabelAtlasEntry *e, Graphics *g, ImageArena *arena,
-                                    string family, f32 pxH, bool bold, TextAtlas *atlas) {
+static fn LabelAtlasEntry_setFields(LabelAtlasEntry *e, Graphics g, ImageArena arena,
+                                    string family, f32 pxH, bool bold, TextAtlas atlas) {
     if (!e)
         return;
     memset(e, 0, sizeof(LabelAtlasEntry));
@@ -480,8 +633,7 @@ static bool labelFamilyEquals(string a, string b) {
 }
 
 static LabelAtlasEntry *LabelAtlasCache_initEntries(u32 cap) {
-    return (LabelAtlasEntry*) Memory_alloc(
-        0, Darling_arena(), (bytes) cap * sizeof(LabelAtlasEntry));
+    return (LabelAtlasEntry*) MemoryArena_alloc(Darling_arena(), 0, (bytes) cap * sizeof(LabelAtlasEntry));
 }
 
 static bool labelCacheGrow() {
@@ -498,29 +650,29 @@ static bool labelCacheGrow() {
     return true;
 }
 
-static const TextAtlas *labelCacheGet(Graphics *g, ImageArena *arena,
+static TextAtlas labelCacheGet(Graphics g, ImageArena arena,
                                       string family, f32 pixelHeight, bool bold) {
-    if (!g || !arena)
-        return nullptr;
+    if (!g.pointer || !arena.pointer)
+        return labelZeroAtlas();
     f32 qh = labelQuantizePx(pixelHeight);
     for (u32 i = 0u; i < s_atlasCacheCount; i++) {
         const LabelAtlasEntry *e = &s_atlasCache[i];
-        if (LabelAtlasEntry_graphics(e) == g &&
-            LabelAtlasEntry_arena(e) == arena &&
+        if (LabelAtlasEntry_graphics(e).pointer == g.pointer &&
+            LabelAtlasEntry_arena(e).pointer == arena.pointer &&
             LabelAtlasEntry_bold(e) == bold &&
             LabelAtlasEntry_pxHeight(e) == qh &&
             labelFamilyEquals(LabelAtlasEntry_family(e), family)) {
             return LabelAtlasEntry_atlas(e);
         }
     }
-    TextAtlas *created = TextAtlas(g, arena, family, qh, bold);
-    if (!created)
-        return nullptr;
+    TextAtlas created = TextAtlas(g, arena, family, qh, bold);
+    if (!created.pointer)
+        return labelZeroAtlas();
 
     if (s_atlasCacheCount >= s_atlasCacheCap) {
         if (!labelCacheGrow()) {
-            TextAtlas_destroy(created);
-            return nullptr;
+            TextAtlas_destroy(&created);
+            return labelZeroAtlas();
         }
     }
 
@@ -535,19 +687,20 @@ static const TextAtlas *labelCacheGet(Graphics *g, ImageArena *arena,
  * @param g          active Graphics context
  * @param assetArena ImageArena backing cached glyph atlases
  */
-fn Label_bindFontContext(Graphics *g, ImageArena *assetArena) {
-    if (!g || !assetArena)
+fn Label_bindFontContext(Graphics g, ImageArena assetArena) {
+    if (!g.pointer || !assetArena.pointer)
         return;
     s_fontGraphics = g;
     s_fontArena = assetArena;
 }
 
-fn Label_unbindFontContext(Graphics *g, ImageArena *assetArena) {
+fn Label_unbindFontContext(Graphics g, ImageArena assetArena) {
     u32 write = 0u;
     for (u32 i = 0u; i < s_atlasCacheCount; i++) {
         const LabelAtlasEntry *e = &s_atlasCache[i];
-        if (LabelAtlasEntry_graphics(e) == g || LabelAtlasEntry_arena(e) == assetArena) {
-            TextAtlas_destroy(LabelAtlasEntry_atlas(e));
+        if (LabelAtlasEntry_graphics(e).pointer == g.pointer || LabelAtlasEntry_arena(e).pointer == assetArena.pointer) {
+            TextAtlas ta = LabelAtlasEntry_atlas(e);
+            TextAtlas_destroy(&ta);
         } else {
             if (write != i)
                 s_atlasCache[write] = s_atlasCache[i];
@@ -560,9 +713,9 @@ fn Label_unbindFontContext(Graphics *g, ImageArena *assetArena) {
         s_atlasCache = nullptr;
         s_atlasCacheCap = 0u;
     }
-    if (s_fontGraphics == g && s_fontArena == assetArena) {
-        s_fontGraphics = nullptr;
-        s_fontArena = nullptr;
+    if (s_fontGraphics.pointer == g.pointer && s_fontArena.pointer == assetArena.pointer) {
+        s_fontGraphics = labelZeroGraphics();
+        s_fontArena = labelZeroArena();
     }
 }
 
@@ -574,8 +727,8 @@ static utf8 labelToLower(utf8 ch) {
     return ch;
 }
 
-static i32 labelResolveMnemonic(const Label *label) {
-    if (!label)
+static i32 labelResolveMnemonic(Label label) {
+    if (!label.pointer)
         return -1;
     i32 explicitIdx = Label_mnemonicIndexField(label);
     string text = Label_textField(label);
@@ -595,8 +748,8 @@ static i32 labelResolveMnemonic(const Label *label) {
     return -1;
 }
 
-static f32 labelEffectiveWrapLimit(const Label *label, f32 scale) {
-    if (!label)
+static f32 labelEffectiveWrapLimit(Label label, f32 scale) {
+    if (!label.pointer)
         return 0.0f;
     f32 mw = Label_maxWidthField(label);
     if (mw > 0.0f)
@@ -609,8 +762,8 @@ static f32 labelEffectiveWrapLimit(const Label *label, f32 scale) {
     return 0.0f;
 }
 
-static f32 labelCharWidth(const TextAtlas *atlas, f32 fallbackFontPx, utf8 ch) {
-    if (atlas)
+static f32 labelCharWidth(TextAtlas atlas, f32 fallbackFontPx, utf8 ch) {
+    if (atlas.pointer)
         return TextAtlas_glyphAdvance(atlas, ch);
     u8 c = (u8) ch;
     return (c >= 32u && c <= 126u) ? fallbackFontPx * 0.56f : 0.0f;
@@ -628,7 +781,7 @@ static f32 labelCharWidth(const TextAtlas *atlas, f32 fallbackFontPx, utf8 ch) {
  * @param maxLines       capacity of outLines
  * @return number of computed lines
  */
-static bool labelComputeLinesEx(string text, const TextAtlas *atlas, f32 fallbackFontPx,
+static bool labelComputeLinesEx(string text, TextAtlas atlas, f32 fallbackFontPx,
                                 LabelWrap wrap, f32 maxLinePx,
                                 LabelLineSpan *outLines, u32 maxLines, u32 *outCount)
 {
@@ -712,7 +865,7 @@ static bool labelComputeLinesEx(string text, const TextAtlas *atlas, f32 fallbac
     return finished;
 }
 
-static LabelLineSpan *labelAcquireLines(string text, const TextAtlas *atlas, f32 fallbackFontPx,
+static LabelLineSpan *labelAcquireLines(string text, TextAtlas atlas, f32 fallbackFontPx,
                                         LabelWrap wrap, f32 maxLinePx,
                                         LabelLineSpan stackBuf[LABEL_MAX_LINES],
                                         u32 *outCount, bool *outHeap)
@@ -779,11 +932,15 @@ static fn labelReleaseLines(LabelLineSpan *lines, bool isHeap)
 
 /** ---------------------------------------------------------------- Constructors & destructor */
 
-static Label *Label_init(const TextAtlas *atlas, string text, u32 colorRGBA) {
-    Label *l = (Label*) MemoryArena_alloc(Darling_arena(), 0, sizeof(Label));
-    if (!l)
-        return nullptr;
-    memset(l, 0, sizeof(Label));
+static Label Label_init(TextAtlas atlas, string text, u32 colorRGBA) {
+    LabelData *d = (LabelData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(LabelData));
+    if (!d)
+        return Label_zero();
+
+    memset(d, 0, sizeof(LabelData));
+    Label l = Label_zero();
+    l.id = TYPE_BYTE_ARRAY;
+    l.pointer = d;
     Label_setExplicitAtlasField(l, atlas);
     Label_setTextField(l, text);
     Label_setFontFamilyField(l, nullptr);
@@ -806,31 +963,31 @@ static Label *Label_init(const TextAtlas *atlas, string text, u32 colorRGBA) {
 }
 
 ;;CONSTRUCTOR
-Label *Label_0()
+Label Label_0()
 {
-    return Label_init(nullptr, "", LABEL_DEFAULT_COLOR);
+    return Label_init(labelZeroAtlas(), "", LABEL_DEFAULT_COLOR);
 }
 
 ;;CONSTRUCTOR
-Label *Label_1(string text)
+Label Label_1(string text)
 {
-    return Label_init(nullptr, text ? text : "", LABEL_DEFAULT_COLOR);
+    return Label_init(labelZeroAtlas(), text ? text : "", LABEL_DEFAULT_COLOR);
 }
 
 ;;CONSTRUCTOR
-Label *Label_2(string text, u32 colorRGBA)
+Label Label_2(string text, u32 colorRGBA)
 {
-    return Label_init(nullptr, text ? text : "", colorRGBA);
+    return Label_init(labelZeroAtlas(), text ? text : "", colorRGBA);
 }
 
 ;;CONSTRUCTOR
-Label *Label_3(const TextAtlas *atlas, string text, u32 colorRGBA) {
+Label Label_3(TextAtlas atlas, string text, u32 colorRGBA) {
     return Label_init(atlas, text ? text : "", colorRGBA);
 }
 
-static fn labelClearReactive(Label *label)
+static fn labelClearReactive(Label label)
 {
-    if (!label)
+    if (!label.pointer)
         return;
 
     PrintArg *rArgs = Label_reactiveArgsField(label);
@@ -843,7 +1000,7 @@ static fn labelClearReactive(Label *label)
     Label_setReactiveFields(label, nullptr, nullptr, 0u, false);
 }
 
-static fn labelFormatArgsIntoOwned(Label *label, const PrintArg *args, bytes count)
+static fn labelFormatArgsIntoOwned(Label label, const PrintArg *args, bytes count)
 {
     bytes len = Print_measureArgs(args, count);
     bytes need = len + 1u;
@@ -869,26 +1026,29 @@ fn Label_destroy(Label *label)
 {
     if (!label)
         return;
+    Label _h = *label;
+    if (!_h.pointer)
+        return;
 
-    labelClearReactive(label);
-    utf8 *owned = Label_ownedTextField(label);
+    labelClearReactive(*label);
+    utf8 *owned = Label_ownedTextField(*label);
     if (owned)
         MemoryArena_free(Darling_arena(), owned);
 
-    MemoryArena_free(Darling_arena(), label);
+    (discard) Object_free(*label);
 }
 
 /** ---------------------------------------------------------------- Setters & Queries */
 
-fn (Label_setText)(Label *label, string text)
+fn (Label_setText)(Label label, string text)
 {
     Label_setTextField(label, text ? text : "");
     Label_setSelFields(label, 0, 0);
 }
 
-fn Label_setTextArgs(Label *label, const PrintArg *args, bytes count)
+fn Label_setTextArgs(Label label, const PrintArg *args, bytes count)
 {
-    if (!label)
+    if (!label.pointer)
         return;
 
     labelClearReactive(label);
@@ -941,12 +1101,11 @@ fn Label_setTextArgs(Label *label, const PrintArg *args, bytes count)
 /**
  * Synchronizes a reactive-bound Label against all captured r* primitives.
  * Re-formats the Label text only when at least one reactive version advanced.
- * @param label target Label
- * @return true when text was regenerated from updated reactive state
+ * @param label target Label @return true when text was regenerated from updated reactive state
  */
-bool Label_syncReactive(Label *label)
+bool Label_syncReactive(Label label)
 {
-    if (!label || !Label_hasReactiveField(label))
+    if (!label.pointer || !Label_hasReactiveField(label))
         return false;
 
     PrintArg *rArgs = Label_reactiveArgsField(label);
@@ -982,37 +1141,37 @@ bool Label_syncReactive(Label *label)
     return true;
 }
 
-fn Label_setFontSize(Label *label, f32 size) {
-    if (!label)
+fn Label_setFontSize(Label label, f32 size) {
+    if (!label.pointer)
         return;
     Label_setFontSizeField(label, size > 4.0f ? size : 4.0f);
-    Label_setExplicitAtlasField(label, nullptr);
+    Label_setExplicitAtlasField(label, labelZeroAtlas());
 }
 
-fn Label_setFontFamily(Label *label, string family) {
-    if (!label)
+fn Label_setFontFamily(Label label, string family) {
+    if (!label.pointer)
         return;
     Label_setFontFamilyField(label, family);
-    Label_setExplicitAtlasField(label, nullptr);
+    Label_setExplicitAtlasField(label, labelZeroAtlas());
 }
 
-fn Label_setBold(Label *label, bool bold) {
-    if (!label)
+fn Label_setBold(Label label, bool bold) {
+    if (!label.pointer)
         return;
     Label_setBoldField(label, bold);
-    Label_setExplicitAtlasField(label, nullptr);
+    Label_setExplicitAtlasField(label, labelZeroAtlas());
 }
 
-fn Label_setFont(Label *label, string family, f32 size, bool bold) {
-    if (!label)
+fn Label_setFont(Label label, string family, f32 size, bool bold) {
+    if (!label.pointer)
         return;
     Label_setFontFamilyField(label, family);
     Label_setFontSizeField(label, size > 4.0f ? size : 4.0f);
     Label_setBoldField(label, bold);
-    Label_setExplicitAtlasField(label, nullptr);
+    Label_setExplicitAtlasField(label, labelZeroAtlas());
 }
 
-fn Label_setSize(Label *label, f32 width, f32 height)
+fn Label_setSize(Label label, f32 width, f32 height)
 {
     Label_setSizeFields(label, width, height);
 }
@@ -1020,10 +1179,9 @@ fn Label_setSize(Label *label, f32 width, f32 height)
 /**
  * Sets the maximum line width in Frame units for word or character wrapping.
  * Passing <= 0 clears the explicit wrap limit.
- * @param label    target Label
- * @param maxWidth maximum line width in Frame units
+ * @param label    target Label @param maxWidth maximum line width in Frame units
  */
-fn Label_setMaxWidth(Label *label, f32 maxWidth)
+fn Label_setMaxWidth(Label label, f32 maxWidth)
 {
     Label_setMaxWidthField(label, maxWidth);
 }
@@ -1031,30 +1189,27 @@ fn Label_setMaxWidth(Label *label, f32 maxWidth)
 /**
  * Sets the line-wrapping policy (NONE, WORD, or CHAR). Explicit '\n' characters
  * always start a new line regardless of wrap mode.
- * @param label target Label
- * @param wrap  LABEL_WRAP_NONE, LABEL_WRAP_WORD, or LABEL_WRAP_CHAR
+ * @param label target Label @param wrap  LABEL_WRAP_NONE, LABEL_WRAP_WORD, or LABEL_WRAP_CHAR
  */
-fn Label_setWrap(Label *label, LabelWrap wrap)
+fn Label_setWrap(Label label, LabelWrap wrap)
 {
     Label_setWrapField(label, wrap);
 }
 
 /**
  * Enables or disables typographic and programming ligature shaping.
- * @param label   target Label
- * @param enabled true to enable ligatures
+ * @param label   target Label @param enabled true to enable ligatures
  */
-fn Label_setLigatures(Label *label, bool enabled)
+fn Label_setLigatures(Label label, bool enabled)
 {
     Label_setLigaturesField(label, enabled);
 }
 
 /**
  * Enables or disables full-line underline rendering.
- * @param label   target Label
- * @param enabled true to underline all rendered lines
+ * @param label   target Label @param enabled true to underline all rendered lines
  */
-fn Label_setUnderline(Label *label, bool enabled)
+fn Label_setUnderline(Label label, bool enabled)
 {
     Label_setUnderlineField(label, enabled);
 }
@@ -1062,11 +1217,10 @@ fn Label_setUnderline(Label *label, bool enabled)
 /**
  * Sets a Swing-style mnemonic character (case-insensitive first match in text)
  * underlined to indicate keyboard shortcut access. Passing '\0' clears it.
- * @param label target Label
- * @param ch    ASCII mnemonic character or '\0'
+ * @param label target Label @param ch    ASCII mnemonic character or '\0'
  */
-fn Label_setMnemonic(Label *label, utf8 ch) {
-    if (!label)
+fn Label_setMnemonic(Label label, utf8 ch) {
+    if (!label.pointer)
         return;
     Label_setMnemonicField(label, ch);
     Label_setMnemonicIndexField(label, -1);
@@ -1075,22 +1229,20 @@ fn Label_setMnemonic(Label *label, utf8 ch) {
 /**
  * Explicitly overrides the byte index of the underlined mnemonic character.
  * Passing < 0 clears the explicit index override.
- * @param label target Label
- * @param index zero-based byte index into text, or -1
+ * @param label target Label @param index zero-based byte index into text, or -1
  */
-fn Label_setMnemonicIndex(Label *label, i32 index) {
-    if (!label)
+fn Label_setMnemonicIndex(Label label, i32 index) {
+    if (!label.pointer)
         return;
     Label_setMnemonicIndexField(label, index >= 0 ? index : -1);
 }
 
 /**
  * Enables or disables interactive pointer drag-selection on this Label.
- * @param label   target Label
- * @param enabled true to allow drag-highlighting text
+ * @param label   target Label @param enabled true to allow drag-highlighting text
  */
-fn Label_setHighlightable(Label *label, bool enabled) {
-    if (!label)
+fn Label_setHighlightable(Label label, bool enabled) {
+    if (!label.pointer)
         return;
     Label_setHighlightableField(label, enabled);
     if (!enabled)
@@ -1099,22 +1251,20 @@ fn Label_setHighlightable(Label *label, bool enabled) {
 
 /**
  * Sets the packed RGBA8 fill color for selection highlight quads.
- * @param label target Label
- * @param rgba  packed RGBA8 highlight color
+ * @param label target Label @param rgba  packed RGBA8 highlight color
  */
-fn Label_setHighlightColor(Label *label, u32 rgba)
+fn Label_setHighlightColor(Label label, u32 rgba)
 {
     Label_setHighlightColorField(label, rgba);
 }
 
 /**
  * Sets the active selection range in byte offsets (clamped to text length).
- * @param label target Label
- * @param start anchor byte offset
+ * @param label target Label @param start anchor byte offset
  * @param end   focus byte offset
  */
-fn Label_setSelection(Label *label, i32 start, i32 end) {
-    if (!label)
+fn Label_setSelection(Label label, i32 start, i32 end) {
+    if (!label.pointer)
         return;
     string text = Label_textField(label);
     i32 maxLen = text ? (i32) strlen(text) : 0;
@@ -1129,137 +1279,137 @@ fn Label_setSelection(Label *label, i32 start, i32 end) {
     Label_setSelFields(label, start, end);
 }
 
-fn Label_clearSelection(Label *label)
+fn Label_clearSelection(Label label)
 {
     Label_setSelFields(label, 0, 0);
 }
 
-fn Label_setPadding(Label *label, f32 padX, f32 padY) {
+fn Label_setPadding(Label label, f32 padX, f32 padY) {
     Label_setPadFields(label, padX > 0.0f ? padX : 0.0f, padY > 0.0f ? padY : 0.0f);
 }
 
-fn Label_setAtlas(Label *label, const TextAtlas *atlas)
+fn Label_setAtlas(Label label, TextAtlas atlas)
 {
     Label_setExplicitAtlasField(label, atlas);
 }
-fn Label_setColor(Label *label, u32 rgba)
+fn Label_setColor(Label label, u32 rgba)
 {
     Label_setColorField(label, rgba);
 }
-fn Label_setOffset(Label *label, f32 x, f32 y)
+fn Label_setOffset(Label label, f32 x, f32 y)
 {
     Label_setOffFields(label, x, y);
 }
-fn Label_setVisible(Label *label, bool visible)
+fn Label_setVisible(Label label, bool visible)
 {
     Label_setVisibleField(label, visible);
 }
 
-string Label_text(const Label *label)
+string Label_text(Label label)
 {
-    if (label && Label_hasReactiveField(label))
-        (discard) Label_syncReactive((Label*) label);
+    if (label.pointer && Label_hasReactiveField(label))
+        (discard) Label_syncReactive((Label ) label);
 
     return Label_textField(label);
 }
 
-bool Label_hasReactive(const Label *label)
+bool Label_hasReactive(Label label)
 {
     return Label_hasReactiveField(label);
 }
-f32 Label_fontSize(const Label *label)
+f32 Label_fontSize(Label label)
 {
     return Label_fontSizeField(label);
 }
-string Label_fontFamily(const Label *label)
+string Label_fontFamily(Label label)
 {
     return Label_fontFamilyField(label);
 }
-bool Label_isBold(const Label *label)
+bool Label_isBold(Label label)
 {
     return Label_boldField(label);
 }
-LabelWrap Label_wrap(const Label *label)
+LabelWrap Label_wrap(Label label)
 {
     return Label_wrapField(label);
 }
-f32 Label_maxWidth(const Label *label)
+f32 Label_maxWidth(Label label)
 {
     return Label_maxWidthField(label);
 }
-bool Label_hasLigatures(const Label *label)
+bool Label_hasLigatures(Label label)
 {
     return Label_ligaturesField(label);
 }
-bool Label_isUnderlined(const Label *label)
+bool Label_isUnderlined(Label label)
 {
     return Label_underlineField(label);
 }
-utf8 Label_mnemonic(const Label *label)
+utf8 Label_mnemonic(Label label)
 {
     return Label_mnemonicField(label);
 }
-i32 Label_mnemonicIndex(const Label *label)
+i32 Label_mnemonicIndex(Label label)
 {
     return labelResolveMnemonic(label);
 }
-bool Label_isHighlightable(const Label *label)
+bool Label_isHighlightable(Label label)
 {
     return Label_highlightableField(label);
 }
-u32 Label_highlightColor(const Label *label)
+u32 Label_highlightColor(Label label)
 {
     return Label_highlightColorField(label);
 }
-i32 Label_selectionStart(const Label *label)
+i32 Label_selectionStart(Label label)
 {
     return Label_selStartField(label);
 }
-i32 Label_selectionEnd(const Label *label)
+i32 Label_selectionEnd(Label label)
 {
     return Label_selEndField(label);
 }
-f32 Label_rawWidth(const Label *label)
+f32 Label_rawWidth(Label label)
 {
     return Label_widthField(label);
 }
-f32 Label_rawHeight(const Label *label)
+f32 Label_rawHeight(Label label)
 {
     return Label_heightField(label);
 }
-f32 Label_padX(const Label *label)
+f32 Label_padX(Label label)
 {
     return Label_padXField(label);
 }
-f32 Label_padY(const Label *label)
+f32 Label_padY(Label label)
 {
     return Label_padYField(label);
 }
-u32 Label_color(const Label *label)
+u32 Label_color(Label label)
 {
     return Label_colorField(label);
 }
-f32 Label_offsetX(const Label *label)
+f32 Label_offsetX(Label label)
 {
     return Label_offXField(label);
 }
-f32 Label_offsetY(const Label *label)
+f32 Label_offsetY(Label label)
 {
     return Label_offYField(label);
 }
-bool Label_isVisible(const Label *label)
+bool Label_isVisible(Label label)
 {
     return Label_visibleField(label);
 }
 
-const TextAtlas *Label_resolveAtlas(const Label *label, Graphics *g, ImageArena *assetArena, f32 scale) {
-    if (!label)
-        return nullptr;
-    const TextAtlas *explicitAtlas = Label_explicitAtlasField(label);
-    if (explicitAtlas)
+TextAtlas Label_resolveAtlas(Label label, Graphics g, ImageArena assetArena, f32 scale) {
+    if (!label.pointer)
+        return labelZeroAtlas();
+    TextAtlas explicitAtlas = Label_explicitAtlasField(label);
+    if (explicitAtlas.pointer)
         return explicitAtlas;
-    Graphics *useG = g ? g : s_fontGraphics;
-    ImageArena *useArena = assetArena ? assetArena : s_fontArena;
+    Graphics useG = g.pointer ? g : s_fontGraphics;
+    ImageArena useArena = assetArena.pointer ? assetArena : s_fontArena;
     f32 s = scale > 0.0f ? scale : 1.0f;
     return labelCacheGet(useG, useArena,
                          Label_fontFamilyField(label),
@@ -1267,15 +1417,14 @@ const TextAtlas *Label_resolveAtlas(const Label *label, Graphics *g, ImageArena 
                          Label_boldField(label));
 }
 
-const TextAtlas *Label_atlas(const Label *label) {
+TextAtlas Label_atlas(Label label) {
     return Label_resolveAtlas(label, s_fontGraphics, s_fontArena, 1.0f);
 }
 
 /**
  * Maps a local pointer coordinate (relative to the Label's top-left offset in
  * its owning Panel) onto the nearest byte index in Label_text across wrapped lines.
- * @param label  target Label
- * @param localX pointer X relative to Label's top-left in Frame units
+ * @param label  target Label @param localX pointer X relative to Label's top-left in Frame units
  * @param localY pointer Y relative to Label's top-left in Frame units
  * @return byte index in [0, strlen(text)]
  */
@@ -1298,12 +1447,11 @@ static i32 labelCharClass(utf8 ch) {
 /**
  * Expands a character offset into the enclosing word token bounds [outStart, outEnd)
  * for double-click selection.
- * @param label     target Label
- * @param charIndex hit character index
+ * @param label     target Label @param charIndex hit character index
  * @param outStart  receives inclusive start byte offset
  * @param outEnd    receives exclusive end byte offset
  */
-fn Label_wordBounds(const Label *label, i32 charIndex, i32 *outStart, i32 *outEnd) {
+fn Label_wordBounds(Label label, i32 charIndex, i32 *outStart, i32 *outEnd) {
     if (outStart)
         *outStart = 0;
     if (outEnd)
@@ -1337,12 +1485,11 @@ fn Label_wordBounds(const Label *label, i32 charIndex, i32 *outStart, i32 *outEn
 /**
  * Expands a character offset into the enclosing hard-newline ('\n'-delimited)
  * line bounds [outStart, outEnd) for triple-click selection.
- * @param label     target Label
- * @param charIndex hit character index
+ * @param label     target Label @param charIndex hit character index
  * @param outStart  receives inclusive line start byte offset
  * @param outEnd    receives exclusive line end byte offset
  */
-fn Label_lineBounds(const Label *label, i32 charIndex, i32 *outStart, i32 *outEnd) {
+fn Label_lineBounds(Label label, i32 charIndex, i32 *outStart, i32 *outEnd) {
     if (outStart)
         *outStart = 0;
     if (outEnd)
@@ -1372,14 +1519,14 @@ fn Label_lineBounds(const Label *label, i32 charIndex, i32 *outStart, i32 *outEn
         *outEnd = e;
 }
 
-i32 Label_hitIndex(const Label *label, f32 localX, f32 localY) {
-    if (!label)
+i32 Label_hitIndex(Label label, f32 localX, f32 localY) {
+    if (!label.pointer)
         return 0;
     string text = Label_textField(label);
     if (!text || text[0] == '\0')
         return 0;
-    const TextAtlas *atlas = Label_atlas(label);
-    f32 lh = atlas ? TextAtlas_lineHeight(atlas) : (Label_fontSizeField(label) * 1.25f);
+    TextAtlas atlas = Label_atlas(label);
+    f32 lh = atlas.pointer ? TextAtlas_lineHeight(atlas) : (Label_fontSizeField(label) * 1.25f);
     if (lh <= 0.0f)
         lh = Label_fontSizeField(label) * 1.25f;
 
@@ -1406,7 +1553,7 @@ i32 Label_hitIndex(const Label *label, f32 localX, f32 localY) {
 
     LabelLineSpan span = lines[lineIdx];
     labelReleaseLines(lines, heapLines);
-    if (atlas)
+    if (atlas.pointer)
         return (i32) TextAtlas_hitIndex(atlas, text, span.start, span.end, relX);
     f32 cw = Label_fontSizeField(label) * 0.56f;
     if (relX <= 0.0f || cw <= 0.0f)
@@ -1418,13 +1565,13 @@ i32 Label_hitIndex(const Label *label, f32 localX, f32 localY) {
     return (i32) idx;
 }
 
-fn Label_measure(const Label *label, f32 *outW, f32 *outH) {
+fn Label_measure(Label label, f32 *outW, f32 *outH) {
     f32 tw = 0.0f;
     f32 th = 0.0f;
-    if (label) {
+    if (label.pointer) {
         string text = Label_textField(label);
-        const TextAtlas *atlas = Label_atlas(label);
-        f32 lh = atlas ? TextAtlas_lineHeight(atlas) : (Label_fontSizeField(label) * 1.25f);
+        TextAtlas atlas = Label_atlas(label);
+        f32 lh = atlas.pointer ? TextAtlas_lineHeight(atlas) : (Label_fontSizeField(label) * 1.25f);
         if (text) {
             LabelLineSpan stackLines[LABEL_MAX_LINES];
             f32 wrapLimit = labelEffectiveWrapLimit(label, 1.0f);
@@ -1447,8 +1594,8 @@ fn Label_measure(const Label *label, f32 *outW, f32 *outH) {
         *outH = th;
 }
 
-f32 Label_width(const Label *label) {
-    if (!label)
+f32 Label_width(Label label) {
+    if (!label.pointer)
         return 0.0f;
     f32 raw = Label_widthField(label);
     if (raw >= 0.0f)
@@ -1458,8 +1605,8 @@ f32 Label_width(const Label *label) {
     return tw + Label_padXField(label) * 2.0f;
 }
 
-f32 Label_height(const Label *label) {
-    if (!label)
+f32 Label_height(Label label) {
+    if (!label.pointer)
         return 0.0f;
     f32 raw = Label_heightField(label);
     if (raw >= 0.0f)
@@ -1485,7 +1632,7 @@ static Rect labelIntersectClip(Rect a, Rect b) {
     return Rect_4(x0, y0, x1 > x0 ? x1 - x0 : 0.0f, y1 > y0 ? y1 - y0 : 0.0f);
 }
 
-static Rect labelEffectiveClip(const Label *label, f32 originX, f32 originY, f32 scale, Rect clip) {
+static Rect labelEffectiveClip(Label label, f32 originX, f32 originY, f32 scale, Rect clip) {
     f32 rawW = Label_widthField(label);
     f32 rawH = Label_heightField(label);
     if (rawW >= 0.0f || rawH >= 0.0f) {
@@ -1502,9 +1649,7 @@ static Rect labelEffectiveClip(const Label *label, f32 originX, f32 originY, f32
 /**
  * Pushes selection highlight quads for a highlightable Label into rectBatch
  * behind the rendered glyphs.
- * @param label     target Label
- * @param rectBatch destination RectBatch
- * @param atlas     scaled TextAtlas matching scale
+ * @param label     target Label @param rectBatch destination RectBatch @param atlas     scaled TextAtlas matching scale
  * @param originX   parent Panel X in Frame units
  * @param originY   parent Panel Y in Frame units
  * @param scale     backing pixel scale
@@ -1522,10 +1667,10 @@ static u32 labelScaleColorAlpha(u32 rgba, f32 opacity) {
     return (rgba & 0xFFFFFF00u) | a;
 }
 
-bool Label_pushHighlightsMatrix(const Label *label, RectBatch *rectBatch, const TextAtlas *atlas,
+bool Label_pushHighlightsMatrix(Label label, RectBatch rectBatch, TextAtlas atlas,
                                 f32 originX, f32 originY, f32 scale, f32 opacity,
                                 const f32 h[9], Rect clip) {
-    if (!label || !rectBatch || !atlas || !Label_visibleField(label) || !Label_highlightableField(label))
+    if (!label.pointer || !rectBatch.pointer || !atlas.pointer || !Label_visibleField(label) || !Label_highlightableField(label))
         return true;
     if (opacity <= 0.0f)
         return true;
@@ -1585,21 +1730,21 @@ bool Label_pushHighlightsMatrix(const Label *label, RectBatch *rectBatch, const 
     return ok;
 }
 
-bool Label_pushHighlightsScaledOpacity(const Label *label, RectBatch *rectBatch, const TextAtlas *atlas,
+bool Label_pushHighlightsScaledOpacity(Label label, RectBatch rectBatch, TextAtlas atlas,
                                        f32 originX, f32 originY, f32 scale, f32 opacity, Rect clip)
 {
     return Label_pushHighlightsMatrix(label, rectBatch, atlas, originX, originY, scale, opacity, nullptr, clip);
 }
 
-bool Label_pushHighlightsScaled(const Label *label, RectBatch *rectBatch, const TextAtlas *atlas,
+bool Label_pushHighlightsScaled(Label label, RectBatch rectBatch, TextAtlas atlas,
                                 f32 originX, f32 originY, f32 scale, Rect clip) {
     return Label_pushHighlightsScaledOpacity(label, rectBatch, atlas, originX, originY, scale, 1.0f, clip);
 }
 
-bool Label_pushDecorationsMatrix(const Label *label, RectBatch *rectBatch, const TextAtlas *atlas,
+bool Label_pushDecorationsMatrix(Label label, RectBatch rectBatch, TextAtlas atlas,
                                  f32 originX, f32 originY, f32 scale, f32 opacity,
                                  const f32 h[9], Rect clip) {
-    if (!label || !rectBatch || !atlas || !Label_visibleField(label))
+    if (!label.pointer || !rectBatch.pointer || !atlas.pointer || !Label_visibleField(label))
         return true;
     if (opacity <= 0.0f)
         return true;
@@ -1673,27 +1818,27 @@ bool Label_pushDecorationsMatrix(const Label *label, RectBatch *rectBatch, const
     return ok;
 }
 
-bool Label_pushDecorationsScaledOpacity(const Label *label, RectBatch *rectBatch, const TextAtlas *atlas,
+bool Label_pushDecorationsScaledOpacity(Label label, RectBatch rectBatch, TextAtlas atlas,
                                         f32 originX, f32 originY, f32 scale, f32 opacity, Rect clip)
 {
     return Label_pushDecorationsMatrix(label, rectBatch, atlas, originX, originY, scale, opacity, nullptr, clip);
 }
 
-bool Label_pushDecorationsScaled(const Label *label, RectBatch *rectBatch, const TextAtlas *atlas,
+bool Label_pushDecorationsScaled(Label label, RectBatch rectBatch, TextAtlas atlas,
                                  f32 originX, f32 originY, f32 scale, Rect clip) {
     return Label_pushDecorationsScaledOpacity(label, rectBatch, atlas, originX, originY, scale, 1.0f, clip);
 }
 
-bool Label_pushScaledTransform(const Label *label, TextBatch *batch, const TextAtlas *atlas,
+bool Label_pushScaledTransform(Label label, TextBatch batch, TextAtlas atlas,
                                f32 originX, f32 originY, f32 scale, f32 opacity,
                                f32 rotXRad, f32 rotYRad, f32 rotZRad,
                                f32 perspective, f32 pivotX, f32 pivotY, Rect clip)
 {
-    if (!label || !Label_visibleField(label) || opacity <= 0.0f)
+    if (!label.pointer || !Label_visibleField(label) || opacity <= 0.0f)
         return true;
 
     string text = Label_textField(label);
-    if (!atlas || !text || text[0] == '\0' || !batch)
+    if (!atlas.pointer || !text || text[0] == '\0' || !batch.pointer)
         return true;
 
     f32 s = scale > 0.0f ? scale : 1.0f;
@@ -1722,7 +1867,7 @@ bool Label_pushScaledTransform(const Label *label, TextBatch *batch, const TextA
         if (hasClipY && (ly + lh < useClip.y || ly > useClip.y + useClip.height))
             continue;
 
-        if (!TextBatch_pushTextRangeTransform(batch, (TextAtlas*) atlas, px, ly,
+        if (!TextBatch_pushTextRangeTransform(batch, (TextAtlas ) atlas, px, ly,
                                               text, lines[i].start, lines[i].end,
                                               lig, color, rotXRad, rotYRad, rotZRad,
                                               perspective, pivotX, pivotY, useClip)) {
@@ -1734,15 +1879,15 @@ bool Label_pushScaledTransform(const Label *label, TextBatch *batch, const TextA
     return ok;
 }
 
-bool Label_pushScaledMatrix(const Label *label, TextBatch *batch, const TextAtlas *atlas,
+bool Label_pushScaledMatrix(Label label, TextBatch batch, TextAtlas atlas,
                             f32 originX, f32 originY, f32 scale, f32 opacity,
                             const f32 h[9], Rect clip)
 {
-    if (!label || !Label_visibleField(label) || opacity <= 0.0f)
+    if (!label.pointer || !Label_visibleField(label) || opacity <= 0.0f)
         return true;
 
     string text = Label_textField(label);
-    if (!atlas || !text || text[0] == '\0' || !batch)
+    if (!atlas.pointer || !text || text[0] == '\0' || !batch.pointer)
         return true;
 
     f32 s = scale > 0.0f ? scale : 1.0f;
@@ -1770,7 +1915,7 @@ bool Label_pushScaledMatrix(const Label *label, TextBatch *batch, const TextAtla
         if (hasClipY && (ly + lh < useClip.y || ly > useClip.y + useClip.height))
             continue;
 
-        if (!TextBatch_pushTextRangeMatrix(batch, (TextAtlas*) atlas, px, ly,
+        if (!TextBatch_pushTextRangeMatrix(batch, (TextAtlas ) atlas, px, ly,
                                             text, lines[i].start, lines[i].end,
                                             lig, color, h, useClip)) {
             ok = false;
@@ -1781,7 +1926,7 @@ bool Label_pushScaledMatrix(const Label *label, TextBatch *batch, const TextAtla
     return ok;
 }
 
-bool Label_pushScaledRotated(const Label *label, TextBatch *batch, const TextAtlas *atlas,
+bool Label_pushScaledRotated(Label label, TextBatch batch, TextAtlas atlas,
                              f32 originX, f32 originY, f32 scale,
                              f32 rotationRad, f32 pivotX, f32 pivotY, Rect clip)
 {
@@ -1789,14 +1934,14 @@ bool Label_pushScaledRotated(const Label *label, TextBatch *batch, const TextAtl
                                      0.0f, 0.0f, rotationRad, 0.0f, pivotX, pivotY, clip);
 }
 
-bool Label_pushScaled(const Label *label, TextBatch *batch, const TextAtlas *atlas,
+bool Label_pushScaled(Label label, TextBatch batch, TextAtlas atlas,
                       f32 originX, f32 originY, f32 scale, Rect clip)
 {
     return Label_pushScaledRotated(label, batch, atlas, originX, originY, scale,
                                    0.0f, 0.0f, 0.0f, clip);
 }
 
-bool Label_push(const Label *label, TextBatch *batch,
+bool Label_push(Label label, TextBatch batch,
                 f32 originX, f32 originY, Rect clip) {
     return Label_pushScaled(label, batch, Label_atlas(label), originX, originY, 1.0f, clip);
 }
@@ -1804,9 +1949,7 @@ bool Label_push(const Label *label, TextBatch *batch,
 /**
  * Pushes wireframe debug boxes for a Label: outer bounding box (amber) plus
  * per-character glyph stamp rectangles (magenta) across every wrapped line.
- * @param label     target Label
- * @param rectBatch destination RectBatch
- * @param atlas     scaled TextAtlas matching scale
+ * @param label     target Label @param rectBatch destination RectBatch @param atlas     scaled TextAtlas matching scale
  * @param originX   parent Panel X in Label scale units
  * @param originY   parent Panel Y in Label scale units
  * @param scale     effective pixel scale
@@ -1814,10 +1957,10 @@ bool Label_push(const Label *label, TextBatch *batch,
  * @param clip      clip rectangle in target pixels
  * @return true on success
  */
-bool Label_pushWireframe(const Label *label, RectBatch *rectBatch, const TextAtlas *atlas,
+bool Label_pushWireframe(Label label, RectBatch rectBatch, TextAtlas atlas,
                          f32 originX, f32 originY, f32 scale, const f32 h[9], Rect clip)
 {
-    if (!label || !rectBatch || !Label_visibleField(label))
+    if (!label.pointer || !rectBatch.pointer || !Label_visibleField(label))
         return true;
 
     f32 s = scale > 0.0f ? scale : 1.0f;
@@ -1846,7 +1989,7 @@ bool Label_pushWireframe(const Label *label, RectBatch *rectBatch, const TextAtl
     f32 px = (originX + Label_offXField(label) + Label_padXField(label)) * s;
     f32 py = (originY + Label_offYField(label) + Label_padYField(label)) * s;
     f32 fallbackPx = Label_fontSizeField(label) * s;
-    f32 lh = atlas ? TextAtlas_lineHeight(atlas) : (fallbackPx * 1.25f);
+    f32 lh = atlas.pointer ? TextAtlas_lineHeight(atlas) : (fallbackPx * 1.25f);
     if (lh <= 0.0f)
         lh = fallbackPx * 1.25f;
 
@@ -1863,7 +2006,7 @@ bool Label_pushWireframe(const Label *label, RectBatch *rectBatch, const TextAtl
     for (u32 i = 0u; i < lineCount && ok; i++) {
         f32 ly = py + (f32) i * lh;
         for (bytes b = lines[i].start; b < lines[i].end; b++) {
-            f32 gx = px + (atlas
+            f32 gx = px + (atlas.pointer
                 ? TextAtlas_measureRange(atlas, text, lines[i].start, b)
                 : ((f32) (b - lines[i].start) * fallbackPx * 0.56f));
             f32 gw = labelCharWidth(atlas, fallbackPx, text[b]);
@@ -1885,13 +2028,13 @@ bool Label_pushWireframe(const Label *label, RectBatch *rectBatch, const TextAtl
     return ok;
 }
 
-bool Label_render(const Label *label, TextBatch *batch, Graphics *g, ImageArena *arena,
+bool Label_render(Label label, TextBatch batch, Graphics g, ImageArena arena,
                   Image *target, f32 originX, f32 originY, Rect clip) {
-    if (!label || !Label_visibleField(label))
+    if (!label.pointer || !Label_visibleField(label))
         return true;
-    const TextAtlas *atlas = Label_resolveAtlas(label, g, arena, 1.0f);
+    TextAtlas atlas = Label_resolveAtlas(label, g, arena, 1.0f);
     string text = Label_textField(label);
-    if (!atlas || !text || text[0] == '\0' || !batch)
+    if (!atlas.pointer || !text || text[0] == '\0' || !batch.pointer)
         return true;
     TextBatch_reset(batch);
     if (!Label_pushScaled(label, batch, atlas, originX, originY, 1.0f, clip))

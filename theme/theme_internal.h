@@ -16,7 +16,7 @@
  * f32 radii[4]           - sm/md/lg/pill corner radius tokens
  * f32 spacing[4]         - xs/sm/md/lg spacing scale tokens
  */
-struct Theme {
+struct ThemeData {
     ThemeMode mode;
     u32 colors[THEME_COLOR_COUNT];
     f32 radii[4];

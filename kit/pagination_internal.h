@@ -2,8 +2,7 @@
 #define DARLING_KIT_PAGINATION_INTERNAL_H
 
 /**
- * darling/kit/pagination_internal.h -- internal storage layout for Pagination
- * inheriting Panel at offset 0.
+ * darling/kit/pagination_internal.h -- internal storage layout for Pagination inheriting Panel at offset 0.
  */
 
 #include "vex.h"
@@ -35,9 +34,7 @@ typedef enum PaginationSlotKind {
 /**
  * Fixed slot descriptor for one button/indicator inside Pagination.
  *
- * Pagination *owner      - borrowed owning Pagination
- * Panel *btn             - child button Panel
- * Label *lbl             - owned text Label inside btn
+ * Pagination owner      - borrowed owning Pagination Panel btn             - child button Panel Label lbl             - owned text Label inside btn
  * PaginationSlotKind kind - role in current layout
  * u32 targetPage         - 1-based page number activated on click
  * bool active            - true when representing current page
@@ -45,9 +42,9 @@ typedef enum PaginationSlotKind {
  * utf8 text[]            - NUL-terminated owned button text buffer
  */
 typedef struct PaginationSlot {
-    Pagination *owner;
-    Panel *btn;
-    Label *lbl;
+    Pagination owner;
+    Panel btn;
+    Label lbl;
     PaginationSlotKind kind;
     u32 targetPage;
     bool active;
@@ -58,15 +55,14 @@ typedef struct PaginationSlot {
 /**
  * Pagination storage inheriting Panel at offset 0.
  *
- * Panel base                  - embedded container Panel
- * PaginationSlot slots[]      - fixed pre-allocated button slots
+ * Panel base                  - embedded container Panel PaginationSlot slots[]      - fixed pre-allocated button slots
  * u32 totalPages              - total page count (>= 1)
  * u32 currentPage             - active 1-based page index in [1, totalPages]
  * PaginationChangeFn onChangeCb - optional page change callback
  * any onChangeUd              - callback userdata
  */
-struct Pagination {
-    ContentPanel base;
+struct PaginationData {
+    ContentPanelData base;
     PaginationSlot slots[PAGINATION_MAX_SLOTS];
     u32 totalPages;
     u32 currentPage;

@@ -64,23 +64,23 @@ enum {
  * Shared rendering handles, font atlases, and loaded disk photo textures
  * borrowed by every DarlingDemo showcase exhibit.
  *
- * Graphics *graphics        - active graphvex GPU context
- * ImageArena *assetArena    - persistent ImageArena for atlases and images
- * TextAtlas *titleAtlas     - display heading atlas
- * TextAtlas *bodyAtlas      - body copy atlas
- * TextAtlas *smallAtlas     - caption / metadata atlas
- * TextAtlas *monoAtlas      - monospace technical readout atlas
+ * Graphics graphics        - active graphvex GPU context
+ * ImageArena assetArena    - persistent ImageArena for atlases and images
+ * TextAtlas titleAtlas     - display heading atlas
+ * TextAtlas bodyAtlas      - body copy atlas
+ * TextAtlas smallAtlas     - caption / metadata atlas
+ * TextAtlas monoAtlas      - monospace technical readout atlas
  * GraphicsImage foxPortrait - real-life close-up red fox photo from _resources
  * GraphicsImage foxForest   - real-life misty pine forest fox photo from _resources
  * GraphicsImage sunflower   - high-res sunflower photo from _resources
  */
 typedef struct DemoTheme {
-    Graphics *graphics;
-    ImageArena *assetArena;
-    TextAtlas *titleAtlas;
-    TextAtlas *bodyAtlas;
-    TextAtlas *smallAtlas;
-    TextAtlas *monoAtlas;
+    Graphics graphics;
+    ImageArena assetArena;
+    TextAtlas titleAtlas;
+    TextAtlas bodyAtlas;
+    TextAtlas smallAtlas;
+    TextAtlas monoAtlas;
     GraphicsImage foxPortrait;
     GraphicsImage foxForest;
     GraphicsImage sunflower;
@@ -101,7 +101,7 @@ typedef struct SidebarBinding {
     u32 pageIndex;
 } SidebarBinding;
 
-DemoShell *DemoShell_1(Frame *frame);
+DemoShell *DemoShell_1(Frame frame);
 #define DemoShell(frame) DemoShell_1((frame))
 fn DemoShell_destroy(DemoShell *shell);
 
@@ -113,7 +113,7 @@ const DemoTheme *DemoShell_theme(const DemoShell *shell);
 GraphicsImage DemoTheme_foxPortrait(const DemoTheme *theme);
 GraphicsImage DemoTheme_foxForest(const DemoTheme *theme);
 GraphicsImage DemoTheme_sunflower(const DemoTheme *theme);
-Panel *DemoShell_sidebarButtonPanel(const DemoShell *shell, u32 index);
-bool DemoShell_verifyAllPages(DemoShell *shell, Frame *frame);
+Panel DemoShell_sidebarButtonPanel(const DemoShell *shell, u32 index);
+bool DemoShell_verifyAllPages(DemoShell *shell, Frame frame);
 
 #endif

@@ -18,23 +18,23 @@
 /**
  * State container for the TablePanel exhibit.
  *
- * Panel *root       - scrollable root panel
- * FlexPanel *flow   - vertical page flow
- * TablePanel *table - 5-column data grid
- * Label *readout    - active sort and row selection readout
+ * Panel root       - scrollable root panel
+ * FlexPanel flow   - vertical page flow
+ * TablePanel table - 5-column data grid
+ * Label readout    - active sort and row selection readout
  * utf8 readoutBuf[] - formatted readout string buffer
  */
 typedef struct TablePage {
-    Panel *root;
-    FlexPanel *flow;
-    TablePanel *table;
-    Label *readout;
+    Panel root;
+    FlexPanel flow;
+    TablePanel table;
+    Label readout;
     utf8 readoutBuf[160];
 } TablePage;
 
 TablePage *TablePage_3(const DemoTheme *theme, f32 width, f32 height);
 #define TablePage(theme, w, h) TablePage_3((theme), (w), (h))
 fn TablePage_destroy(TablePage *page);
-Panel *TablePage_panel(const TablePage *page);
+Panel TablePage_panel(const TablePage *page);
 
 #endif

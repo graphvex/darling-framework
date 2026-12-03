@@ -19,14 +19,14 @@
 /**
  * State container for the GPU Filters exhibit.
  *
- * Panel *root                  - scrollable root panel
- * FlexPanel *flow              - vertical page flow
- * ElementFilter *gallery[8]    - preset ElementFilters for the 8-card gallery
- * ElementFilter *labFilter     - interactive ElementFilter modified by lab buttons
- * Panel *labTarget             - target card in the interactive lab
- * Label *labReadout            - formatted readout of all 8 filter parameters + scope
- * Button *scopeBtns[3]         - Element / Backdrop / Child scope selector buttons
- * Button *blurModeBtns[4]      - DualKawase / Gaussian / Kawase / Box blur mode buttons
+ * Panel root                  - scrollable root panel
+ * FlexPanel flow              - vertical page flow
+ * ElementFilter gallery[8]    - preset ElementFilters for the 8-card gallery
+ * ElementFilter labFilter     - interactive ElementFilter modified by lab buttons
+ * Panel labTarget             - target card in the interactive lab
+ * Label labReadout            - formatted readout of all 8 filter parameters + scope
+ * Button scopeBtns[3]         - Element / Backdrop / Child scope selector buttons
+ * Button blurModeBtns[4]      - DualKawase / Gaussian / Kawase / Box blur mode buttons
  * u32 scopeIndex               - 0 = Element, 1 = Backdrop, 2 = Child
  * PanelBlurMode blurMode       - active blur mode (0 = DualKawase .. 3 = Box)
  * f32 blur / bright / contrast - interactive parameter values
@@ -35,14 +35,14 @@
  * utf8 readoutBuf[]            - formatted readout buffer
  */
 typedef struct FiltersPage {
-    Panel *root;
-    FlexPanel *flow;
-    ElementFilter *gallery[8];
-    ElementFilter *labFilter;
-    Panel *labTarget;
-    Label *labReadout;
-    Button *scopeBtns[3];
-    Button *blurModeBtns[4];
+    Panel root;
+    FlexPanel flow;
+    ElementFilter gallery[8];
+    ElementFilter labFilter;
+    Panel labTarget;
+    Label labReadout;
+    Button scopeBtns[3];
+    Button blurModeBtns[4];
     u32 scopeIndex;
     PanelBlurMode blurMode;
     f32 blur;
@@ -59,7 +59,7 @@ typedef struct FiltersPage {
 FiltersPage *FiltersPage_3(const DemoTheme *theme, f32 width, f32 height);
 #define FiltersPage(theme, w, h) FiltersPage_3((theme), (w), (h))
 fn FiltersPage_destroy(FiltersPage *page);
-Panel *FiltersPage_panel(const FiltersPage *page);
-Panel *FiltersPage_labTarget(const FiltersPage *page);
+Panel FiltersPage_panel(const FiltersPage *page);
+Panel FiltersPage_labTarget(const FiltersPage *page);
 
 #endif

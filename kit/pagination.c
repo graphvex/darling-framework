@@ -1,6 +1,7 @@
 /** darling/kit/pagination.c -- page-navigation Pagination inheriting Panel. */
 
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "kit/pagination_internal.h"
 #include "theme/theme.h"
 #include "window/window.h"
@@ -14,7 +15,7 @@
 #define PG_BTN_GAP        6.0f
 #define PG_FONT_SIZE      13.0f
 
-_Static_assert(offsetof(Pagination, base) == 0, "Pagination must inherit Panel at offset 0");
+_Static_assert(offsetof(PaginationData, base) == 0, "Pagination must inherit Panel at offset 0");
 
 ;;INHERITS(Panel)
 ;;DEFINITION
@@ -54,8 +55,7 @@ _Static_assert(offsetof(Pagination, base) == 0, "Pagination must inherit Panel a
  * public   Pagination(...)     0/3-arity constructors
  *
  * --FUNCTIONS----------------------------
- * public   Pagination_destroy  destroys detached Pagination
- * private  pgConfigureSlot     configures one slot's role, page, and text
+ * public   Pagination_destroy  destroys detached Pagination private  pgConfigureSlot     configures one slot's role, page, and text
  * private  pgSyncSlots         recomputes visible slots and centers bar
  * private  pgOnSlotHover       hover feedback on enabled buttons
  * private  pgOnSlotRelease     activates target page and emits onChange
@@ -74,119 +74,135 @@ _Static_assert(offsetof(Pagination, base) == 0, "Pagination must inherit Panel a
  */
 
 ;;GETTER
-static Panel *Pagination_baseMut(Pagination *pg)
+static Panel Pagination_baseMut(Pagination pg)
 {
-    if (!pg)
-        return nullptr;
+    PaginationData *d = pg.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*pg).base;
+    Panel out = Panel_zero();
+    out.id = pg.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static const Panel *Pagination_baseConst(const Pagination *pg)
+static Panel Pagination_baseConst(Pagination pg)
 {
-    if (!pg)
-        return nullptr;
+    PaginationData *d = pg.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*pg).base;
+    Panel out = Panel_zero();
+    out.id = pg.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static PaginationSlot *Pagination_slotAt(Pagination *pg, u32 idx)
+static PaginationSlot *Pagination_slotAt(Pagination pg, u32 idx)
 {
-    if (!pg || idx >= PAGINATION_MAX_SLOTS)
+    PaginationData *d = pg.pointer;
+    if (!d || d == FREED || idx >= PAGINATION_MAX_SLOTS)
         return nullptr;
 
-    return &(*pg).slots[idx];
+    return &(*d).slots[idx];
 }
 
 ;;GETTER
-static u32 Pagination_totalField(const Pagination *pg)
+static u32 Pagination_totalField(Pagination pg)
 {
-    if (!pg)
+    PaginationData *d = pg.pointer;
+    if (!d || d == FREED)
         return 1u;
 
-    return (*pg).totalPages;
+    return (*d).totalPages;
 }
 
 ;;SETTER
-static fn Pagination_setTotalField(Pagination *pg, u32 total)
+static fn Pagination_setTotalField(Pagination pg, u32 total)
 {
-    if (!pg)
+    PaginationData *d = pg.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*pg).totalPages = total;
+    (*d).totalPages = total;
 }
 
 ;;GETTER
-static u32 Pagination_pageField(const Pagination *pg)
+static u32 Pagination_pageField(Pagination pg)
 {
-    if (!pg)
+    PaginationData *d = pg.pointer;
+    if (!d || d == FREED)
         return 1u;
 
-    return (*pg).currentPage;
+    return (*d).currentPage;
 }
 
 ;;SETTER
-static fn Pagination_setPageField(Pagination *pg, u32 page)
+static fn Pagination_setPageField(Pagination pg, u32 page)
 {
-    if (!pg)
+    PaginationData *d = pg.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*pg).currentPage = page;
+    (*d).currentPage = page;
 }
 
 ;;GETTER
-static PaginationChangeFn Pagination_onChangeFnField(const Pagination *pg)
+static PaginationChangeFn Pagination_onChangeFnField(Pagination pg)
 {
-    if (!pg)
+    PaginationData *d = pg.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*pg).onChangeCb;
+    return (*d).onChangeCb;
 }
 
 ;;GETTER
-static any Pagination_onChangeUdField(const Pagination *pg)
+static any Pagination_onChangeUdField(Pagination pg)
 {
-    if (!pg)
+    PaginationData *d = pg.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*pg).onChangeUd;
+    return (*d).onChangeUd;
 }
 
 ;;SETTER
-static fn Pagination_setOnChangeFields(Pagination *pg, PaginationChangeFn cb, any ud)
+static fn Pagination_setOnChangeFields(Pagination pg, PaginationChangeFn cb, any ud)
 {
-    if (!pg)
+    PaginationData *d = pg.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*pg).onChangeCb = cb;
-    (*pg).onChangeUd = ud;
+    (*d).onChangeCb = cb;
+    (*d).onChangeUd = ud;
 }
 
 ;;GETTER
-static Pagination *Slot_ownerField(const PaginationSlot *s)
+static Pagination Slot_ownerField(const PaginationSlot *s)
 {
     if (!s)
-        return nullptr;
+        return Pagination_zero();
 
     return (*s).owner;
 }
 
 ;;GETTER
-static Panel *Slot_btnField(const PaginationSlot *s)
+static Panel Slot_btnField(const PaginationSlot *s)
 {
     if (!s)
-        return nullptr;
+        return Panel_zero();
 
     return (*s).btn;
 }
 
 ;;GETTER
-static Label *Slot_lblField(const PaginationSlot *s)
+static Label Slot_lblField(const PaginationSlot *s)
 {
     if (!s)
-        return nullptr;
+        return Label_zero();
 
     return (*s).lbl;
 }
@@ -246,7 +262,7 @@ static utf8 *Slot_textBuf(PaginationSlot *s)
 }
 
 ;;SETTER
-static fn Slot_initHandles(PaginationSlot *s, Pagination *owner, Panel *btn, Label *lbl)
+static fn Slot_initHandles(PaginationSlot *s, Pagination owner, Panel btn, Label lbl)
 {
     if (!s)
         return;
@@ -298,10 +314,10 @@ static fn pgConfigureSlot(PaginationSlot *s, PaginationSlotKind kind, u32 target
     Slot_setState(s, kind, targetPage, active, enabled, text);
 }
 
-static fn pgSyncSlots(Pagination *pg)
+static fn pgSyncSlots(Pagination pg)
 {
-    Panel *base = Pagination_baseMut(pg);
-    if (!base)
+    Panel base = Pagination_baseMut(pg);
+    if (!base.pointer)
         return;
 
     u32 total = Pagination_totalField(pg);
@@ -363,9 +379,9 @@ static fn pgSyncSlots(Pagination *pg)
     f32 totalW = 0.0f;
     for (u32 i = 0u; i < count; i++) {
         PaginationSlot *s = Pagination_slotAt(pg, i);
-        Panel *btn = Slot_btnField(s);
-        Label *lbl = Slot_lblField(s);
-        if (!btn || !lbl)
+        Panel btn = Slot_btnField(s);
+        Label lbl = Slot_lblField(s);
+        if (!btn.pointer || !lbl.pointer)
             continue;
 
         Label_setText(lbl, Slot_textPtr(s));
@@ -389,9 +405,9 @@ static fn pgSyncSlots(Pagination *pg)
 
     for (u32 i = 0u; i < PAGINATION_MAX_SLOTS; i++) {
         PaginationSlot *s = Pagination_slotAt(pg, i);
-        Panel *btn = Slot_btnField(s);
-        Label *lbl = Slot_lblField(s);
-        if (!btn || !lbl)
+        Panel btn = Slot_btnField(s);
+        Label lbl = Slot_lblField(s);
+        if (!btn.pointer || !lbl.pointer)
             continue;
 
         PaginationSlotKind kind = Slot_kindField(s);
@@ -436,10 +452,10 @@ static fn pgSyncSlots(Pagination *pg)
     }
 }
 
-static fn pgOnSlotHover(Panel *panel, bool hovered, any ud)
+static fn pgOnSlotHover(Panel panel, bool hovered, any ud)
 {
     PaginationSlot *s = (PaginationSlot*) ud;
-    if (!s || !panel || !Slot_enabledField(s) || Slot_activeField(s))
+    if (!s || !panel.pointer || !Slot_enabledField(s) || Slot_activeField(s))
         return;
 
     (Panel_setBorder)(panel,
@@ -447,10 +463,10 @@ static fn pgOnSlotHover(Panel *panel, bool hovered, any ud)
                       1.0f);
 }
 
-static fn pgOnSlotRelease(Panel *panel, f32 lx, f32 ly, any ud)
+static fn pgOnSlotRelease(Panel panel, f32 lx, f32 ly, any ud)
 {
     PaginationSlot *s = (PaginationSlot*) ud;
-    if (!s || !panel || !Slot_enabledField(s))
+    if (!s || !panel.pointer || !Slot_enabledField(s))
         return;
 
     f32 w = (Panel_width)(panel);
@@ -458,9 +474,9 @@ static fn pgOnSlotRelease(Panel *panel, f32 lx, f32 ly, any ud)
     if (lx < 0.0f || ly < 0.0f || lx > w || ly > h)
         return;
 
-    Pagination *pg = Slot_ownerField(s);
+    Pagination pg = Slot_ownerField(s);
     u32 target = Slot_targetField(s);
-    if (!pg || target == Pagination_pageField(pg))
+    if (!pg.pointer || target == Pagination_pageField(pg))
         return;
 
     Pagination_setPage(pg, target);
@@ -469,29 +485,34 @@ static fn pgOnSlotRelease(Panel *panel, f32 lx, f32 ly, any ud)
         cb(pg, Pagination_pageField(pg), Pagination_onChangeUdField(pg));
 }
 
-static fn pgLayoutHook([[maybe_unused]] Panel *panel, Rect resolvedRect, any ud)
+static fn pgLayoutHook([[maybe_unused]] Panel panel, Rect resolvedRect, any ud)
 {
-    Pagination *pg = (Pagination*) ud;
-    if (!pg || resolvedRect.width <= 0.0f)
+    Pagination pg = Pagination_zero();
+    pg.id = TYPE_BYTE_ARRAY;
+    pg.pointer = (PaginationData*) ud;
+    if (!pg.pointer || resolvedRect.width <= 0.0f)
         return;
 
     pgSyncSlots(pg);
 }
 
 ;;CONSTRUCTOR
-Pagination *Pagination_3(u32 totalPages, f32 width, f32 height)
+Pagination Pagination_3(u32 totalPages, f32 width, f32 height)
 {
-    Pagination *pg = (Pagination*) MemoryArena_alloc(Darling_arena(), 0, sizeof(Pagination));
-    if (!pg)
-        return nullptr;
+    PaginationData *d = (PaginationData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(PaginationData));
+    if (!d)
+        return Pagination_zero();
 
-    memset(pg, 0, sizeof(Pagination));
+    memset(d, 0, sizeof(PaginationData));
+    Pagination pg = Pagination_zero();
+    pg.id = TYPE_BYTE_ARRAY;
+    pg.pointer = d;
     f32 w = width > 0.0f ? width : PG_DEFAULT_WIDTH;
     f32 h = height > 0.0f ? height : PG_DEFAULT_HEIGHT;
-    Panel *base = Pagination_baseMut(pg);
-    if (!ContentPanel_initBase((ContentPanel*) base, w, h, PanelHandler_fromPanel(base))) {
-        MemoryArena_free(Darling_arena(), pg);
-        return nullptr;
+    Panel base = Pagination_baseMut(pg);
+    if (!ContentPanel_initBase(ContentPanel_fromPanel(Panel_as(base)), w, h, PanelHandler_fromPanel(base))) {
+        MemoryArena_free(Darling_arena(), pg.pointer);
+        return Pagination_zero();
     }
 
     Pagination_setTotalField(pg, totalPages >= 1u ? totalPages : 1u);
@@ -500,13 +521,13 @@ Pagination *Pagination_3(u32 totalPages, f32 width, f32 height)
 
     for (u32 i = 0u; i < PAGINATION_MAX_SLOTS; i++) {
         PaginationSlot *s = Pagination_slotAt(pg, i);
-        Panel *btn = Panel(32.0f, 32.0f);
-        Label *lbl = Label("", Theme_color(THEME_COLOR_TEXT));
-        if (!btn || !lbl || !(Panel_addLabel)(btn, lbl) || !(Panel_add)(base, btn)) {
-            Label_destroy(lbl);
-            Panel_destroy(btn);
-            Panel_destroy(base);
-            return nullptr;
+        Panel btn = Panel(32.0f, 32.0f);
+        Label lbl = Label("", Theme_color(THEME_COLOR_TEXT));
+        if (!btn.pointer || !lbl.pointer || !(Panel_addLabel)(btn, lbl) || !(Panel_add)(base, btn)) {
+            Label_destroy(&lbl);
+            Panel_destroy(&btn);
+            Panel_destroy(&base);
+            return Pagination_zero();
         }
         (Panel_setRadius)(btn, 6.0f);
         Slot_initHandles(s, pg, btn, lbl);
@@ -514,13 +535,13 @@ Pagination *Pagination_3(u32 totalPages, f32 width, f32 height)
         (Panel_onRelease)(btn, pgOnSlotRelease, s);
     }
 
-    (Panel_setOnLayout)(base, pgLayoutHook, pg);
+    (Panel_setOnLayout)(base, pgLayoutHook, pg.pointer);
     pgSyncSlots(pg);
     return pg;
 }
 
 ;;CONSTRUCTOR
-Pagination *Pagination_0()
+Pagination Pagination_0()
 {
     return Pagination_3(1u, PG_DEFAULT_WIDTH, PG_DEFAULT_HEIGHT);
 }
@@ -531,20 +552,20 @@ fn Pagination_destroy(Pagination *pg)
     if (!pg)
         return;
 
-    Panel *p = Pagination_panel(pg);
-    if (p && !(Panel_parent)(p) && !(Panel_isOwnedByFrame)(p))
-        Panel_destroy(p);
+    Panel p = Pagination_panel(*pg);
+    if (p.pointer && !(Panel_parent)(p).pointer && !(Panel_isOwnedByFrame)(p))
+        Panel_destroy(&p);
 }
 
 ;;GETTER
-Panel *Pagination_panel(const Pagination *pg)
+Panel Pagination_panel(Pagination pg)
 {
-    return (Panel*) Pagination_baseConst(pg);
+    return (Panel ) Pagination_baseConst(pg);
 }
 
-fn Pagination_setPage(Pagination *pg, u32 page)
+fn Pagination_setPage(Pagination pg, u32 page)
 {
-    if (!pg)
+    if (!pg.pointer)
         return;
 
     u32 total = Pagination_totalField(pg);
@@ -559,14 +580,14 @@ fn Pagination_setPage(Pagination *pg, u32 page)
     pgSyncSlots(pg);
 }
 
-u32 Pagination_page(const Pagination *pg)
+u32 Pagination_page(Pagination pg)
 {
     return Pagination_pageField(pg);
 }
 
-fn Pagination_setTotalPages(Pagination *pg, u32 totalPages)
+fn Pagination_setTotalPages(Pagination pg, u32 totalPages)
 {
-    if (!pg)
+    if (!pg.pointer)
         return;
 
     u32 total = totalPages >= 1u ? totalPages : 1u;
@@ -577,12 +598,12 @@ fn Pagination_setTotalPages(Pagination *pg, u32 totalPages)
     pgSyncSlots(pg);
 }
 
-u32 Pagination_totalPages(const Pagination *pg)
+u32 Pagination_totalPages(Pagination pg)
 {
     return Pagination_totalField(pg);
 }
 
-fn Pagination_onChange(Pagination *pg, PaginationChangeFn cb, any userdata)
+fn Pagination_onChange(Pagination pg, PaginationChangeFn cb, any userdata)
 {
     Pagination_setOnChangeFields(pg, cb, userdata);
 }

@@ -21,6 +21,6 @@
  * @param colorRGBA ring stroke color (0 selects theme accent focus color)
  * @return true when outline geometry was pushed or skipped cleanly
  */
-bool FocusRing_draw(const Panel *panel, RectBatch *batch, f32 scale, u32 colorRGBA);
+bool FocusRing_draw(Panel panel, RectBatch batch, f32 scale, u32 colorRGBA);
 
 #endif

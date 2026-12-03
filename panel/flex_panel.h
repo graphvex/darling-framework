@@ -24,25 +24,25 @@ typedef enum FlexAlign {
 
 ;;CLASSNAME("FlexPanel")
 
-typedef struct FlexPanel FlexPanel;
 
-FlexPanel *FlexPanel_1(FlexDirection direction);
-FlexPanel *FlexPanel_3(FlexDirection direction, f32 width, f32 height);
+
+FlexPanel FlexPanel_1(FlexDirection direction);
+FlexPanel FlexPanel_3(FlexDirection direction, f32 width, f32 height);
 #define FlexPanel(...) CONSTRUCTOR_DISPATCH(FlexPanel, __VA_ARGS__)
 fn FlexPanel_destroy(FlexPanel *flex);
 
-Panel *FlexPanel_panel(const FlexPanel *flex);
-bool FlexPanel_add(FlexPanel *flex, Panel *child);
-bool FlexPanel_remove(FlexPanel *flex, Panel *child);
+Panel FlexPanel_panel(FlexPanel flex);
+bool FlexPanel_add(FlexPanel flex, Panel child);
+bool FlexPanel_remove(FlexPanel flex, Panel child);
 #ifndef DARLING_PANEL_IMPL
 #define FlexPanel_add(flex, child) (FlexPanel_add)((flex), Panel_as(child))
 #define FlexPanel_remove(flex, child) (FlexPanel_remove)((flex), Panel_as(child))
 #endif
 
-fn FlexPanel_setDirection(FlexPanel *flex, FlexDirection direction);
-fn FlexPanel_setAlign(FlexPanel *flex, FlexAlign crossAlign);
-fn FlexPanel_setGap(FlexPanel *flex, f32 gap);
-fn FlexPanel_setPadding(FlexPanel *flex, f32 padX, f32 padY);
-fn FlexPanel_layout(FlexPanel *flex);
+fn FlexPanel_setDirection(FlexPanel flex, FlexDirection direction);
+fn FlexPanel_setAlign(FlexPanel flex, FlexAlign crossAlign);
+fn FlexPanel_setGap(FlexPanel flex, f32 gap);
+fn FlexPanel_setPadding(FlexPanel flex, f32 padX, f32 padY);
+fn FlexPanel_layout(FlexPanel flex);
 
 #endif

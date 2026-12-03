@@ -7,7 +7,7 @@
 /**
  * Single item or separator row stored inside Menu.
  *
- * Menu *owner            - borrowed owning Menu pointer
+ * Menu owner            - borrowed owning Menu pointer
  * u32 itemId             - caller-assigned item identifier
  * utf8 title[]           - NUL-terminated item label
  * utf8 shortcut[]        - NUL-terminated shortcut hint text
@@ -16,11 +16,11 @@
  * bool isSeparator       - true for separator divider rows
  * bool checked           - checkmark toggle state
  * bool enabled           - interactive enabled state
- * Button *rowButton      - owned Button row (nullptr for separators)
- * Panel *separatorPanel  - owned separator line Panel (nullptr for items)
+ * Button rowButton      - owned Button row (nullptr for separators)
+ * Panel separatorPanel  - owned separator line Panel (nullptr for items)
  */
 typedef struct MenuItemSlot {
-    Menu *owner;
+    Menu owner;
     u32 itemId;
     utf8 title[MENU_TITLE_CAP];
     utf8 shortcut[MENU_SHORTCUT_CAP];
@@ -29,8 +29,8 @@ typedef struct MenuItemSlot {
     bool isSeparator;
     bool checked;
     bool enabled;
-    Button *rowButton;
-    Panel *separatorPanel;
+    Button rowButton;
+    Panel separatorPanel;
 } MenuItemSlot;
 
 /**
@@ -40,19 +40,17 @@ typedef struct MenuItemSlot {
  * MenuItemSlot items[]   - fixed-capacity item and separator slots
  * u32 itemCount          - active item slot count
  * f32 menuWidth          - configured menu width in Frame units
- * Frame *hostFrame       - borrowed Frame when opened in OverlayRoot
- * bool open              - true while mounted in OverlayRoot
- */
-struct Menu {
-    ContentPanel base;
+ * Frame hostFrame       - borrowed Frame when opened in OverlayRoot bool open              - true while mounted in OverlayRoot */
+struct MenuData {
+    ContentPanelData base;
     MenuItemSlot items[MENU_MAX_ITEMS];
     u32 itemCount;
     f32 menuWidth;
-    Frame *hostFrame;
+    Frame hostFrame;
     bool open;
 };
 
 ;;GETTER
-MenuItemSlot *Menu_itemPtrMut(Menu *m, u32 index);
+MenuItemSlot *Menu_itemPtrMut(Menu m, u32 index);
 
 #endif

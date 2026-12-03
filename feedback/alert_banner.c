@@ -1,5 +1,6 @@
 #define DARLING_PANEL_IMPL
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "feedback/alert_banner_internal.h"
 #include "nio/darling_memory.h"
 
@@ -14,14 +15,13 @@
 #define ALERT_ACTION_H    28.0f
 #define ALERT_CLOSE_SIZE  24.0f
 
-_Static_assert(offsetof(AlertBanner, base) == 0, "AlertBanner must embed Panel at offset 0");
+_Static_assert(offsetof(AlertBannerData, base) == 0, "AlertBanner must embed Panel at offset 0");
 
 ;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * ============================================================================
- * DEFINITION: AlertBanner
- * ============================================================================
+ * DEFINITION: AlertBanner ============================================================================
  * Inline semantic feedback banner widget embedding Panel at offset 0. Displays
  * variant-tinted surface/border/accent bar, badge indicator, headline and
  * wrapped message Labels, optional action Button, and optional dismiss Button.
@@ -42,12 +42,12 @@ _Static_assert(offsetof(AlertBanner, base) == 0, "AlertBanner must embed Panel a
  *
  * --FIELDS-------------------------------
  * public   Panel base                 embedded banner Panel at offset 0
- * private  Panel *accentBar           owns left accent bar Panel, 1:1
- * private  Label *badgeLabel          owns semantic badge Label, 1:1
- * private  Label *titleLabel          owns headline Label, 1:1
- * private  Label *messageLabel        owns wrapped body Label, 1:1
- * private  Button *actionButton       owns optional action Button, 1:1
- * private  Button *dismissButton      owns dismiss 'x' Button, 1:1
+ * private  Panel accentBar           owns left accent bar Panel, 1:1
+ * private  Label badgeLabel          owns semantic badge Label, 1:1
+ * private  Label titleLabel          owns headline Label, 1:1
+ * private  Label messageLabel        owns wrapped body Label, 1:1
+ * private  Button actionButton       owns optional action Button, 1:1
+ * private  Button dismissButton      owns dismiss 'x' Button, 1:1
  * private  AlertVariant variant       semantic AlertVariant
  * private  f32 width                  configured banner width
  * private  bool dismissible           dismiss button visibility flag
@@ -62,13 +62,8 @@ _Static_assert(offsetof(AlertBanner, base) == 0, "AlertBanner must embed Panel a
  * private  any onDismissUd            dismiss userdata
  *
  * --CONSTRUCTORS-------------------------
- * public   AlertBanner_3(v, t, m)     default-width AlertBanner
- * public   AlertBanner_4(v, t, m, w)  explicit-width AlertBanner
- *
- * --FUNCTIONS----------------------------
- * public   AlertBanner_destroy        destroys detached AlertBanner
- * public   AlertBanner_clearAction    clears and hides action Button
- * public   AlertBanner_dismiss        hides banner and fires onDismiss
+ * public   AlertBanner_3(v, t, m)     default-width AlertBanner public   AlertBanner_4(v, t, m, w)  explicit-width AlertBanner * --FUNCTIONS----------------------------
+ * public   AlertBanner_destroy        destroys detached AlertBanner public   AlertBanner_clearAction    clears and hides action Button public   AlertBanner_dismiss        hides banner and fires onDismiss
  * public   AlertBanner_onResolveLayout updates child positions on resize
  * private  alertCopyBounded           copies string into bounded utf8 buffer
  * private  alertApplyTheme            applies variant colors and badge text
@@ -96,298 +91,336 @@ _Static_assert(offsetof(AlertBanner, base) == 0, "AlertBanner must embed Panel a
  */
 
 ;;GETTER
-Panel *AlertBanner_panel(const AlertBanner *ab)
+Panel AlertBanner_panel(AlertBanner ab)
 {
-    if (!ab)
-        return nullptr;
+    AlertBannerData *d = ab.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*ab).base;
+    Panel out = Panel_zero();
+    out.id = ab.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static Panel *AlertBanner_accentField(const AlertBanner *ab)
+static Panel AlertBanner_accentField(AlertBanner ab)
 {
-    if (!ab)
-        return nullptr;
+    AlertBannerData *d = ab.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (*ab).accentBar;
+    return (*d).accentBar;
 }
 
 ;;SETTER
-static fn AlertBanner_setAccentField(AlertBanner *ab, Panel *bar)
+static fn AlertBanner_setAccentField(AlertBanner ab, Panel bar)
 {
-    if (ab)
-        (*ab).accentBar = bar;
+    AlertBannerData *d = ab.pointer;
+    if (d && d != FREED)
+        (*d).accentBar = bar;
 }
 
 ;;GETTER
-static Label *AlertBanner_badgeField(const AlertBanner *ab)
+static Label AlertBanner_badgeField(AlertBanner ab)
 {
-    if (!ab)
-        return nullptr;
+    AlertBannerData *d = ab.pointer;
+    if (!d || d == FREED)
+        return Label_zero();
 
-    return (*ab).badgeLabel;
+    return (*d).badgeLabel;
 }
 
 ;;SETTER
-static fn AlertBanner_setBadgeField(AlertBanner *ab, Label *lbl)
+static fn AlertBanner_setBadgeField(AlertBanner ab, Label lbl)
 {
-    if (ab)
-        (*ab).badgeLabel = lbl;
+    AlertBannerData *d = ab.pointer;
+    if (d && d != FREED)
+        (*d).badgeLabel = lbl;
 }
 
 ;;GETTER
-static Label *AlertBanner_titleLabelField(const AlertBanner *ab)
+static Label AlertBanner_titleLabelField(AlertBanner ab)
 {
-    if (!ab)
-        return nullptr;
+    AlertBannerData *d = ab.pointer;
+    if (!d || d == FREED)
+        return Label_zero();
 
-    return (*ab).titleLabel;
+    return (*d).titleLabel;
 }
 
 ;;SETTER
-static fn AlertBanner_setTitleLabelField(AlertBanner *ab, Label *lbl)
+static fn AlertBanner_setTitleLabelField(AlertBanner ab, Label lbl)
 {
-    if (ab)
-        (*ab).titleLabel = lbl;
+    AlertBannerData *d = ab.pointer;
+    if (d && d != FREED)
+        (*d).titleLabel = lbl;
 }
 
 ;;GETTER
-static Label *AlertBanner_msgLabelField(const AlertBanner *ab)
+static Label AlertBanner_msgLabelField(AlertBanner ab)
 {
-    if (!ab)
-        return nullptr;
+    AlertBannerData *d = ab.pointer;
+    if (!d || d == FREED)
+        return Label_zero();
 
-    return (*ab).messageLabel;
+    return (*d).messageLabel;
 }
 
 ;;SETTER
-static fn AlertBanner_setMsgLabelField(AlertBanner *ab, Label *lbl)
+static fn AlertBanner_setMsgLabelField(AlertBanner ab, Label lbl)
 {
-    if (ab)
-        (*ab).messageLabel = lbl;
+    AlertBannerData *d = ab.pointer;
+    if (d && d != FREED)
+        (*d).messageLabel = lbl;
 }
 
 ;;GETTER
-static Button *AlertBanner_actionBtnField(const AlertBanner *ab)
+static Button AlertBanner_actionBtnField(AlertBanner ab)
 {
-    if (!ab)
-        return nullptr;
+    AlertBannerData *d = ab.pointer;
+    if (!d || d == FREED)
+        return Button_zero();
 
-    return (*ab).actionButton;
+    return (*d).actionButton;
 }
 
 ;;SETTER
-static fn AlertBanner_setActionBtnField(AlertBanner *ab, Button *btn)
+static fn AlertBanner_setActionBtnField(AlertBanner ab, Button btn)
 {
-    if (ab)
-        (*ab).actionButton = btn;
+    AlertBannerData *d = ab.pointer;
+    if (d && d != FREED)
+        (*d).actionButton = btn;
 }
 
 ;;GETTER
-static Button *AlertBanner_dismissBtnField(const AlertBanner *ab)
+static Button AlertBanner_dismissBtnField(AlertBanner ab)
 {
-    if (!ab)
-        return nullptr;
+    AlertBannerData *d = ab.pointer;
+    if (!d || d == FREED)
+        return Button_zero();
 
-    return (*ab).dismissButton;
+    return (*d).dismissButton;
 }
 
 ;;SETTER
-static fn AlertBanner_setDismissBtnField(AlertBanner *ab, Button *btn)
+static fn AlertBanner_setDismissBtnField(AlertBanner ab, Button btn)
 {
-    if (ab)
-        (*ab).dismissButton = btn;
+    AlertBannerData *d = ab.pointer;
+    if (d && d != FREED)
+        (*d).dismissButton = btn;
 }
 
 ;;GETTER
-AlertVariant AlertBanner_variant(const AlertBanner *ab)
+AlertVariant AlertBanner_variant(AlertBanner ab)
 {
-    if (!ab)
+    AlertBannerData *d = ab.pointer;
+    if (!d || d == FREED)
         return ALERT_INFO;
 
-    return (*ab).variant;
+    return (*d).variant;
 }
 
 ;;SETTER
-static fn AlertBanner_setVariantField(AlertBanner *ab, AlertVariant variant)
+static fn AlertBanner_setVariantField(AlertBanner ab, AlertVariant variant)
 {
-    if (ab)
-        (*ab).variant = variant;
+    AlertBannerData *d = ab.pointer;
+    if (d && d != FREED)
+        (*d).variant = variant;
 }
 
 ;;GETTER
-static f32 AlertBanner_widthField(const AlertBanner *ab)
+static f32 AlertBanner_widthField(AlertBanner ab)
 {
-    if (!ab)
+    AlertBannerData *d = ab.pointer;
+    if (!d || d == FREED)
         return ALERT_BANNER_DEFAULT_WIDTH;
 
-    return (*ab).width;
+    return (*d).width;
 }
 
 ;;SETTER
-static fn AlertBanner_setWidthField(AlertBanner *ab, f32 width)
+static fn AlertBanner_setWidthField(AlertBanner ab, f32 width)
 {
-    if (ab)
-        (*ab).width = width;
+    AlertBannerData *d = ab.pointer;
+    if (d && d != FREED)
+        (*d).width = width;
 }
 
 ;;GETTER
-bool AlertBanner_isDismissible(const AlertBanner *ab)
+bool AlertBanner_isDismissible(AlertBanner ab)
 {
-    if (!ab)
+    AlertBannerData *d = ab.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*ab).dismissible;
+    return (*d).dismissible;
 }
 
 ;;SETTER
-static fn AlertBanner_setDismissibleField(AlertBanner *ab, bool dismissible)
+static fn AlertBanner_setDismissibleField(AlertBanner ab, bool dismissible)
 {
-    if (ab)
-        (*ab).dismissible = dismissible;
+    AlertBannerData *d = ab.pointer;
+    if (d && d != FREED)
+        (*d).dismissible = dismissible;
 }
 
 ;;GETTER
-static bool AlertBanner_hasActionField(const AlertBanner *ab)
+static bool AlertBanner_hasActionField(AlertBanner ab)
 {
-    if (!ab)
+    AlertBannerData *d = ab.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*ab).hasAction;
+    return (*d).hasAction;
 }
 
 ;;SETTER
-static fn AlertBanner_setHasActionField(AlertBanner *ab, bool hasAction)
+static fn AlertBanner_setHasActionField(AlertBanner ab, bool hasAction)
 {
-    if (ab)
-        (*ab).hasAction = hasAction;
+    AlertBannerData *d = ab.pointer;
+    if (d && d != FREED)
+        (*d).hasAction = hasAction;
 }
 
 ;;GETTER
-bool AlertBanner_isDismissed(const AlertBanner *ab)
+bool AlertBanner_isDismissed(AlertBanner ab)
 {
-    if (!ab)
+    AlertBannerData *d = ab.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*ab).dismissed;
+    return (*d).dismissed;
 }
 
 ;;SETTER
-static fn AlertBanner_setDismissedField(AlertBanner *ab, bool dismissed)
+static fn AlertBanner_setDismissedField(AlertBanner ab, bool dismissed)
 {
-    if (ab)
-        (*ab).dismissed = dismissed;
+    AlertBannerData *d = ab.pointer;
+    if (d && d != FREED)
+        (*d).dismissed = dismissed;
 }
 
 ;;GETTER
-string AlertBanner_title(const AlertBanner *ab)
+string AlertBanner_title(AlertBanner ab)
 {
-    if (!ab)
+    AlertBannerData *d = ab.pointer;
+    if (!d || d == FREED)
         return "";
 
-    return (*ab).title;
+    return (*d).title;
 }
 
 ;;GETTER
-string AlertBanner_message(const AlertBanner *ab)
+string AlertBanner_message(AlertBanner ab)
 {
-    if (!ab)
+    AlertBannerData *d = ab.pointer;
+    if (!d || d == FREED)
         return "";
 
-    return (*ab).message;
+    return (*d).message;
 }
 
 ;;GETTER
-static string AlertBanner_actionLabelField(const AlertBanner *ab)
+static string AlertBanner_actionLabelField(AlertBanner ab)
 {
-    if (!ab)
+    AlertBannerData *d = ab.pointer;
+    if (!d || d == FREED)
         return "";
 
-    return (*ab).actionLabel;
+    return (*d).actionLabel;
 }
 
 ;;GETTER
-static utf8 *AlertBanner_titleBufMut(AlertBanner *ab)
+static utf8 *AlertBanner_titleBufMut(AlertBanner ab)
 {
-    if (!ab)
+    AlertBannerData *d = ab.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*ab).title;
+    return (*d).title;
 }
 
 ;;GETTER
-static utf8 *AlertBanner_messageBufMut(AlertBanner *ab)
+static utf8 *AlertBanner_messageBufMut(AlertBanner ab)
 {
-    if (!ab)
+    AlertBannerData *d = ab.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*ab).message;
+    return (*d).message;
 }
 
 ;;GETTER
-static utf8 *AlertBanner_actionBufMut(AlertBanner *ab)
+static utf8 *AlertBanner_actionBufMut(AlertBanner ab)
 {
-    if (!ab)
+    AlertBannerData *d = ab.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*ab).actionLabel;
+    return (*d).actionLabel;
 }
 
 ;;GETTER
-static AlertBannerActionFn AlertBanner_onActionFnField(const AlertBanner *ab)
+static AlertBannerActionFn AlertBanner_onActionFnField(AlertBanner ab)
 {
-    if (!ab)
+    AlertBannerData *d = ab.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*ab).onActionCb;
+    return (*d).onActionCb;
 }
 
 ;;GETTER
-static any AlertBanner_onActionUdField(const AlertBanner *ab)
+static any AlertBanner_onActionUdField(AlertBanner ab)
 {
-    if (!ab)
+    AlertBannerData *d = ab.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*ab).onActionUd;
+    return (*d).onActionUd;
 }
 
 ;;SETTER
-static fn AlertBanner_setActionFields(AlertBanner *ab, AlertBannerActionFn cb, any ud)
+static fn AlertBanner_setActionFields(AlertBanner ab, AlertBannerActionFn cb, any ud)
 {
-    if (!ab)
+    AlertBannerData *d = ab.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*ab).onActionCb = cb;
-    (*ab).onActionUd = ud;
+    (*d).onActionCb = cb;
+    (*d).onActionUd = ud;
 }
 
 ;;GETTER
-static AlertBannerDismissFn AlertBanner_onDismissFnField(const AlertBanner *ab)
+static AlertBannerDismissFn AlertBanner_onDismissFnField(AlertBanner ab)
 {
-    if (!ab)
+    AlertBannerData *d = ab.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*ab).onDismissCb;
+    return (*d).onDismissCb;
 }
 
 ;;GETTER
-static any AlertBanner_onDismissUdField(const AlertBanner *ab)
+static any AlertBanner_onDismissUdField(AlertBanner ab)
 {
-    if (!ab)
+    AlertBannerData *d = ab.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*ab).onDismissUd;
+    return (*d).onDismissUd;
 }
 
 ;;SETTER
-fn AlertBanner_onDismiss(AlertBanner *ab, AlertBannerDismissFn cb, any userdata)
+fn AlertBanner_onDismiss(AlertBanner ab, AlertBannerDismissFn cb, any userdata)
 {
-    if (!ab)
+    AlertBannerData *d = ab.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*ab).onDismissCb = cb;
-    (*ab).onDismissUd = userdata;
+    (*d).onDismissCb = cb;
+    (*d).onDismissUd = userdata;
 }
 
 static fn alertCopyBounded(utf8 *dst, bytes cap, string src)
@@ -407,9 +440,9 @@ static fn alertCopyBounded(utf8 *dst, bytes cap, string src)
     dst[len] = 0;
 }
 
-static fn alertApplyTheme(AlertBanner *ab)
+static fn alertApplyTheme(AlertBanner ab)
 {
-    if (!ab)
+    if (!ab.pointer)
         return;
 
     AlertVariant v = AlertBanner_variant(ab);
@@ -435,31 +468,31 @@ static fn alertApplyTheme(AlertBanner *ab)
         badge = "!";
     }
 
-    Panel *base = AlertBanner_panel(ab);
+    Panel base = AlertBanner_panel(ab);
     (Panel_setBackground)(base, bg);
     (Panel_setBorder)(base, border, 1.0f);
 
-    Panel *bar = AlertBanner_accentField(ab);
-    if (bar)
+    Panel bar = AlertBanner_accentField(ab);
+    if (bar.pointer)
         (Panel_setBackground)(bar, accent);
 
-    Label *badgeLbl = AlertBanner_badgeField(ab);
-    if (badgeLbl) {
+    Label badgeLbl = AlertBanner_badgeField(ab);
+    if (badgeLbl.pointer) {
         Label_setText(badgeLbl, badge);
         Label_setColor(badgeLbl, accent);
     }
 
-    Button *act = AlertBanner_actionBtnField(ab);
-    if (act)
+    Button act = AlertBanner_actionBtnField(ab);
+    if (act.pointer)
         Button_setBorderColors(act, border, accent, 1.0f);
 }
 
-static fn alertSyncLayout(AlertBanner *ab, f32 targetW)
+static fn alertSyncLayout(AlertBanner ab, f32 targetW)
 {
-    if (!ab)
+    if (!ab.pointer)
         return;
 
-    Panel *base = AlertBanner_panel(ab);
+    Panel base = AlertBanner_panel(ab);
     f32 w = targetW > 0.0f ? targetW : AlertBanner_widthField(ab);
     if (w <= 0.0f)
         w = ALERT_BANNER_DEFAULT_WIDTH;
@@ -477,11 +510,11 @@ static fn alertSyncLayout(AlertBanner *ab, f32 targetW)
     if (textMaxW < 80.0f)
         textMaxW = 80.0f;
 
-    Label *tl = AlertBanner_titleLabelField(ab);
-    Label *ml = AlertBanner_msgLabelField(ab);
+    Label tl = AlertBanner_titleLabelField(ab);
+    Label ml = AlertBanner_msgLabelField(ab);
     f32 curY = ALERT_PAD_Y;
 
-    if (tl) {
+    if (tl.pointer) {
         Label_setMaxWidth(tl, textMaxW);
         Label_setOffset(tl, ALERT_TEXT_X, curY);
         f32 th = Label_height(tl);
@@ -490,7 +523,7 @@ static fn alertSyncLayout(AlertBanner *ab, f32 targetW)
         curY += th + 4.0f;
     }
 
-    if (ml && AlertBanner_message(ab)[0] != '\0') {
+    if (ml.pointer && AlertBanner_message(ab)[0] != '\0') {
         Label_setVisible(ml, true);
         Label_setMaxWidth(ml, textMaxW);
         Label_setOffset(ml, ALERT_TEXT_X, curY);
@@ -499,7 +532,7 @@ static fn alertSyncLayout(AlertBanner *ab, f32 targetW)
             mh = 16.0f;
         curY += mh + ALERT_PAD_Y;
     } else {
-        if (ml)
+        if (ml.pointer)
             Label_setVisible(ml, false);
         curY += ALERT_PAD_Y;
     }
@@ -509,20 +542,20 @@ static fn alertSyncLayout(AlertBanner *ab, f32 targetW)
 
     (Panel_setSize)(base, w, curY);
 
-    Panel *bar = AlertBanner_accentField(ab);
-    if (bar) {
+    Panel bar = AlertBanner_accentField(ab);
+    if (bar.pointer) {
         (Panel_setLocation)(bar, 8.0f, 8.0f);
         (Panel_setSize)(bar, ALERT_ACCENT_W, curY - 16.0f);
     }
 
-    Label *badge = AlertBanner_badgeField(ab);
-    if (badge)
+    Label badge = AlertBanner_badgeField(ab);
+    if (badge.pointer)
         Label_setOffset(badge, 20.0f, ALERT_PAD_Y);
 
     f32 cursorRight = w - 10.0f;
-    Button *dismissBtn = AlertBanner_dismissBtnField(ab);
-    if (dismissBtn) {
-        Panel *dp = Button_panel(dismissBtn);
+    Button dismissBtn = AlertBanner_dismissBtnField(ab);
+    if (dismissBtn.pointer) {
+        Panel dp = Button_panel(dismissBtn);
         (Panel_setVisible)(dp, hasDismiss);
         if (hasDismiss) {
             cursorRight -= ALERT_CLOSE_SIZE;
@@ -531,9 +564,9 @@ static fn alertSyncLayout(AlertBanner *ab, f32 targetW)
         }
     }
 
-    Button *actBtn = AlertBanner_actionBtnField(ab);
-    if (actBtn) {
-        Panel *ap = Button_panel(actBtn);
+    Button actBtn = AlertBanner_actionBtnField(ab);
+    if (actBtn.pointer) {
+        Panel ap = Button_panel(actBtn);
         (Panel_setVisible)(ap, hasAct);
         if (hasAct) {
             cursorRight -= ALERT_ACTION_W;
@@ -542,11 +575,13 @@ static fn alertSyncLayout(AlertBanner *ab, f32 targetW)
     }
 }
 
-static fn alertOnActionClick(Button *button, any userdata)
+static fn alertOnActionClick(Button button, any userdata)
 {
     (discard) button;
-    AlertBanner *ab = (AlertBanner*) userdata;
-    if (!ab)
+    AlertBanner ab = AlertBanner_zero();
+    ab.id = TYPE_BYTE_ARRAY;
+    ab.pointer = (AlertBannerData*) userdata;
+    if (!ab.pointer)
         return;
 
     AlertBannerActionFn cb = AlertBanner_onActionFnField(ab);
@@ -554,66 +589,73 @@ static fn alertOnActionClick(Button *button, any userdata)
         cb(ab, AlertBanner_onActionUdField(ab));
 }
 
-static fn alertOnDismissClick(Button *button, any userdata)
+static fn alertOnDismissClick(Button button, any userdata)
 {
     (discard) button;
-    AlertBanner *ab = (AlertBanner*) userdata;
-    if (ab)
+    AlertBanner ab = AlertBanner_zero();
+    ab.id = TYPE_BYTE_ARRAY;
+    ab.pointer = (AlertBannerData*) userdata;
+    if (ab.pointer)
         AlertBanner_dismiss(ab);
 }
 
-static fn alertLayoutHook(Panel *panel, Rect resolvedRect, any userdata)
+static fn alertLayoutHook(Panel panel, Rect resolvedRect, any userdata)
 {
     (discard) panel;
-    AlertBanner *ab = (AlertBanner*) userdata;
-    if (ab)
+    AlertBanner ab = AlertBanner_zero();
+    ab.id = TYPE_BYTE_ARRAY;
+    ab.pointer = (AlertBannerData*) userdata;
+    if (ab.pointer)
         AlertBanner_onResolveLayout(ab, resolvedRect);
 }
 
 ;;CONSTRUCTOR
-AlertBanner *AlertBanner_4(AlertVariant variant, string title, string message, f32 width)
+AlertBanner AlertBanner_4(AlertVariant variant, string title, string message, f32 width)
 {
     f32 w = (isfinite(width) && width > 0.0f) ? width : ALERT_BANNER_DEFAULT_WIDTH;
 
-    AlertBanner *ab = (AlertBanner*) MemoryArena_alloc(Darling_arena(), 0, sizeof(AlertBanner));
-    if (!ab)
-        return nullptr;
+    AlertBannerData *d = (AlertBannerData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(AlertBannerData));
+    if (!d)
+        return AlertBanner_zero();
 
-    memset(ab, 0, sizeof(AlertBanner));
+    memset(d, 0, sizeof(AlertBannerData));
+    AlertBanner ab = AlertBanner_zero();
+    ab.id = TYPE_BYTE_ARRAY;
+    ab.pointer = d;
     AlertBanner_setVariantField(ab, variant);
     AlertBanner_setWidthField(ab, w);
     AlertBanner_setDismissibleField(ab, true);
     alertCopyBounded(AlertBanner_titleBufMut(ab), ALERT_BANNER_TITLE_CAP, title ? title : "");
     alertCopyBounded(AlertBanner_messageBufMut(ab), ALERT_BANNER_MESSAGE_CAP, message ? message : "");
 
-    Panel *base = AlertBanner_panel(ab);
+    Panel base = AlertBanner_panel(ab);
     PanelHandler handler;
     memset(&handler, 0, sizeof(PanelHandler));
     handler.panel = base;
-    handler.instance = ab;
+    handler.instance = ab.pointer;
     handler.kind = PANEL_KIND_PANEL;
 
-    if (!ContentPanel_initBase((ContentPanel*) base, w, ALERT_MIN_HEIGHT, handler)) {
-        MemoryArena_free(Darling_arena(), ab);
-        return nullptr;
+    if (!ContentPanel_initBase(ContentPanel_fromPanel(Panel_as(base)), w, ALERT_MIN_HEIGHT, handler)) {
+        MemoryArena_free(Darling_arena(), ab.pointer);
+        return AlertBanner_zero();
     }
 
-    Panel *bar = Panel(ALERT_ACCENT_W, ALERT_MIN_HEIGHT - 16.0f);
-    Label *badge = Label("i", 0x38BDF8FFu);
-    Label *tl = Label(AlertBanner_title(ab), 0xF8FAFCFFu);
-    Label *ml = Label(AlertBanner_message(ab), 0xCBD5E1FFu);
-    Button *actBtn = Button("Action", ALERT_ACTION_W, ALERT_ACTION_H);
-    Button *dismissBtn = Button("x", ALERT_CLOSE_SIZE, ALERT_CLOSE_SIZE);
+    Panel bar = Panel(ALERT_ACCENT_W, ALERT_MIN_HEIGHT - 16.0f);
+    Label badge = Label("i", 0x38BDF8FFu);
+    Label tl = Label(AlertBanner_title(ab), 0xF8FAFCFFu);
+    Label ml = Label(AlertBanner_message(ab), 0xCBD5E1FFu);
+    Button actBtn = Button("Action", ALERT_ACTION_W, ALERT_ACTION_H);
+    Button dismissBtn = Button("x", ALERT_CLOSE_SIZE, ALERT_CLOSE_SIZE);
 
-    if (!bar || !badge || !tl || !ml || !actBtn || !dismissBtn) {
-        Button_destroy(dismissBtn);
-        Button_destroy(actBtn);
-        Label_destroy(ml);
-        Label_destroy(tl);
-        Label_destroy(badge);
-        Panel_destroy(bar);
-        Panel_destroy(base);
-        return nullptr;
+    if (!bar.pointer || !badge.pointer || !tl.pointer || !ml.pointer || !actBtn.pointer || !dismissBtn.pointer) {
+        Button_destroy(&dismissBtn);
+        Button_destroy(&actBtn);
+        Label_destroy(&ml);
+        Label_destroy(&tl);
+        Label_destroy(&badge);
+        Panel_destroy(&bar);
+        Panel_destroy(&base);
+        return AlertBanner_zero();
     }
 
     (Panel_setRadius)(base, 10.0f);
@@ -631,27 +673,27 @@ AlertBanner *AlertBanner_4(AlertVariant variant, string title, string message, f
     Button_setTextColor(actBtn, 0xF1F5F9FFu);
     (Panel_setRadius)(Button_panel(actBtn), 6.0f);
     (Panel_setVisible)(Button_panel(actBtn), false);
-    Button_onClick(actBtn, alertOnActionClick, ab);
+    Button_onClick(actBtn, alertOnActionClick, ab.pointer);
 
     Button_setFontSize(dismissBtn, 12.0f);
     Button_setColors(dismissBtn, 0x00000000u, 0x334155AAu, 0x475569FFu);
     Button_setBorderColors(dismissBtn, 0x00000000u, 0x00000000u, 0.0f);
     Button_setTextColor(dismissBtn, 0x94A3B8FFu);
     (Panel_setRadius)(Button_panel(dismissBtn), 6.0f);
-    Button_onClick(dismissBtn, alertOnDismissClick, ab);
+    Button_onClick(dismissBtn, alertOnDismissClick, ab.pointer);
 
     if (!(Panel_add)(base, bar) || !(Panel_addLabel)(base, badge) ||
         !(Panel_addLabel)(base, tl) || !(Panel_addLabel)(base, ml) ||
         !(Panel_add)(base, Button_panel(actBtn)) ||
         !(Panel_add)(base, Button_panel(dismissBtn))) {
-        Button_destroy(dismissBtn);
-        Button_destroy(actBtn);
-        Label_destroy(ml);
-        Label_destroy(tl);
-        Label_destroy(badge);
-        Panel_destroy(bar);
-        Panel_destroy(base);
-        return nullptr;
+        Button_destroy(&dismissBtn);
+        Button_destroy(&actBtn);
+        Label_destroy(&ml);
+        Label_destroy(&tl);
+        Label_destroy(&badge);
+        Panel_destroy(&bar);
+        Panel_destroy(&base);
+        return AlertBanner_zero();
     }
 
     AlertBanner_setAccentField(ab, bar);
@@ -661,14 +703,14 @@ AlertBanner *AlertBanner_4(AlertVariant variant, string title, string message, f
     AlertBanner_setActionBtnField(ab, actBtn);
     AlertBanner_setDismissBtnField(ab, dismissBtn);
 
-    Panel_setOnLayout(base, alertLayoutHook, ab);
+    Panel_setOnLayout(base, alertLayoutHook, ab.pointer);
     alertApplyTheme(ab);
     alertSyncLayout(ab, w);
     return ab;
 }
 
 ;;CONSTRUCTOR
-AlertBanner *AlertBanner_3(AlertVariant variant, string title, string message)
+AlertBanner AlertBanner_3(AlertVariant variant, string title, string message)
 {
     return AlertBanner_4(variant, title, message, ALERT_BANNER_DEFAULT_WIDTH);
 }
@@ -679,85 +721,85 @@ fn AlertBanner_destroy(AlertBanner *ab)
     if (!ab)
         return;
 
-    Panel *base = AlertBanner_panel(ab);
-    if (base && !(Panel_parent)(base) && !(Panel_isOwnedByFrame)(base))
-        Panel_destroy(base);
+    Panel base = AlertBanner_panel(*ab);
+    if (base.pointer && !(Panel_parent)(base).pointer && !(Panel_isOwnedByFrame)(base))
+        Panel_destroy(&base);
 }
 
-fn AlertBanner_setVariant(AlertBanner *ab, AlertVariant variant)
+fn AlertBanner_setVariant(AlertBanner ab, AlertVariant variant)
 {
-    if (!ab)
+    if (!ab.pointer)
         return;
 
     AlertBanner_setVariantField(ab, variant);
     alertApplyTheme(ab);
 }
 
-fn (AlertBanner_setTitle)(AlertBanner *ab, string title)
+fn (AlertBanner_setTitle)(AlertBanner ab, string title)
 {
-    if (!ab)
+    if (!ab.pointer)
         return;
 
     alertCopyBounded(AlertBanner_titleBufMut(ab), ALERT_BANNER_TITLE_CAP, title ? title : "");
-    Label *tl = AlertBanner_titleLabelField(ab);
-    if (tl)
+    Label tl = AlertBanner_titleLabelField(ab);
+    if (tl.pointer)
         Label_setText(tl, AlertBanner_title(ab));
 
     alertSyncLayout(ab, AlertBanner_widthField(ab));
 }
 
-fn AlertBanner_setTitleArgs(AlertBanner *ab, const PrintArg *args, bytes count)
+fn AlertBanner_setTitleArgs(AlertBanner ab, const PrintArg *args, bytes count)
 {
-    if (!ab)
+    if (!ab.pointer)
         return;
 
-    Label *tl = AlertBanner_titleLabelField(ab);
-    if (tl) {
+    Label tl = AlertBanner_titleLabelField(ab);
+    if (tl.pointer) {
         Label_setTextArgs(tl, args, count);
         alertCopyBounded(AlertBanner_titleBufMut(ab), ALERT_BANNER_TITLE_CAP, Label_text(tl));
     }
     alertSyncLayout(ab, AlertBanner_widthField(ab));
 }
 
-fn (AlertBanner_setMessage)(AlertBanner *ab, string message)
+fn (AlertBanner_setMessage)(AlertBanner ab, string message)
 {
-    if (!ab)
+    if (!ab.pointer)
         return;
 
     alertCopyBounded(AlertBanner_messageBufMut(ab), ALERT_BANNER_MESSAGE_CAP, message ? message : "");
-    Label *ml = AlertBanner_msgLabelField(ab);
-    if (ml)
+    Label ml = AlertBanner_msgLabelField(ab);
+    if (ml.pointer)
         Label_setText(ml, AlertBanner_message(ab));
 
     alertSyncLayout(ab, AlertBanner_widthField(ab));
 }
 
-fn AlertBanner_setMessageArgs(AlertBanner *ab, const PrintArg *args, bytes count)
+fn AlertBanner_setMessageArgs(AlertBanner ab, const PrintArg *args, bytes count)
 {
-    if (!ab)
+    if (!ab.pointer)
         return;
 
-    Label *ml = AlertBanner_msgLabelField(ab);
-    if (ml) {
+    Label ml = AlertBanner_msgLabelField(ab);
+    if (ml.pointer) {
         Label_setTextArgs(ml, args, count);
         alertCopyBounded(AlertBanner_messageBufMut(ab), ALERT_BANNER_MESSAGE_CAP, Label_text(ml));
     }
     alertSyncLayout(ab, AlertBanner_widthField(ab));
 }
 
-fn AlertBanner_setDismissible(AlertBanner *ab, bool dismissible)
+fn AlertBanner_setDismissible(AlertBanner ab, bool dismissible)
 {
-    if (!ab)
+    if (!ab.pointer)
         return;
 
     AlertBanner_setDismissibleField(ab, dismissible);
     alertSyncLayout(ab, AlertBanner_widthField(ab));
 }
 
-fn AlertBanner_setAction(AlertBanner *ab, string label,
+fn AlertBanner_setAction(AlertBanner ab, string label,
                          AlertBannerActionFn cb, any userdata)
 {
-    if (!ab)
+    if (!ab.pointer)
         return;
 
     if (!label || label[0] == '\0') {
@@ -769,16 +811,16 @@ fn AlertBanner_setAction(AlertBanner *ab, string label,
     AlertBanner_setActionFields(ab, cb, userdata);
     AlertBanner_setHasActionField(ab, true);
 
-    Button *act = AlertBanner_actionBtnField(ab);
-    if (act)
+    Button act = AlertBanner_actionBtnField(ab);
+    if (act.pointer)
         Button_setText(act, AlertBanner_actionLabelField(ab));
 
     alertSyncLayout(ab, AlertBanner_widthField(ab));
 }
 
-fn AlertBanner_clearAction(AlertBanner *ab)
+fn AlertBanner_clearAction(AlertBanner ab)
 {
-    if (!ab)
+    if (!ab.pointer)
         return;
 
     alertCopyBounded(AlertBanner_actionBufMut(ab), ALERT_BANNER_ACTION_CAP, "");
@@ -787,9 +829,9 @@ fn AlertBanner_clearAction(AlertBanner *ab)
     alertSyncLayout(ab, AlertBanner_widthField(ab));
 }
 
-fn AlertBanner_dismiss(AlertBanner *ab)
+fn AlertBanner_dismiss(AlertBanner ab)
 {
-    if (!ab || AlertBanner_isDismissed(ab))
+    if (!ab.pointer || AlertBanner_isDismissed(ab))
         return;
 
     AlertBanner_setDismissedField(ab, true);
@@ -800,9 +842,9 @@ fn AlertBanner_dismiss(AlertBanner *ab)
         cb(ab, AlertBanner_onDismissUdField(ab));
 }
 
-fn AlertBanner_onResolveLayout(AlertBanner *ab, Rect resolvedRect)
+fn AlertBanner_onResolveLayout(AlertBanner ab, Rect resolvedRect)
 {
-    if (!ab || resolvedRect.width <= 0.0f)
+    if (!ab.pointer || resolvedRect.width <= 0.0f)
         return;
 
     if (fabsf(resolvedRect.width - AlertBanner_widthField(ab)) > 0.5f) {

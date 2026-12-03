@@ -1,6 +1,7 @@
 /** darling/input/scroll_bar.c -- interactive ScrollBar inheriting Panel. */
 
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "input/scroll_bar_internal.h"
 #include "nio/darling_memory.h"
 
@@ -12,7 +13,7 @@
 #define SCROLLBAR_INSET          2.0f
 #define SCROLLBAR_MIN_THUMB      24.0f
 
-_Static_assert(offsetof(ScrollBar, base) == 0, "ScrollBar must inherit Panel at offset 0");
+_Static_assert(offsetof(ScrollBarData, base) == 0, "ScrollBar must inherit Panel at offset 0");
 
 ;;INHERITS(Panel)
 ;;DEFINITION
@@ -28,8 +29,7 @@ _Static_assert(offsetof(ScrollBar, base) == 0, "ScrollBar must inherit Panel at 
  * ============================================================================
  * CLASS: ScrollBar (input/scroll_bar.c)
  * ============================================================================
- * Track + thumb scrollbar supporting vertical/horizontal axes and ScrollPanel
- * binding.
+ * Track + thumb scrollbar supporting vertical/horizontal axes and ScrollPanel binding.
  *
  * --CONSTANTS----------------------------
  * private  SCROLLBAR_DEFAULT_THICK   default cross-axis thickness (14.0)
@@ -39,9 +39,9 @@ _Static_assert(offsetof(ScrollBar, base) == 0, "ScrollBar must inherit Panel at 
  *
  * --FIELDS-------------------------------
  * public   Panel base                embedded track Panel at offset 0
- * private  Panel *thumb              owns thumb Panel, 1:1
+ * private  Panel thumb              owns thumb Panel, 1:1
  * private  ScrollBarOrientation orient  vertical or horizontal axis
- * private  ScrollPanel *boundScroll  borrows ScrollPanel, 1:1
+ * private  ScrollPanel boundScroll  borrows ScrollPanel, 1:1
  * private  f32 viewportSpan          viewport span along axis
  * private  f32 contentSpan           content span along axis
  * private  f32 offset                clamped scroll offset
@@ -56,13 +56,11 @@ _Static_assert(offsetof(ScrollBar, base) == 0, "ScrollBar must inherit Panel at 
  * public   ScrollBar(...)            0/1/3-arity constructors
  *
  * --FUNCTIONS----------------------------
- * public   ScrollBar_destroy         destroys detached ScrollBar
- * public   ScrollBar_bindScrollPanel binds ScrollPanel for bidirectional sync
+ * public   ScrollBar_destroy         destroys detached ScrollBar public   ScrollBar_bindScrollPanel binds ScrollPanel for bidirectional sync
  *
  * --GETTERS------------------------------
  * public   ScrollBar_panel           returns base Panel pointer
- * public   ScrollBar_thumb           returns thumb Panel
- * public   ScrollBar_orientation     returns SCROLLBAR_VERTICAL/HORIZONTAL
+ * public   ScrollBar_thumb           returns thumb Panel public   ScrollBar_orientation     returns SCROLLBAR_VERTICAL/HORIZONTAL
  * public   ScrollBar_boundScrollPanel returns bound ScrollPanel pointer
  * public   ScrollBar_offset          returns current scroll offset
  * public   ScrollBar_maxOffset       returns max scroll offset
@@ -75,207 +73,232 @@ _Static_assert(offsetof(ScrollBar, base) == 0, "ScrollBar must inherit Panel at 
  */
 
 ;;GETTER
-static Panel *ScrollBar_baseMut(ScrollBar *sb)
+static Panel ScrollBar_baseMut(ScrollBar sb)
 {
-    if (!sb)
-        return nullptr;
+    ScrollBarData *d = sb.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*sb).base;
+    Panel out = Panel_zero();
+    out.id = sb.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static Panel *ScrollBar_thumbField(const ScrollBar *sb)
+static Panel ScrollBar_thumbField(ScrollBar sb)
 {
-    if (!sb)
-        return nullptr;
+    ScrollBarData *d = sb.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (*sb).thumb;
+    return (*d).thumb;
 }
 
 ;;SETTER
-static fn ScrollBar_setThumbField(ScrollBar *sb, Panel *thumb)
+static fn ScrollBar_setThumbField(ScrollBar sb, Panel thumb)
 {
-    if (!sb)
+    ScrollBarData *d = sb.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*sb).thumb = thumb;
+    (*d).thumb = thumb;
 }
 
 ;;GETTER
-static ScrollBarOrientation ScrollBar_orientField(const ScrollBar *sb)
+static ScrollBarOrientation ScrollBar_orientField(ScrollBar sb)
 {
-    if (!sb)
+    ScrollBarData *d = sb.pointer;
+    if (!d || d == FREED)
         return SCROLLBAR_VERTICAL;
 
-    return (*sb).orient;
+    return (*d).orient;
 }
 
 ;;SETTER
-static fn ScrollBar_setOrientField(ScrollBar *sb, ScrollBarOrientation orient)
+static fn ScrollBar_setOrientField(ScrollBar sb, ScrollBarOrientation orient)
 {
-    if (!sb)
+    ScrollBarData *d = sb.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*sb).orient = orient;
+    (*d).orient = orient;
 }
 
 ;;GETTER
-static ScrollPanel *ScrollBar_boundField(const ScrollBar *sb)
+static ScrollPanel ScrollBar_boundField(ScrollBar sb)
 {
-    if (!sb)
-        return nullptr;
+    ScrollBarData *d = sb.pointer;
+    if (!d || d == FREED)
+        return ScrollPanel_zero();
 
-    return (*sb).boundScroll;
+    return (*d).boundScroll;
 }
 
 ;;SETTER
-static fn ScrollBar_setBoundField(ScrollBar *sb, ScrollPanel *sp)
+static fn ScrollBar_setBoundField(ScrollBar sb, ScrollPanel sp)
 {
-    if (!sb)
+    ScrollBarData *d = sb.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*sb).boundScroll = sp;
+    (*d).boundScroll = sp;
 }
 
 ;;GETTER
-static f32 ScrollBar_viewportSpanField(const ScrollBar *sb)
+static f32 ScrollBar_viewportSpanField(ScrollBar sb)
 {
-    if (!sb)
+    ScrollBarData *d = sb.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*sb).viewportSpan;
+    return (*d).viewportSpan;
 }
 
 ;;GETTER
-static f32 ScrollBar_contentSpanField(const ScrollBar *sb)
+static f32 ScrollBar_contentSpanField(ScrollBar sb)
 {
-    if (!sb)
+    ScrollBarData *d = sb.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*sb).contentSpan;
+    return (*d).contentSpan;
 }
 
 ;;SETTER
-static fn ScrollBar_setSpanFields(ScrollBar *sb, f32 vpSpan, f32 ctSpan)
+static fn ScrollBar_setSpanFields(ScrollBar sb, f32 vpSpan, f32 ctSpan)
 {
-    if (!sb)
+    ScrollBarData *d = sb.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*sb).viewportSpan = vpSpan;
-    (*sb).contentSpan = ctSpan;
+    (*d).viewportSpan = vpSpan;
+    (*d).contentSpan = ctSpan;
 }
 
 ;;GETTER
-static f32 ScrollBar_offsetField(const ScrollBar *sb)
+static f32 ScrollBar_offsetField(ScrollBar sb)
 {
-    if (!sb)
+    ScrollBarData *d = sb.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*sb).offset;
+    return (*d).offset;
 }
 
 ;;SETTER
-static fn ScrollBar_setOffsetField(ScrollBar *sb, f32 offset)
+static fn ScrollBar_setOffsetField(ScrollBar sb, f32 offset)
 {
-    if (!sb)
+    ScrollBarData *d = sb.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*sb).offset = offset;
+    (*d).offset = offset;
 }
 
 ;;GETTER
-static bool ScrollBar_draggingField(const ScrollBar *sb)
+static bool ScrollBar_draggingField(ScrollBar sb)
 {
-    if (!sb)
+    ScrollBarData *d = sb.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*sb).dragging;
+    return (*d).dragging;
 }
 
 ;;SETTER
-static fn ScrollBar_setDraggingField(ScrollBar *sb, bool dragging)
+static fn ScrollBar_setDraggingField(ScrollBar sb, bool dragging)
 {
-    if (!sb)
+    ScrollBarData *d = sb.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*sb).dragging = dragging;
+    (*d).dragging = dragging;
 }
 
 ;;GETTER
-static f32 ScrollBar_grabOffsetField(const ScrollBar *sb)
+static f32 ScrollBar_grabOffsetField(ScrollBar sb)
 {
-    if (!sb)
+    ScrollBarData *d = sb.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*sb).dragGrabOffset;
+    return (*d).dragGrabOffset;
 }
 
 ;;SETTER
-static fn ScrollBar_setGrabOffsetField(ScrollBar *sb, f32 grabOffset)
+static fn ScrollBar_setGrabOffsetField(ScrollBar sb, f32 grabOffset)
 {
-    if (!sb)
+    ScrollBarData *d = sb.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*sb).dragGrabOffset = grabOffset;
+    (*d).dragGrabOffset = grabOffset;
 }
 
 ;;GETTER
-static f32 ScrollBar_dragScreenXField(const ScrollBar *sb)
+static f32 ScrollBar_dragScreenXField(ScrollBar sb)
 {
-    if (!sb)
+    ScrollBarData *d = sb.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*sb).dragScreenX;
+    return (*d).dragScreenX;
 }
 
 ;;GETTER
-static f32 ScrollBar_dragScreenYField(const ScrollBar *sb)
+static f32 ScrollBar_dragScreenYField(ScrollBar sb)
 {
-    if (!sb)
+    ScrollBarData *d = sb.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*sb).dragScreenY;
+    return (*d).dragScreenY;
 }
 
 ;;SETTER
-static fn ScrollBar_setDragScreenPos(ScrollBar *sb, f32 sx, f32 sy)
+static fn ScrollBar_setDragScreenPos(ScrollBar sb, f32 sx, f32 sy)
 {
-    if (!sb)
+    ScrollBarData *d = sb.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*sb).dragScreenX = sx;
-    (*sb).dragScreenY = sy;
+    (*d).dragScreenX = sx;
+    (*d).dragScreenY = sy;
 }
 
 ;;GETTER
-static ScrollBarChangeFn ScrollBar_onChangeFnField(const ScrollBar *sb)
+static ScrollBarChangeFn ScrollBar_onChangeFnField(ScrollBar sb)
 {
-    if (!sb)
+    ScrollBarData *d = sb.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*sb).onChangeCb;
+    return (*d).onChangeCb;
 }
 
 ;;GETTER
-static any ScrollBar_onChangeUdField(const ScrollBar *sb)
+static any ScrollBar_onChangeUdField(ScrollBar sb)
 {
-    if (!sb)
+    ScrollBarData *d = sb.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*sb).onChangeUd;
+    return (*d).onChangeUd;
 }
 
 ;;SETTER
-static fn ScrollBar_setOnChangeFields(ScrollBar *sb, ScrollBarChangeFn cb, any userdata)
+static fn ScrollBar_setOnChangeFields(ScrollBar sb, ScrollBarChangeFn cb, any userdata)
 {
-    if (!sb)
+    ScrollBarData *d = sb.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*sb).onChangeCb = cb;
-    (*sb).onChangeUd = userdata;
+    (*d).onChangeCb = cb;
+    (*d).onChangeUd = userdata;
 }
 
-static fn scrollBarComputeThumbMetrics(const ScrollBar *sb, f32 trackW, f32 trackH,
+static fn scrollBarComputeThumbMetrics(ScrollBar sb, f32 trackW, f32 trackH,
                                         f32 *outTrackLen, f32 *outThumbLen, f32 *outThumbPos)
 {
     ScrollBarOrientation orient = ScrollBar_orientField(sb);
@@ -312,10 +335,10 @@ static fn scrollBarComputeThumbMetrics(const ScrollBar *sb, f32 trackW, f32 trac
     *outThumbPos = SCROLLBAR_INSET + travel * t;
 }
 
-static fn scrollBarSyncThumb(ScrollBar *sb, f32 trackW, f32 trackH)
+static fn scrollBarSyncThumb(ScrollBar sb, f32 trackW, f32 trackH)
 {
-    Panel *thumb = ScrollBar_thumbField(sb);
-    if (!thumb)
+    Panel thumb = ScrollBar_thumbField(sb);
+    if (!thumb.pointer)
         return;
 
     f32 w = trackW > 0.0f ? trackW : 0.0f;
@@ -347,10 +370,10 @@ static fn scrollBarSyncThumb(ScrollBar *sb, f32 trackW, f32 trackH)
     Panel_setRadius(thumb, tw * 0.5f);
 }
 
-static fn scrollBarSyncCurrent(ScrollBar *sb)
+static fn scrollBarSyncCurrent(ScrollBar sb)
 {
-    Panel *p = ScrollBar_panel(sb);
-    if (!p)
+    Panel p = ScrollBar_panel(sb);
+    if (!p.pointer)
         return;
 
     Rect r = Panel_resolvedRect(p);
@@ -359,10 +382,10 @@ static fn scrollBarSyncCurrent(ScrollBar *sb)
     scrollBarSyncThumb(sb, w, h);
 }
 
-static bool scrollBarPullFromBound(ScrollBar *sb)
+static bool scrollBarPullFromBound(ScrollBar sb)
 {
-    ScrollPanel *sp = ScrollBar_boundField(sb);
-    if (!sp)
+    ScrollPanel sp = ScrollBar_boundField(sb);
+    if (!sp.pointer)
         return false;
 
     ScrollBarOrientation orient = ScrollBar_orientField(sb);
@@ -401,9 +424,9 @@ static bool scrollBarPullFromBound(ScrollBar *sb)
     return changed;
 }
 
-static fn scrollBarApplyOffset(ScrollBar *sb, f32 offset, bool pushToBound, bool fireChange)
+static fn scrollBarApplyOffset(ScrollBar sb, f32 offset, bool pushToBound, bool fireChange)
 {
-    if (!sb)
+    if (!sb.pointer)
         return;
 
     f32 maxOff = ScrollBar_maxOffset(sb);
@@ -419,8 +442,8 @@ static fn scrollBarApplyOffset(ScrollBar *sb, f32 offset, bool pushToBound, bool
     scrollBarSyncCurrent(sb);
 
     if (pushToBound) {
-        ScrollPanel *sp = ScrollBar_boundField(sb);
-        if (sp) {
+        ScrollPanel sp = ScrollBar_boundField(sb);
+        if (sp.pointer) {
             if (ScrollBar_orientField(sb) == SCROLLBAR_HORIZONTAL)
                 ScrollPanel_setOffset(sp, next, ScrollPanel_getOffsetY(sp));
             else
@@ -435,10 +458,10 @@ static fn scrollBarApplyOffset(ScrollBar *sb, f32 offset, bool pushToBound, bool
     }
 }
 
-static fn scrollBarSetFromLocal(ScrollBar *sb, f32 localX, f32 localY)
+static fn scrollBarSetFromLocal(ScrollBar sb, f32 localX, f32 localY)
 {
-    Panel *p = ScrollBar_panel(sb);
-    if (!p)
+    Panel p = ScrollBar_panel(sb);
+    if (!p.pointer)
         return;
 
     Rect r = Panel_resolvedRect(p);
@@ -469,10 +492,12 @@ static fn scrollBarSetFromLocal(ScrollBar *sb, f32 localX, f32 localY)
     scrollBarApplyOffset(sb, t * ScrollBar_maxOffset(sb), true, true);
 }
 
-static fn scrollBarOnPress(Panel *panel, f32 localX, f32 localY, any userdata)
+static fn scrollBarOnPress(Panel panel, f32 localX, f32 localY, any userdata)
 {
-    ScrollBar *sb = (ScrollBar*) userdata;
-    if (!sb || !panel)
+    ScrollBar sb = ScrollBar_zero();
+    sb.id = TYPE_BYTE_ARRAY;
+    sb.pointer = (ScrollBarData*) userdata;
+    if (!sb.pointer || !panel.pointer)
         return;
 
     f32 sx = 0.0f;
@@ -504,10 +529,12 @@ static fn scrollBarOnPress(Panel *panel, f32 localX, f32 localY, any userdata)
     ScrollBar_setDraggingField(sb, true);
 }
 
-static fn scrollBarOnDrag(Panel *panel, f32 dx, f32 dy, any userdata)
+static fn scrollBarOnDrag(Panel panel, f32 dx, f32 dy, any userdata)
 {
-    ScrollBar *sb = (ScrollBar*) userdata;
-    if (!sb || !panel)
+    ScrollBar sb = ScrollBar_zero();
+    sb.id = TYPE_BYTE_ARRAY;
+    sb.pointer = (ScrollBarData*) userdata;
+    if (!sb.pointer || !panel.pointer)
         return;
 
     (Panel_moveBy)(panel, -dx, -dy);
@@ -547,22 +574,26 @@ static fn scrollBarOnDrag(Panel *panel, f32 dx, f32 dy, any userdata)
         scrollBarSetFromLocal(sb, localX, localY);
 }
 
-static fn scrollBarOnRelease([[maybe_unused]] Panel *panel,
+static fn scrollBarOnRelease([[maybe_unused]] Panel panel,
                              [[maybe_unused]] f32 localX,
                              [[maybe_unused]] f32 localY,
                              any userdata)
 {
-    ScrollBar *sb = (ScrollBar*) userdata;
-    if (!sb)
+    ScrollBar sb = ScrollBar_zero();
+    sb.id = TYPE_BYTE_ARRAY;
+    sb.pointer = (ScrollBarData*) userdata;
+    if (!sb.pointer)
         return;
 
     ScrollBar_setDraggingField(sb, false);
 }
 
-static bool scrollBarOnScroll([[maybe_unused]] Panel *panel, f32 dx, f32 dy, any userdata)
+static bool scrollBarOnScroll([[maybe_unused]] Panel panel, f32 dx, f32 dy, any userdata)
 {
-    ScrollBar *sb = (ScrollBar*) userdata;
-    if (!sb)
+    ScrollBar sb = ScrollBar_zero();
+    sb.id = TYPE_BYTE_ARRAY;
+    sb.pointer = (ScrollBarData*) userdata;
+    if (!sb.pointer)
         return false;
 
     f32 delta = (ScrollBar_orientField(sb) == SCROLLBAR_HORIZONTAL)
@@ -575,32 +606,39 @@ static bool scrollBarOnScroll([[maybe_unused]] Panel *panel, f32 dx, f32 dy, any
     return true;
 }
 
-static bool scrollBarOnTick([[maybe_unused]] Panel *panel, [[maybe_unused]] f32 dtSeconds, any userdata)
+static bool scrollBarOnTick([[maybe_unused]] Panel panel, [[maybe_unused]] f32 dtSeconds, any userdata)
 {
-    ScrollBar *sb = (ScrollBar*) userdata;
-    if (!sb || ScrollBar_draggingField(sb))
+    ScrollBar sb = ScrollBar_zero();
+    sb.id = TYPE_BYTE_ARRAY;
+    sb.pointer = (ScrollBarData*) userdata;
+    if (!sb.pointer || ScrollBar_draggingField(sb))
         return false;
 
     return scrollBarPullFromBound(sb);
 }
 
-static fn scrollBarOnLayout([[maybe_unused]] Panel *panel, Rect resolvedRect, any ud)
+static fn scrollBarOnLayout([[maybe_unused]] Panel panel, Rect resolvedRect, any ud)
 {
-    ScrollBar *sb = (ScrollBar*) ud;
-    if (!sb || resolvedRect.width <= 0.0f || resolvedRect.height <= 0.0f)
+    ScrollBar sb = ScrollBar_zero();
+    sb.id = TYPE_BYTE_ARRAY;
+    sb.pointer = (ScrollBarData*) ud;
+    if (!sb.pointer || resolvedRect.width <= 0.0f || resolvedRect.height <= 0.0f)
         return;
 
     (discard) scrollBarPullFromBound(sb);
     scrollBarSyncThumb(sb, resolvedRect.width, resolvedRect.height);
 }
 
-static ScrollBar *ScrollBar_init(ScrollBarOrientation orient, f32 width, f32 height)
+static ScrollBar ScrollBar_init(ScrollBarOrientation orient, f32 width, f32 height)
 {
-    ScrollBar *sb = (ScrollBar*) MemoryArena_alloc(Darling_arena(), 0, sizeof(ScrollBar));
-    if (!sb)
-        return nullptr;
+    ScrollBarData *d = (ScrollBarData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(ScrollBarData));
+    if (!d)
+        return ScrollBar_zero();
 
-    memset(sb, 0, sizeof(ScrollBar));
+    memset(d, 0, sizeof(ScrollBarData));
+    ScrollBar sb = ScrollBar_zero();
+    sb.id = TYPE_BYTE_ARRAY;
+    sb.pointer = d;
     ScrollBarOrientation safeOrient = (orient == SCROLLBAR_HORIZONTAL)
         ? SCROLLBAR_HORIZONTAL : SCROLLBAR_VERTICAL;
     f32 defW = (safeOrient == SCROLLBAR_HORIZONTAL) ? SCROLLBAR_DEFAULT_LENGTH : SCROLLBAR_DEFAULT_THICK;
@@ -608,16 +646,16 @@ static ScrollBar *ScrollBar_init(ScrollBarOrientation orient, f32 width, f32 hei
     f32 w = width > 0.0f ? width : defW;
     f32 h = height > 0.0f ? height : defH;
 
-    Panel *p = ScrollBar_baseMut(sb);
-    if (!ContentPanel_initBase((ContentPanel*) p, w, h, PanelHandler_fromPanel(p))) {
-        MemoryArena_free(Darling_arena(), sb);
-        return nullptr;
+    Panel p = ScrollBar_baseMut(sb);
+    if (!ContentPanel_initBase(ContentPanel_fromPanel(Panel_as(p)), w, h, PanelHandler_fromPanel(p))) {
+        MemoryArena_free(Darling_arena(), sb.pointer);
+        return ScrollBar_zero();
     }
 
-    Panel *thumb = Panel(SCROLLBAR_MIN_THUMB, SCROLLBAR_DEFAULT_THICK - SCROLLBAR_INSET * 2.0f);
-    if (!thumb) {
-        Panel_destroy(p);
-        return nullptr;
+    Panel thumb = Panel(SCROLLBAR_MIN_THUMB, SCROLLBAR_DEFAULT_THICK - SCROLLBAR_INSET * 2.0f);
+    if (!thumb.pointer) {
+        Panel_destroy(&p);
+        return ScrollBar_zero();
     }
 
     Panel_setBackground(p, ColorRGBA_pack(19u, 25u, 38u, 255u));
@@ -630,9 +668,9 @@ static ScrollBar *ScrollBar_init(ScrollBarOrientation orient, f32 width, f32 hei
     Panel_setPointerEvents(thumb, PANEL_POINTER_NONE);
 
     if (!Panel_add(p, thumb)) {
-        Panel_destroy(thumb);
-        Panel_destroy(p);
-        return nullptr;
+        Panel_destroy(&thumb);
+        Panel_destroy(&p);
+        return ScrollBar_zero();
     }
 
     ScrollBar_setThumbField(sb, thumb);
@@ -640,31 +678,31 @@ static ScrollBar *ScrollBar_init(ScrollBarOrientation orient, f32 width, f32 hei
     ScrollBar_setSpanFields(sb, 100.0f, 100.0f);
     ScrollBar_setOffsetField(sb, 0.0f);
 
-    Panel_onPress(p, scrollBarOnPress, sb);
-    Panel_onDrag(p, scrollBarOnDrag, sb);
-    Panel_onRelease(p, scrollBarOnRelease, sb);
-    Panel_onScroll(p, scrollBarOnScroll, sb);
-    Panel_onTick(p, scrollBarOnTick, sb);
-    Panel_setOnLayout(p, scrollBarOnLayout, sb);
+    Panel_onPress(p, scrollBarOnPress, sb.pointer);
+    Panel_onDrag(p, scrollBarOnDrag, sb.pointer);
+    Panel_onRelease(p, scrollBarOnRelease, sb.pointer);
+    Panel_onScroll(p, scrollBarOnScroll, sb.pointer);
+    Panel_onTick(p, scrollBarOnTick, sb.pointer);
+    Panel_setOnLayout(p, scrollBarOnLayout, sb.pointer);
 
     scrollBarSyncThumb(sb, w, h);
     return sb;
 }
 
 ;;CONSTRUCTOR
-ScrollBar *ScrollBar_0()
+ScrollBar ScrollBar_0()
 {
     return ScrollBar_init(SCROLLBAR_VERTICAL, SCROLLBAR_DEFAULT_THICK, SCROLLBAR_DEFAULT_LENGTH);
 }
 
 ;;CONSTRUCTOR
-ScrollBar *ScrollBar_1(ScrollBarOrientation orient)
+ScrollBar ScrollBar_1(ScrollBarOrientation orient)
 {
     return ScrollBar_init(orient, 0.0f, 0.0f);
 }
 
 ;;CONSTRUCTOR
-ScrollBar *ScrollBar_3(ScrollBarOrientation orient, f32 width, f32 height)
+ScrollBar ScrollBar_3(ScrollBarOrientation orient, f32 width, f32 height)
 {
     return ScrollBar_init(orient, width, height);
 }
@@ -675,33 +713,37 @@ fn ScrollBar_destroy(ScrollBar *sb)
     if (!sb)
         return;
 
-    Panel *p = ScrollBar_panel(sb);
-    if (p && !Panel_parent(p) && !Panel_isOwnedByFrame(p))
-        Panel_destroy(p);
+    Panel p = ScrollBar_panel(*sb);
+    if (p.pointer && !Panel_parent(p).pointer && !Panel_isOwnedByFrame(p))
+        Panel_destroy(&p);
 }
 
 ;;GETTER
-Panel *ScrollBar_panel(const ScrollBar *sb)
+Panel ScrollBar_panel(ScrollBar sb)
 {
-    if (!sb)
-        return nullptr;
+    ScrollBarData *d = sb.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*sb).base;
+    Panel out = Panel_zero();
+    out.id = sb.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
-Panel *ScrollBar_thumb(const ScrollBar *sb)
+Panel ScrollBar_thumb(ScrollBar sb)
 {
     return ScrollBar_thumbField(sb);
 }
 
-ScrollBarOrientation ScrollBar_orientation(const ScrollBar *sb)
+ScrollBarOrientation ScrollBar_orientation(ScrollBar sb)
 {
     return ScrollBar_orientField(sb);
 }
 
-fn ScrollBar_bindScrollPanel(ScrollBar *sb, ScrollPanel *sp)
+fn ScrollBar_bindScrollPanel(ScrollBar sb, ScrollPanel sp)
 {
-    if (!sb)
+    if (!sb.pointer)
         return;
 
     ScrollBar_setBoundField(sb, sp);
@@ -709,14 +751,14 @@ fn ScrollBar_bindScrollPanel(ScrollBar *sb, ScrollPanel *sp)
     scrollBarSyncCurrent(sb);
 }
 
-ScrollPanel *ScrollBar_boundScrollPanel(const ScrollBar *sb)
+ScrollPanel ScrollBar_boundScrollPanel(ScrollBar sb)
 {
     return ScrollBar_boundField(sb);
 }
 
-fn ScrollBar_setRange(ScrollBar *sb, f32 viewportSpan, f32 contentSpan)
+fn ScrollBar_setRange(ScrollBar sb, f32 viewportSpan, f32 contentSpan)
 {
-    if (!sb)
+    if (!sb.pointer)
         return;
 
     f32 vp = (isfinite(viewportSpan) && viewportSpan > 0.0f) ? viewportSpan : 0.0f;
@@ -725,26 +767,26 @@ fn ScrollBar_setRange(ScrollBar *sb, f32 viewportSpan, f32 contentSpan)
     scrollBarApplyOffset(sb, ScrollBar_offsetField(sb), false, false);
 }
 
-fn ScrollBar_setOffset(ScrollBar *sb, f32 offset)
+fn ScrollBar_setOffset(ScrollBar sb, f32 offset)
 {
     scrollBarApplyOffset(sb, offset, true, false);
 }
 
-f32 ScrollBar_offset(const ScrollBar *sb)
+f32 ScrollBar_offset(ScrollBar sb)
 {
     return ScrollBar_offsetField(sb);
 }
 
-f32 ScrollBar_maxOffset(const ScrollBar *sb)
+f32 ScrollBar_maxOffset(ScrollBar sb)
 {
-    if (!sb)
+    if (!sb.pointer)
         return 0.0f;
 
     f32 diff = ScrollBar_contentSpanField(sb) - ScrollBar_viewportSpanField(sb);
     return diff > 0.0f ? diff : 0.0f;
 }
 
-fn ScrollBar_onChange(ScrollBar *sb, ScrollBarChangeFn callback, any userdata)
+fn ScrollBar_onChange(ScrollBar sb, ScrollBarChangeFn callback, any userdata)
 {
     ScrollBar_setOnChangeFields(sb, callback, userdata);
 }

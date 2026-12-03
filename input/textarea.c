@@ -1,6 +1,7 @@
 /** darling/input/textarea.c -- multiline TextArea facade over TextInput. */
 
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "input/textarea.h"
 
 #define TEXT_AREA_DEFAULT_W 320.0f
@@ -10,8 +11,7 @@
 ;;DEFINITION
 /**
  * ============================================================================
- * DEFINITION: TextArea
- * ============================================================================
+ * DEFINITION: TextArea  ============================================================================
  * Multiline text entry facade over TextInput configured in TEXT_INPUT_MULTILINE
  * mode. Preserves Enter newline insertion, vertical/horizontal scroll, line
  * navigation, selection, clipboard, and undo/redo history via TextInput.
@@ -33,8 +33,7 @@
  * public   TextArea(...)          0/2-arity multiline constructors
  *
  * --FUNCTIONS----------------------------
- * public   TextArea_destroy       destroys detached TextArea
- * public   TextArea_selectAll     selects entire document text
+ * public   TextArea_destroy       destroys detached TextArea  public   TextArea_selectAll     selects entire document text
  *
  * --GETTERS------------------------------
  * public   TextArea_panel         returns base Panel pointer
@@ -58,13 +57,13 @@
  */
 
 ;;CONSTRUCTOR
-TextArea *TextArea_0()
+TextArea TextArea_0()
 {
     return TextInput_3(TEXT_INPUT_MULTILINE, TEXT_AREA_DEFAULT_W, TEXT_AREA_DEFAULT_H);
 }
 
 ;;CONSTRUCTOR
-TextArea *TextArea_2(f32 width, f32 height)
+TextArea TextArea_2(f32 width, f32 height)
 {
     return TextInput_3(TEXT_INPUT_MULTILINE, width, height);
 }
@@ -75,82 +74,82 @@ fn TextArea_destroy(TextArea *area)
     TextInput_destroy(area);
 }
 
-Panel *TextArea_panel(const TextArea *area)
+Panel TextArea_panel(TextArea area)
 {
     return TextInput_panel(area);
 }
 
-fn TextArea_setText(TextArea *area, string text)
+fn TextArea_setText(TextArea area, string text)
 {
     TextInput_setText(area, text);
 }
 
-string TextArea_text(const TextArea *area)
+string TextArea_text(TextArea area)
 {
     return TextInput_text(area);
 }
 
-fn TextArea_setPlaceholder(TextArea *area, string placeholder)
+fn TextArea_setPlaceholder(TextArea area, string placeholder)
 {
     TextInput_setPlaceholder(area, placeholder);
 }
 
-string TextArea_placeholder(const TextArea *area)
+string TextArea_placeholder(TextArea area)
 {
     return TextInput_placeholder(area);
 }
 
-fn TextArea_setMaxLength(TextArea *area, u32 maxLen)
+fn TextArea_setMaxLength(TextArea area, u32 maxLen)
 {
     TextInput_setMaxLength(area, maxLen);
 }
 
-fn TextArea_setReadOnly(TextArea *area, bool ro)
+fn TextArea_setReadOnly(TextArea area, bool ro)
 {
     TextInput_setReadOnly(area, ro);
 }
 
-bool TextArea_isReadOnly(const TextArea *area)
+bool TextArea_isReadOnly(TextArea area)
 {
     return TextInput_isReadOnly(area);
 }
 
-fn TextArea_setError(TextArea *area, bool err)
+fn TextArea_setError(TextArea area, bool err)
 {
     TextInput_setError(area, err);
 }
 
-bool TextArea_hasError(const TextArea *area)
+bool TextArea_hasError(TextArea area)
 {
     return TextInput_hasError(area);
 }
 
-fn TextArea_setFont(TextArea *area, string family, f32 sizePx, bool bold)
+fn TextArea_setFont(TextArea area, string family, f32 sizePx, bool bold)
 {
     TextInput_setFont(area, family, sizePx, bold);
 }
 
-fn TextArea_setSelection(TextArea *area, u32 start, u32 end)
+fn TextArea_setSelection(TextArea area, u32 start, u32 end)
 {
     TextInput_setSelection(area, start, end);
 }
 
-fn TextArea_selectAll(TextArea *area)
+fn TextArea_selectAll(TextArea area)
 {
     TextInput_selectAll(area);
 }
 
-u32 TextArea_lineCount(const TextArea *area)
+u32 TextArea_lineCount(TextArea area)
 {
     return TextInput_lineCount(area);
 }
 
-fn TextArea_onChange(TextArea *area, TextAreaChangeFn cb, any userdata)
+fn TextArea_onChange(TextArea area, TextAreaChangeFn cb, any userdata)
 {
     TextInput_onChange(area, cb, userdata);
 }
 
-fn TextArea_onSubmit(TextArea *area, TextAreaSubmitFn cb, any userdata)
+fn TextArea_onSubmit(TextArea area, TextAreaSubmitFn cb, any userdata)
 {
     TextInput_onSubmit(area, cb, userdata);
 }

@@ -16,25 +16,22 @@
 /**
  * Interactive GFM task checkbox slot tracked across MarkdownPanel rebuilds.
  *
- * MarkdownPanel *owner - borrowed owning MarkdownPanel
- * u32 index            - 0-based task item ordinal in current document
- * Panel *checkBox      - clickable checkbox pill Panel
- * Label *checkLabel    - 'x' / ' ' checkmark Label inside checkBox
+ * MarkdownPanel owner - borrowed owning MarkdownPanel u32 index            - 0-based task item ordinal in current document
+ * Panel checkBox      - clickable checkbox pill Panel Label checkLabel    - 'x' / ' ' checkmark Label inside checkBox
  * bool checked         - persisted toggle state
  */
 typedef struct MdTaskSlot {
-    MarkdownPanel *owner;
+    MarkdownPanel owner;
     u32 index;
-    Panel *checkBox;
-    Label *checkLabel;
+    Panel checkBox;
+    Label checkLabel;
     bool checked;
 } MdTaskSlot;
 
 /**
  * MarkdownPanel storage inheriting Panel at offset 0.
  *
- * Panel base             - embedded host Panel
- * utf8 *source           - arena-owned copy of raw markdown text
+ * Panel base             - embedded host Panel utf8 *source           - arena-owned copy of raw markdown text
  * utf8 **ownedTexts      - arena-owned dynamic Label string pool
  * u32 ownedTextCount     - active owned text count
  * u32 ownedTextCap       - allocated owned text array capacity
@@ -49,8 +46,8 @@ typedef struct MdTaskSlot {
  * MarkdownFlavor flavor  - active dialect flavor (DEFAULT / GITHUB / DISCORD)
  * bool dirty             - true when blocks need rebuild
  */
-struct MarkdownPanel {
-    ContentPanel base;
+struct MarkdownPanelData {
+    ContentPanelData base;
     utf8 *source;
     utf8 **ownedTexts;
     u32 ownedTextCount;
@@ -67,7 +64,7 @@ struct MarkdownPanel {
     bool dirty;
 };
 
-fn MarkdownPanel_onResolveLayout(MarkdownPanel *mp, Rect resolvedRect);
-fn MarkdownPanel_onCleanup(MarkdownPanel *mp);
+fn MarkdownPanel_onResolveLayout(MarkdownPanel mp, Rect resolvedRect);
+fn MarkdownPanel_onCleanup(MarkdownPanel mp);
 
 #endif

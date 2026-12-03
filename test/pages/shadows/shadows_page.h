@@ -17,17 +17,17 @@
 /**
  * State container for the Shadows exhibit.
  *
- * Panel *root     - scrollable root panel
- * FlexPanel *flow - vertical page flow
+ * Panel root     - scrollable root panel
+ * FlexPanel flow - vertical page flow
  */
 typedef struct ShadowsPage {
-    Panel *root;
-    FlexPanel *flow;
+    Panel root;
+    FlexPanel flow;
 } ShadowsPage;
 
 ShadowsPage *ShadowsPage_3(const DemoTheme *theme, f32 width, f32 height);
 #define ShadowsPage(theme, w, h) ShadowsPage_3((theme), (w), (h))
 fn ShadowsPage_destroy(ShadowsPage *page);
-Panel *ShadowsPage_panel(const ShadowsPage *page);
+Panel ShadowsPage_panel(const ShadowsPage *page);
 
 #endif

@@ -1,6 +1,7 @@
 /** darling/feedback/progress_bar.c -- modular ProgressBar inheriting Panel. */
 
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "re/reactive/reactive.h"
 #include "feedback/progress_bar_internal.h"
 #include "nio/darling_memory.h"
@@ -13,14 +14,12 @@
 #define PROGRESS_INDET_RATIO     0.35f
 #define PROGRESS_INDET_SPEED     0.85f
 
-_Static_assert(offsetof(ProgressBar, base) == 0, "ProgressBar must inherit Panel at offset 0");
+_Static_assert(offsetof(ProgressBarData, base) == 0, "ProgressBar must inherit Panel at offset 0");
 
 ;;INHERITS(Panel)
 ;;DEFINITION
 /**
- * Modular determinate and indeterminate ProgressBar widget inheriting Panel
- * at offset 0. Owns a clipped track base Panel and a styled fill child Panel
- * so callers can customize colors, gradients, radii, or clipped images.
+ * Modular determinate and indeterminate ProgressBar widget inheriting Panel at offset 0. Owns a clipped track base Panel and a styled fill child Panel so callers can customize colors, gradients, radii, or clipped images.
  */
 
 ;;OVERVIEW
@@ -39,7 +38,7 @@ _Static_assert(offsetof(ProgressBar, base) == 0, "ProgressBar must inherit Panel
  *
  * --FIELDS-------------------------------
  * public   Panel base               embedded clipped track Panel at offset 0
- * private  Panel *fill              owns fill child Panel, 1:1
+ * private  Panel fill              owns fill child Panel, 1:1
  * private  f32 value                normalized progress in [0.0, 1.0]
  * private  ProgressOrientation orientation  horizontal or vertical axis
  * private  bool indeterminate       indeterminate sweep mode toggle
@@ -50,14 +49,12 @@ _Static_assert(offsetof(ProgressBar, base) == 0, "ProgressBar must inherit Panel
  * public   ProgressBar_initInPlace  shared in-place initializer for subclasses
  *
  * --FUNCTIONS----------------------------
- * public   ProgressBar_destroy      destroys detached ProgressBar
- * public   ProgressBar_onResolveLayout  updates fill child geometry from rect
+ * public   ProgressBar_destroy      destroys detached ProgressBar public   ProgressBar_onResolveLayout  updates fill child geometry from rect
  * public   ProgressBar_onTickStep   advances indeterminate sweep animation
  *
  * --GETTERS------------------------------
  * public   ProgressBar_panel        returns base Panel pointer
- * public   ProgressBar_fill         returns owned fill child Panel
- * public   ProgressBar_value        returns normalized progress value
+ * public   ProgressBar_fill         returns owned fill child Panel public   ProgressBar_value        returns normalized progress value
  * public   ProgressBar_orientation  returns current orientation
  * public   ProgressBar_isIndeterminate  returns indeterminate mode state
  *
@@ -72,186 +69,206 @@ _Static_assert(offsetof(ProgressBar, base) == 0, "ProgressBar must inherit Panel
  */
 
 ;;GETTER
-static Panel *ProgressBar_baseMut(ProgressBar *bar)
+static Panel ProgressBar_baseMut(ProgressBar bar)
 {
-    if (!bar)
-        return nullptr;
+    ProgressBarData *d = bar.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*bar).base;
+    Panel out = Panel_zero();
+    out.id = bar.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static Panel *ProgressBar_trackClipField(const ProgressBar *bar)
+static Panel ProgressBar_trackClipField(ProgressBar bar)
 {
-    if (!bar)
-        return nullptr;
+    ProgressBarData *d = bar.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (*bar).trackClip;
+    return (*d).trackClip;
 }
 
 ;;SETTER
-static fn ProgressBar_setTrackClipField(ProgressBar *bar, Panel *clip)
+static fn ProgressBar_setTrackClipField(ProgressBar bar, Panel clip)
 {
-    if (!bar)
+    ProgressBarData *d = bar.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*bar).trackClip = clip;
+    (*d).trackClip = clip;
 }
 
 ;;GETTER
-static Panel *ProgressBar_fillField(const ProgressBar *bar)
+static Panel ProgressBar_fillField(ProgressBar bar)
 {
-    if (!bar)
-        return nullptr;
+    ProgressBarData *d = bar.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (*bar).fill;
+    return (*d).fill;
 }
 
 ;;SETTER
-static fn ProgressBar_setFillField(ProgressBar *bar, Panel *fill)
+static fn ProgressBar_setFillField(ProgressBar bar, Panel fill)
 {
-    if (!bar)
+    ProgressBarData *d = bar.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*bar).fill = fill;
+    (*d).fill = fill;
 }
 
 ;;GETTER
-static f32 ProgressBar_valueField(const ProgressBar *bar)
+static f32 ProgressBar_valueField(ProgressBar bar)
 {
-    if (!bar)
+    ProgressBarData *d = bar.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*bar).value;
+    return (*d).value;
 }
 
 ;;SETTER
-static fn ProgressBar_setValueField(ProgressBar *bar, f32 value)
+static fn ProgressBar_setValueField(ProgressBar bar, f32 value)
 {
-    if (!bar)
+    ProgressBarData *d = bar.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*bar).value = value;
+    (*d).value = value;
 }
 
 ;;GETTER
-static ProgressOrientation ProgressBar_orientField(const ProgressBar *bar)
+static ProgressOrientation ProgressBar_orientField(ProgressBar bar)
 {
-    if (!bar)
+    ProgressBarData *d = bar.pointer;
+    if (!d || d == FREED)
         return PROGRESS_HORIZONTAL;
 
-    return (*bar).orientation;
+    return (*d).orientation;
 }
 
 ;;SETTER
-static fn ProgressBar_setOrientField(ProgressBar *bar, ProgressOrientation orient)
+static fn ProgressBar_setOrientField(ProgressBar bar, ProgressOrientation orient)
 {
-    if (!bar)
+    ProgressBarData *d = bar.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*bar).orientation = orient;
+    (*d).orientation = orient;
 }
 
 ;;GETTER
-static bool ProgressBar_indetField(const ProgressBar *bar)
+static bool ProgressBar_indetField(ProgressBar bar)
 {
-    if (!bar)
+    ProgressBarData *d = bar.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*bar).indeterminate;
+    return (*d).indeterminate;
 }
 
 ;;SETTER
-static fn ProgressBar_setIndetField(ProgressBar *bar, bool indet)
+static fn ProgressBar_setIndetField(ProgressBar bar, bool indet)
 {
-    if (!bar)
+    ProgressBarData *d = bar.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*bar).indeterminate = indet;
+    (*d).indeterminate = indet;
 }
 
 ;;GETTER
-static f32 ProgressBar_phaseField(const ProgressBar *bar)
+static f32 ProgressBar_phaseField(ProgressBar bar)
 {
-    if (!bar)
+    ProgressBarData *d = bar.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*bar).indetPhase;
+    return (*d).indetPhase;
 }
 
 ;;SETTER
-static fn ProgressBar_setPhaseField(ProgressBar *bar, f32 phase)
+static fn ProgressBar_setPhaseField(ProgressBar bar, f32 phase)
 {
-    if (!bar)
+    ProgressBarData *d = bar.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*bar).indetPhase = phase;
+    (*d).indetPhase = phase;
 }
 
 ;;GETTER
-static rf32 *ProgressBar_boundField(const ProgressBar *bar)
+static rf32 *ProgressBar_boundField(ProgressBar bar)
 {
-    if (!bar)
+    ProgressBarData *d = bar.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*bar).boundValue;
+    return (*d).boundValue;
 }
 
 ;;GETTER
-static u64 ProgressBar_boundVerField(const ProgressBar *bar)
+static u64 ProgressBar_boundVerField(ProgressBar bar)
 {
-    if (!bar)
+    ProgressBarData *d = bar.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*bar).boundVersion;
+    return (*d).boundVersion;
 }
 
 ;;GETTER
-static bool ProgressBar_ownsBoundField(const ProgressBar *bar)
+static bool ProgressBar_ownsBoundField(ProgressBar bar)
 {
-    if (!bar)
+    ProgressBarData *d = bar.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*bar).ownsBound;
+    return (*d).ownsBound;
 }
 
 ;;SETTER
-static fn ProgressBar_setBoundFields(ProgressBar *bar, rf32 *target, u64 ver, bool owns)
+static fn ProgressBar_setBoundFields(ProgressBar bar, rf32 *target, u64 ver, bool owns)
 {
-    if (!bar)
+    ProgressBarData *d = bar.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*bar).boundValue = target;
-    (*bar).boundVersion = ver;
-    (*bar).ownsBound = owns;
+    (*d).boundValue = target;
+    (*d).boundVersion = ver;
+    (*d).ownsBound = owns;
 }
 
 ;;SETTER
-static fn ProgressBar_setBoundVerField(ProgressBar *bar, u64 ver)
+static fn ProgressBar_setBoundVerField(ProgressBar bar, u64 ver)
 {
-    if (!bar)
+    ProgressBarData *d = bar.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*bar).boundVersion = ver;
+    (*d).boundVersion = ver;
 }
 
 /**
  * Computes and applies the fill child Panel position and size inside the track.
- * @param bar   target ProgressBar
- * @param width resolved track width in Frame units
+ * @param bar   target ProgressBar @param width resolved track width in Frame units
  * @param height resolved track height in Frame units
  */
-static fn progressBarSyncFillRect(ProgressBar *bar, f32 width, f32 height)
+static fn progressBarSyncFillRect(ProgressBar bar, f32 width, f32 height)
 {
-    Panel *base = ProgressBar_baseMut(bar);
-    Panel *clip = ProgressBar_trackClipField(bar);
-    Panel *fill = ProgressBar_fillField(bar);
-    if (!fill)
+    Panel base = ProgressBar_baseMut(bar);
+    Panel clip = ProgressBar_trackClipField(bar);
+    Panel fill = ProgressBar_fillField(bar);
+    if (!fill.pointer)
         return;
 
     f32 w = width > 0.0f ? width : 0.0f;
     f32 h = height > 0.0f ? height : 0.0f;
-    if (clip && base) {
+    if (clip.pointer && base.pointer) {
         (Panel_setLocation)(clip, 0.0f, 0.0f);
         (Panel_setSize)(clip, w, h);
         (Panel_setCornerRadius)(clip, Panel_cornerRadius(base));
@@ -296,10 +313,10 @@ static fn progressBarSyncFillRect(ProgressBar *bar, f32 width, f32 height)
  * Syncs fill child Panel using the track Panel's current logical or resolved size.
  * @param bar target ProgressBar
  */
-static fn progressBarSyncCurrentSize(ProgressBar *bar)
+static fn progressBarSyncCurrentSize(ProgressBar bar)
 {
-    Panel *p = ProgressBar_baseMut(bar);
-    if (!p)
+    Panel p = ProgressBar_baseMut(bar);
+    if (!p.pointer)
         return;
 
     Rect r = (Panel_resolvedRect)(p);
@@ -308,14 +325,20 @@ static fn progressBarSyncCurrentSize(ProgressBar *bar)
     progressBarSyncFillRect(bar, w, h);
 }
 
-static fn progressBarLayoutHook([[maybe_unused]] Panel *panel, Rect resolvedRect, any userdata)
+static fn progressBarLayoutHook([[maybe_unused]] Panel panel, Rect resolvedRect, any userdata)
 {
-    ProgressBar_onResolveLayout((ProgressBar*) userdata, resolvedRect);
+    ProgressBar _h = ProgressBar_zero();
+    _h.id = TYPE_BYTE_ARRAY;
+    _h.pointer = (ProgressBarData*) userdata;
+    ProgressBar_onResolveLayout(_h, resolvedRect);
 }
 
-static bool progressBarTickHook([[maybe_unused]] Panel *panel, f32 dtSeconds, any userdata)
+static bool progressBarTickHook([[maybe_unused]] Panel panel, f32 dtSeconds, any userdata)
 {
-    return ProgressBar_onTickStep((ProgressBar*) userdata, dtSeconds);
+    ProgressBar pb = ProgressBar_zero();
+    pb.id = TYPE_BYTE_ARRAY;
+    pb.pointer = (ProgressBarData*) userdata;
+    return ProgressBar_onTickStep(pb, dtSeconds);
 }
 
 /**
@@ -326,22 +349,22 @@ static bool progressBarTickHook([[maybe_unused]] Panel *panel, f32 dtSeconds, an
  * @param handler PanelHandler binding concrete type and kind
  * @return true on success
  */
-bool ProgressBar_initInPlace(ProgressBar *bar, f32 width, f32 height, PanelHandler handler)
+bool ProgressBar_initInPlace(ProgressBar bar, f32 width, f32 height, PanelHandler handler)
 {
-    if (!bar)
+    if (!bar.pointer)
         return false;
 
-    memset(bar, 0, sizeof(ProgressBar));
-    Panel *p = ProgressBar_baseMut(bar);
-    if (!ContentPanel_initBase((ContentPanel*) p, width, height, handler))
+    memset(bar.pointer, 0, sizeof(ProgressBarData));
+    Panel p = ProgressBar_baseMut(bar);
+    if (!ContentPanel_initBase(ContentPanel_fromPanel(Panel_as(p)), width, height, handler))
         return false;
 
-    Panel *trackClip = Panel(width, height);
-    Panel *fill = Panel(0.0f, height);
-    if (!trackClip || !fill) {
-        Panel_destroy(fill);
-        Panel_destroy(trackClip);
-        Panel_destroy(p);
+    Panel trackClip = Panel(width, height);
+    Panel fill = Panel(0.0f, height);
+    if (!trackClip.pointer || !fill.pointer) {
+        Panel_destroy(&fill);
+        Panel_destroy(&trackClip);
+        Panel_destroy(&p);
         return false;
     }
 
@@ -360,9 +383,9 @@ bool ProgressBar_initInPlace(ProgressBar *bar, f32 width, f32 height, PanelHandl
     (Panel_setPointerEvents)(fill, PANEL_POINTER_NONE);
 
     if (!(Panel_add)(trackClip, fill) || !(Panel_add)(p, trackClip)) {
-        Panel_destroy(fill);
-        Panel_destroy(trackClip);
-        Panel_destroy(p);
+        Panel_destroy(&fill);
+        Panel_destroy(&trackClip);
+        Panel_destroy(&p);
         return false;
     }
 
@@ -373,40 +396,43 @@ bool ProgressBar_initInPlace(ProgressBar *bar, f32 width, f32 height, PanelHandl
     ProgressBar_setIndetField(bar, false);
     ProgressBar_setPhaseField(bar, 0.0f);
 
-    (Panel_setOnLayout)(p, progressBarLayoutHook, bar);
-    (Panel_onTick)(p, progressBarTickHook, bar);
+    (Panel_setOnLayout)(p, progressBarLayoutHook, bar.pointer);
+    (Panel_onTick)(p, progressBarTickHook, bar.pointer);
     progressBarSyncFillRect(bar, width, height);
     return true;
 }
 
-static ProgressBar *ProgressBar_init(f32 width, f32 height)
+static ProgressBar ProgressBar_init(f32 width, f32 height)
 {
-    ProgressBar *bar = (ProgressBar*) MemoryArena_alloc(Darling_arena(), 0, sizeof(ProgressBar));
-    if (!bar)
-        return nullptr;
+    ProgressBarData *barData = (ProgressBarData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(ProgressBarData));
+    ProgressBar bar = ProgressBar_zero();
+    bar.id = TYPE_BYTE_ARRAY;
+    bar.pointer = barData;
+    if (!bar.pointer)
+        return ProgressBar_zero();
 
     PanelHandler handler;
     memset(&handler, 0, sizeof(PanelHandler));
     handler.panel = ProgressBar_baseMut(bar);
-    handler.instance = bar;
+    handler.instance = bar.pointer;
     handler.kind = PANEL_KIND_PROGRESS_BAR;
 
     if (!ProgressBar_initInPlace(bar, width, height, handler)) {
-        MemoryArena_free(Darling_arena(), bar);
-        return nullptr;
+        MemoryArena_free(Darling_arena(), bar.pointer);
+        return ProgressBar_zero();
     }
 
     return bar;
 }
 
 ;;CONSTRUCTOR
-ProgressBar *ProgressBar_0()
+ProgressBar ProgressBar_0()
 {
     return ProgressBar_init(PROGRESS_DEFAULT_WIDTH, PROGRESS_DEFAULT_HEIGHT);
 }
 
 ;;CONSTRUCTOR
-ProgressBar *ProgressBar_2(f32 width, f32 height)
+ProgressBar ProgressBar_2(f32 width, f32 height)
 {
     return ProgressBar_init(width, height);
 }
@@ -420,9 +446,9 @@ static bool progressBarBoundAlive(const rf32 *r)
     return (RCell_flags(cell) & REACTIVE_FLAG_FREED) == 0u;
 }
 
-static fn progressBarReleaseBound(ProgressBar *bar)
+static fn progressBarReleaseBound(ProgressBar bar)
 {
-    if (!bar)
+    if (!bar.pointer)
         return;
 
     rf32 *prev = ProgressBar_boundField(bar);
@@ -438,33 +464,38 @@ fn ProgressBar_destroy(ProgressBar *bar)
     if (!bar)
         return;
 
-    progressBarReleaseBound(bar);
-    Panel *p = ProgressBar_baseMut(bar);
-    if (!(Panel_parent)(p) && !(Panel_isOwnedByFrame)(p))
-        Panel_destroy(p);
+    progressBarReleaseBound(*bar);
+    Panel p = ProgressBar_baseMut(*bar);
+    if (!(Panel_parent)(p).pointer && !(Panel_isOwnedByFrame)(p))
+        Panel_destroy(&p);
 }
 
 ;;GETTER
-Panel *ProgressBar_panel(const ProgressBar *bar)
+Panel ProgressBar_panel(ProgressBar bar)
 {
-    if (!bar)
-        return nullptr;
+    ProgressBarData *d = bar.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*bar).base;
+    Panel out = Panel_zero();
+    out.id = bar.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-Panel *ProgressBar_fill(const ProgressBar *bar)
+Panel ProgressBar_fill(ProgressBar bar)
 {
-    if (!bar)
-        return nullptr;
+    ProgressBarData *d = bar.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (*bar).fill;
+    return (*d).fill;
 }
 
-fn ProgressBar_setValue(ProgressBar *bar, f32 value)
+fn ProgressBar_setValue(ProgressBar bar, f32 value)
 {
-    if (!bar)
+    if (!bar.pointer)
         return;
 
     f32 v = isfinite(value) ? value : 0.0f;
@@ -488,14 +519,14 @@ fn ProgressBar_setValue(ProgressBar *bar, f32 value)
     }
 }
 
-f32 ProgressBar_value(const ProgressBar *bar)
+f32 ProgressBar_value(ProgressBar bar)
 {
     return ProgressBar_valueField(bar);
 }
 
-rf32 *ProgressBar_reactive(ProgressBar *bar)
+rf32 *ProgressBar_reactive(ProgressBar bar)
 {
-    if (!bar)
+    if (!bar.pointer)
         return nullptr;
 
     rf32 *bound = ProgressBar_boundField(bar);
@@ -510,9 +541,9 @@ rf32 *ProgressBar_reactive(ProgressBar *bar)
     return created;
 }
 
-fn ProgressBar_bind(ProgressBar *bar, rf32 *target)
+fn ProgressBar_bind(ProgressBar bar, rf32 *target)
 {
-    if (!bar)
+    if (!bar.pointer)
         return;
 
     if (ProgressBar_boundField(bar) == target)
@@ -533,9 +564,9 @@ fn ProgressBar_bind(ProgressBar *bar, rf32 *target)
     progressBarSyncCurrentSize(bar);
 }
 
-bool ProgressBar_syncReactive(ProgressBar *bar)
+bool ProgressBar_syncReactive(ProgressBar bar)
 {
-    if (!bar)
+    if (!bar.pointer)
         return false;
 
     rf32 *bound = ProgressBar_boundField(bar);
@@ -563,9 +594,9 @@ bool ProgressBar_syncReactive(ProgressBar *bar)
     return true;
 }
 
-fn ProgressBar_setOrientation(ProgressBar *bar, ProgressOrientation orient)
+fn ProgressBar_setOrientation(ProgressBar bar, ProgressOrientation orient)
 {
-    if (!bar)
+    if (!bar.pointer)
         return;
 
     ProgressOrientation o = (orient == PROGRESS_VERTICAL) ? PROGRESS_VERTICAL : PROGRESS_HORIZONTAL;
@@ -573,14 +604,14 @@ fn ProgressBar_setOrientation(ProgressBar *bar, ProgressOrientation orient)
     progressBarSyncCurrentSize(bar);
 }
 
-ProgressOrientation ProgressBar_orientation(const ProgressBar *bar)
+ProgressOrientation ProgressBar_orientation(ProgressBar bar)
 {
     return ProgressBar_orientField(bar);
 }
 
-fn ProgressBar_setIndeterminate(ProgressBar *bar, bool indet)
+fn ProgressBar_setIndeterminate(ProgressBar bar, bool indet)
 {
-    if (!bar)
+    if (!bar.pointer)
         return;
 
     ProgressBar_setIndetField(bar, indet);
@@ -590,51 +621,51 @@ fn ProgressBar_setIndeterminate(ProgressBar *bar, bool indet)
     progressBarSyncCurrentSize(bar);
 }
 
-bool ProgressBar_isIndeterminate(const ProgressBar *bar)
+bool ProgressBar_isIndeterminate(ProgressBar bar)
 {
     return ProgressBar_indetField(bar);
 }
 
-fn ProgressBar_setFillColor(ProgressBar *bar, u32 rgba)
+fn ProgressBar_setFillColor(ProgressBar bar, u32 rgba)
 {
-    Panel *fill = ProgressBar_fillField(bar);
-    if (!fill)
+    Panel fill = ProgressBar_fillField(bar);
+    if (!fill.pointer)
         return;
 
     (Panel_clearBackgroundGradient)(fill);
     (Panel_setBackground)(fill, rgba);
 }
 
-fn ProgressBar_setFillGradient(ProgressBar *bar, Gradient grad)
+fn ProgressBar_setFillGradient(ProgressBar bar, Gradient grad)
 {
-    Panel *fill = ProgressBar_fillField(bar);
-    if (!fill)
+    Panel fill = ProgressBar_fillField(bar);
+    if (!fill.pointer)
         return;
 
     (Panel_setBackgroundGradient)(fill, grad);
 }
 
-fn ProgressBar_setFillImage(ProgressBar *bar, GraphicsImage img, ImageFitMode fit)
+fn ProgressBar_setFillImage(ProgressBar bar, GraphicsImage img, ImageFitMode fit)
 {
-    Panel *fill = ProgressBar_fillField(bar);
-    if (!fill)
+    Panel fill = ProgressBar_fillField(bar);
+    if (!fill.pointer)
         return;
 
     (Panel_clearImages)(fill);
     (Panel_addImageFitted)(fill, img, 0.0f, 0.0f, 0.0f, 0.0f, fit, 1.0f, false);
 }
 
-fn ProgressBar_onResolveLayout(ProgressBar *bar, Rect resolvedRect)
+fn ProgressBar_onResolveLayout(ProgressBar bar, Rect resolvedRect)
 {
-    if (!bar)
+    if (!bar.pointer)
         return;
 
     progressBarSyncFillRect(bar, resolvedRect.width, resolvedRect.height);
 }
 
-bool ProgressBar_onTickStep(ProgressBar *bar, f32 dtSeconds)
+bool ProgressBar_onTickStep(ProgressBar bar, f32 dtSeconds)
 {
-    if (!bar || !ProgressBar_indetField(bar))
+    if (!bar.pointer || !ProgressBar_indetField(bar))
         return false;
 
     if (dtSeconds > 0.0f && isfinite(dtSeconds)) {

@@ -2,6 +2,7 @@
 
 #define DARLING_PANEL_IMPL
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "panel/panel_element.h"
 #include "nio/darling_memory.h"
 
@@ -11,7 +12,7 @@
 #define SPLIT_DEFAULT_DIVIDER_THICKNESS 6.0f
 #define SPLIT_DEFAULT_MIN_PANE_SIZE     48.0f
 
-_Static_assert(offsetof(SplitPanel, base) == 0, "SplitPanel must inherit ContentPanel at offset 0");
+_Static_assert(offsetof(SplitPanelData, base) == 0, "SplitPanel must inherit ContentPanel at offset 0");
 
 ;;INHERITS(ContentPanel)
 ;;DEFINITION
@@ -52,8 +53,7 @@ _Static_assert(offsetof(SplitPanel, base) == 0, "SplitPanel must inherit Content
  * public   SplitPanel_0/1/3(...)         0/1/3-arity constructors
  *
  * --FUNCTIONS----------------------------
- * public   SplitPanel_destroy            destroys detached SplitPanel
- * public   SplitPanel_add/setPane/remove pane list mutators
+ * public   SplitPanel_destroy            destroys detached SplitPanel public   SplitPanel_add/setPane/remove pane list mutators
  * public   SplitPanel_layout             solves pane rects and dividers
  * public   SplitPanel_onResolveLayout    top-down layout pass hook
  * private  splitSolveAxisSizes           computes per-pane primary spans
@@ -85,341 +85,385 @@ _Static_assert(offsetof(SplitPanel, base) == 0, "SplitPanel must inherit Content
  */
 
 ;;GETTER
-static ContentPanel *SplitPanel_contentMut(SplitPanel *sp)
+static ContentPanel SplitPanel_contentMut(SplitPanel sp)
 {
-    if (!sp)
-        return nullptr;
+    SplitPanelData *d = sp.pointer;
+    if (!d || d == FREED)
+        return ContentPanel_zero();
 
-    return &(*sp).base;
+    ContentPanel out = ContentPanel_zero();
+    out.id = TYPE_BYTE_ARRAY;
+    out.pointer = &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static const ContentPanel *SplitPanel_contentConst(const SplitPanel *sp)
+static ContentPanel SplitPanel_contentConst(SplitPanel sp)
 {
-    if (!sp)
-        return nullptr;
+    SplitPanelData *d = sp.pointer;
+    if (!d || d == FREED)
+        return ContentPanel_zero();
 
-    return &(*sp).base;
+    ContentPanel out = ContentPanel_zero();
+    out.id = TYPE_BYTE_ARRAY;
+    out.pointer = &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static Panel *SplitPanel_panelMut(SplitPanel *sp)
+static Panel SplitPanel_panelMut(SplitPanel sp)
 {
-    if (!sp)
-        return nullptr;
+    SplitPanelData *d = sp.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return ContentPanel_panel(&(*sp).base);
+    ContentPanel out = ContentPanel_zero();
+    out.id = TYPE_BYTE_ARRAY;
+    out.pointer = &(*d).base;
+    return ContentPanel_panel(out);
 }
 
 ;;GETTER
-static SplitOrientation SplitPanel_orientationField(const SplitPanel *sp)
+static SplitOrientation SplitPanel_orientationField(SplitPanel sp)
 {
-    if (!sp)
+    SplitPanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return SPLIT_ROW;
 
-    return (*sp).orientation;
+    return (*d).orientation;
 }
 
 ;;SETTER
-static fn SplitPanel_setOrientationField(SplitPanel *sp, SplitOrientation o)
+static fn SplitPanel_setOrientationField(SplitPanel sp, SplitOrientation o)
 {
-    if (!sp)
+    SplitPanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*sp).orientation = o;
+    (*d).orientation = o;
 }
 
 ;;GETTER
-static u32 SplitPanel_paneCountField(const SplitPanel *sp)
+static u32 SplitPanel_paneCountField(SplitPanel sp)
 {
-    if (!sp)
+    SplitPanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*sp).paneCount;
+    return (*d).paneCount;
 }
 
 ;;SETTER
-static fn SplitPanel_setPaneCountField(SplitPanel *sp, u32 n)
+static fn SplitPanel_setPaneCountField(SplitPanel sp, u32 n)
 {
-    if (!sp)
+    SplitPanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*sp).paneCount = n;
+    (*d).paneCount = n;
 }
 
 ;;GETTER
-static Panel *SplitPanel_paneField(const SplitPanel *sp, u32 idx)
+static Panel SplitPanel_paneField(SplitPanel sp, u32 idx)
 {
-    if (!sp || idx >= (*sp).paneCount)
-        return nullptr;
+    SplitPanelData *d = sp.pointer;
+    if (!d || d == FREED || idx >= (*d).paneCount)
+        return Panel_zero();
 
-    return (*sp).panes[idx];
+    return (*d).panes[idx];
 }
 
 ;;SETTER
-static fn SplitPanel_setPaneSlotFields(SplitPanel *sp, u32 idx, Panel *p,
+static fn SplitPanel_setPaneSlotFields(SplitPanel sp, u32 idx, Panel p,
                                        f32 fixedSz, f32 weight, bool anch, bool resiz)
 {
-    if (!sp || idx >= SPLIT_PANEL_MAX_PANES)
+    SplitPanelData *d = sp.pointer;
+    if (!d || d == FREED || idx >= SPLIT_PANEL_MAX_PANES)
         return;
 
-    (*sp).panes[idx] = p;
-    (*sp).fixedSizes[idx] = fixedSz;
-    (*sp).weights[idx] = weight;
-    (*sp).anchored[idx] = anch;
-    (*sp).resizable[idx] = resiz;
+    (*d).panes[idx] = p;
+    (*d).fixedSizes[idx] = fixedSz;
+    (*d).weights[idx] = weight;
+    (*d).anchored[idx] = anch;
+    (*d).resizable[idx] = resiz;
 }
 
 ;;GETTER
-static f32 SplitPanel_fixedSizeField(const SplitPanel *sp, u32 idx)
+static f32 SplitPanel_fixedSizeField(SplitPanel sp, u32 idx)
 {
-    if (!sp || idx >= SPLIT_PANEL_MAX_PANES)
+    SplitPanelData *d = sp.pointer;
+    if (!d || d == FREED || idx >= SPLIT_PANEL_MAX_PANES)
         return 0.0f;
 
-    return (*sp).fixedSizes[idx];
+    return (*d).fixedSizes[idx];
 }
 
 ;;SETTER
-static fn SplitPanel_setFixedSizeField(SplitPanel *sp, u32 idx, f32 sz)
+static fn SplitPanel_setFixedSizeField(SplitPanel sp, u32 idx, f32 sz)
 {
-    if (!sp || idx >= SPLIT_PANEL_MAX_PANES)
+    SplitPanelData *d = sp.pointer;
+    if (!d || d == FREED || idx >= SPLIT_PANEL_MAX_PANES)
         return;
 
-    (*sp).fixedSizes[idx] = sz > 0.0f ? sz : 0.0f;
+    (*d).fixedSizes[idx] = sz > 0.0f ? sz : 0.0f;
 }
 
 ;;GETTER
-static f32 SplitPanel_weightField(const SplitPanel *sp, u32 idx)
+static f32 SplitPanel_weightField(SplitPanel sp, u32 idx)
 {
-    if (!sp || idx >= SPLIT_PANEL_MAX_PANES)
+    SplitPanelData *d = sp.pointer;
+    if (!d || d == FREED || idx >= SPLIT_PANEL_MAX_PANES)
         return 1.0f;
 
-    return (*sp).weights[idx];
+    return (*d).weights[idx];
 }
 
 ;;SETTER
-static fn SplitPanel_setWeightField(SplitPanel *sp, u32 idx, f32 w)
+static fn SplitPanel_setWeightField(SplitPanel sp, u32 idx, f32 w)
 {
-    if (!sp || idx >= SPLIT_PANEL_MAX_PANES)
+    SplitPanelData *d = sp.pointer;
+    if (!d || d == FREED || idx >= SPLIT_PANEL_MAX_PANES)
         return;
 
-    (*sp).weights[idx] = w > 1e-4f ? w : 1e-4f;
+    (*d).weights[idx] = w > 1e-4f ? w : 1e-4f;
 }
 
 ;;GETTER
-static bool SplitPanel_anchoredField(const SplitPanel *sp, u32 idx)
+static bool SplitPanel_anchoredField(SplitPanel sp, u32 idx)
 {
-    if (!sp || idx >= SPLIT_PANEL_MAX_PANES)
+    SplitPanelData *d = sp.pointer;
+    if (!d || d == FREED || idx >= SPLIT_PANEL_MAX_PANES)
         return false;
 
-    return (*sp).anchored[idx];
+    return (*d).anchored[idx];
 }
 
 ;;SETTER
-static fn SplitPanel_setAnchoredField(SplitPanel *sp, u32 idx, bool v)
+static fn SplitPanel_setAnchoredField(SplitPanel sp, u32 idx, bool v)
 {
-    if (!sp || idx >= SPLIT_PANEL_MAX_PANES)
+    SplitPanelData *d = sp.pointer;
+    if (!d || d == FREED || idx >= SPLIT_PANEL_MAX_PANES)
         return;
 
-    (*sp).anchored[idx] = v;
+    (*d).anchored[idx] = v;
 }
 
 ;;GETTER
-static bool SplitPanel_resizableField(const SplitPanel *sp, u32 idx)
+static bool SplitPanel_resizableField(SplitPanel sp, u32 idx)
 {
-    if (!sp || idx >= SPLIT_PANEL_MAX_PANES)
+    SplitPanelData *d = sp.pointer;
+    if (!d || d == FREED || idx >= SPLIT_PANEL_MAX_PANES)
         return true;
 
-    return (*sp).resizable[idx];
+    return (*d).resizable[idx];
 }
 
 ;;SETTER
-static fn SplitPanel_setResizableField(SplitPanel *sp, u32 idx, bool v)
+static fn SplitPanel_setResizableField(SplitPanel sp, u32 idx, bool v)
 {
-    if (!sp || idx >= SPLIT_PANEL_MAX_PANES)
+    SplitPanelData *d = sp.pointer;
+    if (!d || d == FREED || idx >= SPLIT_PANEL_MAX_PANES)
         return;
 
-    (*sp).resizable[idx] = v;
+    (*d).resizable[idx] = v;
 }
 
 ;;GETTER
-static f32 SplitPanel_gapField(const SplitPanel *sp)
+static f32 SplitPanel_gapField(SplitPanel sp)
 {
-    if (!sp)
+    SplitPanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*sp).gap;
+    return (*d).gap;
 }
 
 ;;SETTER
-static fn SplitPanel_setGapField(SplitPanel *sp, f32 g)
+static fn SplitPanel_setGapField(SplitPanel sp, f32 g)
 {
-    if (!sp)
+    SplitPanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*sp).gap = g >= 0.0f ? g : 0.0f;
+    (*d).gap = g >= 0.0f ? g : 0.0f;
 }
 
 ;;GETTER
-static f32 SplitPanel_padXField(const SplitPanel *sp)
+static f32 SplitPanel_padXField(SplitPanel sp)
 {
-    if (!sp)
+    SplitPanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*sp).padX;
+    return (*d).padX;
 }
 
 ;;GETTER
-static f32 SplitPanel_padYField(const SplitPanel *sp)
+static f32 SplitPanel_padYField(SplitPanel sp)
 {
-    if (!sp)
+    SplitPanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*sp).padY;
+    return (*d).padY;
 }
 
 ;;SETTER
-static fn SplitPanel_setPadFields(SplitPanel *sp, f32 px, f32 py)
+static fn SplitPanel_setPadFields(SplitPanel sp, f32 px, f32 py)
 {
-    if (!sp)
+    SplitPanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*sp).padX = px >= 0.0f ? px : 0.0f;
-    (*sp).padY = py >= 0.0f ? py : 0.0f;
+    (*d).padX = px >= 0.0f ? px : 0.0f;
+    (*d).padY = py >= 0.0f ? py : 0.0f;
 }
 
 ;;GETTER
-static f32 SplitPanel_minPaneField(const SplitPanel *sp)
+static f32 SplitPanel_minPaneField(SplitPanel sp)
 {
-    if (!sp || (*sp).minPaneSize <= 0.0f)
+    SplitPanelData *d = sp.pointer;
+    if (!d || d == FREED || (*d).minPaneSize <= 0.0f)
         return SPLIT_DEFAULT_MIN_PANE_SIZE;
 
-    return (*sp).minPaneSize;
+    return (*d).minPaneSize;
 }
 
 ;;SETTER
-static fn SplitPanel_setMinPaneField(SplitPanel *sp, f32 m)
+static fn SplitPanel_setMinPaneField(SplitPanel sp, f32 m)
 {
-    if (!sp)
+    SplitPanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*sp).minPaneSize = m >= 16.0f ? m : 16.0f;
+    (*d).minPaneSize = m >= 16.0f ? m : 16.0f;
 }
 
 ;;GETTER
-static bool SplitPanel_dividersEnabledField(const SplitPanel *sp)
+static bool SplitPanel_dividersEnabledField(SplitPanel sp)
 {
-    if (!sp)
+    SplitPanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*sp).dividersEnabled;
+    return (*d).dividersEnabled;
 }
 
 ;;SETTER
-static fn SplitPanel_setDividersEnabledField(SplitPanel *sp, bool v)
+static fn SplitPanel_setDividersEnabledField(SplitPanel sp, bool v)
 {
-    if (!sp)
+    SplitPanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*sp).dividersEnabled = v;
+    (*d).dividersEnabled = v;
 }
 
 ;;GETTER
-static f32 SplitPanel_dividerThicknessField(const SplitPanel *sp)
+static f32 SplitPanel_dividerThicknessField(SplitPanel sp)
 {
-    if (!sp)
+    SplitPanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return SPLIT_DEFAULT_DIVIDER_THICKNESS;
 
-    return (*sp).dividerThickness;
+    return (*d).dividerThickness;
 }
 
 ;;SETTER
-static fn SplitPanel_setDividerThicknessField(SplitPanel *sp, f32 t)
+static fn SplitPanel_setDividerThicknessField(SplitPanel sp, f32 t)
 {
-    if (!sp)
+    SplitPanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*sp).dividerThickness = t > 1.0f ? t : 1.0f;
+    (*d).dividerThickness = t > 1.0f ? t : 1.0f;
 }
 
 ;;GETTER
-static u32 SplitPanel_dividerColorField(const SplitPanel *sp)
+static u32 SplitPanel_dividerColorField(SplitPanel sp)
 {
-    if (!sp)
+    SplitPanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return ColorRGBA_pack(68u, 92u, 134u, 150u);
 
-    return (*sp).dividerColorRGBA;
+    return (*d).dividerColorRGBA;
 }
 
 ;;GETTER
-static u32 SplitPanel_dividerHoverField(const SplitPanel *sp)
+static u32 SplitPanel_dividerHoverField(SplitPanel sp)
 {
-    if (!sp)
+    SplitPanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return ColorRGBA_pack(120u, 178u, 255u, 255u);
 
-    return (*sp).dividerHoverRGBA;
+    return (*d).dividerHoverRGBA;
 }
 
 ;;SETTER
-static fn SplitPanel_setDividerColorsField(SplitPanel *sp, u32 normalRGBA, u32 hoverRGBA)
+static fn SplitPanel_setDividerColorsField(SplitPanel sp, u32 normalRGBA, u32 hoverRGBA)
 {
-    if (!sp)
+    SplitPanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*sp).dividerColorRGBA = normalRGBA;
-    (*sp).dividerHoverRGBA = hoverRGBA;
+    (*d).dividerColorRGBA = normalRGBA;
+    (*d).dividerHoverRGBA = hoverRGBA;
 }
 
 ;;GETTER
-static u32 SplitPanel_dividerCountField(const SplitPanel *sp)
+static u32 SplitPanel_dividerCountField(SplitPanel sp)
 {
-    if (!sp)
+    SplitPanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*sp).dividerCount;
+    return (*d).dividerCount;
 }
 
 ;;SETTER
-static fn SplitPanel_setDividerCountField(SplitPanel *sp, u32 n)
+static fn SplitPanel_setDividerCountField(SplitPanel sp, u32 n)
 {
-    if (!sp)
+    SplitPanelData *d = sp.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*sp).dividerCount = n;
+    (*d).dividerCount = n;
 }
 
 ;;GETTER
-static SplitDivider *SplitPanel_dividerMut(SplitPanel *sp, u32 idx)
+static SplitDivider *SplitPanel_dividerMut(SplitPanel sp, u32 idx)
 {
-    if (!sp || idx >= SPLIT_PANEL_MAX_PANES)
+    SplitPanelData *d = sp.pointer;
+    if (!d || d == FREED || idx >= SPLIT_PANEL_MAX_PANES)
         return nullptr;
 
-    return &(*sp).dividers[idx];
+    return &(*d).dividers[idx];
 }
 
 ;;GETTER
-static const SplitDivider *SplitPanel_dividerConst(const SplitPanel *sp, u32 idx)
+static const SplitDivider *SplitPanel_dividerConst(SplitPanel sp, u32 idx)
 {
-    if (!sp || idx >= SPLIT_PANEL_MAX_PANES)
+    SplitPanelData *d = sp.pointer;
+    if (!d || d == FREED || idx >= SPLIT_PANEL_MAX_PANES)
         return nullptr;
 
-    return &(*sp).dividers[idx];
+    return &(*d).dividers[idx];
 }
 
 ;;GETTER
-static SplitPanel *SplitDivider_owner(const SplitDivider *d)
+static SplitPanel SplitDivider_owner(const SplitDivider *d)
 {
     if (!d)
-        return nullptr;
+        return SplitPanel_zero();
 
     return (*d).owner;
 }
 
 ;;GETTER
-static Panel *SplitDivider_handle(const SplitDivider *d)
+static Panel SplitDivider_handle(const SplitDivider *d)
 {
     if (!d)
-        return nullptr;
+        return Panel_zero();
 
     return (*d).handle;
 }
@@ -443,7 +487,7 @@ static bool SplitDivider_active(const SplitDivider *d)
 }
 
 ;;SETTER
-static fn SplitDivider_setBinding(SplitDivider *d, SplitPanel *owner, Panel *handle,
+static fn SplitDivider_setBinding(SplitDivider *d, SplitPanel owner, Panel handle,
                                   u32 divIdx, bool active)
 {
     if (!d)
@@ -464,12 +508,12 @@ static fn SplitDivider_setActive(SplitDivider *d, bool active)
     (*d).active = active;
 }
 
-static f32 splitPaneMinLimit(const SplitPanel *sp, u32 idx)
+static f32 splitPaneMinLimit(SplitPanel sp, u32 idx)
 {
     f32 childUis = Panel_effectiveUiScale(SplitPanel_panel(sp));
     f32 lo = SplitPanel_minPaneField(sp) * childUis;
-    const Panel *p = SplitPanel_paneField(sp, idx);
-    if (!p)
+    Panel p = SplitPanel_paneField(sp, idx);
+    if (!p.pointer)
         return lo;
 
     f32 pMin = (SplitPanel_orientationField(sp) == SPLIT_ROW
@@ -478,11 +522,11 @@ static f32 splitPaneMinLimit(const SplitPanel *sp, u32 idx)
     return pMin > lo ? pMin : lo;
 }
 
-static f32 splitPaneMaxLimit(const SplitPanel *sp, u32 idx, f32 totalPrimary)
+static f32 splitPaneMaxLimit(SplitPanel sp, u32 idx, f32 totalPrimary)
 {
     f32 childUis = Panel_effectiveUiScale(SplitPanel_panel(sp));
-    const Panel *p = SplitPanel_paneField(sp, idx);
-    if (!p)
+    Panel p = SplitPanel_paneField(sp, idx);
+    if (!p.pointer)
         return totalPrimary;
 
     f32 pMax = (SplitPanel_orientationField(sp) == SPLIT_ROW
@@ -494,7 +538,7 @@ static f32 splitPaneMaxLimit(const SplitPanel *sp, u32 idx, f32 totalPrimary)
     return totalPrimary;
 }
 
-static fn splitSolveAxisSizes(const SplitPanel *sp, f32 totalPrimary, f32 outSizes[SPLIT_PANEL_MAX_PANES])
+static fn splitSolveAxisSizes(SplitPanel sp, f32 totalPrimary, f32 outSizes[SPLIT_PANEL_MAX_PANES])
 {
     u32 n = SplitPanel_paneCountField(sp);
     if (n == 0u)
@@ -532,16 +576,16 @@ static fn splitSolveAxisSizes(const SplitPanel *sp, f32 totalPrimary, f32 outSiz
     }
 }
 
-static fn splitApplyLayoutRect(SplitPanel *sp, f32 hostW, f32 hostH);
+static fn splitApplyLayoutRect(SplitPanel sp, f32 hostW, f32 hostH);
 
-static fn splitOnDividerDrag([[maybe_unused]] Panel *panel, f32 dx, f32 dy, any userdata)
+static fn splitOnDividerDrag([[maybe_unused]] Panel panel, f32 dx, f32 dy, any userdata)
 {
     SplitDivider *div = (SplitDivider*) userdata;
     if (!div || !SplitDivider_active(div))
         return;
 
-    SplitPanel *sp = SplitDivider_owner(div);
-    if (!sp)
+    SplitPanel sp = SplitDivider_owner(div);
+    if (!sp.pointer)
         return;
 
     u32 n = SplitPanel_paneCountField(sp);
@@ -551,7 +595,7 @@ static fn splitOnDividerDrag([[maybe_unused]] Panel *panel, f32 dx, f32 dy, any 
 
     SplitOrientation ori = SplitPanel_orientationField(sp);
     f32 delta = ori == SPLIT_ROW ? dx : dy;
-    Panel *host = SplitPanel_panelMut(sp);
+    Panel host = SplitPanel_panelMut(sp);
     Rect rr = Panel_resolvedRect(host);
     f32 hostW = rr.width > 0.0f ? rr.width : Panel_width(host);
     f32 hostH = rr.height > 0.0f ? rr.height : Panel_height(host);
@@ -663,30 +707,30 @@ static fn splitOnDividerDrag([[maybe_unused]] Panel *panel, f32 dx, f32 dy, any 
     splitApplyLayoutRect(sp, hostW, hostH);
 }
 
-static fn splitResetActiveDividers(SplitPanel *sp)
+static fn splitResetActiveDividers(SplitPanel sp)
 {
     u32 n = SplitPanel_dividerCountField(sp);
     for (u32 i = 0u; i < n; i++) {
         SplitDivider *d = SplitPanel_dividerMut(sp, i);
         SplitDivider_setActive(d, false);
-        Panel *h = SplitDivider_handle(d);
-        if (h)
+        Panel h = SplitDivider_handle(d);
+        if (h.pointer)
             Panel_setVisible(h, false);
     }
 }
 
-static fn splitPlaceDivider(SplitPanel *sp, u32 divIdx, f32 x, f32 y, f32 w, f32 h)
+static fn splitPlaceDivider(SplitPanel sp, u32 divIdx, f32 x, f32 y, f32 w, f32 h)
 {
-    if (!sp || !SplitPanel_dividersEnabledField(sp) || divIdx >= SPLIT_PANEL_MAX_PANES)
+    if (!sp.pointer || !SplitPanel_dividersEnabledField(sp) || divIdx >= SPLIT_PANEL_MAX_PANES)
         return;
 
-    Panel *host = SplitPanel_panelMut(sp);
+    Panel host = SplitPanel_panelMut(sp);
     SplitDivider *div = SplitPanel_dividerMut(sp, divIdx);
-    Panel *handle = SplitDivider_handle(div);
-    if (!handle) {
+    Panel handle = SplitDivider_handle(div);
+    if (!handle.pointer) {
         handle = Panel(w, h);
-        if (!handle || !ContentPanel_addPanel(SplitPanel_contentMut(sp), handle)) {
-            Panel_destroy(handle);
+        if (!handle.pointer || !ContentPanel_addPanel(SplitPanel_contentMut(sp), handle)) {
+            Panel_destroy(&handle);
             return;
         }
         Panel_setDraggable(handle, true);
@@ -707,9 +751,9 @@ static fn splitPlaceDivider(SplitPanel *sp, u32 divIdx, f32 x, f32 y, f32 w, f32
     ContentPanel_reorderChild(SplitPanel_contentMut(sp), handle, Panel_childCount(host) - 1);
 }
 
-static fn splitApplyLayoutRect(SplitPanel *sp, f32 hostW, f32 hostH)
+static fn splitApplyLayoutRect(SplitPanel sp, f32 hostW, f32 hostH)
 {
-    if (!sp)
+    if (!sp.pointer)
         return;
 
     splitResetActiveDividers(sp);
@@ -741,8 +785,8 @@ static fn splitApplyLayoutRect(SplitPanel *sp, f32 hostW, f32 hostH)
     f32 barThick = gap > scaledDivThick ? gap : scaledDivThick;
     f32 cursor = ori == SPLIT_ROW ? px : py;
     for (u32 i = 0u; i < n; i++) {
-        Panel *pane = SplitPanel_paneField(sp, i);
-        if (pane) {
+        Panel pane = SplitPanel_paneField(sp, i);
+        if (pane.pointer) {
             Panel_setFillParent(pane, false);
             Panel_setSticky(pane, 0u);
             Panel_setAnchor(pane, PART_TOP_LEFT);
@@ -768,9 +812,9 @@ static fn splitApplyLayoutRect(SplitPanel *sp, f32 hostW, f32 hostH)
     }
 }
 
-fn SplitPanel_onResolveLayout(SplitPanel *split, Rect resolvedRect)
+fn SplitPanel_onResolveLayout(SplitPanel split, Rect resolvedRect)
 {
-    if (!split)
+    if (!split.pointer)
         return;
 
     f32 w = resolvedRect.width > 0.0f ? resolvedRect.width : Panel_width(SplitPanel_panelMut(split));
@@ -778,19 +822,22 @@ fn SplitPanel_onResolveLayout(SplitPanel *split, Rect resolvedRect)
     splitApplyLayoutRect(split, w, h);
 }
 
-static SplitPanel *SplitPanel_init(SplitOrientation orientation, f32 width, f32 height)
+static SplitPanel SplitPanel_init(SplitOrientation orientation, f32 width, f32 height)
 {
-    SplitPanel *sp = (SplitPanel*) MemoryArena_alloc(Darling_arena(), 0, sizeof(SplitPanel));
-    if (!sp)
-        return nullptr;
+    SplitPanelData *d = (SplitPanelData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(SplitPanelData));
+    if (!d)
+        return SplitPanel_zero();
 
-    memset(sp, 0, sizeof(SplitPanel));
+    memset(d, 0, sizeof(SplitPanelData));
+    SplitPanel sp = SplitPanel_zero();
+    sp.id = TYPE_BYTE_ARRAY;
+    sp.pointer = d;
     if (!ContentPanel_initBase(SplitPanel_contentMut(sp), width, height, PanelHandler_fromSplit(sp))) {
-        MemoryArena_free(Darling_arena(), sp);
-        return nullptr;
+        MemoryArena_free(Darling_arena(), sp.pointer);
+        return SplitPanel_zero();
     }
 
-    Panel *host = SplitPanel_panelMut(sp);
+    Panel host = SplitPanel_panelMut(sp);
     Panel_setClipsChildren(host, true);
     SplitPanel_setOrientationField(sp, orientation);
     SplitPanel_setGapField(sp, 0.0f);
@@ -805,19 +852,19 @@ static SplitPanel *SplitPanel_init(SplitOrientation orientation, f32 width, f32 
 }
 
 ;;CONSTRUCTOR
-SplitPanel *SplitPanel_0()
+SplitPanel SplitPanel_0()
 {
     return SplitPanel_init(SPLIT_ROW, 0.0f, 0.0f);
 }
 
 ;;CONSTRUCTOR
-SplitPanel *SplitPanel_1(SplitOrientation orientation)
+SplitPanel SplitPanel_1(SplitOrientation orientation)
 {
     return SplitPanel_init(orientation, 0.0f, 0.0f);
 }
 
 ;;CONSTRUCTOR
-SplitPanel *SplitPanel_3(SplitOrientation orientation, f32 width, f32 height)
+SplitPanel SplitPanel_3(SplitOrientation orientation, f32 width, f32 height)
 {
     return SplitPanel_init(orientation, width, height);
 }
@@ -828,46 +875,46 @@ fn SplitPanel_destroy(SplitPanel *split)
     if (!split)
         return;
 
-    Panel *host = SplitPanel_panelMut(split);
-    if (!Panel_parent(host) && !Panel_isOwnedByFrame(host))
-        Panel_destroy(host);
+    Panel host = SplitPanel_panelMut(*split);
+    if (!Panel_parent(host).pointer && !Panel_isOwnedByFrame(host))
+        Panel_destroy(&host);
 }
 
-Panel *SplitPanel_panel(const SplitPanel *split)
+Panel SplitPanel_panel(SplitPanel split)
 {
-    return (Panel*) ContentPanel_panel(SplitPanel_contentConst(split));
+    return (Panel ) ContentPanel_panel(SplitPanel_contentConst(split));
 }
 
-ContentPanel *SplitPanel_contentPanel(const SplitPanel *split)
+ContentPanel SplitPanel_contentPanel(SplitPanel split)
 {
-    return (ContentPanel*) SplitPanel_contentConst(split);
+    return (ContentPanel ) SplitPanel_contentConst(split);
 }
 
-fn SplitPanel_setOrientation(SplitPanel *split, SplitOrientation orientation)
+fn SplitPanel_setOrientation(SplitPanel split, SplitOrientation orientation)
 {
-    if (!split)
+    if (!split.pointer)
         return;
 
     SplitPanel_setOrientationField(split, orientation);
     SplitPanel_layout(split);
 }
 
-SplitOrientation SplitPanel_orientation(const SplitPanel *split)
+SplitOrientation SplitPanel_orientation(SplitPanel split)
 {
     return SplitPanel_orientationField(split);
 }
 
-bool SplitPanel_addPanel(SplitPanel *split, Panel *child)
+bool SplitPanel_addPanel(SplitPanel split, Panel child)
 {
-    if (!split || !child)
+    if (!split.pointer || !child.pointer)
         return false;
 
     u32 n = SplitPanel_paneCountField(split);
     if (n >= SPLIT_PANEL_MAX_PANES)
         return false;
 
-    Panel *host = SplitPanel_panelMut(split);
-    if (Panel_parent(child) != host) {
+    Panel host = SplitPanel_panelMut(split);
+    if (Panel_parent(child).pointer != host.pointer) {
         if (!ContentPanel_addPanel(SplitPanel_contentMut(split), child))
             return false;
     }
@@ -885,9 +932,9 @@ bool SplitPanel_addPanel(SplitPanel *split, Panel *child)
     return true;
 }
 
-bool SplitPanel_setPanePanel(SplitPanel *split, u32 index, Panel *child)
+bool SplitPanel_setPanePanel(SplitPanel split, u32 index, Panel child)
 {
-    if (!split || !child)
+    if (!split.pointer || !child.pointer)
         return false;
 
     u32 n = SplitPanel_paneCountField(split);
@@ -897,12 +944,12 @@ bool SplitPanel_setPanePanel(SplitPanel *split, u32 index, Panel *child)
     if (index > n || index >= SPLIT_PANEL_MAX_PANES)
         return false;
 
-    Panel *host = SplitPanel_panelMut(split);
-    Panel *old = SplitPanel_paneField(split, index);
-    if (old && old != child)
+    Panel host = SplitPanel_panelMut(split);
+    Panel old = SplitPanel_paneField(split, index);
+    if (old.pointer && old.pointer != child.pointer)
         Panel_setVisible(old, false);
 
-    if (Panel_parent(child) != host) {
+    if (Panel_parent(child).pointer != host.pointer) {
         if (!ContentPanel_addPanel(SplitPanel_contentMut(split), child))
             return false;
     }
@@ -922,17 +969,17 @@ bool SplitPanel_setPanePanel(SplitPanel *split, u32 index, Panel *child)
     return true;
 }
 
-bool SplitPanel_removeAt(SplitPanel *split, u32 index)
+bool SplitPanel_removeAt(SplitPanel split, u32 index)
 {
-    if (!split)
+    if (!split.pointer)
         return false;
 
     u32 n = SplitPanel_paneCountField(split);
     if (index >= n)
         return false;
 
-    Panel *pane = SplitPanel_paneField(split, index);
-    if (pane)
+    Panel pane = SplitPanel_paneField(split, index);
+    if (pane.pointer)
         (discard) ContentPanel_removePanel(SplitPanel_contentMut(split), pane);
 
     for (u32 i = index; i + 1u < n; i++) {
@@ -943,43 +990,43 @@ bool SplitPanel_removeAt(SplitPanel *split, u32 index)
                                      SplitPanel_anchoredField(split, i + 1u),
                                      SplitPanel_resizableField(split, i + 1u));
     }
-    SplitPanel_setPaneSlotFields(split, n - 1u, nullptr, 0.0f, 1.0f, false, true);
+    SplitPanel_setPaneSlotFields(split, n - 1u, Panel_zero(), 0.0f, 1.0f, false, true);
     SplitPanel_setPaneCountField(split, n - 1u);
     SplitPanel_layout(split);
     return true;
 }
 
-bool SplitPanel_removePanel(SplitPanel *split, Panel *child)
+bool SplitPanel_removePanel(SplitPanel split, Panel child)
 {
-    if (!split || !child)
+    if (!split.pointer || !child.pointer)
         return false;
 
     u32 n = SplitPanel_paneCountField(split);
     for (u32 i = 0u; i < n; i++) {
-        if (SplitPanel_paneField(split, i) == child)
+        if (SplitPanel_paneField(split, i).pointer == child.pointer)
             return SplitPanel_removeAt(split, i);
     }
     return false;
 }
 
-u32 SplitPanel_paneCount(const SplitPanel *split)
+u32 SplitPanel_paneCount(SplitPanel split)
 {
     return SplitPanel_paneCountField(split);
 }
 
-Panel *SplitPanel_pane(const SplitPanel *split, u32 index)
+Panel SplitPanel_pane(SplitPanel split, u32 index)
 {
     return SplitPanel_paneField(split, index);
 }
 
-bool SplitPanel_setAnchor(SplitPanel *split, u32 index, bool anchored)
+bool SplitPanel_setAnchor(SplitPanel split, u32 index, bool anchored)
 {
-    if (!split || index >= SplitPanel_paneCountField(split))
+    if (!split.pointer || index >= SplitPanel_paneCountField(split))
         return false;
 
     SplitPanel_setAnchoredField(split, index, anchored);
     if (anchored && SplitPanel_fixedSizeField(split, index) <= 0.0f) {
-        Panel *p = SplitPanel_paneField(split, index);
+        Panel p = SplitPanel_paneField(split, index);
         f32 sz = SplitPanel_orientationField(split) == SPLIT_ROW
             ? Panel_width(p)
             : Panel_height(p);
@@ -991,17 +1038,17 @@ bool SplitPanel_setAnchor(SplitPanel *split, u32 index, bool anchored)
     return true;
 }
 
-bool SplitPanel_isAnchored(const SplitPanel *split, u32 index)
+bool SplitPanel_isAnchored(SplitPanel split, u32 index)
 {
-    if (!split || index >= SplitPanel_paneCountField(split))
+    if (!split.pointer || index >= SplitPanel_paneCountField(split))
         return false;
 
     return SplitPanel_anchoredField(split, index);
 }
 
-bool SplitPanel_setFixedSize(SplitPanel *split, u32 index, f32 sizePx)
+bool SplitPanel_setFixedSize(SplitPanel split, u32 index, f32 sizePx)
 {
-    if (!split || index >= SplitPanel_paneCountField(split) || sizePx <= 0.0f)
+    if (!split.pointer || index >= SplitPanel_paneCountField(split) || sizePx <= 0.0f)
         return false;
 
     SplitPanel_setFixedSizeField(split, index, sizePx);
@@ -1009,34 +1056,34 @@ bool SplitPanel_setFixedSize(SplitPanel *split, u32 index, f32 sizePx)
     return true;
 }
 
-f32 SplitPanel_fixedSize(const SplitPanel *split, u32 index)
+f32 SplitPanel_fixedSize(SplitPanel split, u32 index)
 {
-    if (!split || index >= SplitPanel_paneCountField(split))
+    if (!split.pointer || index >= SplitPanel_paneCountField(split))
         return 0.0f;
 
     return SplitPanel_fixedSizeField(split, index);
 }
 
-bool SplitPanel_setResizable(SplitPanel *split, u32 index, bool resizable)
+bool SplitPanel_setResizable(SplitPanel split, u32 index, bool resizable)
 {
-    if (!split || index >= SplitPanel_paneCountField(split))
+    if (!split.pointer || index >= SplitPanel_paneCountField(split))
         return false;
 
     SplitPanel_setResizableField(split, index, resizable);
     return true;
 }
 
-bool SplitPanel_isResizable(const SplitPanel *split, u32 index)
+bool SplitPanel_isResizable(SplitPanel split, u32 index)
 {
-    if (!split || index >= SplitPanel_paneCountField(split))
+    if (!split.pointer || index >= SplitPanel_paneCountField(split))
         return false;
 
     return SplitPanel_resizableField(split, index);
 }
 
-bool SplitPanel_setDividerRatios(SplitPanel *split, const f32 *ratios, u32 count)
+bool SplitPanel_setDividerRatios(SplitPanel split, const f32 *ratios, u32 count)
 {
-    if (!split || !ratios || count == 0u)
+    if (!split.pointer || !ratios || count == 0u)
         return false;
 
     u32 n = SplitPanel_paneCountField(split);
@@ -1065,9 +1112,9 @@ bool SplitPanel_setDividerRatios(SplitPanel *split, const f32 *ratios, u32 count
     return true;
 }
 
-bool SplitPanel_setDividerRatio(SplitPanel *split, u32 dividerIndex, f32 ratio)
+bool SplitPanel_setDividerRatio(SplitPanel split, u32 dividerIndex, f32 ratio)
 {
-    if (!split || !isfinite(ratio) || ratio <= 0.01f || ratio >= 0.99f)
+    if (!split.pointer || !isfinite(ratio) || ratio <= 0.01f || ratio >= 0.99f)
         return false;
 
     u32 n = SplitPanel_paneCountField(split);
@@ -1106,9 +1153,9 @@ bool SplitPanel_setDividerRatio(SplitPanel *split, u32 dividerIndex, f32 ratio)
     return SplitPanel_setDividerRatios(split, stops, flexCount - 1u);
 }
 
-f32 SplitPanel_dividerRatio(const SplitPanel *split, u32 dividerIndex)
+f32 SplitPanel_dividerRatio(SplitPanel split, u32 dividerIndex)
 {
-    if (!split)
+    if (!split.pointer)
         return 0.5f;
 
     u32 n = SplitPanel_paneCountField(split);
@@ -1137,78 +1184,78 @@ f32 SplitPanel_dividerRatio(const SplitPanel *split, u32 dividerIndex)
     return acc;
 }
 
-fn SplitPanel_setGap(SplitPanel *split, f32 gap)
+fn SplitPanel_setGap(SplitPanel split, f32 gap)
 {
-    if (!split)
+    if (!split.pointer)
         return;
 
     SplitPanel_setGapField(split, gap);
     SplitPanel_layout(split);
 }
 
-fn SplitPanel_setPadding(SplitPanel *split, f32 padX, f32 padY)
+fn SplitPanel_setPadding(SplitPanel split, f32 padX, f32 padY)
 {
-    if (!split)
+    if (!split.pointer)
         return;
 
     SplitPanel_setPadFields(split, padX, padY);
     SplitPanel_layout(split);
 }
 
-fn SplitPanel_setMinPaneSize(SplitPanel *split, f32 minSize)
+fn SplitPanel_setMinPaneSize(SplitPanel split, f32 minSize)
 {
-    if (!split)
+    if (!split.pointer)
         return;
 
     SplitPanel_setMinPaneField(split, minSize);
     SplitPanel_layout(split);
 }
 
-f32 SplitPanel_minPaneSize(const SplitPanel *split)
+f32 SplitPanel_minPaneSize(SplitPanel split)
 {
     return SplitPanel_minPaneField(split);
 }
 
-fn SplitPanel_setDividersEnabled(SplitPanel *split, bool enabled)
+fn SplitPanel_setDividersEnabled(SplitPanel split, bool enabled)
 {
-    if (!split)
+    if (!split.pointer)
         return;
 
     SplitPanel_setDividersEnabledField(split, enabled);
     SplitPanel_layout(split);
 }
 
-bool SplitPanel_dividersEnabled(const SplitPanel *split)
+bool SplitPanel_dividersEnabled(SplitPanel split)
 {
     return SplitPanel_dividersEnabledField(split);
 }
 
-fn SplitPanel_setDividerThickness(SplitPanel *split, f32 thickness)
+fn SplitPanel_setDividerThickness(SplitPanel split, f32 thickness)
 {
-    if (!split)
+    if (!split.pointer)
         return;
 
     SplitPanel_setDividerThicknessField(split, thickness);
     SplitPanel_layout(split);
 }
 
-f32 SplitPanel_dividerThickness(const SplitPanel *split)
+f32 SplitPanel_dividerThickness(SplitPanel split)
 {
     return SplitPanel_dividerThicknessField(split);
 }
 
-fn SplitPanel_setDividerColor(SplitPanel *split, u32 normalRGBA, u32 hoverRGBA)
+fn SplitPanel_setDividerColor(SplitPanel split, u32 normalRGBA, u32 hoverRGBA)
 {
-    if (!split)
+    if (!split.pointer)
         return;
 
     SplitPanel_setDividerColorsField(split, normalRGBA, hoverRGBA);
     SplitPanel_layout(split);
 }
 
-u32 SplitPanel_dividerCount(const SplitPanel *split)
+u32 SplitPanel_dividerCount(SplitPanel split)
 {
-    if (!split)
+    if (!split.pointer)
         return 0u;
 
     u32 total = SplitPanel_dividerCountField(split);
@@ -1220,10 +1267,10 @@ u32 SplitPanel_dividerCount(const SplitPanel *split)
     return active;
 }
 
-Panel *SplitPanel_divider(const SplitPanel *split, u32 index)
+Panel SplitPanel_divider(SplitPanel split, u32 index)
 {
-    if (!split)
-        return nullptr;
+    if (!split.pointer)
+        return Panel_zero();
 
     u32 total = SplitPanel_dividerCountField(split);
     u32 seen = 0u;
@@ -1235,15 +1282,15 @@ Panel *SplitPanel_divider(const SplitPanel *split, u32 index)
             return SplitDivider_handle(d);
         seen = seen + 1u;
     }
-    return nullptr;
+    return Panel_zero();
 }
 
-fn SplitPanel_layout(SplitPanel *split)
+fn SplitPanel_layout(SplitPanel split)
 {
-    if (!split)
+    if (!split.pointer)
         return;
 
-    Panel *host = SplitPanel_panelMut(split);
+    Panel host = SplitPanel_panelMut(split);
     Rect rr = Panel_resolvedRect(host);
     f32 w = rr.width > 0.0f ? rr.width : Panel_width(host);
     f32 h = rr.height > 0.0f ? rr.height : Panel_height(host);

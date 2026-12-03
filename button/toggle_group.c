@@ -1,6 +1,7 @@
 /** darling/button/toggle_group.c -- segmented Button bar inheriting Panel. */
 
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "button/toggle_group_internal.h"
 #include "nio/darling_memory.h"
 
@@ -11,7 +12,7 @@
 #define TOGGLE_PAD             3.0f
 #define TOGGLE_GAP             3.0f
 
-_Static_assert(offsetof(ToggleGroup, base) == 0, "ToggleGroup must inherit Panel at offset 0");
+_Static_assert(offsetof(ToggleGroupData, base) == 0, "ToggleGroup must inherit Panel at offset 0");
 
 ;;INHERITS(Panel)
 ;;DEFINITION
@@ -46,8 +47,7 @@ _Static_assert(offsetof(ToggleGroup, base) == 0, "ToggleGroup must inherit Panel
  * public   ToggleGroup(...)        0/2-arity constructors
  *
  * --FUNCTIONS----------------------------
- * public   ToggleGroup_destroy     destroys detached ToggleGroup
- * public   ToggleGroup_addOption   appends a new Button segment option
+ * public   ToggleGroup_destroy     destroys detached ToggleGroup public   ToggleGroup_addOption   appends a new Button segment option
  *
  * --GETTERS------------------------------
  * public   ToggleGroup_panel       returns base Panel pointer
@@ -66,64 +66,72 @@ _Static_assert(offsetof(ToggleGroup, base) == 0, "ToggleGroup must inherit Panel
  */
 
 ;;GETTER
-static Panel *ToggleGroup_baseMut(ToggleGroup *tg)
+static Panel ToggleGroup_baseMut(ToggleGroup tg)
 {
-    if (!tg)
-        return nullptr;
+    ToggleGroupData *d = tg.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*tg).base;
+    Panel out = Panel_zero();
+    out.id = tg.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static u32 ToggleGroup_optionCountField(const ToggleGroup *tg)
+static u32 ToggleGroup_optionCountField(ToggleGroup tg)
 {
-    if (!tg)
+    ToggleGroupData *d = tg.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*tg).optionCount;
+    return (*d).optionCount;
 }
 
 ;;SETTER
-static fn ToggleGroup_setOptionCountField(ToggleGroup *tg, u32 count)
+static fn ToggleGroup_setOptionCountField(ToggleGroup tg, u32 count)
 {
-    if (!tg)
+    ToggleGroupData *d = tg.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*tg).optionCount = count;
+    (*d).optionCount = count;
 }
 
 ;;GETTER
-static ToggleOptionSlot *ToggleGroup_slotMut(ToggleGroup *tg, u32 idx)
+static ToggleOptionSlot *ToggleGroup_slotMut(ToggleGroup tg, u32 idx)
 {
-    if (!tg || idx >= TOGGLE_GROUP_MAX_OPTIONS)
+    ToggleGroupData *d = tg.pointer;
+    if (!d || d == FREED || idx >= TOGGLE_GROUP_MAX_OPTIONS)
         return nullptr;
 
-    return &(*tg).options[idx];
+    return &(*d).options[idx];
 }
 
 ;;GETTER
-static const ToggleOptionSlot *ToggleGroup_slotConst(const ToggleGroup *tg, u32 idx)
+static const ToggleOptionSlot *ToggleGroup_slotConst(ToggleGroup tg, u32 idx)
 {
-    if (!tg || idx >= TOGGLE_GROUP_MAX_OPTIONS)
+    ToggleGroupData *d = tg.pointer;
+    if (!d || d == FREED || idx >= TOGGLE_GROUP_MAX_OPTIONS)
         return nullptr;
 
-    return &(*tg).options[idx];
+    return &(*d).options[idx];
 }
 
 ;;GETTER
-static ToggleGroup *ToggleSlot_owner(const ToggleOptionSlot *slot)
+static ToggleGroup ToggleSlot_owner(const ToggleOptionSlot *slot)
 {
     if (!slot)
-        return nullptr;
+        return ToggleGroup_zero();
 
     return (*slot).owner;
 }
 
 ;;GETTER
-static Button *ToggleSlot_button(const ToggleOptionSlot *slot)
+static Button ToggleSlot_button(const ToggleOptionSlot *slot)
 {
     if (!slot)
-        return nullptr;
+        return Button_zero();
 
     return (*slot).button;
 }
@@ -165,8 +173,8 @@ static fn ToggleSlot_setSelected(ToggleOptionSlot *slot, bool selected)
 }
 
 ;;SETTER
-static fn ToggleSlot_initFields(ToggleOptionSlot *slot, ToggleGroup *owner,
-                                Button *button, u32 index, string label)
+static fn ToggleSlot_initFields(ToggleOptionSlot *slot, ToggleGroup owner,
+                                Button button, u32 index, string label)
 {
     if (!slot)
         return;
@@ -190,52 +198,57 @@ static fn ToggleSlot_initFields(ToggleOptionSlot *slot, ToggleGroup *owner,
 }
 
 ;;GETTER
-static bool ToggleGroup_multiSelectField(const ToggleGroup *tg)
+static bool ToggleGroup_multiSelectField(ToggleGroup tg)
 {
-    if (!tg)
+    ToggleGroupData *d = tg.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*tg).multiSelect;
+    return (*d).multiSelect;
 }
 
 ;;SETTER
-static fn ToggleGroup_setMultiSelectField(ToggleGroup *tg, bool multi)
+static fn ToggleGroup_setMultiSelectField(ToggleGroup tg, bool multi)
 {
-    if (!tg)
+    ToggleGroupData *d = tg.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*tg).multiSelect = multi;
+    (*d).multiSelect = multi;
 }
 
 ;;GETTER
-static ToggleGroupChangeFn ToggleGroup_onChangeFnField(const ToggleGroup *tg)
+static ToggleGroupChangeFn ToggleGroup_onChangeFnField(ToggleGroup tg)
 {
-    if (!tg)
+    ToggleGroupData *d = tg.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*tg).onChangeCb;
+    return (*d).onChangeCb;
 }
 
 ;;GETTER
-static any ToggleGroup_onChangeUdField(const ToggleGroup *tg)
+static any ToggleGroup_onChangeUdField(ToggleGroup tg)
 {
-    if (!tg)
+    ToggleGroupData *d = tg.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*tg).onChangeUd;
+    return (*d).onChangeUd;
 }
 
 ;;SETTER
-static fn ToggleGroup_setOnChangeFields(ToggleGroup *tg, ToggleGroupChangeFn cb, any userdata)
+static fn ToggleGroup_setOnChangeFields(ToggleGroup tg, ToggleGroupChangeFn cb, any userdata)
 {
-    if (!tg)
+    ToggleGroupData *d = tg.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*tg).onChangeCb = cb;
-    (*tg).onChangeUd = userdata;
+    (*d).onChangeCb = cb;
+    (*d).onChangeUd = userdata;
 }
 
-static fn toggleSyncLayout(ToggleGroup *tg, f32 width, f32 height)
+static fn toggleSyncLayout(ToggleGroup tg, f32 width, f32 height)
 {
     u32 count = ToggleGroup_optionCountField(tg);
     if (count == 0u)
@@ -252,8 +265,8 @@ static fn toggleSyncLayout(ToggleGroup *tg, f32 width, f32 height)
 
     for (u32 i = 0u; i < count; i++) {
         ToggleOptionSlot *slot = ToggleGroup_slotMut(tg, i);
-        Button *btn = ToggleSlot_button(slot);
-        if (!btn)
+        Button btn = ToggleSlot_button(slot);
+        if (!btn.pointer)
             continue;
 
         f32 bx = TOGGLE_PAD + (f32) i * (btnW + TOGGLE_GAP);
@@ -262,13 +275,13 @@ static fn toggleSyncLayout(ToggleGroup *tg, f32 width, f32 height)
     }
 }
 
-static fn toggleSyncVisuals(ToggleGroup *tg)
+static fn toggleSyncVisuals(ToggleGroup tg)
 {
     u32 count = ToggleGroup_optionCountField(tg);
     for (u32 i = 0u; i < count; i++) {
         const ToggleOptionSlot *slot = ToggleGroup_slotConst(tg, i);
-        Button *btn = ToggleSlot_button(slot);
-        if (!btn)
+        Button btn = ToggleSlot_button(slot);
+        if (!btn.pointer)
             continue;
 
         bool sel = ToggleSlot_selected(slot);
@@ -279,9 +292,9 @@ static fn toggleSyncVisuals(ToggleGroup *tg)
     }
 }
 
-static fn toggleApplySelection(ToggleGroup *tg, u32 idx, bool selected, bool fireChange)
+static fn toggleApplySelection(ToggleGroup tg, u32 idx, bool selected, bool fireChange)
 {
-    if (!tg)
+    if (!tg.pointer)
         return;
 
     u32 count = ToggleGroup_optionCountField(tg);
@@ -314,11 +327,11 @@ static fn toggleApplySelection(ToggleGroup *tg, u32 idx, bool selected, bool fir
     }
 }
 
-static fn toggleOnButtonClick([[maybe_unused]] Button *btn, any userdata)
+static fn toggleOnButtonClick([[maybe_unused]] Button btn, any userdata)
 {
     ToggleOptionSlot *slot = (ToggleOptionSlot*) userdata;
-    ToggleGroup *tg = ToggleSlot_owner(slot);
-    if (!tg)
+    ToggleGroup tg = ToggleSlot_owner(slot);
+    if (!tg.pointer)
         return;
 
     u32 idx = ToggleSlot_index(slot);
@@ -326,47 +339,52 @@ static fn toggleOnButtonClick([[maybe_unused]] Button *btn, any userdata)
     toggleApplySelection(tg, idx, next, true);
 }
 
-static fn toggleOnLayout([[maybe_unused]] Panel *panel, Rect resolvedRect, any ud)
+static fn toggleOnLayout([[maybe_unused]] Panel panel, Rect resolvedRect, any ud)
 {
-    ToggleGroup *tg = (ToggleGroup*) ud;
-    if (!tg || resolvedRect.width <= 0.0f || resolvedRect.height <= 0.0f)
+    ToggleGroup tg = ToggleGroup_zero();
+    tg.id = TYPE_BYTE_ARRAY;
+    tg.pointer = (ToggleGroupData*) ud;
+    if (!tg.pointer || resolvedRect.width <= 0.0f || resolvedRect.height <= 0.0f)
         return;
 
     toggleSyncLayout(tg, resolvedRect.width, resolvedRect.height);
 }
 
-static ToggleGroup *ToggleGroup_init(f32 width, f32 height)
+static ToggleGroup ToggleGroup_init(f32 width, f32 height)
 {
-    ToggleGroup *tg = (ToggleGroup*) MemoryArena_alloc(Darling_arena(), 0, sizeof(ToggleGroup));
-    if (!tg)
-        return nullptr;
+    ToggleGroupData *d = (ToggleGroupData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(ToggleGroupData));
+    if (!d)
+        return ToggleGroup_zero();
 
-    memset(tg, 0, sizeof(ToggleGroup));
+    memset(d, 0, sizeof(ToggleGroupData));
+    ToggleGroup tg = ToggleGroup_zero();
+    tg.id = TYPE_BYTE_ARRAY;
+    tg.pointer = d;
     f32 w = width > 0.0f ? width : TOGGLE_DEFAULT_WIDTH;
     f32 h = height > 0.0f ? height : TOGGLE_DEFAULT_HEIGHT;
-    Panel *p = ToggleGroup_baseMut(tg);
-    if (!ContentPanel_initBase((ContentPanel*) p, w, h, PanelHandler_fromPanel(p))) {
-        MemoryArena_free(Darling_arena(), tg);
-        return nullptr;
+    Panel p = ToggleGroup_baseMut(tg);
+    if (!ContentPanel_initBase(ContentPanel_fromPanel(Panel_as(p)), w, h, PanelHandler_fromPanel(p))) {
+        MemoryArena_free(Darling_arena(), tg.pointer);
+        return ToggleGroup_zero();
     }
 
     Panel_setBackground(p, ColorRGBA_pack(19u, 25u, 38u, 255u));
     Panel_setBorder(p, ColorRGBA_pack(62u, 78u, 110u, 255u), 1.5f);
     Panel_setRadius(p, 10.0f);
     Panel_setClipsChildren(p, true);
-    Panel_setOnLayout(p, toggleOnLayout, tg);
+    Panel_setOnLayout(p, toggleOnLayout, tg.pointer);
 
     return tg;
 }
 
 ;;CONSTRUCTOR
-ToggleGroup *ToggleGroup_0()
+ToggleGroup ToggleGroup_0()
 {
     return ToggleGroup_init(TOGGLE_DEFAULT_WIDTH, TOGGLE_DEFAULT_HEIGHT);
 }
 
 ;;CONSTRUCTOR
-ToggleGroup *ToggleGroup_2(f32 width, f32 height)
+ToggleGroup ToggleGroup_2(f32 width, f32 height)
 {
     return ToggleGroup_init(width, height);
 }
@@ -377,34 +395,38 @@ fn ToggleGroup_destroy(ToggleGroup *tg)
     if (!tg)
         return;
 
-    Panel *p = ToggleGroup_panel(tg);
-    if (p && !Panel_parent(p) && !Panel_isOwnedByFrame(p))
-        Panel_destroy(p);
+    Panel p = ToggleGroup_panel(*tg);
+    if (p.pointer && !Panel_parent(p).pointer && !Panel_isOwnedByFrame(p))
+        Panel_destroy(&p);
 }
 
 ;;GETTER
-Panel *ToggleGroup_panel(const ToggleGroup *tg)
+Panel ToggleGroup_panel(ToggleGroup tg)
 {
-    if (!tg)
-        return nullptr;
+    ToggleGroupData *d = tg.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*tg).base;
+    Panel out = Panel_zero();
+    out.id = tg.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
-i32 ToggleGroup_addOption(ToggleGroup *tg, string label)
+i32 ToggleGroup_addOption(ToggleGroup tg, string label)
 {
-    if (!tg || !label)
+    if (!tg.pointer || !label)
         return -1;
 
     u32 count = ToggleGroup_optionCountField(tg);
     if (count >= TOGGLE_GROUP_MAX_OPTIONS)
         return -1;
 
-    Button *btn = Button(label, 60.0f, TOGGLE_DEFAULT_HEIGHT - TOGGLE_PAD * 2.0f);
-    if (!btn)
+    Button btn = Button(label, 60.0f, TOGGLE_DEFAULT_HEIGHT - TOGGLE_PAD * 2.0f);
+    if (!btn.pointer)
         return -1;
 
-    Panel *p = ToggleGroup_panel(tg);
+    Panel p = ToggleGroup_panel(tg);
     Panel_setRadius(Button_panel(btn), 7.0f);
     Button_setColors(btn,
                      ColorRGBA_pack(24u, 31u, 46u, 255u),
@@ -416,7 +438,7 @@ i32 ToggleGroup_addOption(ToggleGroup *tg, string label)
                            1.0f);
 
     if (!Panel_add(p, Button_panel(btn))) {
-        Button_destroy(btn);
+        Button_destroy(&btn);
         return -1;
     }
 
@@ -433,30 +455,30 @@ i32 ToggleGroup_addOption(ToggleGroup *tg, string label)
     return (i32) count;
 }
 
-u32 ToggleGroup_optionCount(const ToggleGroup *tg)
+u32 ToggleGroup_optionCount(ToggleGroup tg)
 {
     return ToggleGroup_optionCountField(tg);
 }
 
-string ToggleGroup_optionLabel(const ToggleGroup *tg, u32 idx)
+string ToggleGroup_optionLabel(ToggleGroup tg, u32 idx)
 {
-    if (!tg || idx >= ToggleGroup_optionCountField(tg))
+    if (!tg.pointer || idx >= ToggleGroup_optionCountField(tg))
         return "";
 
     return ToggleSlot_labelText(ToggleGroup_slotConst(tg, idx));
 }
 
-Button *ToggleGroup_optionButton(const ToggleGroup *tg, u32 idx)
+Button ToggleGroup_optionButton(ToggleGroup tg, u32 idx)
 {
-    if (!tg || idx >= ToggleGroup_optionCountField(tg))
-        return nullptr;
+    if (!tg.pointer || idx >= ToggleGroup_optionCountField(tg))
+        return Button_zero();
 
     return ToggleSlot_button(ToggleGroup_slotConst(tg, idx));
 }
 
-fn ToggleGroup_setMultiSelect(ToggleGroup *tg, bool multi)
+fn ToggleGroup_setMultiSelect(ToggleGroup tg, bool multi)
 {
-    if (!tg)
+    if (!tg.pointer)
         return;
 
     ToggleGroup_setMultiSelectField(tg, multi);
@@ -467,27 +489,27 @@ fn ToggleGroup_setMultiSelect(ToggleGroup *tg, bool multi)
     }
 }
 
-bool ToggleGroup_isMultiSelect(const ToggleGroup *tg)
+bool ToggleGroup_isMultiSelect(ToggleGroup tg)
 {
     return ToggleGroup_multiSelectField(tg);
 }
 
-fn ToggleGroup_setSelected(ToggleGroup *tg, u32 idx, bool selected)
+fn ToggleGroup_setSelected(ToggleGroup tg, u32 idx, bool selected)
 {
     toggleApplySelection(tg, idx, selected, false);
 }
 
-bool ToggleGroup_isSelected(const ToggleGroup *tg, u32 idx)
+bool ToggleGroup_isSelected(ToggleGroup tg, u32 idx)
 {
-    if (!tg || idx >= ToggleGroup_optionCountField(tg))
+    if (!tg.pointer || idx >= ToggleGroup_optionCountField(tg))
         return false;
 
     return ToggleSlot_selected(ToggleGroup_slotConst(tg, idx));
 }
 
-i32 ToggleGroup_selectedIndex(const ToggleGroup *tg)
+i32 ToggleGroup_selectedIndex(ToggleGroup tg)
 {
-    if (!tg)
+    if (!tg.pointer)
         return -1;
 
     u32 count = ToggleGroup_optionCountField(tg);
@@ -499,7 +521,7 @@ i32 ToggleGroup_selectedIndex(const ToggleGroup *tg)
     return -1;
 }
 
-fn ToggleGroup_onChange(ToggleGroup *tg, ToggleGroupChangeFn callback, any userdata)
+fn ToggleGroup_onChange(ToggleGroup tg, ToggleGroupChangeFn callback, any userdata)
 {
     ToggleGroup_setOnChangeFields(tg, callback, userdata);
 }

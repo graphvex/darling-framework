@@ -13,9 +13,8 @@
 /**
  * ProgressBar storage inheriting Panel at offset 0.
  *
- * Panel base                      - embedded track Panel
- * Panel *trackClip                - owned clipped host Panel mirroring base radius
- * Panel *fill                     - owned child Panel representing the fill bar
+ * Panel base                      - embedded track Panel Panel trackClip                - owned clipped host Panel mirroring base radius
+ * Panel fill                     - owned child Panel representing the fill bar
  * f32 value                       - normalized determinate progress in [0.0, 1.0]
  * ProgressOrientation orientation - horizontal or vertical fill axis
  * bool indeterminate              - true for animated indeterminate sweep mode
@@ -24,10 +23,10 @@
  * u64 boundVersion                - last observed version of boundValue
  * bool ownsBound                  - true when ProgressBar allocated boundValue
  */
-struct ProgressBar {
-    ContentPanel base;
-    Panel *trackClip;
-    Panel *fill;
+struct ProgressBarData {
+    ContentPanelData base;
+    Panel trackClip;
+    Panel fill;
     f32 value;
     ProgressOrientation orientation;
     bool indeterminate;
@@ -37,6 +36,6 @@ struct ProgressBar {
     bool ownsBound;
 };
 
-bool ProgressBar_initInPlace(ProgressBar *bar, f32 width, f32 height, PanelHandler handler);
+bool ProgressBar_initInPlace(ProgressBar bar, f32 width, f32 height, PanelHandler handler);
 
 #endif

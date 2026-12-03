@@ -15,31 +15,31 @@
 
 ;;CLASSNAME("RadioGroup")
 
-typedef struct RadioGroup RadioGroup;
-typedef fn (*RadioGroupChangeFn)(RadioGroup *group, i32 selectedIndex, any userdata);
 
-RadioGroup *RadioGroup_0();
-RadioGroup *RadioGroup_2(f32 width, f32 height);
+typedef fn (*RadioGroupChangeFn)(RadioGroup group, i32 selectedIndex, any userdata);
+
+RadioGroup RadioGroup_0();
+RadioGroup RadioGroup_2(f32 width, f32 height);
 #define RadioGroup(...) CONSTRUCTOR_DISPATCH(RadioGroup, __VA_ARGS__)
 
 fn RadioGroup_destroy(RadioGroup *rg);
 
-Panel *RadioGroup_panel(const RadioGroup *rg);
+Panel RadioGroup_panel(RadioGroup rg);
 
-i32 RadioGroup_addItem(RadioGroup *rg, string label);
-u32 RadioGroup_itemCount(const RadioGroup *rg);
-string RadioGroup_itemLabel(const RadioGroup *rg, u32 index);
+i32 RadioGroup_addItem(RadioGroup rg, string label);
+u32 RadioGroup_itemCount(RadioGroup rg);
+string RadioGroup_itemLabel(RadioGroup rg, u32 index);
 
-fn RadioGroup_setItemEnabled(RadioGroup *rg, u32 index, bool enabled);
-bool RadioGroup_isItemEnabled(const RadioGroup *rg, u32 index);
+fn RadioGroup_setItemEnabled(RadioGroup rg, u32 index, bool enabled);
+bool RadioGroup_isItemEnabled(RadioGroup rg, u32 index);
 
-fn RadioGroup_setHorizontal(RadioGroup *rg, bool horizontal);
-bool RadioGroup_isHorizontal(const RadioGroup *rg);
-fn RadioGroup_setGap(RadioGroup *rg, f32 gap);
+fn RadioGroup_setHorizontal(RadioGroup rg, bool horizontal);
+bool RadioGroup_isHorizontal(RadioGroup rg);
+fn RadioGroup_setGap(RadioGroup rg, f32 gap);
 
-fn RadioGroup_setSelectedIndex(RadioGroup *rg, i32 index);
-i32 RadioGroup_selectedIndex(const RadioGroup *rg);
+fn RadioGroup_setSelectedIndex(RadioGroup rg, i32 index);
+i32 RadioGroup_selectedIndex(RadioGroup rg);
 
-fn RadioGroup_onChange(RadioGroup *rg, RadioGroupChangeFn callback, any userdata);
+fn RadioGroup_onChange(RadioGroup rg, RadioGroupChangeFn callback, any userdata);
 
 #endif

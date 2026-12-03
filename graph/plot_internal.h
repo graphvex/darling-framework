@@ -32,11 +32,7 @@ typedef struct PlotSeries {
 /**
  * Plot storage inheriting Panel at offset 0.
  *
- * Panel base          - embedded chart container Panel
- * Canvas *canvas      - owned child vector Canvas
- * Panel *legendRow    - owned child legend pill container Panel
- * Label *titleLabel   - optional chart title Label
- * Label *axisLabels[] - min, mid, max Y-axis Labels
+ * Panel base          - embedded chart container Panel Canvas canvas      - owned child vector Canvas Panel legendRow    - owned child legend pill container Panel Label titleLabel   - optional chart title Label Label axisLabels[] - min, mid, max Y-axis Labels
  * utf8 title[]        - NUL-terminated owned title text
  * utf8 axisTexts[][]  - NUL-terminated owned axis value buffers
  * PlotSeries *series  - arena-owned growable series array
@@ -49,12 +45,12 @@ typedef struct PlotSeries {
  * f32 lastH           - height used for last chart rebuild
  * bool dirty          - true when series or mode changed
  */
-struct Plot {
-    ContentPanel base;
-    Canvas *canvas;
-    Panel *legendRow;
-    Label *titleLabel;
-    Label *axisLabels[3];
+struct PlotData {
+    ContentPanelData base;
+    Canvas canvas;
+    Panel legendRow;
+    Label titleLabel;
+    Label axisLabels[3];
     utf8 title[PLOT_TITLE_CAP];
     utf8 axisTexts[3][PLOT_AXIS_TXT_CAP];
     PlotSeries *series;

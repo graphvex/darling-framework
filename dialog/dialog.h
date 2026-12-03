@@ -25,35 +25,35 @@ typedef enum DialogMode {
 ;;CLASSNAME("Dialog")
 ;;INHERITS(Frame)
 
-typedef struct Dialog Dialog;
-typedef fn (*DialogCloseFn)(Dialog *dialog, any userdata);
 
-Dialog *Dialog_0();
-Dialog *Dialog_3(string title, f32 width, f32 height);
+typedef fn (*DialogCloseFn)(Dialog dialog, any userdata);
+
+Dialog Dialog_0();
+Dialog Dialog_3(string title, f32 width, f32 height);
 #define Dialog(...) CONSTRUCTOR_DISPATCH(Dialog, __VA_ARGS__)
 fn Dialog_destroy(Dialog *d);
 
-Frame *Dialog_frame(const Dialog *d);
-fn Dialog_setMode(Dialog *d, DialogMode mode);
-DialogMode Dialog_mode(const Dialog *d);
+Frame Dialog_frame(Dialog d);
+fn Dialog_setMode(Dialog d, DialogMode mode);
+DialogMode Dialog_mode(Dialog d);
 
-fn Dialog_setModal(Dialog *d, bool modal);
-bool Dialog_isModal(const Dialog *d);
+fn Dialog_setModal(Dialog d, bool modal);
+bool Dialog_isModal(Dialog d);
 
-fn Dialog_setTitle(Dialog *d, string title);
-string Dialog_title(const Dialog *d);
+fn Dialog_setTitle(Dialog d, string title);
+string Dialog_title(Dialog d);
 
-fn Dialog_setContentRaw(Dialog *d, Panel *content);
+fn Dialog_setContentRaw(Dialog d, Panel content);
 #define Dialog_setContent(d, contentLike) \
     Dialog_setContentRaw((d), Panel_as(contentLike))
 
-bool Dialog_show(Dialog *d, Frame *parent);
-fn Dialog_close(Dialog *d);
-bool Dialog_isOpen(const Dialog *d);
+bool Dialog_show(Dialog d, Frame parent);
+fn Dialog_close(Dialog d);
+bool Dialog_isOpen(Dialog d);
 
-fn Dialog_onClose(Dialog *d, DialogCloseFn cb, any userdata);
+fn Dialog_onClose(Dialog d, DialogCloseFn cb, any userdata);
 
-Panel *Dialog_panel(const Dialog *d);
-Frame *Dialog_childFrame(const Dialog *d);
+Panel Dialog_panel(Dialog d);
+Frame Dialog_childFrame(Dialog d);
 
 #endif

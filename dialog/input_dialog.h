@@ -10,25 +10,33 @@
 
 ;;CLASSNAME("InputDialog")
 
-typedef struct InputDialog InputDialog;
-typedef fn (*InputDialogSubmitFn)(InputDialog *dialog, string value, any userdata);
-typedef fn (*InputDialogCancelFn)(InputDialog *dialog, any userdata);
+CLASS(InputDialog);
+static inline InputDialog InputDialog_zero()
+{
+    InputDialog out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
 
-InputDialog *InputDialog_3(string title, string prompt, string defaultValue);
+typedef fn (*InputDialogSubmitFn)(InputDialog dialog, string value, any userdata);
+typedef fn (*InputDialogCancelFn)(InputDialog dialog, any userdata);
+
+InputDialog InputDialog_3(string title, string prompt, string defaultValue);
 #define InputDialog(...) CONSTRUCTOR_DISPATCH(InputDialog, __VA_ARGS__)
 fn InputDialog_destroy(InputDialog *i);
 
-fn InputDialog_setMode(InputDialog *i, DialogMode mode);
-fn InputDialog_setModal(InputDialog *i, bool modal);
-bool InputDialog_show(InputDialog *i, Frame *parent);
-fn InputDialog_close(InputDialog *i);
+fn InputDialog_setMode(InputDialog i, DialogMode mode);
+fn InputDialog_setModal(InputDialog i, bool modal);
+bool InputDialog_show(InputDialog i, Frame parent);
+fn InputDialog_close(InputDialog i);
 
-string InputDialog_value(const InputDialog *i);
-fn InputDialog_setValue(InputDialog *i, string value);
+string InputDialog_value(InputDialog i);
+fn InputDialog_setValue(InputDialog i, string value);
 
-fn InputDialog_onSubmit(InputDialog *i, InputDialogSubmitFn cb, any userdata);
-fn InputDialog_onCancel(InputDialog *i, InputDialogCancelFn cb, any userdata);
+fn InputDialog_onSubmit(InputDialog i, InputDialogSubmitFn cb, any userdata);
+fn InputDialog_onCancel(InputDialog i, InputDialogCancelFn cb, any userdata);
 
-Dialog *InputDialog_dialog(const InputDialog *i);
+Dialog InputDialog_dialog(InputDialog i);
 
 #endif

@@ -19,22 +19,22 @@
 
 ;;CLASSNAME("Menu")
 
-typedef struct Menu Menu;
 
-typedef fn (*MenuActionFn)(Menu *menu, u32 itemId, any userdata);
+
+typedef fn (*MenuActionFn)(Menu menu, u32 itemId, any userdata);
 
 /**
  * Allocates a Menu overlay with default width (220.0f).
  * @return new Menu instance, or nullptr on allocation failure
  */
-Menu *Menu_0();
+Menu Menu_0();
 
 /**
  * Allocates a Menu overlay with the specified width.
  * @param width logical width in Frame units
  * @return new Menu instance, or nullptr on allocation failure
  */
-Menu *Menu_1(f32 width);
+Menu Menu_1(f32 width);
 
 #define Menu(...) CONSTRUCTOR_DISPATCH(Menu, __VA_ARGS__)
 
@@ -50,7 +50,7 @@ fn Menu_destroy(Menu *m);
  * @return base Panel pointer, or nullptr if m is nullptr
  */
 ;;GETTER
-Panel *Menu_panel(const Menu *m);
+Panel Menu_panel(Menu m);
 
 /**
  * Appends an actionable item row to the menu.
@@ -62,7 +62,7 @@ Panel *Menu_panel(const Menu *m);
  * @param userdata caller context passed to cb
  * @return true on success, false on invalid arguments or full capacity
  */
-bool Menu_addItem(Menu *m, u32 itemId, string title, string shortcut,
+bool Menu_addItem(Menu m, u32 itemId, string title, string shortcut,
                   MenuActionFn cb, any userdata);
 
 /**
@@ -70,7 +70,7 @@ bool Menu_addItem(Menu *m, u32 itemId, string title, string shortcut,
  * @param m menu instance
  * @return true on success, false on invalid handle or full capacity
  */
-bool Menu_addSeparator(Menu *m);
+bool Menu_addSeparator(Menu m);
 
 /**
  * Sets the checkmark state of the item matching itemId.
@@ -78,7 +78,7 @@ bool Menu_addSeparator(Menu *m);
  * @param itemId  target item identifier
  * @param checked true to mark checked, false to clear
  */
-fn Menu_setItemChecked(Menu *m, u32 itemId, bool checked);
+fn Menu_setItemChecked(Menu m, u32 itemId, bool checked);
 
 /**
  * Sets the interactive enabled state of the item matching itemId.
@@ -86,49 +86,48 @@ fn Menu_setItemChecked(Menu *m, u32 itemId, bool checked);
  * @param itemId  target item identifier
  * @param enabled true to enable, false to disable
  */
-fn Menu_setItemEnabled(Menu *m, u32 itemId, bool enabled);
+fn Menu_setItemEnabled(Menu m, u32 itemId, bool enabled);
 
 /**
  * Opens the menu at (x, y) by mounting it onto Frame_overlay with
  * outside-click dismissal.
  * @param m     menu instance
- * @param frame target Frame owning the OverlayRoot
- * @param x     horizontal anchor coordinate in Frame units
+ * @param frame target Frame owning the OverlayRoot @param x     horizontal anchor coordinate in Frame units
  * @param y     vertical anchor coordinate in Frame units
  */
-fn Menu_openAt(Menu *m, Frame *frame, f32 x, f32 y);
+fn Menu_openAt(Menu m, Frame frame, f32 x, f32 y);
 
 /**
  * Closes the menu and unmounts it from Frame_overlay if open.
  * @param m menu instance
  */
-fn Menu_close(Menu *m);
+fn Menu_close(Menu m);
 
 /**
  * Queries whether the menu is currently open in an OverlayRoot.
  * @param m menu instance
  * @return true if open, false otherwise
  */
-bool Menu_isOpen(const Menu *m);
+bool Menu_isOpen(Menu m);
 
 /**
  * Returns the number of registered items (including separators).
  * @param m menu instance
  * @return item count, or 0 if m is nullptr
  */
-u32 Menu_itemCount(const Menu *m);
+u32 Menu_itemCount(Menu m);
 
 /**
  * Recomputes child item row geometry for the resolved menu rectangle.
  * @param m            menu instance
  * @param resolvedRect resolved bounds in Frame space
  */
-fn Menu_onResolveLayout(Menu *m, Rect resolvedRect);
+fn Menu_onResolveLayout(Menu m, Rect resolvedRect);
 
 /**
  * Cleans up open overlay state prior to destruction.
  * @param m menu instance
  */
-fn Menu_onCleanup(Menu *m);
+fn Menu_onCleanup(Menu m);
 
 #endif

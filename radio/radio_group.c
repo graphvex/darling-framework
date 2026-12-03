@@ -1,6 +1,7 @@
 /** darling/radio/radio_group.c -- exclusive RadioGroup inheriting Panel. */
 
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "radio/radio_group_internal.h"
 #include "nio/darling_memory.h"
 #include "input/key.h"
@@ -17,7 +18,7 @@
 #define RADIO_PAD_X           8.0f
 #define RADIO_PAD_Y           6.0f
 
-_Static_assert(offsetof(RadioGroup, base) == 0, "RadioGroup must inherit Panel at offset 0");
+_Static_assert(offsetof(RadioGroupData, base) == 0, "RadioGroup must inherit Panel at offset 0");
 
 ;;INHERITS(Panel)
 ;;DEFINITION
@@ -60,8 +61,7 @@ _Static_assert(offsetof(RadioGroup, base) == 0, "RadioGroup must inherit Panel a
  * public   RadioGroup(...)         0/2-arity constructors
  *
  * --FUNCTIONS----------------------------
- * public   RadioGroup_destroy      destroys detached RadioGroup
- * public   RadioGroup_addItem      appends a radio option up to 32 items
+ * public   RadioGroup_destroy      destroys detached RadioGroup public   RadioGroup_addItem      appends a radio option up to 32 items
  *
  * --GETTERS------------------------------
  * public   RadioGroup_panel        returns base Panel pointer
@@ -81,91 +81,99 @@ _Static_assert(offsetof(RadioGroup, base) == 0, "RadioGroup must inherit Panel a
  */
 
 ;;GETTER
-static Panel *RadioGroup_baseMut(RadioGroup *rg)
+static Panel RadioGroup_baseMut(RadioGroup rg)
 {
-    if (!rg)
-        return nullptr;
+    RadioGroupData *d = rg.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*rg).base;
+    Panel out = Panel_zero();
+    out.id = rg.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static u32 RadioGroup_itemCountField(const RadioGroup *rg)
+static u32 RadioGroup_itemCountField(RadioGroup rg)
 {
-    if (!rg)
+    RadioGroupData *d = rg.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*rg).itemCount;
+    return (*d).itemCount;
 }
 
 ;;SETTER
-static fn RadioGroup_setItemCountField(RadioGroup *rg, u32 count)
+static fn RadioGroup_setItemCountField(RadioGroup rg, u32 count)
 {
-    if (!rg)
+    RadioGroupData *d = rg.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*rg).itemCount = count;
+    (*d).itemCount = count;
 }
 
 ;;GETTER
-static RadioItemSlot *RadioGroup_slotMut(RadioGroup *rg, u32 idx)
+static RadioItemSlot *RadioGroup_slotMut(RadioGroup rg, u32 idx)
 {
-    if (!rg || idx >= RADIO_GROUP_MAX_ITEMS)
+    RadioGroupData *d = rg.pointer;
+    if (!d || d == FREED || idx >= RADIO_GROUP_MAX_ITEMS)
         return nullptr;
 
-    return &(*rg).items[idx];
+    return &(*d).items[idx];
 }
 
 ;;GETTER
-static const RadioItemSlot *RadioGroup_slotConst(const RadioGroup *rg, u32 idx)
+static const RadioItemSlot *RadioGroup_slotConst(RadioGroup rg, u32 idx)
 {
-    if (!rg || idx >= RADIO_GROUP_MAX_ITEMS)
+    RadioGroupData *d = rg.pointer;
+    if (!d || d == FREED || idx >= RADIO_GROUP_MAX_ITEMS)
         return nullptr;
 
-    return &(*rg).items[idx];
+    return &(*d).items[idx];
 }
 
 ;;GETTER
-static RadioGroup *RadioSlot_owner(const RadioItemSlot *slot)
+static RadioGroup RadioSlot_owner(const RadioItemSlot *slot)
 {
     if (!slot)
-        return nullptr;
+        return RadioGroup_zero();
 
     return (*slot).owner;
 }
 
 ;;GETTER
-static Panel *RadioSlot_row(const RadioItemSlot *slot)
+static Panel RadioSlot_row(const RadioItemSlot *slot)
 {
     if (!slot)
-        return nullptr;
+        return Panel_zero();
 
     return (*slot).row;
 }
 
 ;;GETTER
-static Panel *RadioSlot_ring(const RadioItemSlot *slot)
+static Panel RadioSlot_ring(const RadioItemSlot *slot)
 {
     if (!slot)
-        return nullptr;
+        return Panel_zero();
 
     return (*slot).ring;
 }
 
 ;;GETTER
-static Panel *RadioSlot_dot(const RadioItemSlot *slot)
+static Panel RadioSlot_dot(const RadioItemSlot *slot)
 {
     if (!slot)
-        return nullptr;
+        return Panel_zero();
 
     return (*slot).dot;
 }
 
 ;;GETTER
-static Label *RadioSlot_label(const RadioItemSlot *slot)
+static Label RadioSlot_label(const RadioItemSlot *slot)
 {
     if (!slot)
-        return nullptr;
+        return Label_zero();
 
     return (*slot).label;
 }
@@ -207,9 +215,9 @@ static fn RadioSlot_setEnabled(RadioItemSlot *slot, bool enabled)
 }
 
 ;;SETTER
-static fn RadioSlot_initFields(RadioItemSlot *slot, RadioGroup *owner,
-                               Panel *row, Panel *ring, Panel *dot,
-                               Label *label, u32 index, string text)
+static fn RadioSlot_initFields(RadioItemSlot *slot, RadioGroup owner,
+                               Panel row, Panel ring, Panel dot,
+                               Label label, u32 index, string text)
 {
     if (!slot)
         return;
@@ -236,106 +244,115 @@ static fn RadioSlot_initFields(RadioItemSlot *slot, RadioGroup *owner,
 }
 
 ;;GETTER
-static i32 RadioGroup_selectedField(const RadioGroup *rg)
+static i32 RadioGroup_selectedField(RadioGroup rg)
 {
-    if (!rg)
+    RadioGroupData *d = rg.pointer;
+    if (!d || d == FREED)
         return -1;
 
-    return (*rg).selectedIndex;
+    return (*d).selectedIndex;
 }
 
 ;;SETTER
-static fn RadioGroup_setSelectedField(RadioGroup *rg, i32 idx)
+static fn RadioGroup_setSelectedField(RadioGroup rg, i32 idx)
 {
-    if (!rg)
+    RadioGroupData *d = rg.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*rg).selectedIndex = idx;
+    (*d).selectedIndex = idx;
 }
 
 ;;GETTER
-static bool RadioGroup_horizontalField(const RadioGroup *rg)
+static bool RadioGroup_horizontalField(RadioGroup rg)
 {
-    if (!rg)
+    RadioGroupData *d = rg.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*rg).horizontal;
+    return (*d).horizontal;
 }
 
 ;;SETTER
-static fn RadioGroup_setHorizontalField(RadioGroup *rg, bool horiz)
+static fn RadioGroup_setHorizontalField(RadioGroup rg, bool horiz)
 {
-    if (!rg)
+    RadioGroupData *d = rg.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*rg).horizontal = horiz;
+    (*d).horizontal = horiz;
 }
 
 ;;GETTER
-static f32 RadioGroup_gapField(const RadioGroup *rg)
+static f32 RadioGroup_gapField(RadioGroup rg)
 {
-    if (!rg)
+    RadioGroupData *d = rg.pointer;
+    if (!d || d == FREED)
         return RADIO_DEFAULT_GAP;
 
-    return (*rg).gap;
+    return (*d).gap;
 }
 
 ;;SETTER
-static fn RadioGroup_setGapField(RadioGroup *rg, f32 gap)
+static fn RadioGroup_setGapField(RadioGroup rg, f32 gap)
 {
-    if (!rg)
+    RadioGroupData *d = rg.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*rg).gap = gap;
+    (*d).gap = gap;
 }
 
 ;;GETTER
-static RadioGroupChangeFn RadioGroup_onChangeFnField(const RadioGroup *rg)
+static RadioGroupChangeFn RadioGroup_onChangeFnField(RadioGroup rg)
 {
-    if (!rg)
+    RadioGroupData *d = rg.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*rg).onChangeCb;
+    return (*d).onChangeCb;
 }
 
 ;;GETTER
-static any RadioGroup_onChangeUdField(const RadioGroup *rg)
+static any RadioGroup_onChangeUdField(RadioGroup rg)
 {
-    if (!rg)
+    RadioGroupData *d = rg.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*rg).onChangeUd;
+    return (*d).onChangeUd;
 }
 
 ;;SETTER
-static fn RadioGroup_setOnChangeFields(RadioGroup *rg, RadioGroupChangeFn cb, any userdata)
+static fn RadioGroup_setOnChangeFields(RadioGroup rg, RadioGroupChangeFn cb, any userdata)
 {
-    if (!rg)
+    RadioGroupData *d = rg.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*rg).onChangeCb = cb;
-    (*rg).onChangeUd = userdata;
+    (*d).onChangeCb = cb;
+    (*d).onChangeUd = userdata;
 }
 
-static fn radioSyncVisuals(RadioGroup *rg)
+static fn radioSyncVisuals(RadioGroup rg)
 {
-    if (!rg)
+    if (!rg.pointer)
         return;
 
     u32 count = RadioGroup_itemCountField(rg);
     i32 sel = RadioGroup_selectedField(rg);
     for (u32 i = 0u; i < count; i++) {
         const RadioItemSlot *slot = RadioGroup_slotConst(rg, i);
-        Panel *row = RadioSlot_row(slot);
-        Panel *ring = RadioSlot_ring(slot);
-        Panel *dot = RadioSlot_dot(slot);
-        Label *lbl = RadioSlot_label(slot);
-        if (!ring || !dot || !lbl)
+        Panel row = RadioSlot_row(slot);
+        Panel ring = RadioSlot_ring(slot);
+        Panel dot = RadioSlot_dot(slot);
+        Label lbl = RadioSlot_label(slot);
+        if (!ring.pointer || !dot.pointer || !lbl.pointer)
             continue;
 
         bool isSel = ((i32) i == sel);
         bool en = RadioSlot_enabled(slot);
-        bool hovered = row ? Panel_isHovered(row) : false;
+        bool hovered = row.pointer ? Panel_isHovered(row) : false;
 
         u32 ringBg = isSel
             ? ColorRGBA_pack(30u, 64u, 130u, 255u)
@@ -358,9 +375,9 @@ static fn radioSyncVisuals(RadioGroup *rg)
     }
 }
 
-static fn radioSyncLayout(RadioGroup *rg, f32 width)
+static fn radioSyncLayout(RadioGroup rg, f32 width)
 {
-    if (!rg)
+    if (!rg.pointer)
         return;
 
     u32 count = RadioGroup_itemCountField(rg);
@@ -371,10 +388,10 @@ static fn radioSyncLayout(RadioGroup *rg, f32 width)
 
     for (u32 i = 0u; i < count; i++) {
         const RadioItemSlot *slot = RadioGroup_slotConst(rg, i);
-        Panel *row = RadioSlot_row(slot);
-        Panel *ring = RadioSlot_ring(slot);
-        Label *lbl = RadioSlot_label(slot);
-        if (!row || !ring || !lbl)
+        Panel row = RadioSlot_row(slot);
+        Panel ring = RadioSlot_ring(slot);
+        Label lbl = RadioSlot_label(slot);
+        if (!row.pointer || !ring.pointer || !lbl.pointer)
             continue;
 
         f32 lw = Label_width(lbl);
@@ -397,9 +414,9 @@ static fn radioSyncLayout(RadioGroup *rg, f32 width)
     }
 }
 
-static fn radioApplySelection(RadioGroup *rg, i32 index, bool fireChange)
+static fn radioApplySelection(RadioGroup rg, i32 index, bool fireChange)
 {
-    if (!rg)
+    if (!rg.pointer)
         return;
 
     u32 count = RadioGroup_itemCountField(rg);
@@ -423,19 +440,19 @@ static fn radioApplySelection(RadioGroup *rg, i32 index, bool fireChange)
     }
 }
 
-static fn radioOnRowHover([[maybe_unused]] Panel *panel, [[maybe_unused]] bool hovered, any ud)
+static fn radioOnRowHover([[maybe_unused]] Panel panel, [[maybe_unused]] bool hovered, any ud)
 {
     RadioItemSlot *slot = (RadioItemSlot*) ud;
-    RadioGroup *rg = RadioSlot_owner(slot);
-    if (rg)
+    RadioGroup rg = RadioSlot_owner(slot);
+    if (rg.pointer)
         radioSyncVisuals(rg);
 }
 
-static fn radioOnRowRelease(Panel *panel, f32 lx, f32 ly, any ud)
+static fn radioOnRowRelease(Panel panel, f32 lx, f32 ly, any ud)
 {
     RadioItemSlot *slot = (RadioItemSlot*) ud;
-    RadioGroup *rg = RadioSlot_owner(slot);
-    if (!rg || !panel)
+    RadioGroup rg = RadioSlot_owner(slot);
+    if (!rg.pointer || !panel.pointer)
         return;
 
     f32 w = Panel_width(panel);
@@ -445,7 +462,7 @@ static fn radioOnRowRelease(Panel *panel, f32 lx, f32 ly, any ud)
         radioApplySelection(rg, (i32) RadioSlot_index(slot), true);
 }
 
-static i32 radioStepEnabled(const RadioGroup *rg, i32 start, i32 dir)
+static i32 radioStepEnabled(RadioGroup rg, i32 start, i32 dir)
 {
     u32 count = RadioGroup_itemCountField(rg);
     if (count == 0u)
@@ -464,11 +481,13 @@ static i32 radioStepEnabled(const RadioGroup *rg, i32 start, i32 dir)
     return -1;
 }
 
-static bool radioOnKey(Panel *panel, i32 keyCode, [[maybe_unused]] u32 modifiers,
+static bool radioOnKey(Panel panel, i32 keyCode, [[maybe_unused]] u32 modifiers,
                        [[maybe_unused]] bool isRepeat, any ud)
 {
-    RadioGroup *rg = (RadioGroup*) ud;
-    if (!rg || !panel || !Panel_isEnabled(panel))
+    RadioGroup rg = RadioGroup_zero();
+    rg.id = TYPE_BYTE_ARRAY;
+    rg.pointer = (RadioGroupData*) ud;
+    if (!rg.pointer || !panel.pointer || !Panel_isEnabled(panel))
         return false;
 
     u32 count = RadioGroup_itemCountField(rg);
@@ -503,36 +522,41 @@ static bool radioOnKey(Panel *panel, i32 keyCode, [[maybe_unused]] u32 modifiers
     return false;
 }
 
-static fn radioOnLayout([[maybe_unused]] Panel *panel, Rect resolvedRect, any ud)
+static fn radioOnLayout([[maybe_unused]] Panel panel, Rect resolvedRect, any ud)
 {
-    RadioGroup *rg = (RadioGroup*) ud;
-    if (!rg || resolvedRect.width <= 0.0f)
+    RadioGroup rg = RadioGroup_zero();
+    rg.id = TYPE_BYTE_ARRAY;
+    rg.pointer = (RadioGroupData*) ud;
+    if (!rg.pointer || resolvedRect.width <= 0.0f)
         return;
 
     radioSyncLayout(rg, resolvedRect.width);
 }
 
-static RadioGroup *RadioGroup_init(f32 width, f32 height)
+static RadioGroup RadioGroup_init(f32 width, f32 height)
 {
-    RadioGroup *rg = (RadioGroup*) MemoryArena_alloc(Darling_arena(), 0, sizeof(RadioGroup));
-    if (!rg)
-        return nullptr;
+    RadioGroupData *d = (RadioGroupData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(RadioGroupData));
+    if (!d)
+        return RadioGroup_zero();
 
-    memset(rg, 0, sizeof(RadioGroup));
+    memset(d, 0, sizeof(RadioGroupData));
+    RadioGroup rg = RadioGroup_zero();
+    rg.id = TYPE_BYTE_ARRAY;
+    rg.pointer = d;
     f32 w = width > 0.0f ? width : RADIO_DEFAULT_WIDTH;
     f32 h = height > 0.0f ? height : RADIO_DEFAULT_HEIGHT;
-    Panel *p = RadioGroup_baseMut(rg);
-    if (!ContentPanel_initBase((ContentPanel*) p, w, h, PanelHandler_fromPanel(p))) {
-        MemoryArena_free(Darling_arena(), rg);
-        return nullptr;
+    Panel p = RadioGroup_baseMut(rg);
+    if (!ContentPanel_initBase(ContentPanel_fromPanel(Panel_as(p)), w, h, PanelHandler_fromPanel(p))) {
+        MemoryArena_free(Darling_arena(), rg.pointer);
+        return RadioGroup_zero();
     }
 
     Panel_setBackground(p, ColorRGBA_pack(19u, 25u, 38u, 255u));
     Panel_setBorder(p, ColorRGBA_pack(56u, 72u, 104u, 255u), 1.0f);
     Panel_setRadius(p, 8.0f);
     Panel_setFocusable(p, true);
-    Panel_setOnKey(p, radioOnKey, rg);
-    Panel_setOnLayout(p, radioOnLayout, rg);
+    Panel_setOnKey(p, radioOnKey, rg.pointer);
+    Panel_setOnLayout(p, radioOnLayout, rg.pointer);
 
     RadioGroup_setSelectedField(rg, -1);
     RadioGroup_setHorizontalField(rg, false);
@@ -541,13 +565,13 @@ static RadioGroup *RadioGroup_init(f32 width, f32 height)
 }
 
 ;;CONSTRUCTOR
-RadioGroup *RadioGroup_0()
+RadioGroup RadioGroup_0()
 {
     return RadioGroup_init(RADIO_DEFAULT_WIDTH, RADIO_DEFAULT_HEIGHT);
 }
 
 ;;CONSTRUCTOR
-RadioGroup *RadioGroup_2(f32 width, f32 height)
+RadioGroup RadioGroup_2(f32 width, f32 height)
 {
     return RadioGroup_init(width, height);
 }
@@ -558,38 +582,42 @@ fn RadioGroup_destroy(RadioGroup *rg)
     if (!rg)
         return;
 
-    Panel *p = RadioGroup_panel(rg);
-    if (p && !Panel_parent(p) && !Panel_isOwnedByFrame(p))
-        Panel_destroy(p);
+    Panel p = RadioGroup_panel(*rg);
+    if (p.pointer && !Panel_parent(p).pointer && !Panel_isOwnedByFrame(p))
+        Panel_destroy(&p);
 }
 
 ;;GETTER
-Panel *RadioGroup_panel(const RadioGroup *rg)
+Panel RadioGroup_panel(RadioGroup rg)
 {
-    if (!rg)
-        return nullptr;
+    RadioGroupData *d = rg.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*rg).base;
+    Panel out = Panel_zero();
+    out.id = rg.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
-i32 RadioGroup_addItem(RadioGroup *rg, string label)
+i32 RadioGroup_addItem(RadioGroup rg, string label)
 {
-    if (!rg || !label)
+    if (!rg.pointer || !label)
         return -1;
 
     u32 count = RadioGroup_itemCountField(rg);
     if (count >= RADIO_GROUP_MAX_ITEMS)
         return -1;
 
-    Panel *row = Panel(120.0f, RADIO_ROW_HEIGHT);
-    Panel *ring = Panel(RADIO_RING_SIZE, RADIO_RING_SIZE);
-    Panel *dot = Panel(RADIO_DOT_SIZE, RADIO_DOT_SIZE);
-    Label *lbl = Label(label, ColorRGBA_pack(226u, 236u, 255u, 255u));
-    if (!row || !ring || !dot || !lbl) {
-        Label_destroy(lbl);
-        Panel_destroy(dot);
-        Panel_destroy(ring);
-        Panel_destroy(row);
+    Panel row = Panel(120.0f, RADIO_ROW_HEIGHT);
+    Panel ring = Panel(RADIO_RING_SIZE, RADIO_RING_SIZE);
+    Panel dot = Panel(RADIO_DOT_SIZE, RADIO_DOT_SIZE);
+    Label lbl = Label(label, ColorRGBA_pack(226u, 236u, 255u, 255u));
+    if (!row.pointer || !ring.pointer || !dot.pointer || !lbl.pointer) {
+        Label_destroy(&lbl);
+        Panel_destroy(&dot);
+        Panel_destroy(&ring);
+        Panel_destroy(&row);
         return -1;
     }
 
@@ -603,16 +631,16 @@ i32 RadioGroup_addItem(RadioGroup *rg, string label)
     Panel_setPointerEvents(dot, PANEL_POINTER_NONE);
     Panel_setVisible(dot, false);
 
-    Panel *p = RadioGroup_panel(rg);
+    Panel p = RadioGroup_panel(rg);
     if (!Panel_add(ring, dot) || !Panel_add(row, ring) || !Panel_addLabel(row, lbl) || !Panel_add(p, row)) {
-        if (!Panel_parent(dot))
-            Panel_destroy(dot);
-        if (!Panel_parent(ring))
-            Panel_destroy(ring);
-        if (!Panel_parent(row)) {
+        if (!Panel_parent(dot).pointer)
+            Panel_destroy(&dot);
+        if (!Panel_parent(ring).pointer)
+            Panel_destroy(&ring);
+        if (!Panel_parent(row).pointer) {
             if (Panel_labelCount(row) == 0u)
-                Label_destroy(lbl);
-            Panel_destroy(row);
+                Label_destroy(&lbl);
+            Panel_destroy(&row);
         }
         return -1;
     }
@@ -631,82 +659,82 @@ i32 RadioGroup_addItem(RadioGroup *rg, string label)
     return (i32) count;
 }
 
-u32 RadioGroup_itemCount(const RadioGroup *rg)
+u32 RadioGroup_itemCount(RadioGroup rg)
 {
     return RadioGroup_itemCountField(rg);
 }
 
-string RadioGroup_itemLabel(const RadioGroup *rg, u32 index)
+string RadioGroup_itemLabel(RadioGroup rg, u32 index)
 {
-    if (!rg || index >= RadioGroup_itemCountField(rg))
+    if (!rg.pointer || index >= RadioGroup_itemCountField(rg))
         return "";
 
     return RadioSlot_text(RadioGroup_slotConst(rg, index));
 }
 
-fn RadioGroup_setItemEnabled(RadioGroup *rg, u32 index, bool enabled)
+fn RadioGroup_setItemEnabled(RadioGroup rg, u32 index, bool enabled)
 {
-    if (!rg || index >= RadioGroup_itemCountField(rg))
+    if (!rg.pointer || index >= RadioGroup_itemCountField(rg))
         return;
 
     RadioItemSlot *slot = RadioGroup_slotMut(rg, index);
     RadioSlot_setEnabled(slot, enabled);
-    Panel *row = RadioSlot_row(slot);
-    if (row)
+    Panel row = RadioSlot_row(slot);
+    if (row.pointer)
         Panel_setEnabled(row, enabled);
 
     radioSyncVisuals(rg);
 }
 
-bool RadioGroup_isItemEnabled(const RadioGroup *rg, u32 index)
+bool RadioGroup_isItemEnabled(RadioGroup rg, u32 index)
 {
-    if (!rg || index >= RadioGroup_itemCountField(rg))
+    if (!rg.pointer || index >= RadioGroup_itemCountField(rg))
         return false;
 
     return RadioSlot_enabled(RadioGroup_slotConst(rg, index));
 }
 
-fn RadioGroup_setHorizontal(RadioGroup *rg, bool horizontal)
+fn RadioGroup_setHorizontal(RadioGroup rg, bool horizontal)
 {
-    if (!rg)
+    if (!rg.pointer)
         return;
 
     RadioGroup_setHorizontalField(rg, horizontal);
-    Panel *p = RadioGroup_panel(rg);
+    Panel p = RadioGroup_panel(rg);
     Rect r = Panel_resolvedRect(p);
     f32 w = r.width > 0.0f ? r.width : Panel_width(p);
     radioSyncLayout(rg, w);
 }
 
-bool RadioGroup_isHorizontal(const RadioGroup *rg)
+bool RadioGroup_isHorizontal(RadioGroup rg)
 {
     return RadioGroup_horizontalField(rg);
 }
 
-fn RadioGroup_setGap(RadioGroup *rg, f32 gap)
+fn RadioGroup_setGap(RadioGroup rg, f32 gap)
 {
-    if (!rg)
+    if (!rg.pointer)
         return;
 
     f32 g = gap >= 0.0f ? gap : 0.0f;
     RadioGroup_setGapField(rg, g);
-    Panel *p = RadioGroup_panel(rg);
+    Panel p = RadioGroup_panel(rg);
     Rect r = Panel_resolvedRect(p);
     f32 w = r.width > 0.0f ? r.width : Panel_width(p);
     radioSyncLayout(rg, w);
 }
 
-fn RadioGroup_setSelectedIndex(RadioGroup *rg, i32 index)
+fn RadioGroup_setSelectedIndex(RadioGroup rg, i32 index)
 {
     radioApplySelection(rg, index, false);
 }
 
-i32 RadioGroup_selectedIndex(const RadioGroup *rg)
+i32 RadioGroup_selectedIndex(RadioGroup rg)
 {
     return RadioGroup_selectedField(rg);
 }
 
-fn RadioGroup_onChange(RadioGroup *rg, RadioGroupChangeFn callback, any userdata)
+fn RadioGroup_onChange(RadioGroup rg, RadioGroupChangeFn callback, any userdata)
 {
     RadioGroup_setOnChangeFields(rg, callback, userdata);
 }

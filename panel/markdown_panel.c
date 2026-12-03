@@ -2,6 +2,7 @@
 
 #define DARLING_PANEL_IMPL
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "panel/markdown_panel_internal.h"
 #include "label/rich_label.h"
 #include "theme/theme.h"
@@ -12,7 +13,7 @@
 #include <stdio.h>
 #include <string.h>
 
-_Static_assert(offsetof(MarkdownPanel, base) == 0, "MarkdownPanel must inherit Panel at offset 0");
+_Static_assert(offsetof(MarkdownPanelData, base) == 0, "MarkdownPanel must inherit Panel at offset 0");
 
 #define MD_DEFAULT_WIDTH  560.0f
 #define MD_DEFAULT_HEIGHT 400.0f
@@ -70,17 +71,13 @@ _Static_assert(offsetof(MarkdownPanel, base) == 0, "MarkdownPanel must inherit P
  * private  bool dirty              rebuild needed flag
  *
  * --CONSTRUCTORS-------------------------
- * public   MarkdownPanel_0         default-sized MarkdownPanel
- * public   MarkdownPanel_2         sized MarkdownPanel(width, height)
- * public   MarkdownPanel_destroy   destroys detached MarkdownPanel
- *
- * --FUNCTIONS----------------------------
+ * public   MarkdownPanel_0         default-sized MarkdownPanel public   MarkdownPanel_2         sized MarkdownPanel(width, height)
+ * public   MarkdownPanel_destroy   destroys detached MarkdownPanel * --FUNCTIONS----------------------------
  * public   MarkdownPanel_onResolveLayout rebuilds blocks on layout/width change
  * public   MarkdownPanel_onCleanup       frees owned markdown and text buffers
  * private  mdInternText            copies dynamic string into arena pool
  * private  mdRebuildBlocks         parses markdown into flavored child widgets
- * private  mdEmitRichInline        parses inline spans into RichLabel
- * private  mdEmitAlertCard         renders GFM [!NOTE/TIP/IMPORTANT/WARNING/CAUTION]
+ * private  mdEmitRichInline        parses inline spans into RichLabel private  mdEmitAlertCard         renders GFM [!NOTE/TIP/IMPORTANT/WARNING/CAUTION]
  * private  mdEmitTaskRow           renders interactive GFM - [ ] / - [x] checkbox row
  * private  mdFormatUnixTimestamp   formats Discord <t:UNIX:R> badge string
  *
@@ -99,155 +96,178 @@ _Static_assert(offsetof(MarkdownPanel, base) == 0, "MarkdownPanel must inherit P
  */
 
 ;;GETTER
-static Panel *MarkdownPanel_baseMut(MarkdownPanel *mp)
+static Panel MarkdownPanel_baseMut(MarkdownPanel mp)
 {
-    if (!mp)
-        return nullptr;
+    MarkdownPanelData *d = mp.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*mp).base;
+    Panel out = Panel_zero();
+    out.id = mp.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static const Panel *MarkdownPanel_baseConst(const MarkdownPanel *mp)
+static Panel MarkdownPanel_baseConst(MarkdownPanel mp)
 {
-    if (!mp)
-        return nullptr;
+    MarkdownPanelData *d = mp.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*mp).base;
+    Panel out = Panel_zero();
+    out.id = mp.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static utf8 *MarkdownPanel_sourceField(const MarkdownPanel *mp)
+static utf8 *MarkdownPanel_sourceField(MarkdownPanel mp)
 {
-    if (!mp)
+    MarkdownPanelData *d = mp.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*mp).source;
+    return (*d).source;
 }
 
 ;;SETTER
-static fn MarkdownPanel_setSourceField(MarkdownPanel *mp, utf8 *v)
+static fn MarkdownPanel_setSourceField(MarkdownPanel mp, utf8 *v)
 {
-    if (!mp)
+    MarkdownPanelData *d = mp.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*mp).source = v;
+    (*d).source = v;
 }
 
 ;;GETTER
-static utf8 **MarkdownPanel_ownedTextsField(const MarkdownPanel *mp)
+static utf8 **MarkdownPanel_ownedTextsField(MarkdownPanel mp)
 {
-    if (!mp)
+    MarkdownPanelData *d = mp.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*mp).ownedTexts;
+    return (*d).ownedTexts;
 }
 
 ;;GETTER
-static u32 MarkdownPanel_ownedCountField(const MarkdownPanel *mp)
+static u32 MarkdownPanel_ownedCountField(MarkdownPanel mp)
 {
-    if (!mp)
+    MarkdownPanelData *d = mp.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*mp).ownedTextCount;
+    return (*d).ownedTextCount;
 }
 
 ;;SETTER
-static fn MarkdownPanel_setOwnedCountField(MarkdownPanel *mp, u32 n)
+static fn MarkdownPanel_setOwnedCountField(MarkdownPanel mp, u32 n)
 {
-    if (!mp)
+    MarkdownPanelData *d = mp.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*mp).ownedTextCount = n;
+    (*d).ownedTextCount = n;
 }
 
 ;;GETTER
-static u32 MarkdownPanel_ownedCapField(const MarkdownPanel *mp)
+static u32 MarkdownPanel_ownedCapField(MarkdownPanel mp)
 {
-    if (!mp)
+    MarkdownPanelData *d = mp.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*mp).ownedTextCap;
+    return (*d).ownedTextCap;
 }
 
 ;;SETTER
-static fn MarkdownPanel_setOwnedStorage(MarkdownPanel *mp, utf8 **arr, u32 cap)
+static fn MarkdownPanel_setOwnedStorage(MarkdownPanel mp, utf8 **arr, u32 cap)
 {
-    if (!mp)
+    MarkdownPanelData *d = mp.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*mp).ownedTexts = arr;
-    (*mp).ownedTextCap = cap;
+    (*d).ownedTexts = arr;
+    (*d).ownedTextCap = cap;
 }
 
 ;;GETTER
-static MdTaskSlot *MarkdownPanel_tasksField(const MarkdownPanel *mp)
+static MdTaskSlot *MarkdownPanel_tasksField(MarkdownPanel mp)
 {
-    if (!mp)
+    MarkdownPanelData *d = mp.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*mp).tasks;
+    return (*d).tasks;
 }
 
 ;;GETTER
-static u32 MarkdownPanel_taskCountField(const MarkdownPanel *mp)
+static u32 MarkdownPanel_taskCountField(MarkdownPanel mp)
 {
-    if (!mp)
+    MarkdownPanelData *d = mp.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*mp).taskCount;
+    return (*d).taskCount;
 }
 
 ;;SETTER
-static fn MarkdownPanel_setTaskCountField(MarkdownPanel *mp, u32 n)
+static fn MarkdownPanel_setTaskCountField(MarkdownPanel mp, u32 n)
 {
-    if (!mp)
+    MarkdownPanelData *d = mp.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*mp).taskCount = n;
+    (*d).taskCount = n;
 }
 
 ;;GETTER
-static u32 MarkdownPanel_taskCapField(const MarkdownPanel *mp)
+static u32 MarkdownPanel_taskCapField(MarkdownPanel mp)
 {
-    if (!mp)
+    MarkdownPanelData *d = mp.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*mp).taskCap;
+    return (*d).taskCap;
 }
 
 ;;SETTER
-static fn MarkdownPanel_setTaskStorage(MarkdownPanel *mp, MdTaskSlot *tasks, u32 cap)
+static fn MarkdownPanel_setTaskStorage(MarkdownPanel mp, MdTaskSlot *tasks, u32 cap)
 {
-    if (!mp)
+    MarkdownPanelData *d = mp.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*mp).tasks = tasks;
-    (*mp).taskCap = cap;
+    (*d).tasks = tasks;
+    (*d).taskCap = cap;
 }
 
 ;;GETTER
-static string MarkdownPanel_fontFamilyField(const MarkdownPanel *mp)
+static string MarkdownPanel_fontFamilyField(MarkdownPanel mp)
 {
-    if (!mp)
+    MarkdownPanelData *d = mp.pointer;
+    if (!d || d == FREED)
         return "Helvetica";
 
-    return (*mp).fontFamily;
+    return (*d).fontFamily;
 }
 
 ;;GETTER
-static utf8 *MarkdownPanel_fontFamilyBuf(MarkdownPanel *mp)
+static utf8 *MarkdownPanel_fontFamilyBuf(MarkdownPanel mp)
 {
-    if (!mp)
+    MarkdownPanelData *d = mp.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*mp).fontFamily;
+    return (*d).fontFamily;
 }
 
 ;;SETTER
-static fn MarkdownPanel_setFontFamilyField(MarkdownPanel *mp, string family)
+static fn MarkdownPanel_setFontFamilyField(MarkdownPanel mp, string family)
 {
-    if (!mp || !family)
+    MarkdownPanelData *d = mp.pointer;
+    if (!d || d == FREED || !family)
         return;
 
     bytes n = strlen(family);
@@ -260,27 +280,30 @@ static fn MarkdownPanel_setFontFamilyField(MarkdownPanel *mp, string family)
 }
 
 ;;GETTER
-static string MarkdownPanel_monoFamilyField(const MarkdownPanel *mp)
+static string MarkdownPanel_monoFamilyField(MarkdownPanel mp)
 {
-    if (!mp)
+    MarkdownPanelData *d = mp.pointer;
+    if (!d || d == FREED)
         return "Menlo";
 
-    return (*mp).monoFamily;
+    return (*d).monoFamily;
 }
 
 ;;GETTER
-static utf8 *MarkdownPanel_monoFamilyBuf(MarkdownPanel *mp)
+static utf8 *MarkdownPanel_monoFamilyBuf(MarkdownPanel mp)
 {
-    if (!mp)
+    MarkdownPanelData *d = mp.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*mp).monoFamily;
+    return (*d).monoFamily;
 }
 
 ;;SETTER
-static fn MarkdownPanel_setMonoFamilyField(MarkdownPanel *mp, string family)
+static fn MarkdownPanel_setMonoFamilyField(MarkdownPanel mp, string family)
 {
-    if (!mp || !family)
+    MarkdownPanelData *d = mp.pointer;
+    if (!d || d == FREED || !family)
         return;
 
     bytes n = strlen(family);
@@ -293,109 +316,119 @@ static fn MarkdownPanel_setMonoFamilyField(MarkdownPanel *mp, string family)
 }
 
 ;;GETTER
-static f32 MarkdownPanel_baseFontSizeField(const MarkdownPanel *mp)
+static f32 MarkdownPanel_baseFontSizeField(MarkdownPanel mp)
 {
-    if (!mp)
+    MarkdownPanelData *d = mp.pointer;
+    if (!d || d == FREED)
         return 14.0f;
 
-    return (*mp).baseFontSize;
+    return (*d).baseFontSize;
 }
 
 ;;SETTER
-static fn MarkdownPanel_setBaseFontSizeField(MarkdownPanel *mp, f32 px)
+static fn MarkdownPanel_setBaseFontSizeField(MarkdownPanel mp, f32 px)
 {
-    if (!mp)
+    MarkdownPanelData *d = mp.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*mp).baseFontSize = px;
+    (*d).baseFontSize = px;
 }
 
 ;;GETTER
-static f32 MarkdownPanel_contentHeightField(const MarkdownPanel *mp)
+static f32 MarkdownPanel_contentHeightField(MarkdownPanel mp)
 {
-    if (!mp)
+    MarkdownPanelData *d = mp.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*mp).contentHeight;
+    return (*d).contentHeight;
 }
 
 ;;SETTER
-static fn MarkdownPanel_setContentHeightField(MarkdownPanel *mp, f32 h)
+static fn MarkdownPanel_setContentHeightField(MarkdownPanel mp, f32 h)
 {
-    if (!mp)
+    MarkdownPanelData *d = mp.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*mp).contentHeight = h;
+    (*d).contentHeight = h;
 }
 
 ;;GETTER
-static f32 MarkdownPanel_lastLayoutWField(const MarkdownPanel *mp)
+static f32 MarkdownPanel_lastLayoutWField(MarkdownPanel mp)
 {
-    if (!mp)
+    MarkdownPanelData *d = mp.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*mp).lastLayoutW;
+    return (*d).lastLayoutW;
 }
 
 ;;SETTER
-static fn MarkdownPanel_setLastLayoutWField(MarkdownPanel *mp, f32 w)
+static fn MarkdownPanel_setLastLayoutWField(MarkdownPanel mp, f32 w)
 {
-    if (!mp)
+    MarkdownPanelData *d = mp.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*mp).lastLayoutW = w;
+    (*d).lastLayoutW = w;
 }
 
 ;;GETTER
-static MarkdownFlavor MarkdownPanel_flavorField(const MarkdownPanel *mp)
+static MarkdownFlavor MarkdownPanel_flavorField(MarkdownPanel mp)
 {
-    if (!mp)
+    MarkdownPanelData *d = mp.pointer;
+    if (!d || d == FREED)
         return MARKDOWN_FLAVOR_DEFAULT;
 
-    return (*mp).flavor;
+    return (*d).flavor;
 }
 
 ;;SETTER
-static fn MarkdownPanel_setFlavorField(MarkdownPanel *mp, MarkdownFlavor fl)
+static fn MarkdownPanel_setFlavorField(MarkdownPanel mp, MarkdownFlavor fl)
 {
-    if (!mp)
+    MarkdownPanelData *d = mp.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*mp).flavor = fl;
+    (*d).flavor = fl;
 }
 
 ;;GETTER
-static bool MarkdownPanel_dirtyField(const MarkdownPanel *mp)
+static bool MarkdownPanel_dirtyField(MarkdownPanel mp)
 {
-    if (!mp)
+    MarkdownPanelData *d = mp.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*mp).dirty;
+    return (*d).dirty;
 }
 
 ;;SETTER
-static fn MarkdownPanel_setDirtyField(MarkdownPanel *mp, bool v)
+static fn MarkdownPanel_setDirtyField(MarkdownPanel mp, bool v)
 {
-    if (!mp)
+    MarkdownPanelData *d = mp.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*mp).dirty = v;
+    (*d).dirty = v;
 }
 
 ;;GETTER
-static Panel *MdTask_boxField(const MdTaskSlot *t)
+static Panel MdTask_boxField(const MdTaskSlot *t)
 {
     if (!t)
-        return nullptr;
+        return Panel_zero();
 
     return (*t).checkBox;
 }
 
 ;;GETTER
-static Label *MdTask_labelField(const MdTaskSlot *t)
+static Label MdTask_labelField(const MdTaskSlot *t)
 {
     if (!t)
-        return nullptr;
+        return Label_zero();
 
     return (*t).checkLabel;
 }
@@ -419,8 +452,8 @@ static fn MdTask_setCheckedField(MdTaskSlot *t, bool v)
 }
 
 ;;SETTER
-static fn MdTask_setHandles(MdTaskSlot *t, MarkdownPanel *owner, u32 index,
-                            Panel *box, Label *lbl, bool checked)
+static fn MdTask_setHandles(MdTaskSlot *t, MarkdownPanel owner, u32 index,
+                            Panel box, Label lbl, bool checked)
 {
     if (!t)
         return;
@@ -432,9 +465,9 @@ static fn MdTask_setHandles(MdTaskSlot *t, MarkdownPanel *owner, u32 index,
     (*t).checked = checked;
 }
 
-static fn mdFreeOwnedTexts(MarkdownPanel *mp)
+static fn mdFreeOwnedTexts(MarkdownPanel mp)
 {
-    if (!mp)
+    if (!mp.pointer)
         return;
 
     utf8 **arr = MarkdownPanel_ownedTextsField(mp);
@@ -448,9 +481,9 @@ static fn mdFreeOwnedTexts(MarkdownPanel *mp)
     MarkdownPanel_setOwnedCountField(mp, 0u);
 }
 
-static string mdInternText(MarkdownPanel *mp, string s, bytes len)
+static string mdInternText(MarkdownPanel mp, string s, bytes len)
 {
-    if (!mp)
+    if (!mp.pointer)
         return "";
 
     u32 count = MarkdownPanel_ownedCountField(mp);
@@ -806,15 +839,15 @@ static bool mdParseDiscordTimestamp(string s, bytes len, bytes pos,
     return true;
 }
 
-static f32 mdAddStyledTextBlock(MarkdownPanel *mp, f32 x, f32 y, f32 maxW,
+static f32 mdAddStyledTextBlock(MarkdownPanel mp, f32 x, f32 y, f32 maxW,
                                 string text, bytes textLen, f32 fontSize,
                                 u32 colorRGBA, bool bold, bool useMono,
                                 bool underline, u32 bgRGBA, f32 padX, f32 padY)
 {
-    Panel *base = MarkdownPanel_baseMut(mp);
+    Panel base = MarkdownPanel_baseMut(mp);
     string owned = mdInternText(mp, text, textLen);
-    Label *lbl = Label(owned, colorRGBA);
-    if (!lbl)
+    Label lbl = Label(owned, colorRGBA);
+    if (!lbl.pointer)
         return 0.0f;
 
     string family = useMono ? MarkdownPanel_monoFamilyField(mp) : MarkdownPanel_fontFamilyField(mp);
@@ -834,9 +867,9 @@ static f32 mdAddStyledTextBlock(MarkdownPanel *mp, f32 x, f32 y, f32 maxW,
         lh = fontSize * 1.35f;
 
     f32 boxH = lh + padY * 2.0f;
-    Panel *row = Panel(maxW, boxH);
-    if (!row) {
-        Label_destroy(lbl);
+    Panel row = Panel(maxW, boxH);
+    if (!row.pointer) {
+        Label_destroy(&lbl);
         return 0.0f;
     }
 
@@ -846,18 +879,18 @@ static f32 mdAddStyledTextBlock(MarkdownPanel *mp, f32 x, f32 y, f32 maxW,
         Panel_setRadius(row, 6.0f);
 
     if (!Panel_addLabel(row, lbl) || !Panel_add(base, row)) {
-        if (!Panel_parent(row))
-            Panel_destroy(row);
+        if (!Panel_parent(row).pointer)
+            Panel_destroy(&row);
 
         return 0.0f;
     }
     return boxH;
 }
 
-static fn mdAddRichRun(RichLabel *rl, RichSpanKind kind, string s, bytes len,
+static fn mdAddRichRun(RichLabel rl, RichSpanKind kind, string s, bytes len,
                        string url, bytes urlLen, u32 colorRGBA)
 {
-    if (!rl || len == 0u)
+    if (!rl.pointer || len == 0u)
         return;
 
     utf8 buf[MD_TEXT_BUF_CAP];
@@ -878,9 +911,9 @@ static fn mdAddRichRun(RichLabel *rl, RichSpanKind kind, string s, bytes len,
     (discard) RichLabel_addSpan(rl, kind, buf, urlPtr, colorRGBA);
 }
 
-static fn mdPopulateRichInline(MarkdownPanel *mp, RichLabel *rl, string text, bytes textLen, u32 defaultColor)
+static fn mdPopulateRichInline(MarkdownPanel mp, RichLabel rl, string text, bytes textLen, u32 defaultColor)
 {
-    if (!mp || !rl || !text)
+    if (!mp.pointer || !rl.pointer || !text)
         return;
 
     MarkdownFlavor flavor = MarkdownPanel_flavorField(mp);
@@ -1053,11 +1086,11 @@ static fn mdPopulateRichInline(MarkdownPanel *mp, RichLabel *rl, string text, by
         mdAddRichRun(rl, RICH_SPAN_TEXT, text + plainStart, textLen - plainStart, nullptr, 0u, defaultColor);
 }
 
-static f32 mdEmitRichInline(MarkdownPanel *mp, Panel *parent, f32 x, f32 y, f32 maxW,
+static f32 mdEmitRichInline(MarkdownPanel mp, Panel parent, f32 x, f32 y, f32 maxW,
                             string text, bytes textLen, f32 fontSize, u32 defaultColor)
 {
-    RichLabel *rl = RichLabel(maxW, fontSize * 1.6f);
-    if (!rl)
+    RichLabel rl = RichLabel(maxW, fontSize * 1.6f);
+    if (!rl.pointer)
         return 0.0f;
 
     RichLabel_setFontFamily(rl, MarkdownPanel_fontFamilyField(mp));
@@ -1069,20 +1102,20 @@ static f32 mdEmitRichInline(MarkdownPanel *mp, Panel *parent, f32 x, f32 y, f32 
     if (ch < fontSize * 1.4f)
         ch = fontSize * 1.4f;
 
-    Panel *rp = RichLabel_panel(rl);
+    Panel rp = RichLabel_panel(rl);
     Panel_setLocation(rp, x, y);
     Panel_setSize(rp, maxW, ch);
     if (!Panel_add(parent, rp)) {
-        RichLabel_destroy(rl);
+        RichLabel_destroy(&rl);
         return 0.0f;
     }
     return ch;
 }
 
-static fn mdOnTaskClick(Panel *panel, f32 lx, f32 ly, any ud)
+static fn mdOnTaskClick(Panel panel, f32 lx, f32 ly, any ud)
 {
     MdTaskSlot *slot = (MdTaskSlot*) ud;
-    if (!slot || !panel)
+    if (!slot || !panel.pointer)
         return;
 
     f32 w = Panel_width(panel);
@@ -1097,14 +1130,14 @@ static fn mdOnTaskClick(Panel *panel, f32 lx, f32 ly, any ud)
     Panel_setBorder(panel,
                     next ? Theme_color(THEME_COLOR_ACCENT) : Theme_color(THEME_COLOR_BORDER),
                     1.0f);
-    Label *lbl = MdTask_labelField(slot);
-    if (lbl) {
+    Label lbl = MdTask_labelField(slot);
+    if (lbl.pointer) {
         Label_setText(lbl, next ? "x" : " ");
         Label_setColor(lbl, next ? Theme_color(THEME_COLOR_ACCENT_FG) : Theme_color(THEME_COLOR_TEXT_MUTED));
     }
 }
 
-static MdTaskSlot *mdAcquireTaskSlot(MarkdownPanel *mp, u32 idx, bool defaultChecked)
+static MdTaskSlot *mdAcquireTaskSlot(MarkdownPanel mp, u32 idx, bool defaultChecked)
 {
     u32 count = MarkdownPanel_taskCountField(mp);
     u32 cap = MarkdownPanel_taskCapField(mp);
@@ -1130,26 +1163,26 @@ static MdTaskSlot *mdAcquireTaskSlot(MarkdownPanel *mp, u32 idx, bool defaultChe
         tasks = next;
     }
 
-    MdTask_setHandles(&tasks[count], mp, idx, nullptr, nullptr, defaultChecked);
+    MdTask_setHandles(&tasks[count], mp, idx, Panel_zero(), Label_zero(), defaultChecked);
     MarkdownPanel_setTaskCountField(mp, count + 1u);
     return &tasks[count];
 }
 
-static fn mdRebindTaskCallbacks(MarkdownPanel *mp)
+static fn mdRebindTaskCallbacks(MarkdownPanel mp)
 {
     MdTaskSlot *tasks = MarkdownPanel_tasksField(mp);
     u32 count = MarkdownPanel_taskCountField(mp);
     for (u32 i = 0u; i < count; i++) {
-        Panel *box = MdTask_boxField(&tasks[i]);
-        if (box)
+        Panel box = MdTask_boxField(&tasks[i]);
+        if (box.pointer)
             Panel_onRelease(box, mdOnTaskClick, &tasks[i]);
     }
 }
 
-static f32 mdEmitTaskRow(MarkdownPanel *mp, f32 x, f32 y, f32 maxW,
+static f32 mdEmitTaskRow(MarkdownPanel mp, f32 x, f32 y, f32 maxW,
                          u32 taskOrdinal, bool defaultChecked, string text, bytes textLen)
 {
-    Panel *base = MarkdownPanel_baseMut(mp);
+    Panel base = MarkdownPanel_baseMut(mp);
     f32 baseFs = MarkdownPanel_baseFontSizeField(mp);
     f32 boxSz = 18.0f;
     f32 rowW = maxW > 40.0f ? maxW : 80.0f;
@@ -1160,14 +1193,14 @@ static f32 mdEmitTaskRow(MarkdownPanel *mp, f32 x, f32 y, f32 maxW,
     MdTaskSlot *slot = mdAcquireTaskSlot(mp, taskOrdinal, defaultChecked);
     bool checked = slot ? MdTask_checkedField(slot) : defaultChecked;
 
-    Panel *row = Panel(rowW, 28.0f);
-    Panel *box = Panel(boxSz, boxSz);
-    Label *chk = Label(checked ? "x" : " ",
+    Panel row = Panel(rowW, 28.0f);
+    Panel box = Panel(boxSz, boxSz);
+    Label chk = Label(checked ? "x" : " ",
                        checked ? Theme_color(THEME_COLOR_ACCENT_FG) : Theme_color(THEME_COLOR_TEXT_MUTED));
-    if (!row || !box || !chk || !Panel_addLabel(box, chk) || !Panel_add(row, box)) {
-        Label_destroy(chk);
-        Panel_destroy(box);
-        Panel_destroy(row);
+    if (!row.pointer || !box.pointer || !chk.pointer || !Panel_addLabel(box, chk) || !Panel_add(row, box)) {
+        Label_destroy(&chk);
+        Panel_destroy(&box);
+        Panel_destroy(&row);
         return 0.0f;
     }
 
@@ -1189,7 +1222,7 @@ static f32 mdEmitTaskRow(MarkdownPanel *mp, f32 x, f32 y, f32 maxW,
     Panel_setLocation(row, x, y);
     Panel_setSize(row, rowW, rowH);
     if (!Panel_add(base, row)) {
-        Panel_destroy(row);
+        Panel_destroy(&row);
         return 0.0f;
     }
     return rowH;
@@ -1228,10 +1261,10 @@ static bool mdMatchGfmAlert(string text, bytes len, string *outTitle, u32 *outCo
     return false;
 }
 
-static f32 mdEmitAlertCard(MarkdownPanel *mp, f32 x, f32 y, f32 maxW,
+static f32 mdEmitAlertCard(MarkdownPanel mp, f32 x, f32 y, f32 maxW,
                            string title, u32 color, string body, bytes bodyLen)
 {
-    Panel *base = MarkdownPanel_baseMut(mp);
+    Panel base = MarkdownPanel_baseMut(mp);
     f32 baseFs = MarkdownPanel_baseFontSizeField(mp);
     f32 padX = 14.0f;
     f32 padY = 10.0f;
@@ -1239,13 +1272,13 @@ static f32 mdEmitAlertCard(MarkdownPanel *mp, f32 x, f32 y, f32 maxW,
     if (innerW < 40.0f)
         innerW = 40.0f;
 
-    Panel *card = Panel(maxW, 48.0f);
-    Panel *stripe = Panel(4.0f, 48.0f);
-    Label *titleLbl = Label(title, color);
-    if (!card || !stripe || !titleLbl || !Panel_addLabel(card, titleLbl) || !Panel_add(card, stripe)) {
-        Label_destroy(titleLbl);
-        Panel_destroy(stripe);
-        Panel_destroy(card);
+    Panel card = Panel(maxW, 48.0f);
+    Panel stripe = Panel(4.0f, 48.0f);
+    Label titleLbl = Label(title, color);
+    if (!card.pointer || !stripe.pointer || !titleLbl.pointer || !Panel_addLabel(card, titleLbl) || !Panel_add(card, stripe)) {
+        Label_destroy(&titleLbl);
+        Panel_destroy(&stripe);
+        Panel_destroy(&card);
         return 0.0f;
     }
 
@@ -1271,16 +1304,16 @@ static f32 mdEmitAlertCard(MarkdownPanel *mp, f32 x, f32 y, f32 maxW,
     Panel_setBackground(stripe, color);
 
     if (!Panel_add(base, card)) {
-        Panel_destroy(card);
+        Panel_destroy(&card);
         return 0.0f;
     }
     return totalH;
 }
 
-static f32 mdEmitDiscordQuote(MarkdownPanel *mp, f32 x, f32 y, f32 maxW,
+static f32 mdEmitDiscordQuote(MarkdownPanel mp, f32 x, f32 y, f32 maxW,
                               string text, bytes textLen)
 {
-    Panel *base = MarkdownPanel_baseMut(mp);
+    Panel base = MarkdownPanel_baseMut(mp);
     f32 baseFs = MarkdownPanel_baseFontSizeField(mp);
     f32 barW = 3.0f;
     f32 textX = barW + 10.0f;
@@ -1288,11 +1321,11 @@ static f32 mdEmitDiscordQuote(MarkdownPanel *mp, f32 x, f32 y, f32 maxW,
     if (innerW < 40.0f)
         innerW = 40.0f;
 
-    Panel *row = Panel(maxW, 24.0f);
-    Panel *bar = Panel(barW, 24.0f);
-    if (!row || !bar || !Panel_add(row, bar)) {
-        Panel_destroy(bar);
-        Panel_destroy(row);
+    Panel row = Panel(maxW, 24.0f);
+    Panel bar = Panel(barW, 24.0f);
+    if (!row.pointer || !bar.pointer || !Panel_add(row, bar)) {
+        Panel_destroy(&bar);
+        Panel_destroy(&row);
         return 0.0f;
     }
 
@@ -1307,18 +1340,18 @@ static f32 mdEmitDiscordQuote(MarkdownPanel *mp, f32 x, f32 y, f32 maxW,
     Panel_setBackground(bar, 0x4E5058FFu);
 
     if (!Panel_add(base, row)) {
-        Panel_destroy(row);
+        Panel_destroy(&row);
         return 0.0f;
     }
     return rowH;
 }
 
-static fn mdRebuildBlocks(MarkdownPanel *mp, f32 availW)
+static fn mdRebuildBlocks(MarkdownPanel mp, f32 availW)
 {
-    if (!mp)
+    if (!mp.pointer)
         return;
 
-    Panel *base = MarkdownPanel_baseMut(mp);
+    Panel base = MarkdownPanel_baseMut(mp);
     Panel_clearChildren(base);
     mdFreeOwnedTexts(mp);
 
@@ -1431,8 +1464,8 @@ static fn mdRebuildBlocks(MarkdownPanel *mp, f32 availW)
         }
 
         if (mdIsHrLine(line, lineLen)) {
-            Panel *hr = Panel(innerW, 2.0f);
-            if (hr) {
+            Panel hr = Panel(innerW, 2.0f);
+            if (hr.pointer) {
                 Panel_setLocation(hr, padX, curY + 4.0f);
                 Panel_setBackground(hr, Theme_color(THEME_COLOR_BORDER));
                 Panel_add(base, hr);
@@ -1529,8 +1562,8 @@ static fn mdRebuildBlocks(MarkdownPanel *mp, f32 availW)
                     pos = mdNextLine(src, len, nextPos);
                     f32 rowH = baseFs * 2.0f;
                     f32 colW = innerW / (f32) colCount;
-                    TablePanel *tbl = TablePanel_2(innerW, rowH * 2.0f);
-                    if (tbl) {
+                    TablePanel tbl = TablePanel_2(innerW, rowH * 2.0f);
+                    if (tbl.pointer) {
                         for (u32 ci = 0u; ci < colCount; ci++)
                             TablePanel_addColumn(tbl, hdrCells[ci], colW, aligns[ci], false);
 
@@ -1553,7 +1586,7 @@ static fn mdRebuildBlocks(MarkdownPanel *mp, f32 availW)
                         }
 
                         f32 tblH = rowH * (f32) (rowsAdded + 1u) + 8.0f;
-                        Panel *tblPanel = TablePanel_panel(tbl);
+                        Panel tblPanel = TablePanel_panel(tbl);
                         Panel_setLocation(tblPanel, padX, curY);
                         Panel_setSize(tblPanel, innerW, tblH);
                         Panel_add(base, tblPanel);
@@ -1630,32 +1663,37 @@ static fn mdRebuildBlocks(MarkdownPanel *mp, f32 availW)
     MarkdownPanel_setDirtyField(mp, false);
 }
 
-static fn mdLayoutHook(Panel *panel, Rect resolvedRect, any ud)
+static fn mdLayoutHook(Panel panel, Rect resolvedRect, any ud)
 {
     (discard) ud;
-    if (!panel || Panel_kind(panel) != PANEL_KIND_MARKDOWN)
+    if (!panel.pointer || Panel_kind(panel) != PANEL_KIND_MARKDOWN)
         return;
 
-    MarkdownPanel_onResolveLayout((MarkdownPanel*) panel, resolvedRect);
+    MarkdownPanel _h = MarkdownPanel_zero();
+    _h.id = TYPE_BYTE_ARRAY;
+    _h.pointer = (MarkdownPanelData*) panel.pointer;
+    MarkdownPanel_onResolveLayout(_h, resolvedRect);
 }
 
 ;;CONSTRUCTOR
-MarkdownPanel *MarkdownPanel_2(f32 width, f32 height)
+MarkdownPanel MarkdownPanel_2(f32 width, f32 height)
 {
-    MarkdownPanel *mp = (MarkdownPanel*) MemoryArena_alloc(
-        Darling_arena(), 0, sizeof(MarkdownPanel));
-    if (!mp)
-        return nullptr;
+    MarkdownPanelData *d = (MarkdownPanelData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(MarkdownPanelData));
+    if (!d)
+        return MarkdownPanel_zero();
 
-    memset(mp, 0, sizeof(MarkdownPanel));
-    Panel *base = MarkdownPanel_baseMut(mp);
+    memset(d, 0, sizeof(MarkdownPanelData));
+    MarkdownPanel mp = MarkdownPanel_zero();
+    mp.id = TYPE_BYTE_ARRAY;
+    mp.pointer = d;
+    Panel base = MarkdownPanel_baseMut(mp);
     PanelHandler h;
     h.panel = base;
-    h.instance = mp;
+    h.instance = mp.pointer;
     h.kind = PANEL_KIND_MARKDOWN;
-    if (!ContentPanel_initBase((ContentPanel*) base, width, height, h)) {
-        MemoryArena_free(Darling_arena(), mp);
-        return nullptr;
+    if (!ContentPanel_initBase(ContentPanel_fromPanel(Panel_as(base)), width, height, h)) {
+        MemoryArena_free(Darling_arena(), mp.pointer);
+        return MarkdownPanel_zero();
     }
 
     MarkdownPanel_setFontFamilyField(mp, "Helvetica");
@@ -1668,14 +1706,14 @@ MarkdownPanel *MarkdownPanel_2(f32 width, f32 height)
 }
 
 ;;CONSTRUCTOR
-MarkdownPanel *MarkdownPanel_0()
+MarkdownPanel MarkdownPanel_0()
 {
     return MarkdownPanel_2(MD_DEFAULT_WIDTH, MD_DEFAULT_HEIGHT);
 }
 
-fn MarkdownPanel_onCleanup(MarkdownPanel *mp)
+fn MarkdownPanel_onCleanup(MarkdownPanel mp)
 {
-    if (!mp)
+    if (!mp.pointer)
         return;
 
     mdFreeOwnedTexts(mp);
@@ -1705,25 +1743,25 @@ fn MarkdownPanel_destroy(MarkdownPanel *mp)
     if (!mp)
         return;
 
-    Panel *base = MarkdownPanel_baseMut(mp);
-    if (Panel_parent(base) || Panel_isOwnedByFrame(base)) {
+    Panel base = MarkdownPanel_baseMut(*mp);
+    if (Panel_parent(base).pointer || Panel_isOwnedByFrame(base)) {
         THROW("MarkdownPanel_destroy: panel is still attached to parent or Frame");
         return;
     }
 
-    MarkdownPanel_onCleanup(mp);
-    Panel_destroy(base);
+    MarkdownPanel_onCleanup(*mp);
+    Panel_destroy(&base);
 }
 
 ;;GETTER
-Panel *MarkdownPanel_panel(const MarkdownPanel *mp)
+Panel MarkdownPanel_panel(MarkdownPanel mp)
 {
-    return (Panel*) MarkdownPanel_baseConst(mp);
+    return (Panel ) MarkdownPanel_baseConst(mp);
 }
 
-fn MarkdownPanel_setMarkdown(MarkdownPanel *mp, string md)
+fn MarkdownPanel_setMarkdown(MarkdownPanel mp, string md)
 {
-    if (!mp)
+    if (!mp.pointer)
         return;
 
     utf8 *prev = MarkdownPanel_sourceField(mp);
@@ -1750,9 +1788,10 @@ fn MarkdownPanel_setMarkdown(MarkdownPanel *mp, string md)
 }
 
 ;;SETTER
-fn MarkdownPanel_setFlavor(MarkdownPanel *mp, MarkdownFlavor flavor)
+fn MarkdownPanel_setFlavor(MarkdownPanel mp, MarkdownFlavor flavor)
 {
-    if (!mp)
+    MarkdownPanelData *d = mp.pointer;
+    if (!d || d == FREED)
         return;
 
     MarkdownPanel_setFlavorField(mp, flavor);
@@ -1763,15 +1802,16 @@ fn MarkdownPanel_setFlavor(MarkdownPanel *mp, MarkdownFlavor flavor)
 }
 
 ;;GETTER
-MarkdownFlavor MarkdownPanel_flavor(const MarkdownPanel *mp)
+MarkdownFlavor MarkdownPanel_flavor(MarkdownPanel mp)
 {
     return MarkdownPanel_flavorField(mp);
 }
 
 ;;SETTER
-fn MarkdownPanel_setFontFamily(MarkdownPanel *mp, string family)
+fn MarkdownPanel_setFontFamily(MarkdownPanel mp, string family)
 {
-    if (!mp || !family)
+    MarkdownPanelData *d = mp.pointer;
+    if (!d || d == FREED || !family)
         return;
 
     MarkdownPanel_setFontFamilyField(mp, family);
@@ -1779,9 +1819,10 @@ fn MarkdownPanel_setFontFamily(MarkdownPanel *mp, string family)
 }
 
 ;;SETTER
-fn MarkdownPanel_setMonoFamily(MarkdownPanel *mp, string family)
+fn MarkdownPanel_setMonoFamily(MarkdownPanel mp, string family)
 {
-    if (!mp || !family)
+    MarkdownPanelData *d = mp.pointer;
+    if (!d || d == FREED || !family)
         return;
 
     MarkdownPanel_setMonoFamilyField(mp, family);
@@ -1789,9 +1830,10 @@ fn MarkdownPanel_setMonoFamily(MarkdownPanel *mp, string family)
 }
 
 ;;SETTER
-fn MarkdownPanel_setBaseFontSize(MarkdownPanel *mp, f32 px)
+fn MarkdownPanel_setBaseFontSize(MarkdownPanel mp, f32 px)
 {
-    if (!mp || !isfinite(px) || px <= 1.0f)
+    MarkdownPanelData *d = mp.pointer;
+    if (!d || d == FREED || !isfinite(px) || px <= 1.0f)
         return;
 
     MarkdownPanel_setBaseFontSizeField(mp, px);
@@ -1799,14 +1841,14 @@ fn MarkdownPanel_setBaseFontSize(MarkdownPanel *mp, f32 px)
 }
 
 ;;GETTER
-f32 MarkdownPanel_contentHeight(const MarkdownPanel *mp)
+f32 MarkdownPanel_contentHeight(MarkdownPanel mp)
 {
     return MarkdownPanel_contentHeightField(mp);
 }
 
-fn MarkdownPanel_onResolveLayout(MarkdownPanel *mp, Rect resolvedRect)
+fn MarkdownPanel_onResolveLayout(MarkdownPanel mp, Rect resolvedRect)
 {
-    if (!mp || !Panel_isVisible(MarkdownPanel_baseConst(mp)) || resolvedRect.width < 1.0f)
+    if (!mp.pointer || !Panel_isVisible(MarkdownPanel_baseConst(mp)) || resolvedRect.width < 1.0f)
         return;
 
     if (MarkdownPanel_dirtyField(mp) ||

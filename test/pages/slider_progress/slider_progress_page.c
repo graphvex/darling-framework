@@ -30,124 +30,112 @@
  *
  * --FUNCTIONS----------------------------
  * public   SliderProgressPage_destroy(...) frees page wrapper and unmounted root
- * public   SliderProgressPage_panel(...)   returns root Panel
- * private  spSyncReadout(...)              updates readout text
+ * public   SliderProgressPage_panel(...)   returns root Panel  private  spSyncReadout(...)              updates readout text
  * private  onSliderMoved(...)              updates readout on slider drag
  * private  onStepDown(...)                 decrements determinate progress
  * private  onStepUp(...)                   increments determinate progress
  * private  onToggleIndet(...)              toggles indeterminate animation
  *
  * --GETTERS------------------------------
- * private  spGetRoot(...)                  borrows root Panel
- * private  spGetDetBar(...)                borrows determinate ProgressBar
- * private  spGetIndetBar(...)              borrows indeterminate ProgressBar
- * private  spGetReadout(...)               borrows readout Label
- * private  spGetDetValue(...)              returns determinate value
+ * private  spGetRoot(...)                  borrows root Panel  private  spGetDetBar(...)                borrows determinate ProgressBar  private  spGetIndetBar(...)              borrows indeterminate ProgressBar  private  spGetReadout(...)               borrows readout Label  private  spGetDetValue(...)              returns determinate value
  * private  spGetIndetActive(...)           returns indeterminate flag
  * private  spGetBuf(...)                   borrows readout buffer
  *
  * --SETTERS------------------------------
- * private  spSetRoot(...)                  stores root Panel
- * private  spSetFlow(...)                  stores flow FlexPanel
- * private  spSetVolSlider(...)             stores volume Slider
- * private  spSetBrightSlider(...)          stores brightness Slider
- * private  spSetDetBar(...)                stores determinate ProgressBar
- * private  spSetIndetBar(...)              stores indeterminate ProgressBar
- * private  spSetReadout(...)               stores readout Label
- * private  spSetDetValue(...)              stores determinate value
+ * private  spSetRoot(...)                  stores root Panel  private  spSetFlow(...)                  stores flow FlexPanel  private  spSetVolSlider(...)             stores volume Slider  private  spSetBrightSlider(...)          stores brightness Slider  private  spSetDetBar(...)                stores determinate ProgressBar  private  spSetIndetBar(...)              stores indeterminate ProgressBar  private  spSetReadout(...)               stores readout Label  private  spSetDetValue(...)              stores determinate value
  * private  spSetIndetActive(...)           stores indeterminate flag
  * ============================================================================
  */
 
 ;;GETTER
-static Panel *spGetRoot(const SliderProgressPage *p)
+static Panel spGetRoot(const SliderProgressPage *p)
 {
     if (!p)
-        return nullptr;
+        return Panel_zero();
 
     return (*p).root;
 }
 
 ;;SETTER
-static fn spSetRoot(SliderProgressPage *p, Panel *root)
+static fn spSetRoot(SliderProgressPage *p, Panel root)
 {
     if (p)
         (*p).root = root;
 }
 
 ;;SETTER
-static fn spSetFlow(SliderProgressPage *p, FlexPanel *flow)
+static fn spSetFlow(SliderProgressPage *p, FlexPanel flow)
 {
     if (p)
         (*p).flow = flow;
 }
 
 ;;GETTER
-static Slider *spGetVolSlider(const SliderProgressPage *p)
+static Slider spGetVolSlider(const SliderProgressPage *p)
 {
     if (!p)
-        return nullptr;
+        return Slider_zero();
 
     return (*p).volSlider;
 }
 
 ;;SETTER
-static fn spSetVolSlider(SliderProgressPage *p, Slider *s)
+static fn spSetVolSlider(SliderProgressPage *p, Slider s)
 {
     if (p)
         (*p).volSlider = s;
 }
 
 ;;SETTER
-static fn spSetBrightSlider(SliderProgressPage *p, Slider *s)
+static fn spSetBrightSlider(SliderProgressPage *p, Slider s)
 {
     if (p)
         (*p).brightSlider = s;
 }
 
 ;;GETTER
-static ProgressBar *spGetDetBar(const SliderProgressPage *p)
+static ProgressBar spGetDetBar(const SliderProgressPage *p)
 {
     if (!p)
-        return nullptr;
+        return ProgressBar_zero();
 
     return (*p).detBar;
 }
 
 ;;SETTER
-static fn spSetDetBar(SliderProgressPage *p, ProgressBar *bar)
+static fn spSetDetBar(SliderProgressPage *p, ProgressBar bar)
 {
     if (p)
         (*p).detBar = bar;
 }
 
 ;;GETTER
-static ProgressBar *spGetIndetBar(const SliderProgressPage *p)
+static ProgressBar spGetIndetBar(const SliderProgressPage *p)
 {
     if (!p)
-        return nullptr;
+        return ProgressBar_zero();
 
     return (*p).indetBar;
 }
 
 ;;SETTER
-static fn spSetIndetBar(SliderProgressPage *p, ProgressBar *bar)
+static fn spSetIndetBar(SliderProgressPage *p, ProgressBar bar)
 {
     if (p)
         (*p).indetBar = bar;
 }
 
 ;;GETTER
-static Label *spGetReadout(const SliderProgressPage *p)
+static Label spGetReadout(const SliderProgressPage *p)
 {
     if (!p)
-        return nullptr;
+        return Label_zero();
 
     return (*p).readout;
 }
 
 ;;SETTER
-static fn spSetReadout(SliderProgressPage *p, Label *label)
+static fn spSetReadout(SliderProgressPage *p, Label label)
 {
     if (p)
         (*p).readout = label;
@@ -199,9 +187,9 @@ static fn spSyncReadout(SliderProgressPage *p, string tag, f32 val)
     if (!p)
         return;
 
-    Label *ro = spGetReadout(p);
+    Label ro = spGetReadout(p);
     utf8 *buf = spGetBuf(p);
-    if (ro && buf) {
+    if (ro.pointer && buf) {
         snprintf(buf, 160u, "%s = %.0f%% | Determinate = %.0f%% | Indeterminate = %s",
                  tag ? tag : "Slider", (d64) (val * 100.0f),
                  (d64) (spGetDetValue(p) * 100.0f),
@@ -210,55 +198,55 @@ static fn spSyncReadout(SliderProgressPage *p, string tag, f32 val)
     }
 }
 
-static fn onSliderMoved([[maybe_unused]] Slider *s, f32 value, any ud)
+static fn onSliderMoved([[maybe_unused]] Slider s, f32 value, any ud)
 {
     spSyncReadout((SliderProgressPage*) ud, "Slider", value);
 }
 
-static fn onStepDown([[maybe_unused]] Button *b, any ud)
+static fn onStepDown([[maybe_unused]] Button b, any ud)
 {
     SliderProgressPage *p = (SliderProgressPage*) ud;
-    ProgressBar *bar = spGetDetBar(p);
-    f32 cur = bar ? ProgressBar_value(bar) : spGetDetValue(p);
+    ProgressBar bar = spGetDetBar(p);
+    f32 cur = bar.pointer ? ProgressBar_value(bar) : spGetDetValue(p);
     f32 v = cur - 0.10f;
     if (v < 0.0f)
         v = 0.0f;
 
     spSetDetValue(p, v);
-    if (bar)
+    if (bar.pointer)
         ProgressBar_setValue(bar, v);
 }
 
-static fn onStepUp([[maybe_unused]] Button *b, any ud)
+static fn onStepUp([[maybe_unused]] Button b, any ud)
 {
     SliderProgressPage *p = (SliderProgressPage*) ud;
-    ProgressBar *bar = spGetDetBar(p);
-    f32 cur = bar ? ProgressBar_value(bar) : spGetDetValue(p);
+    ProgressBar bar = spGetDetBar(p);
+    f32 cur = bar.pointer ? ProgressBar_value(bar) : spGetDetValue(p);
     f32 v = cur + 0.10f;
     if (v > 1.0f)
         v = 1.0f;
 
     spSetDetValue(p, v);
-    if (bar)
+    if (bar.pointer)
         ProgressBar_setValue(bar, v);
 }
 
-static fn onToggleIndet([[maybe_unused]] Button *b, any ud)
+static fn onToggleIndet([[maybe_unused]] Button b, any ud)
 {
     SliderProgressPage *p = (SliderProgressPage*) ud;
     bool next = !spGetIndetActive(p);
     spSetIndetActive(p, next);
-    ProgressBar *bar = spGetIndetBar(p);
-    if (bar)
+    ProgressBar bar = spGetIndetBar(p);
+    if (bar.pointer)
         ProgressBar_setIndeterminate(bar, next);
     spSyncReadout(p, "Indeterminate", spGetDetValue(p));
 }
 
-static Button *makeSpBtn(string label, ButtonClickFn cb, any ud)
+static Button makeSpBtn(string label, ButtonClickFn cb, any ud)
 {
-    Button *b = Button(label, SIZE_AUTO, 34.0f);
-    if (!b)
-        return nullptr;
+    Button b = Button(label, SIZE_AUTO, 34.0f);
+    if (!b.pointer)
+        return Button_zero();
 
     Button_setFont(b, "Menlo", 14.0f, true);
     Button_onClick(b, cb, ud);
@@ -280,11 +268,11 @@ SliderProgressPage *SliderProgressPage_3(const DemoTheme *theme, f32 width, f32 
     spSetIndetActive(page, true);
 
     f32 pageH = height > 980.0f ? height : 980.0f;
-    Panel *root = Panel(width, pageH);
-    FlexPanel *flow = FlexPanel(FLEX_COLUMN, width, pageH);
-    if (!root || !flow) {
-        Panel_destroy(root);
-        FlexPanel_destroy(flow);
+    Panel root = Panel(width, pageH);
+    FlexPanel flow = FlexPanel(FLEX_COLUMN, width, pageH);
+    if (!root.pointer || !flow.pointer) {
+        Panel_destroy(&root);
+        FlexPanel_destroy(&flow);
         MemoryArena_free(Darling_arena(), page);
         return nullptr;
     }
@@ -305,19 +293,19 @@ SliderProgressPage *SliderProgressPage_3(const DemoTheme *theme, f32 width, f32 
 
     f32 innerW = width - 48.0f;
 
-    Panel *hdr = Panel(innerW, 68.0f);
-    if (hdr) {
+    Panel hdr = Panel(innerW, 68.0f);
+    if (hdr.pointer) {
         Panel_setBackground(hdr, ColorRGBA_pack(0u, 0u, 0u, 0u));
-        Label *t = Label("Slider & ProgressBar -- Control Center & Handles",
+        Label t = Label("Slider & ProgressBar -- Control Center & Handles",
                          ColorRGBA_pack(240u, 246u, 255u, 255u));
-        Label *s = Label("Vertical thumbless gradient/image sliders, modular horizontal handles, and determinate/indeterminate bars",
+        Label s = Label("Vertical thumbless gradient/image sliders, modular horizontal handles, and determinate/indeterminate bars",
                          ColorRGBA_pack(146u, 174u, 214u, 255u));
-        if (t) {
+        if (t.pointer) {
             Label_setFont(t, "Helvetica Neue", 28.0f, true);
             Label_setOffset(t, 0.0f, 0.0f);
             Panel_addLabel(hdr, t);
         }
-        if (s) {
+        if (s.pointer) {
             Label_setFont(s, "Helvetica Neue", 16.0f, false);
             Label_setOffset(s, 0.0f, 38.0f);
             Panel_addLabel(hdr, s);
@@ -325,13 +313,13 @@ SliderProgressPage *SliderProgressPage_3(const DemoTheme *theme, f32 width, f32 
         FlexPanel_add(flow, hdr);
     }
 
-    Panel *roBar = Panel(innerW, 44.0f);
-    if (roBar) {
+    Panel roBar = Panel(innerW, 44.0f);
+    if (roBar.pointer) {
         Panel_setRadius(roBar, 5.0f);
         Panel_setBackground(roBar, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(roBar, ColorRGBA_pack(52u, 72u, 110u, 255u), 1.5f);
-        Label *ro = Label("", ColorRGBA_pack(94u, 234u, 212u, 255u));
-        if (ro) {
+        Label ro = Label("", ColorRGBA_pack(94u, 234u, 212u, 255u));
+        if (ro.pointer) {
             Label_setFont(ro, "Menlo", 15.0f, false);
             Label_setOffset(ro, 16.0f, 12.0f);
             Panel_addLabel(roBar, ro);
@@ -340,22 +328,22 @@ SliderProgressPage *SliderProgressPage_3(const DemoTheme *theme, f32 width, f32 
         FlexPanel_add(flow, roBar);
     }
 
-    Panel *ccCard = Panel(innerW, 290.0f);
-    if (ccCard) {
+    Panel ccCard = Panel(innerW, 290.0f);
+    if (ccCard.pointer) {
         Panel_setRadius(ccCard, 6.0f);
         Panel_setBackground(ccCard, ColorRGBA_pack(18u, 25u, 40u, 255u));
         Panel_setBorder(ccCard, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
-        Label *ct = Label("Control Center -- Vertical Thumbless Sliders (Gradient & Clipped Image Fill)",
+        Label ct = Label("Control Center -- Vertical Thumbless Sliders (Gradient & Clipped Image Fill)",
                           ColorRGBA_pack(190u, 215u, 250u, 255u));
-        if (ct) {
+        if (ct.pointer) {
             Label_setFont(ct, "Helvetica Neue", 16.0f, true);
             Label_setOffset(ct, 18.0f, 14.0f);
             Panel_addLabel(ccCard, ct);
         }
 
-        Slider *vol = Slider(76.0f, 200.0f);
-        if (vol) {
+        Slider vol = Slider(76.0f, 200.0f);
+        if (vol.pointer) {
             Panel_setLocation(vol, 110.0f, 54.0f);
             Panel_setRadius(vol, 10.0f);
             Panel_setClipsChildren(vol, true);
@@ -370,15 +358,15 @@ SliderProgressPage *SliderProgressPage_3(const DemoTheme *theme, f32 width, f32 
             Panel_add(ccCard, vol);
             spSetVolSlider(page, vol);
         }
-        Label *vl = Label("Volume (Gradient)", ColorRGBA_pack(146u, 174u, 214u, 255u));
-        if (vl) {
+        Label vl = Label("Volume (Gradient)", ColorRGBA_pack(146u, 174u, 214u, 255u));
+        if (vl.pointer) {
             Label_setFont(vl, "Menlo", 13.0f, false);
             Label_setOffset(vl, 82.0f, 262.0f);
             Panel_addLabel(ccCard, vl);
         }
 
-        Slider *bright = Slider(76.0f, 200.0f);
-        if (bright) {
+        Slider bright = Slider(76.0f, 200.0f);
+        if (bright.pointer) {
             Panel_setLocation(bright, 290.0f, 54.0f);
             Panel_setRadius(bright, 10.0f);
             Panel_setClipsChildren(bright, true);
@@ -392,8 +380,8 @@ SliderProgressPage *SliderProgressPage_3(const DemoTheme *theme, f32 width, f32 
             Panel_add(ccCard, bright);
             spSetBrightSlider(page, bright);
         }
-        Label *bl = Label("Brightness (Image)", ColorRGBA_pack(146u, 174u, 214u, 255u));
-        if (bl) {
+        Label bl = Label("Brightness (Image)", ColorRGBA_pack(146u, 174u, 214u, 255u));
+        if (bl.pointer) {
             Label_setFont(bl, "Menlo", 13.0f, false);
             Label_setOffset(bl, 258.0f, 262.0f);
             Panel_addLabel(ccCard, bl);
@@ -402,15 +390,15 @@ SliderProgressPage *SliderProgressPage_3(const DemoTheme *theme, f32 width, f32 
         FlexPanel_add(flow, ccCard);
     }
 
-    Panel *horizCard = Panel(innerW, 280.0f);
-    if (horizCard) {
+    Panel horizCard = Panel(innerW, 280.0f);
+    if (horizCard.pointer) {
         Panel_setRadius(horizCard, 6.0f);
         Panel_setBackground(horizCard, ColorRGBA_pack(18u, 25u, 40u, 255u));
         Panel_setBorder(horizCard, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
-        Label *ht = Label("Horizontal Sliders -- Modular Handle Styles",
+        Label ht = Label("Horizontal Sliders -- Modular Handle Styles",
                           ColorRGBA_pack(190u, 215u, 250u, 255u));
-        if (ht) {
+        if (ht.pointer) {
             Label_setFont(ht, "Helvetica Neue", 16.0f, true);
             Label_setOffset(ht, 18.0f, 14.0f);
             Panel_addLabel(horizCard, ht);
@@ -424,15 +412,15 @@ SliderProgressPage *SliderProgressPage_3(const DemoTheme *theme, f32 width, f32 
         };
         for (u32 i = 0u; i < 4u; i++) {
             f32 rowY = 52.0f + (f32) i * 54.0f;
-            Label *hl = Label(hNames[i], ColorRGBA_pack(200u, 220u, 245u, 255u));
-            if (hl) {
+            Label hl = Label(hNames[i], ColorRGBA_pack(200u, 220u, 245u, 255u));
+            if (hl.pointer) {
                 Label_setFont(hl, "Menlo", 14.0f, false);
                 Label_setOffset(hl, 18.0f, rowY + 6.0f);
                 Panel_addLabel(horizCard, hl);
             }
 
-            Slider *hs = Slider(innerW - 280.0f, 16.0f);
-            if (hs) {
+            Slider hs = Slider(innerW - 280.0f, 16.0f);
+            if (hs.pointer) {
                 Panel_setStickiness(hs, true, true, false, false);
                 Panel_setPaddingEdges(hs, 0.0f, 24.0f, 0.0f, 250.0f);
                 Panel_setLocation(hs, 0.0f, rowY + 6.0f);
@@ -442,18 +430,18 @@ SliderProgressPage *SliderProgressPage_3(const DemoTheme *theme, f32 width, f32 
                     Slider_setShowHandle(hs, false);
                 } else if (i == 1u) {
                     Slider_setShowHandle(hs, true);
-                    Panel *h = Slider_handle(hs);
-                    if (h)
+                    Panel h = Slider_handle(hs);
+                    if (h.pointer)
                         Panel_setRadius(h, 2.0f);
                 } else if (i == 2u) {
                     Slider_setShowHandle(hs, true);
-                    Panel *h = Slider_handle(hs);
-                    if (h)
+                    Panel h = Slider_handle(hs);
+                    if (h.pointer)
                         Panel_setRadius(h, 9.0f);
                 } else {
                     Slider_setShowHandle(hs, true);
-                    Panel *custom = Panel(24.0f, 24.0f);
-                    if (custom) {
+                    Panel custom = Panel(24.0f, 24.0f);
+                    if (custom.pointer) {
                         Panel_setRadius(custom, 5.0f);
                         Panel_setBackground(custom, ColorRGBA_pack(244u, 114u, 182u, 255u));
                         Panel_setBorder(custom, ColorRGBA_pack(255u, 255u, 255u, 220u), 2.0f);
@@ -467,22 +455,22 @@ SliderProgressPage *SliderProgressPage_3(const DemoTheme *theme, f32 width, f32 
         FlexPanel_add(flow, horizCard);
     }
 
-    Panel *progCard = Panel(innerW, 186.0f);
-    if (progCard) {
+    Panel progCard = Panel(innerW, 186.0f);
+    if (progCard.pointer) {
         Panel_setRadius(progCard, 6.0f);
         Panel_setBackground(progCard, ColorRGBA_pack(18u, 25u, 40u, 255u));
         Panel_setBorder(progCard, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
-        Label *pt = Label("ProgressBar -- Determinate & Indeterminate",
+        Label pt = Label("ProgressBar -- Determinate & Indeterminate",
                           ColorRGBA_pack(190u, 215u, 250u, 255u));
-        if (pt) {
+        if (pt.pointer) {
             Label_setFont(pt, "Helvetica Neue", 16.0f, true);
             Label_setOffset(pt, 18.0f, 14.0f);
             Panel_addLabel(progCard, pt);
         }
 
-        ProgressBar *det = ProgressBar(innerW - 36.0f, 18.0f);
-        if (det) {
+        ProgressBar det = ProgressBar(innerW - 36.0f, 18.0f);
+        if (det.pointer) {
             Panel_setStickiness(det, true, true, false, false);
             Panel_setPaddingEdges(det, 0.0f, 18.0f, 0.0f, 18.0f);
             Panel_setLocation(det, 0.0f, 48.0f);
@@ -493,8 +481,8 @@ SliderProgressPage *SliderProgressPage_3(const DemoTheme *theme, f32 width, f32 
             spSetDetBar(page, det);
         }
 
-        ProgressBar *indet = ProgressBar(innerW - 36.0f, 18.0f);
-        if (indet) {
+        ProgressBar indet = ProgressBar(innerW - 36.0f, 18.0f);
+        if (indet.pointer) {
             Panel_setStickiness(indet, true, true, false, false);
             Panel_setPaddingEdges(indet, 0.0f, 18.0f, 0.0f, 18.0f);
             Panel_setLocation(indet, 0.0f, 84.0f);
@@ -505,32 +493,32 @@ SliderProgressPage *SliderProgressPage_3(const DemoTheme *theme, f32 width, f32 
             spSetIndetBar(page, indet);
         }
 
-        FlexPanel *btnRow = FlexPanel(FLEX_ROW, innerW - 36.0f, 40.0f);
-        if (btnRow) {
+        FlexPanel btnRow = FlexPanel(FLEX_ROW, innerW - 36.0f, 40.0f);
+        if (btnRow.pointer) {
             Panel_setLocation(btnRow, 18.0f, 124.0f);
             Panel_setBackground(btnRow, ColorRGBA_pack(0u, 0u, 0u, 0u));
             FlexPanel_setGap(btnRow, 10.0f);
-            Button *b0 = makeSpBtn("-10%", onStepDown, page);
-            Button *b1 = makeSpBtn("+10%", onStepUp, page);
-            Button *b2 = makeSpBtn("Toggle Indeterminate", onToggleIndet, page);
-            if (b0)
+            Button b0 = makeSpBtn("-10%", onStepDown, page);
+            Button b1 = makeSpBtn("+10%", onStepUp, page);
+            Button b2 = makeSpBtn("Toggle Indeterminate", onToggleIndet, page);
+            if (b0.pointer)
                 FlexPanel_add(btnRow, b0);
-            if (b1)
+            if (b1.pointer)
                 FlexPanel_add(btnRow, b1);
-            if (b2)
+            if (b2.pointer)
                 FlexPanel_add(btnRow, b2);
             Panel_add(progCard, btnRow);
         }
         FlexPanel_add(flow, progCard);
     }
 
-    Slider *vol = spGetVolSlider(page);
-    ProgressBar *det = spGetDetBar(page);
-    Label *ro = spGetReadout(page);
-    if (vol && det) {
+    Slider vol = spGetVolSlider(page);
+    ProgressBar det = spGetDetBar(page);
+    Label ro = spGetReadout(page);
+    if (vol.pointer && det.pointer) {
         rf32 *shared = Slider_reactive(vol);
         ProgressBar_bind(det, shared);
-        if (ro)
+        if (ro.pointer)
             Label_setText(ro, "Two-Way Reactive (Volume <-> Determinate): ", shared);
     } else {
         spSyncReadout(page, "Init", 0.72f);
@@ -544,14 +532,14 @@ fn SliderProgressPage_destroy(SliderProgressPage *page)
     if (!page)
         return;
 
-    Panel *root = spGetRoot(page);
-    if (root && !Panel_parent(root) && !Panel_isOwnedByFrame(root))
-        Panel_destroy(root);
+    Panel root = spGetRoot(page);
+    if (root.pointer && !Panel_parent(root).pointer && !Panel_isOwnedByFrame(root))
+        Panel_destroy(&root);
 
     MemoryArena_free(Darling_arena(), page);
 }
 
-Panel *SliderProgressPage_panel(const SliderProgressPage *page)
+Panel SliderProgressPage_panel(const SliderProgressPage *page)
 {
     return spGetRoot(page);
 }

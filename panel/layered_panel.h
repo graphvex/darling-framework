@@ -15,30 +15,29 @@
 /**
  * Single z-ordered child entry inside LayeredPanel.
  *
- * Panel *panel - child layer Panel
- * i32 zIndex   - explicit stacking order (higher draws on top)
+ * Panel panel - child layer Panel i32 zIndex   - explicit stacking order (higher draws on top)
  * u32 _pad     - alignment padding
  */
 typedef struct LayeredSlot {
-    Panel *panel;
+    Panel panel;
     i32 zIndex;
     u32 _pad;
 } LayeredSlot;
 
-typedef struct LayeredPanel LayeredPanel;
 
-LayeredPanel *LayeredPanel_0();
-LayeredPanel *LayeredPanel_2(f32 width, f32 height);
+
+LayeredPanel LayeredPanel_0();
+LayeredPanel LayeredPanel_2(f32 width, f32 height);
 #define LayeredPanel(...) CONSTRUCTOR_DISPATCH(LayeredPanel, __VA_ARGS__)
 fn LayeredPanel_destroy(LayeredPanel *layered);
 
-Panel *LayeredPanel_panel(const LayeredPanel *layered);
-bool LayeredPanel_add(LayeredPanel *layered, Panel *layer);
-bool LayeredPanel_addLayer(LayeredPanel *layered, Panel *layer, i32 zIndex);
-bool LayeredPanel_remove(LayeredPanel *layered, Panel *layer);
-bool LayeredPanel_setLayerZ(LayeredPanel *layered, Panel *layer, i32 zIndex);
-bool LayeredPanel_bringToFront(LayeredPanel *layered, Panel *layer);
-bool LayeredPanel_sendToBack(LayeredPanel *layered, Panel *layer);
+Panel LayeredPanel_panel(LayeredPanel layered);
+bool LayeredPanel_add(LayeredPanel layered, Panel layer);
+bool LayeredPanel_addLayer(LayeredPanel layered, Panel layer, i32 zIndex);
+bool LayeredPanel_remove(LayeredPanel layered, Panel layer);
+bool LayeredPanel_setLayerZ(LayeredPanel layered, Panel layer, i32 zIndex);
+bool LayeredPanel_bringToFront(LayeredPanel layered, Panel layer);
+bool LayeredPanel_sendToBack(LayeredPanel layered, Panel layer);
 #ifndef DARLING_PANEL_IMPL
 #define LayeredPanel_add(lp, layer) (LayeredPanel_add)((lp), Panel_as(layer))
 #define LayeredPanel_addLayer(lp, layer, z) (LayeredPanel_addLayer)((lp), Panel_as(layer), (z))
@@ -47,8 +46,8 @@ bool LayeredPanel_sendToBack(LayeredPanel *layered, Panel *layer);
 #define LayeredPanel_bringToFront(lp, layer) (LayeredPanel_bringToFront)((lp), Panel_as(layer))
 #define LayeredPanel_sendToBack(lp, layer) (LayeredPanel_sendToBack)((lp), Panel_as(layer))
 #endif
-u32 LayeredPanel_layerCount(const LayeredPanel *layered);
-Panel *LayeredPanel_layerAt(const LayeredPanel *layered, u32 index);
-i32 LayeredPanel_layerZ(const LayeredPanel *layered, const Panel *layer);
+u32 LayeredPanel_layerCount(LayeredPanel layered);
+Panel LayeredPanel_layerAt(LayeredPanel layered, u32 index);
+i32 LayeredPanel_layerZ(LayeredPanel layered, Panel layer);
 
 #endif

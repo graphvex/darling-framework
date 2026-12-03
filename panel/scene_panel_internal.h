@@ -19,10 +19,9 @@
  *
  * LeafPanel base              - embedded base Panel at offset 0
  * MeldView view               - embedded meld view owning 3-slot SceneImageRing
- * MeldSceneGpu *gpu           - owned GPU 3D renderer and isolated ScenePool
- * MeldSceneLane *lane         - owned off-Thread-0 VTHREAD_ROLE_MELD lane + Timer
- * const SceneImage *heldImage - consumer-held ring slot retained between frames
- * Graphics *hostGraphics      - borrowed host Graphics context (attached to ScenePool)
+ * MeldSceneGpu gpu           - owned GPU 3D renderer and isolated ScenePool
+ * MeldSceneLane lane         - owned off-Thread-0 VTHREAD_ROLE_MELD lane + Timer const SceneImage *heldImage - consumer-held ring slot retained between frames
+ * Graphics hostGraphics      - borrowed host Graphics context (attached to ScenePool)
  * u32 targetW                 - fixed GPU render width in pixels (e.g. LCD glass width)
  * u32 targetH                 - fixed GPU render height in pixels (e.g. LCD glass height)
  * SpinLock stateLock          - guards shared camera/orbit/wireframe params across threads
@@ -34,22 +33,19 @@
  * bool wireframe              - true for glowing wireframe mode
  * _Atomic bool demandActive   - true while panel is visible on screen
  * _Atomic bool sceneDirty     - true when camera/wireframe changed and needs GPU frame
- * _Atomic u64 latestVersion   - newest published version from MeldSceneGpu
- * u64 heldVersion             - version currently attached to base Panel
- * f32 fpsCap                  - configured GPU FPS cap (default 120.0f, <= 0 uncapped)
+ * _Atomic u64 latestVersion   - newest published version from MeldSceneGpu u64 heldVersion             - version currently attached to base Panel f32 fpsCap                  - configured GPU FPS cap (default 120.0f, <= 0 uncapped)
  * _Atomic u32 measuredFpsX10  - live measured GPU FPS * 10 (lock-free HUD read)
  * u64 fpsWindowStartNs        - monotonic window start for rolling GPU FPS counter
  * u32 fpsWindowFrames         - completed GPU frames in current rolling window
- * Label *hudLabel             - owned HUD readout Label on base Panel
- * utf8 hudText[]              - formatted HUD status string buffer
+ * Label hudLabel             - owned HUD readout Label on base Panel utf8 hudText[]              - formatted HUD status string buffer
  */
-struct ScenePanel {
-    LeafPanel base;
+struct ScenePanelData {
+    LeafPanelData base;
     MeldView view;
-    MeldSceneGpu *gpu;
-    MeldSceneLane *lane;
+    MeldSceneGpu gpu;
+    MeldSceneLane lane;
     const SceneImage *heldImage;
-    Graphics *hostGraphics;
+    Graphics hostGraphics;
     u32 targetW;
     u32 targetH;
     SpinLock stateLock;
@@ -68,7 +64,7 @@ struct ScenePanel {
     _Atomic u32 measuredFpsX10;
     u64 fpsWindowStartNs;
     u32 fpsWindowFrames;
-    Label *hudLabel;
+    Label hudLabel;
     utf8 hudText[SCENE_PANEL_HUD_CAP];
 };
 

@@ -1,4 +1,5 @@
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "dialog/dialog_internal.h"
 #include "nio/darling_memory.h"
 
@@ -7,8 +8,7 @@
 ;;DEFINITION
 /**
  * ============================================================================
- * DEFINITION: OptionDialog
- * ============================================================================
+ * DEFINITION: OptionDialog ============================================================================
  * Multi-choice option dialog composition owning a Dialog, prompt Label, and
  * up to OPTION_DIALOG_MAX_OPTIONS (6) clickable option Buttons.
  * ============================================================================
@@ -22,10 +22,10 @@
  * Presents a prompt and a list of up to 6 selectable action buttons.
  *
  * --FIELDS-------------------------------
- * private  Dialog *dialog               owns Dialog, 1:1
- * private  FlexPanel *root              owns FlexPanel, 1:1 content root
- * private  Label *messageLabel          owns Label, 1:1 prompt display
- * private  FlexPanel *optionsCol        owns FlexPanel, 1:1 button column
+ * private  Dialog dialog               owns Dialog, 1:1
+ * private  FlexPanel root              owns FlexPanel, 1:1 content root
+ * private  Label messageLabel          owns Label, 1:1 prompt display
+ * private  FlexPanel optionsCol        owns FlexPanel, 1:1 button column
  * private  OptionDialogSlot slots[]     up to 6 option button slots
  * private  u32 optionCount              active option count (0..6)
  * private  i32 selectedIndex            selected option index (-1 if none)
@@ -39,179 +39,191 @@
  * --FUNCTIONS----------------------------
  * public   OptionDialog_destroy         closes and frees OptionDialog + widgets
  * public   OptionDialog_addOption       appends an option button (max 6)
- * public   OptionDialog_show            shows underlying Dialog on parent Frame
- * public   OptionDialog_close           closes underlying Dialog
- * private  optionCopyText               bounded UTF-8 string copy helper
+ * public   OptionDialog_show            shows underlying Dialog on parent Frame public   OptionDialog_close           closes underlying Dialog private  optionCopyText               bounded UTF-8 string copy helper
  * private  optionOnSlotClick            records index, closes, fires onSelect
  *
  * --GETTERS------------------------------
- * public   OptionDialog_dialog          returns underlying Dialog *
- * public   OptionDialog_selectedIndex   returns selected index (-1 if none)
+ * public   OptionDialog_dialog          returns underlying Dialog * public   OptionDialog_selectedIndex   returns selected index (-1 if none)
  *
  * --SETTERS------------------------------
- * public   OptionDialog_setMode         forwards DialogMode to Dialog
- * public   OptionDialog_setModal        forwards modal flag to Dialog
- * public   OptionDialog_onSelect        registers selection callback
+ * public   OptionDialog_setMode         forwards DialogMode to Dialog public   OptionDialog_setModal        forwards modal flag to Dialog public   OptionDialog_onSelect        registers selection callback
  * ============================================================================
  */
 
 ;;GETTER
-Dialog *OptionDialog_dialog(const OptionDialog *o)
+Dialog OptionDialog_dialog(OptionDialog o)
 {
-    if (!o)
-        return nullptr;
+    OptionDialogData *d = o.pointer;
+    if (!d || d == FREED)
+        return Dialog_zero();
 
-    return (*o).dialog;
+    return (*d).dialog;
 }
 
 ;;SETTER
-static fn OptionDialog_setDialogField(OptionDialog *o, Dialog *dialog)
+static fn OptionDialog_setDialogField(OptionDialog o, Dialog dialog)
 {
-    if (o)
-        (*o).dialog = dialog;
+    OptionDialogData *d = o.pointer;
+    if (d && d != FREED)
+        (*d).dialog = dialog;
 }
 
 ;;GETTER
-static FlexPanel *OptionDialog_rootField(const OptionDialog *o)
+static FlexPanel OptionDialog_rootField(OptionDialog o)
 {
-    if (!o)
-        return nullptr;
+    OptionDialogData *d = o.pointer;
+    if (!d || d == FREED)
+        return FlexPanel_zero();
 
-    return (*o).root;
+    return (*d).root;
 }
 
 ;;SETTER
-static fn OptionDialog_setRootField(OptionDialog *o, FlexPanel *root)
+static fn OptionDialog_setRootField(OptionDialog o, FlexPanel root)
 {
-    if (o)
-        (*o).root = root;
+    OptionDialogData *d = o.pointer;
+    if (d && d != FREED)
+        (*d).root = root;
 }
 
 ;;GETTER
-static string OptionDialog_messageField(const OptionDialog *o)
+static string OptionDialog_messageField(OptionDialog o)
 {
-    if (!o)
+    OptionDialogData *d = o.pointer;
+    if (!d || d == FREED)
         return "";
 
-    return (*o).message;
+    return (*d).message;
 }
 
 ;;SETTER
-static fn OptionDialog_setMessageField(OptionDialog *o, string message)
+static fn OptionDialog_setMessageField(OptionDialog o, string message)
 {
-    if (!o)
+    OptionDialogData *d = o.pointer;
+    if (!d || d == FREED)
         return;
 
     if (!message) {
-        (*o).message[0] = '\0';
+        (*d).message[0] = '\0';
         return;
     }
 
     bytes i = 0u;
     while (i + 1u < DIALOG_MESSAGE_CAP && message[i] != '\0') {
-        (*o).message[i] = message[i];
+        (*d).message[i] = message[i];
         i++;
     }
-    (*o).message[i] = '\0';
+    (*d).message[i] = '\0';
 }
 
 ;;SETTER
-static fn OptionDialog_setMessageLabelField(OptionDialog *o, Label *label)
+static fn OptionDialog_setMessageLabelField(OptionDialog o, Label label)
 {
-    if (o)
-        (*o).messageLabel = label;
+    OptionDialogData *d = o.pointer;
+    if (d && d != FREED)
+        (*d).messageLabel = label;
 }
 
 ;;GETTER
-static FlexPanel *OptionDialog_optionsColField(const OptionDialog *o)
+static FlexPanel OptionDialog_optionsColField(OptionDialog o)
 {
-    if (!o)
-        return nullptr;
+    OptionDialogData *d = o.pointer;
+    if (!d || d == FREED)
+        return FlexPanel_zero();
 
-    return (*o).optionsCol;
+    return (*d).optionsCol;
 }
 
 ;;SETTER
-static fn OptionDialog_setOptionsColField(OptionDialog *o, FlexPanel *col)
+static fn OptionDialog_setOptionsColField(OptionDialog o, FlexPanel col)
 {
-    if (o)
-        (*o).optionsCol = col;
+    OptionDialogData *d = o.pointer;
+    if (d && d != FREED)
+        (*d).optionsCol = col;
 }
 
 ;;GETTER
-static u32 OptionDialog_optionCountField(const OptionDialog *o)
+static u32 OptionDialog_optionCountField(OptionDialog o)
 {
-    if (!o)
+    OptionDialogData *d = o.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*o).optionCount;
+    return (*d).optionCount;
 }
 
 ;;SETTER
-static fn OptionDialog_setOptionCountField(OptionDialog *o, u32 count)
+static fn OptionDialog_setOptionCountField(OptionDialog o, u32 count)
 {
-    if (o)
-        (*o).optionCount = count;
+    OptionDialogData *d = o.pointer;
+    if (d && d != FREED)
+        (*d).optionCount = count;
 }
 
 ;;GETTER
-i32 OptionDialog_selectedIndex(const OptionDialog *o)
+i32 OptionDialog_selectedIndex(OptionDialog o)
 {
-    if (!o)
+    OptionDialogData *d = o.pointer;
+    if (!d || d == FREED)
         return -1;
 
-    return (*o).selectedIndex;
+    return (*d).selectedIndex;
 }
 
 ;;SETTER
-static fn OptionDialog_setSelectedIndexField(OptionDialog *o, i32 index)
+static fn OptionDialog_setSelectedIndexField(OptionDialog o, i32 index)
 {
-    if (o)
-        (*o).selectedIndex = index;
+    OptionDialogData *d = o.pointer;
+    if (d && d != FREED)
+        (*d).selectedIndex = index;
 }
 
 ;;GETTER
-static OptionDialogSelectFn OptionDialog_onSelectField(const OptionDialog *o)
+static OptionDialogSelectFn OptionDialog_onSelectField(OptionDialog o)
 {
-    if (!o)
+    OptionDialogData *d = o.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*o).onSelect;
+    return (*d).onSelect;
 }
 
 ;;GETTER
-static any OptionDialog_selectUserdataField(const OptionDialog *o)
+static any OptionDialog_selectUserdataField(OptionDialog o)
 {
-    if (!o)
+    OptionDialogData *d = o.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*o).selectUserdata;
+    return (*d).selectUserdata;
 }
 
 ;;SETTER
-fn OptionDialog_onSelect(OptionDialog *o, OptionDialogSelectFn cb, any userdata)
+fn OptionDialog_onSelect(OptionDialog o, OptionDialogSelectFn cb, any userdata)
 {
-    if (!o)
+    OptionDialogData *d = o.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*o).onSelect = cb;
-    (*o).selectUserdata = userdata;
+    (*d).onSelect = cb;
+    (*d).selectUserdata = userdata;
 }
 
 ;;GETTER
-static OptionDialogSlot *OptionDialog_slotPtr(OptionDialog *o, u32 index)
+static OptionDialogSlot *OptionDialog_slotPtr(OptionDialog o, u32 index)
 {
-    if (!o || index >= OPTION_DIALOG_MAX_OPTIONS)
+    OptionDialogData *d = o.pointer;
+    if (!d || d == FREED || index >= OPTION_DIALOG_MAX_OPTIONS)
         return nullptr;
 
-    return &(*o).slots[index];
+    return &(*d).slots[index];
 }
 
 ;;GETTER
-static OptionDialog *OptionSlot_owner(const OptionDialogSlot *slot)
+static OptionDialog OptionSlot_owner(const OptionDialogSlot *slot)
 {
     if (!slot)
-        return nullptr;
+        return OptionDialog_zero();
 
     return (*slot).owner;
 }
@@ -226,16 +238,16 @@ static i32 OptionSlot_index(const OptionDialogSlot *slot)
 }
 
 ;;GETTER
-static Button *OptionSlot_button(const OptionDialogSlot *slot)
+static Button OptionSlot_button(const OptionDialogSlot *slot)
 {
     if (!slot)
-        return nullptr;
+        return Button_zero();
 
     return (*slot).button;
 }
 
 ;;SETTER
-static fn OptionSlot_init(OptionDialogSlot *slot, OptionDialog *owner, Button *btn, i32 index, string label)
+static fn OptionSlot_init(OptionDialogSlot *slot, OptionDialog owner, Button btn, i32 index, string label)
 {
     if (!slot)
         return;
@@ -252,15 +264,15 @@ static fn OptionSlot_init(OptionDialogSlot *slot, OptionDialog *owner, Button *b
     (*slot).label[i] = '\0';
 }
 
-static fn optionOnSlotClick(Button *button, any userdata)
+static fn optionOnSlotClick(Button button, any userdata)
 {
     (discard) button;
     OptionDialogSlot *slot = (OptionDialogSlot*) userdata;
     if (!slot)
         return;
 
-    OptionDialog *o = OptionSlot_owner(slot);
-    if (!o)
+    OptionDialog o = OptionSlot_owner(slot);
+    if (!o.pointer)
         return;
 
     i32 idx = OptionSlot_index(slot);
@@ -274,41 +286,45 @@ static fn optionOnSlotClick(Button *button, any userdata)
 }
 
 ;;CONSTRUCTOR
-OptionDialog *OptionDialog_2(string title, string message)
+OptionDialog OptionDialog_2(string title, string message)
 {
-    OptionDialog *o = (OptionDialog*) MemoryArena_alloc(Darling_arena(), 0, sizeof(OptionDialog));
-    if (!o)
-        return nullptr;
-
-    memset(o, 0, sizeof(OptionDialog));
+    OptionDialogData *allocData = (OptionDialogData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(OptionDialogData));
+    if (!allocData)
+    {
+        return OptionDialog_zero();
+    }
+    memset(allocData, 0, sizeof(OptionDialogData));
+    OptionDialog o = OptionDialog_zero();
+    o.id = TYPE_BYTE_ARRAY;
+    o.pointer = allocData;
     OptionDialog_setSelectedIndexField(o, -1);
     OptionDialog_setMessageField(o, message ? message : "");
 
-    Dialog *d = Dialog(title ? title : "Choose Option", 420.0f, 340.0f);
-    FlexPanel *root = FlexPanel(FLEX_COLUMN, 420.0f, 302.0f);
-    if (!d || !root) {
-        if (root)
-            FlexPanel_destroy(root);
-        if (d)
-            Dialog_destroy(d);
-        MemoryArena_free(Darling_arena(), o);
-        return nullptr;
+    Dialog d = Dialog(title ? title : "Choose Option", 420.0f, 340.0f);
+    FlexPanel root = FlexPanel(FLEX_COLUMN, 420.0f, 302.0f);
+    if (!d.pointer || !root.pointer) {
+        if (root.pointer)
+            FlexPanel_destroy(&root);
+        if (d.pointer)
+            Dialog_destroy(&d);
+        MemoryArena_free(Darling_arena(), o.pointer);
+        return OptionDialog_zero();
     }
 
     FlexPanel_setPadding(root, 18.0f, 16.0f);
     FlexPanel_setGap(root, 12.0f);
     FlexPanel_setAlign(root, FLEX_STRETCH);
 
-    Label *msgLbl = Label(OptionDialog_messageField(o), 0xCBD5E1FFu);
-    if (msgLbl) {
+    Label msgLbl = Label(OptionDialog_messageField(o), 0xCBD5E1FFu);
+    if (msgLbl.pointer) {
         Label_setFontSize(msgLbl, 14.0f);
         Label_setMaxWidth(msgLbl, 384.0f);
         Label_setWrap(msgLbl, LABEL_WRAP_WORD);
         Panel_addLabel(FlexPanel_panel(root), msgLbl);
     }
 
-    FlexPanel *col = FlexPanel(FLEX_COLUMN, 384.0f, 220.0f);
-    if (col) {
+    FlexPanel col = FlexPanel(FLEX_COLUMN, 384.0f, 220.0f);
+    if (col.pointer) {
         FlexPanel_setGap(col, 8.0f);
         FlexPanel_setAlign(col, FLEX_STRETCH);
         FlexPanel_add(root, col);
@@ -330,48 +346,51 @@ fn OptionDialog_destroy(OptionDialog *o)
 {
     if (!o)
         return;
+    OptionDialog _h = *o;
+    if (!_h.pointer)
+        return;
 
-    Dialog *d = OptionDialog_dialog(o);
-    if (d)
-        Dialog_destroy(d);
+    Dialog d = OptionDialog_dialog(*o);
+    if (d.pointer)
+        Dialog_destroy(&d);
 
-    FlexPanel *col = OptionDialog_optionsColField(o);
-    u32 count = OptionDialog_optionCountField(o);
+    FlexPanel col = OptionDialog_optionsColField(*o);
+    u32 count = OptionDialog_optionCountField(*o);
     for (u32 i = 0u; i < count; i++) {
-        OptionDialogSlot *slot = OptionDialog_slotPtr(o, i);
-        Button *btn = OptionSlot_button(slot);
-        if (col && btn) {
+        OptionDialogSlot *slot = OptionDialog_slotPtr(*o, i);
+        Button btn = OptionSlot_button(slot);
+        if (col.pointer && btn.pointer) {
             Panel_remove(FlexPanel_panel(col), Button_panel(btn));
-            Button_destroy(btn);
+            Button_destroy(&btn);
         }
     }
 
-    FlexPanel *root = OptionDialog_rootField(o);
-    if (root)
-        FlexPanel_destroy(root);
+    FlexPanel root = OptionDialog_rootField(*o);
+    if (root.pointer)
+        FlexPanel_destroy(&root);
 
-    MemoryArena_free(Darling_arena(), o);
+    (discard) Object_free(*o);
 }
 
-bool OptionDialog_addOption(OptionDialog *o, string label)
+bool OptionDialog_addOption(OptionDialog o, string label)
 {
-    if (!o)
+    if (!o.pointer)
         return false;
 
     u32 count = OptionDialog_optionCountField(o);
     if (count >= OPTION_DIALOG_MAX_OPTIONS)
         return false;
 
-    FlexPanel *col = OptionDialog_optionsColField(o);
-    if (!col)
+    FlexPanel col = OptionDialog_optionsColField(o);
+    if (!col.pointer)
         return false;
 
     OptionDialogSlot *slot = OptionDialog_slotPtr(o, count);
     if (!slot)
         return false;
 
-    Button *btn = Button(label ? label : "Option", 384.0f, 32.0f);
-    if (!btn)
+    Button btn = Button(label ? label : "Option", 384.0f, 32.0f);
+    if (!btn.pointer)
         return false;
 
     OptionSlot_init(slot, o, btn, (i32) count, label);
@@ -388,22 +407,22 @@ bool OptionDialog_addOption(OptionDialog *o, string label)
     return true;
 }
 
-fn OptionDialog_setMode(OptionDialog *o, DialogMode mode)
+fn OptionDialog_setMode(OptionDialog o, DialogMode mode)
 {
     Dialog_setMode(OptionDialog_dialog(o), mode);
 }
 
-fn OptionDialog_setModal(OptionDialog *o, bool modal)
+fn OptionDialog_setModal(OptionDialog o, bool modal)
 {
     Dialog_setModal(OptionDialog_dialog(o), modal);
 }
 
-bool OptionDialog_show(OptionDialog *o, Frame *parent)
+bool OptionDialog_show(OptionDialog o, Frame parent)
 {
     return Dialog_show(OptionDialog_dialog(o), parent);
 }
 
-fn OptionDialog_close(OptionDialog *o)
+fn OptionDialog_close(OptionDialog o)
 {
     Dialog_close(OptionDialog_dialog(o));
 }

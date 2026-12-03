@@ -27,30 +27,30 @@
 /**
  * State container for the Text Inputs & Code Editor exhibit.
  *
- * Panel *root              - scrollable root panel
- * FlexPanel *flow          - vertical page flow
- * TextField *textField     - single-line TextField input
- * TextArea *textArea       - multiline TextArea editor
- * PasswordField *passField - masked PasswordField with Show/Hide toggle
- * SearchField *searchField - SearchField with leading badge and clear button
- * InputOTP *inputOTP       - 6-digit one-time passcode input
- * NumberInput *numberInput - numeric stepper with range and step controls
- * CodeField *codeField     - monospace C23 snippet editor with line gutter
- * Label *readout           - live change and submit readout label
+ * Panel root              - scrollable root panel
+ * FlexPanel flow          - vertical page flow
+ * TextField textField     - single-line TextField input
+ * TextArea textArea       - multiline TextArea editor
+ * PasswordField passField - masked PasswordField with Show/Hide toggle
+ * SearchField searchField - SearchField with leading badge and clear button
+ * InputOTP inputOTP       - 6-digit one-time passcode input
+ * NumberInput numberInput - numeric stepper with range and step controls
+ * CodeField codeField     - monospace C23 snippet editor with line gutter
+ * Label readout           - live change and submit readout label
  * bool errorMode           - whether validation error styling is active
  * utf8 readoutBuf[]        - formatted readout string buffer
  */
 typedef struct TextInputsPage {
-    Panel *root;
-    FlexPanel *flow;
-    TextField *textField;
-    TextArea *textArea;
-    PasswordField *passField;
-    SearchField *searchField;
-    InputOTP *inputOTP;
-    NumberInput *numberInput;
-    CodeField *codeField;
-    Label *readout;
+    Panel root;
+    FlexPanel flow;
+    TextField textField;
+    TextArea textArea;
+    PasswordField passField;
+    SearchField searchField;
+    InputOTP inputOTP;
+    NumberInput numberInput;
+    CodeField codeField;
+    Label readout;
     bool errorMode;
     utf8 readoutBuf[256];
 } TextInputsPage;
@@ -76,34 +76,34 @@ fn TextInputsPage_destroy(TextInputsPage *page);
  * @param page page instance
  * @return root Panel pointer, or nullptr if page is nullptr
  */
-Panel *TextInputsPage_panel(const TextInputsPage *page);
+Panel TextInputsPage_panel(const TextInputsPage *page);
 
 /**
  * Returns the primary single-line TextField widget.
  * @param page page instance
  * @return TextField pointer, or nullptr if page is nullptr
  */
-TextField *TextInputsPage_textField(const TextInputsPage *page);
+TextField TextInputsPage_textField(const TextInputsPage *page);
 
 /**
  * Returns the masked PasswordField widget.
  * @param page page instance
  * @return PasswordField pointer, or nullptr if page is nullptr
  */
-PasswordField *TextInputsPage_passwordField(const TextInputsPage *page);
+PasswordField TextInputsPage_passwordField(const TextInputsPage *page);
 
 /**
  * Returns the 6-digit InputOTP widget.
  * @param page page instance
  * @return InputOTP pointer, or nullptr if page is nullptr
  */
-InputOTP *TextInputsPage_inputOTP(const TextInputsPage *page);
+InputOTP TextInputsPage_inputOTP(const TextInputsPage *page);
 
 /**
  * Returns the numeric stepper NumberInput widget.
  * @param page page instance
  * @return NumberInput pointer, or nullptr if page is nullptr
  */
-NumberInput *TextInputsPage_numberInput(const TextInputsPage *page);
+NumberInput TextInputsPage_numberInput(const TextInputsPage *page);
 
 #endif

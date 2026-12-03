@@ -1,6 +1,7 @@
 /** darling/code/code_field.c -- monospace CodeField editor inheriting Panel. */
 
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "code/code_field_internal.h"
 #include "theme/theme.h"
 #include "nio/darling_memory.h"
@@ -18,14 +19,13 @@
 #define CF_FONT_SIZE      13.0f
 #define CF_GUTTER_CAP_MIN 256u
 
-_Static_assert(offsetof(CodeField, base) == 0, "CodeField must inherit Panel at offset 0");
+_Static_assert(offsetof(CodeFieldData, base) == 0, "CodeField must inherit Panel at offset 0");
 
 ;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * ============================================================================
- * DEFINITION: CodeField
- * ============================================================================
+ * DEFINITION: CodeField ============================================================================
  * Monospace source-code editor widget inheriting Panel at offset 0. Composes
  * a clipped left line-number gutter Panel, a multiline Menlo TextInput child
  * synchronized on scroll/edit/caret changes, and a bottom status footer
@@ -48,11 +48,11 @@ _Static_assert(offsetof(CodeField, base) == 0, "CodeField must inherit Panel at 
  *
  * --FIELDS-------------------------------
  * public   Panel base             embedded host Panel at offset 0
- * private  Panel *gutterPanel     owns line-number gutter Panel, 1:1
- * private  Label *gutterLabel     owns line-number Label, 1:1
- * private  TextInput *editor      owns Menlo multiline TextInput, 1:1
- * private  Panel *statusPanel     owns bottom status footer Panel, 1:1
- * private  Label *statusLabel     owns token/line summary Label, 1:1
+ * private  Panel gutterPanel     owns line-number gutter Panel, 1:1
+ * private  Label gutterLabel     owns line-number Label, 1:1
+ * private  TextInput editor      owns Menlo multiline TextInput, 1:1
+ * private  Panel statusPanel     owns bottom status footer Panel, 1:1
+ * private  Label statusLabel     owns token/line summary Label, 1:1
  * private  utf8 *gutterBuf        owns formatted line-number text, 1:N
  * private  utf8 language[]        active language label (default "C23")
  *
@@ -60,16 +60,12 @@ _Static_assert(offsetof(CodeField, base) == 0, "CodeField must inherit Panel at 
  * public   CodeField(...)         0/2-arity constructors
  *
  * --FUNCTIONS----------------------------
- * public   CodeField_destroy      destroys detached CodeField
- *
- * --GETTERS------------------------------
+ * public   CodeField_destroy      destroys detached CodeField * --GETTERS------------------------------
  * public   CodeField_panel        returns base Panel pointer
  * public   CodeField_text         returns editor source text
  * public   CodeField_language     returns active language tag
  * public   CodeField_lineCount    returns total line count
- * public   CodeField_editor       returns underlying multiline TextInput
- *
- * --SETTERS------------------------------
+ * public   CodeField_editor       returns underlying multiline TextInput * --SETTERS------------------------------
  * public   CodeField_setText      replaces editor text and refreshes gutter
  * public   CodeField_setLanguage  sets status footer language tag
  * public   CodeField_onChange     binds code change callback
@@ -77,149 +73,207 @@ _Static_assert(offsetof(CodeField, base) == 0, "CodeField must inherit Panel at 
  */
 
 ;;GETTER
-static Panel *cfBaseMut(CodeField *cf)
+static Panel cfBaseMut(CodeField cf)
 {
-    if (!cf)
+    CodeFieldData *d = cf.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
+
+    Panel out = Panel_zero();
+    out.id = cf.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
+}
+
+;;GETTER
+static Panel cfBaseConst(CodeField cf)
+{
+    CodeFieldData *d = cf.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
+
+    Panel out = Panel_zero();
+    out.id = cf.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
+}
+
+;;GETTER
+static Panel cfGutterPanelField(CodeField cf)
+{
+    CodeFieldData *d = cf.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
+
+    return (*d).gutterPanel;
+}
+
+;;GETTER
+static Label cfGutterLabelField(CodeField cf)
+{
+    CodeFieldData *d = cf.pointer;
+    if (!d || d == FREED)
+        return Label_zero();
+
+    return (*d).gutterLabel;
+}
+
+;;SETTER
+static fn cfSetGutterFields(CodeField cf, Panel gp, Label gl)
+{
+    CodeFieldData *d = cf.pointer;
+    if (!d || d == FREED)
+        return;
+
+    (*d).gutterPanel = gp;
+    (*d).gutterLabel = gl;
+}
+
+;;GETTER
+static TextInput cfEditorField(CodeField cf)
+{
+    CodeFieldData *d = cf.pointer;
+    if (!d || d == FREED)
+        return TextInput_zero();
+
+    return (*d).editor;
+}
+
+;;SETTER
+static fn cfSetEditorField(CodeField cf, TextInput ed)
+{
+    CodeFieldData *d = cf.pointer;
+    if (d && d != FREED)
+        (*d).editor = ed;
+}
+
+;;GETTER
+static Panel cfStatusPanelField(CodeField cf)
+{
+    CodeFieldData *d = cf.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
+
+    return (*d).statusPanel;
+}
+
+;;GETTER
+static Label cfStatusLabelField(CodeField cf)
+{
+    CodeFieldData *d = cf.pointer;
+    if (!d || d == FREED)
+        return Label_zero();
+
+    return (*d).statusLabel;
+}
+
+;;SETTER
+static fn cfSetStatusFields(CodeField cf, Panel sp, Label sl)
+{
+    CodeFieldData *d = cf.pointer;
+    if (!d || d == FREED)
+        return;
+
+    (*d).statusPanel = sp;
+    (*d).statusLabel = sl;
+}
+
+;;GETTER
+static utf8 *cfGutterBufField(CodeField cf)
+{
+    CodeFieldData *d = cf.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (Panel*) &(*cf).base;
+    return (*d).gutterBuf;
 }
 
 ;;GETTER
-static const Panel *cfBaseConst(const CodeField *cf)
+static u32 cfGutterCapField(CodeField cf)
 {
-    if (!cf)
-        return nullptr;
+    CodeFieldData *d = cf.pointer;
+    if (!d || d == FREED)
+        return 0u;
 
-    return (Panel*) &(*cf).base;
-}
-
-;;GETTER
-static Panel *cfGutterPanelField(const CodeField *cf)
-{
-    return cf ? (*cf).gutterPanel : nullptr;
-}
-
-;;GETTER
-static Label *cfGutterLabelField(const CodeField *cf)
-{
-    return cf ? (*cf).gutterLabel : nullptr;
+    return (*d).gutterCap;
 }
 
 ;;SETTER
-static fn cfSetGutterFields(CodeField *cf, Panel *gp, Label *gl)
+static fn cfSetGutterBufStorage(CodeField cf, utf8 *buf, u32 cap)
 {
-    if (!cf)
+    CodeFieldData *d = cf.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*cf).gutterPanel = gp;
-    (*cf).gutterLabel = gl;
+    (*d).gutterBuf = buf;
+    (*d).gutterCap = cap;
 }
 
 ;;GETTER
-static TextInput *cfEditorField(const CodeField *cf)
+static string cfLangField(CodeField cf)
 {
-    return cf ? (*cf).editor : nullptr;
+    CodeFieldData *d = cf.pointer;
+    if (!d || d == FREED)
+        return "C23";
+
+    return (*d).language;
 }
 
 ;;SETTER
-static fn cfSetEditorField(CodeField *cf, TextInput *ed)
+static fn cfSetLangField(CodeField cf, string lang)
 {
-    if (cf)
-        (*cf).editor = ed;
-}
-
-;;GETTER
-static Panel *cfStatusPanelField(const CodeField *cf)
-{
-    return cf ? (*cf).statusPanel : nullptr;
-}
-
-;;GETTER
-static Label *cfStatusLabelField(const CodeField *cf)
-{
-    return cf ? (*cf).statusLabel : nullptr;
-}
-
-;;SETTER
-static fn cfSetStatusFields(CodeField *cf, Panel *sp, Label *sl)
-{
-    if (!cf)
-        return;
-
-    (*cf).statusPanel = sp;
-    (*cf).statusLabel = sl;
-}
-
-;;GETTER
-static utf8 *cfGutterBufField(const CodeField *cf)
-{
-    return cf ? (*cf).gutterBuf : nullptr;
-}
-
-;;GETTER
-static u32 cfGutterCapField(const CodeField *cf)
-{
-    return cf ? (*cf).gutterCap : 0u;
-}
-
-;;SETTER
-static fn cfSetGutterBufStorage(CodeField *cf, utf8 *buf, u32 cap)
-{
-    if (!cf)
-        return;
-
-    (*cf).gutterBuf = buf;
-    (*cf).gutterCap = cap;
-}
-
-;;GETTER
-static string cfLangField(const CodeField *cf)
-{
-    return cf ? (*cf).language : "C23";
-}
-
-;;SETTER
-static fn cfSetLangField(CodeField *cf, string lang)
-{
-    if (!cf)
+    CodeFieldData *d = cf.pointer;
+    if (!d || d == FREED)
         return;
 
     string src = (lang && lang[0] != '\0') ? lang : "C23";
     bytes i = 0u;
     while (i + 1u < CODE_FIELD_LANG_CAP && src[i] != '\0') {
-        (*cf).language[i] = src[i];
+        (*d).language[i] = src[i];
         i = i + 1u;
     }
-    (*cf).language[i] = '\0';
+    (*d).language[i] = '\0';
 }
 
 ;;GETTER
-static utf8 *cfStatusBufMut(CodeField *cf)
+static utf8 *cfStatusBufMut(CodeField cf)
 {
-    return cf ? (*cf).statusBuf : nullptr;
+    CodeFieldData *d = cf.pointer;
+    if (!d || d == FREED)
+        return nullptr;
+
+    return (*d).statusBuf;
 }
 
 ;;GETTER
-static CodeFieldChangeFn cfOnChangeFn(const CodeField *cf)
+static CodeFieldChangeFn cfOnChangeFn(CodeField cf)
 {
-    return cf ? (*cf).onChangeCb : nullptr;
+    CodeFieldData *d = cf.pointer;
+    if (!d || d == FREED)
+        return nullptr;
+
+    return (*d).onChangeCb;
 }
 
 ;;GETTER
-static any cfOnChangeUd(const CodeField *cf)
+static any cfOnChangeUd(CodeField cf)
 {
-    return cf ? (*cf).onChangeUd : nullptr;
+    CodeFieldData *d = cf.pointer;
+    if (!d || d == FREED)
+        return nullptr;
+
+    return (*d).onChangeUd;
 }
 
 ;;SETTER
-static fn cfSetOnChangeFields(CodeField *cf, CodeFieldChangeFn cb, any ud)
+static fn cfSetOnChangeFields(CodeField cf, CodeFieldChangeFn cb, any ud)
 {
-    if (!cf)
+    CodeFieldData *d = cf.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*cf).onChangeCb = cb;
-    (*cf).onChangeUd = ud;
+    (*d).onChangeCb = cb;
+    (*d).onChangeUd = ud;
 }
 
 static bool cfIsIdentChar(utf8 ch)
@@ -260,30 +314,32 @@ static u32 cfCountTokens(string code)
 }
 
 ;;GETTER
-static bool cfHideStatusField(const CodeField *cf)
+static bool cfHideStatusField(CodeField cf)
 {
-    if (!cf)
+    CodeFieldData *d = cf.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*cf).hideStatus;
+    return (*d).hideStatus;
 }
 
 ;;SETTER
-static fn cfSetHideStatusField(CodeField *cf, bool hide)
+static fn cfSetHideStatusField(CodeField cf, bool hide)
 {
-    if (cf)
-        (*cf).hideStatus = hide;
+    CodeFieldData *d = cf.pointer;
+    if (d && d != FREED)
+        (*d).hideStatus = hide;
 }
 
-static fn cfSyncGutterAndStatus(CodeField *cf)
+static fn cfSyncGutterAndStatus(CodeField cf)
 {
-    if (!cf)
+    if (!cf.pointer)
         return;
 
-    TextInput *ed = cfEditorField(cf);
-    Label *gl = cfGutterLabelField(cf);
-    Label *sl = cfStatusLabelField(cf);
-    if (!ed)
+    TextInput ed = cfEditorField(cf);
+    Label gl = cfGutterLabelField(cf);
+    Label sl = cfStatusLabelField(cf);
+    if (!ed.pointer)
         return;
 
     u32 lines = TextInput_lineCount(ed);
@@ -304,7 +360,7 @@ static fn cfSyncGutterAndStatus(CodeField *cf)
 
     utf8 *gbuf = cfGutterBufField(cf);
     u32 gcap = cfGutterCapField(cf);
-    if (gbuf && gcap > 0u && gl) {
+    if (gbuf && gcap > 0u && gl.pointer) {
         u32 pos = 0u;
         for (u32 ln = 1u; ln <= lines && pos + 8u < gcap; ln++) {
             i32 n = snprintf(gbuf + pos, (bytes) (gcap - pos),
@@ -322,7 +378,7 @@ static fn cfSyncGutterAndStatus(CodeField *cf)
     }
 
     utf8 *sbuf = cfStatusBufMut(cf);
-    if (sbuf && sl && !cfHideStatusField(cf)) {
+    if (sbuf && sl.pointer && !cfHideStatusField(cf)) {
         string code = TextInput_text(ed);
         u32 chars = (u32) strlen(code);
         u32 toks = cfCountTokens(code);
@@ -335,9 +391,9 @@ static fn cfSyncGutterAndStatus(CodeField *cf)
     }
 }
 
-static fn cfSyncLayout(CodeField *cf, f32 width, f32 height)
+static fn cfSyncLayout(CodeField cf, f32 width, f32 height)
 {
-    if (!cf)
+    if (!cf.pointer)
         return;
 
     f32 w = width > 0.0f ? width : CF_DEFAULT_W;
@@ -347,8 +403,8 @@ static fn cfSyncLayout(CodeField *cf, f32 width, f32 height)
     if (edH < 24.0f)
         edH = 24.0f;
 
-    Label *gl = cfGutterLabelField(cf);
-    f32 fontPx = gl ? Label_fontSize(gl) : CF_FONT_SIZE;
+    Label gl = cfGutterLabelField(cf);
+    f32 fontPx = gl.pointer ? Label_fontSize(gl) : CF_FONT_SIZE;
     f32 wantGutW = fontPx * 3.4f;
     if (wantGutW < CF_GUTTER_W)
         wantGutW = CF_GUTTER_W;
@@ -358,41 +414,43 @@ static fn cfSyncLayout(CodeField *cf, f32 width, f32 height)
     if (edW < 32.0f)
         edW = 32.0f;
 
-    Panel *gp = cfGutterPanelField(cf);
-    if (gp) {
+    Panel gp = cfGutterPanelField(cf);
+    if (gp.pointer) {
         (Panel_setLocation)(gp, 0.0f, 0.0f);
         (Panel_setSize)(gp, gutW, edH);
     }
 
-    TextInput *ed = cfEditorField(cf);
-    if (ed) {
-        Panel *ep = TextInput_panel(ed);
+    TextInput ed = cfEditorField(cf);
+    if (ed.pointer) {
+        Panel ep = TextInput_panel(ed);
         (Panel_setLocation)(ep, gutW, 0.0f);
         (Panel_setSize)(ep, edW, edH);
-        if (gl) {
+        if (gl.pointer) {
             f32 sy = TextInput_scrollY(ed);
             f32 py = TextInput_padY(ed);
             Label_setOffset(gl, 8.0f, py - sy);
         }
     }
 
-    Panel *sp = cfStatusPanelField(cf);
-    Label *sl = cfStatusLabelField(cf);
-    if (sp) {
+    Panel sp = cfStatusPanelField(cf);
+    Label sl = cfStatusLabelField(cf);
+    if (sp.pointer) {
         (Panel_setVisible)(sp, statusH > 0.0f);
         (Panel_setLocation)(sp, 0.0f, edH);
         (Panel_setSize)(sp, w, statusH);
-        if (sl && statusH > 0.0f) {
+        if (sl.pointer && statusH > 0.0f) {
             f32 lh = Label_height(sl);
             Label_setOffset(sl, 12.0f, (statusH - lh) * 0.5f);
         }
     }
 }
 
-static fn cfObservedChange([[maybe_unused]] TextInput *ti, string text, any ud)
+static fn cfObservedChange([[maybe_unused]] TextInput ti, string text, any ud)
 {
-    CodeField *cf = (CodeField*) ud;
-    if (!cf)
+    CodeField cf = CodeField_zero();
+    cf.id = TYPE_BYTE_ARRAY;
+    cf.pointer = (CodeFieldData*) ud;
+    if (!cf.pointer)
         return;
 
     cfSyncGutterAndStatus(cf);
@@ -401,40 +459,52 @@ static fn cfObservedChange([[maybe_unused]] TextInput *ti, string text, any ud)
         cb(cf, text, cfOnChangeUd(cf));
 }
 
-static fn cfObservedState([[maybe_unused]] TextInput *ti, any ud)
+static fn cfObservedState([[maybe_unused]] TextInput ti, any ud)
 {
-    cfSyncGutterAndStatus((CodeField*) ud);
+    CodeField _h = CodeField_zero();
+    _h.id = TYPE_BYTE_ARRAY;
+    _h.pointer = (CodeFieldData*) ud;
+    cfSyncGutterAndStatus(_h);
 }
 
-static bool cfOnKey([[maybe_unused]] Panel *panel, i32 keyCode, u32 modifiers, bool isRepeat, any ud)
+static bool cfOnKey([[maybe_unused]] Panel panel, i32 keyCode, u32 modifiers, bool isRepeat, any ud)
 {
-    CodeField *cf = (CodeField*) ud;
-    TextInput *ed = cfEditorField(cf);
-    if (!ed)
+    CodeField cf = CodeField_zero();
+    cf.id = TYPE_BYTE_ARRAY;
+    cf.pointer = (CodeFieldData*) ud;
+    TextInput ed = cfEditorField(cf);
+    if (!ed.pointer)
         return false;
 
     return Panel_dispatchKey(TextInput_panel(ed), keyCode, modifiers, isRepeat);
 }
 
-static bool cfOnChar([[maybe_unused]] Panel *panel, u32 codepoint, any ud)
+static bool cfOnChar([[maybe_unused]] Panel panel, u32 codepoint, any ud)
 {
-    CodeField *cf = (CodeField*) ud;
-    TextInput *ed = cfEditorField(cf);
-    if (!ed)
+    CodeField cf = CodeField_zero();
+    cf.id = TYPE_BYTE_ARRAY;
+    cf.pointer = (CodeFieldData*) ud;
+    TextInput ed = cfEditorField(cf);
+    if (!ed.pointer)
         return false;
 
     return Panel_dispatchChar(TextInput_panel(ed), codepoint);
 }
 
-static fn cfLayoutHook([[maybe_unused]] Panel *panel, Rect resolvedRect, any ud)
+static fn cfLayoutHook([[maybe_unused]] Panel panel, Rect resolvedRect, any ud)
 {
-    cfSyncLayout((CodeField*) ud, resolvedRect.width, resolvedRect.height);
+    CodeField _h = CodeField_zero();
+    _h.id = TYPE_BYTE_ARRAY;
+    _h.pointer = (CodeFieldData*) ud;
+    cfSyncLayout(_h, resolvedRect.width, resolvedRect.height);
 }
 
-static fn cfCleanupHook([[maybe_unused]] Panel *panel, any ud)
+static fn cfCleanupHook([[maybe_unused]] Panel panel, any ud)
 {
-    CodeField *cf = (CodeField*) ud;
-    if (!cf)
+    CodeField cf = CodeField_zero();
+    cf.id = TYPE_BYTE_ARRAY;
+    cf.pointer = (CodeFieldData*) ud;
+    if (!cf.pointer)
         return;
 
     utf8 *gbuf = cfGutterBufField(cf);
@@ -444,7 +514,7 @@ static fn cfCleanupHook([[maybe_unused]] Panel *panel, any ud)
     }
 }
 
-static CodeField *CodeField_init(f32 width, f32 height)
+static CodeField CodeField_init(f32 width, f32 height)
 {
     f32 w = (isfinite(width) && width > 0.0f) ? width : CF_DEFAULT_W;
     f32 h = (isfinite(height) && height > 0.0f) ? height : CF_DEFAULT_H;
@@ -454,47 +524,50 @@ static CodeField *CodeField_init(f32 width, f32 height)
     if (h < CF_MIN_H)
         h = CF_MIN_H;
 
-    CodeField *cf = (CodeField*) MemoryArena_alloc(Darling_arena(), 0, sizeof(CodeField));
-    if (!cf)
-        return nullptr;
+    CodeFieldData *d = (CodeFieldData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(CodeFieldData));
+    if (!d)
+        return CodeField_zero();
 
-    memset(cf, 0, sizeof(CodeField));
-    Panel *p = cfBaseMut(cf);
+    memset(d, 0, sizeof(CodeFieldData));
+    CodeField cf = CodeField_zero();
+    cf.id = TYPE_BYTE_ARRAY;
+    cf.pointer = d;
+    Panel p = cfBaseMut(cf);
     PanelHandler handler;
     memset(&handler, 0, sizeof(PanelHandler));
     handler.panel = p;
-    handler.instance = cf;
+    handler.instance = cf.pointer;
     handler.kind = PANEL_KIND_PANEL;
 
-    if (!ContentPanel_initBase((ContentPanel*) p, w, h, handler)) {
-        MemoryArena_free(Darling_arena(), cf);
-        return nullptr;
+    if (!ContentPanel_initBase(ContentPanel_fromPanel(Panel_as(p)), w, h, handler)) {
+        MemoryArena_free(Darling_arena(), cf.pointer);
+        return CodeField_zero();
     }
 
-    (Panel_setOnCleanup)(p, cfCleanupHook, cf);
+    (Panel_setOnCleanup)(p, cfCleanupHook, cf.pointer);
 
     utf8 *gbuf = (utf8*) MemoryArena_alloc(Darling_arena(), 0, CF_GUTTER_CAP_MIN);
     if (!gbuf) {
-        Panel_destroy(p);
-        return nullptr;
+        Panel_destroy(&p);
+        return CodeField_zero();
     }
     gbuf[0] = '\0';
     cfSetGutterBufStorage(cf, gbuf, CF_GUTTER_CAP_MIN);
     cfSetLangField(cf, "C23");
 
-    Panel *gp = Panel(CF_GUTTER_W, h - CF_STATUS_H);
-    Label *gl = Label("  1", Theme_color(THEME_COLOR_TEXT_MUTED));
-    TextInput *ed = TextInput(TEXT_INPUT_MULTILINE, w - CF_GUTTER_W, h - CF_STATUS_H);
-    Panel *sp = Panel(w, CF_STATUS_H);
-    Label *sl = Label("", Theme_color(THEME_COLOR_TEXT_MUTED));
-    if (!gp || !gl || !ed || !sp || !sl) {
-        Label_destroy(gl);
-        Label_destroy(sl);
-        Panel_destroy(gp);
-        TextInput_destroy(ed);
-        Panel_destroy(sp);
-        Panel_destroy(p);
-        return nullptr;
+    Panel gp = Panel(CF_GUTTER_W, h - CF_STATUS_H);
+    Label gl = Label("  1", Theme_color(THEME_COLOR_TEXT_MUTED));
+    TextInput ed = TextInput(TEXT_INPUT_MULTILINE, w - CF_GUTTER_W, h - CF_STATUS_H);
+    Panel sp = Panel(w, CF_STATUS_H);
+    Label sl = Label("", Theme_color(THEME_COLOR_TEXT_MUTED));
+    if (!gp.pointer || !gl.pointer || !ed.pointer || !sp.pointer || !sl.pointer) {
+        Label_destroy(&gl);
+        Label_destroy(&sl);
+        Panel_destroy(&gp);
+        TextInput_destroy(&ed);
+        Panel_destroy(&sp);
+        Panel_destroy(&p);
+        return CodeField_zero();
     }
 
     (Panel_setClipsChildren)(gp, true);
@@ -509,7 +582,7 @@ static CodeField *CodeField_init(f32 width, f32 height)
     TextInput_setFrameless(ed, true);
     TextInput_setFont(ed, "Menlo", CF_FONT_SIZE, false);
     TextInput_setPlaceholder(ed, "Enter code...");
-    TextInput_setObserver(ed, cfObservedChange, nullptr, cfObservedState, cf);
+    TextInput_setObserver(ed, cfObservedChange, nullptr, cfObservedState, cf.pointer);
 
     (Panel_setClipsChildren)(sp, true);
     (Panel_setBackground)(sp, Theme_color(THEME_COLOR_SURFACE_ALT));
@@ -518,39 +591,39 @@ static CodeField *CodeField_init(f32 width, f32 height)
     Label_setFont(sl, "Menlo", 11.5f, false);
 
     if (!(Panel_addLabel)(gp, gl)) {
-        Label_destroy(gl);
-        Label_destroy(sl);
-        Panel_destroy(gp);
-        TextInput_destroy(ed);
-        Panel_destroy(sp);
-        Panel_destroy(p);
-        return nullptr;
+        Label_destroy(&gl);
+        Label_destroy(&sl);
+        Panel_destroy(&gp);
+        TextInput_destroy(&ed);
+        Panel_destroy(&sp);
+        Panel_destroy(&p);
+        return CodeField_zero();
     }
     if (!(Panel_addLabel)(sp, sl)) {
-        Label_destroy(sl);
-        Panel_destroy(gp);
-        TextInput_destroy(ed);
-        Panel_destroy(sp);
-        Panel_destroy(p);
-        return nullptr;
+        Label_destroy(&sl);
+        Panel_destroy(&gp);
+        TextInput_destroy(&ed);
+        Panel_destroy(&sp);
+        Panel_destroy(&p);
+        return CodeField_zero();
     }
     if (!(Panel_add)(p, gp)) {
-        Panel_destroy(gp);
-        TextInput_destroy(ed);
-        Panel_destroy(sp);
-        Panel_destroy(p);
-        return nullptr;
+        Panel_destroy(&gp);
+        TextInput_destroy(&ed);
+        Panel_destroy(&sp);
+        Panel_destroy(&p);
+        return CodeField_zero();
     }
     if (!(Panel_add)(p, TextInput_panel(ed))) {
-        TextInput_destroy(ed);
-        Panel_destroy(sp);
-        Panel_destroy(p);
-        return nullptr;
+        TextInput_destroy(&ed);
+        Panel_destroy(&sp);
+        Panel_destroy(&p);
+        return CodeField_zero();
     }
     if (!(Panel_add)(p, sp)) {
-        Panel_destroy(sp);
-        Panel_destroy(p);
-        return nullptr;
+        Panel_destroy(&sp);
+        Panel_destroy(&p);
+        return CodeField_zero();
     }
 
     cfSetGutterFields(cf, gp, gl);
@@ -560,10 +633,10 @@ static CodeField *CodeField_init(f32 width, f32 height)
     (Panel_setClipsChildren)(p, true);
     (Panel_setBackground)(p, Theme_color(THEME_COLOR_SURFACE));
     (Panel_setBorder)(p, Theme_color(THEME_COLOR_BORDER), 1.5f);
-    (Panel_setRadius)(p, Theme_radius(nullptr, 1u));
-    (Panel_setOnKey)(p, cfOnKey, cf);
-    (Panel_setOnChar)(p, cfOnChar, cf);
-    (Panel_setOnLayout)(p, cfLayoutHook, cf);
+    (Panel_setRadius)(p, Theme_radius(Theme_zero(), 1u));
+    (Panel_setOnKey)(p, cfOnKey, cf.pointer);
+    (Panel_setOnChar)(p, cfOnChar, cf.pointer);
+    (Panel_setOnLayout)(p, cfLayoutHook, cf.pointer);
 
     cfSyncLayout(cf, w, h);
     cfSyncGutterAndStatus(cf);
@@ -571,13 +644,13 @@ static CodeField *CodeField_init(f32 width, f32 height)
 }
 
 ;;CONSTRUCTOR
-CodeField *CodeField_0()
+CodeField CodeField_0()
 {
     return CodeField_init(CF_DEFAULT_W, CF_DEFAULT_H);
 }
 
 ;;CONSTRUCTOR
-CodeField *CodeField_2(f32 width, f32 height)
+CodeField CodeField_2(f32 width, f32 height)
 {
     return CodeField_init(width, height);
 }
@@ -588,63 +661,63 @@ fn CodeField_destroy(CodeField *cf)
     if (!cf)
         return;
 
-    Panel *p = CodeField_panel(cf);
-    if (p && !Panel_parent(p) && !Panel_isOwnedByFrame(p))
-        Panel_destroy(p);
+    Panel p = CodeField_panel(*cf);
+    if (p.pointer && !Panel_parent(p).pointer && !Panel_isOwnedByFrame(p))
+        Panel_destroy(&p);
 }
 
 ;;GETTER
-Panel *CodeField_panel(const CodeField *cf)
+Panel CodeField_panel(CodeField cf)
 {
-    return (Panel*) cfBaseConst(cf);
+    return (Panel ) cfBaseConst(cf);
 }
 
-fn CodeField_setText(CodeField *cf, string text)
+fn CodeField_setText(CodeField cf, string text)
 {
-    if (!cf)
+    if (!cf.pointer)
         return;
 
     TextInput_setText(cfEditorField(cf), text);
     cfSyncGutterAndStatus(cf);
 }
 
-string CodeField_text(const CodeField *cf)
+string CodeField_text(CodeField cf)
 {
-    if (!cf)
+    if (!cf.pointer)
         return "";
 
     return TextInput_text(cfEditorField(cf));
 }
 
-fn CodeField_setLanguage(CodeField *cf, string lang)
+fn CodeField_setLanguage(CodeField cf, string lang)
 {
-    if (!cf)
+    if (!cf.pointer)
         return;
 
     cfSetLangField(cf, lang);
     cfSyncGutterAndStatus(cf);
 }
 
-string CodeField_language(const CodeField *cf)
+string CodeField_language(CodeField cf)
 {
     return cfLangField(cf);
 }
 
-fn CodeField_setFont(CodeField *cf, string family, f32 sizePx, bool bold)
+fn CodeField_setFont(CodeField cf, string family, f32 sizePx, bool bold)
 {
-    if (!cf)
+    if (!cf.pointer)
         return;
 
-    TextInput *ed = cfEditorField(cf);
-    Label *gl = cfGutterLabelField(cf);
-    Label *sl = cfStatusLabelField(cf);
-    if (ed)
+    TextInput ed = cfEditorField(cf);
+    Label gl = cfGutterLabelField(cf);
+    Label sl = cfStatusLabelField(cf);
+    if (ed.pointer)
         TextInput_setFont(ed, family, sizePx, bold);
 
-    if (gl)
+    if (gl.pointer)
         Label_setFont(gl, family, sizePx, bold);
 
-    if (sl) {
+    if (sl.pointer) {
         f32 statusPx = sizePx * 0.68f;
         if (statusPx < 11.0f)
             statusPx = 11.0f;
@@ -655,55 +728,54 @@ fn CodeField_setFont(CodeField *cf, string family, f32 sizePx, bool bold)
         Label_setFont(sl, family, statusPx, false);
     }
 
-    Panel *p = cfBaseMut(cf);
+    Panel p = cfBaseMut(cf);
     Rect r = Panel_resolvedRect(p);
     f32 w = r.width > 0.0f ? r.width : Panel_width(p);
     f32 h = r.height > 0.0f ? r.height : Panel_height(p);
     cfSyncLayout(cf, w, h);
 }
 
-fn CodeField_setLigatures(CodeField *cf, bool enabled)
+fn CodeField_setLigatures(CodeField cf, bool enabled)
 {
-    if (!cf)
+    if (!cf.pointer)
         return;
 
-    TextInput *ed = cfEditorField(cf);
-    if (ed)
+    TextInput ed = cfEditorField(cf);
+    if (ed.pointer)
         TextInput_setLigatures(ed, enabled);
 }
 
 /**
  * Shows or hides CodeField's built-in bottom status footer.
- * @param cf   target CodeField
- * @param show true to show built-in status footer, false to hide it
+ * @param cf   target CodeField @param show true to show built-in status footer, false to hide it
  */
-fn CodeField_setShowStatus(CodeField *cf, bool show)
+fn CodeField_setShowStatus(CodeField cf, bool show)
 {
-    if (!cf)
+    if (!cf.pointer)
         return;
 
     cfSetHideStatusField(cf, !show);
-    Panel *p = cfBaseMut(cf);
+    Panel p = cfBaseMut(cf);
     Rect r = Panel_resolvedRect(p);
     f32 w = r.width > 0.0f ? r.width : Panel_width(p);
     f32 h = r.height > 0.0f ? r.height : Panel_height(p);
     cfSyncLayout(cf, w, h);
 }
 
-u32 CodeField_lineCount(const CodeField *cf)
+u32 CodeField_lineCount(CodeField cf)
 {
-    if (!cf)
+    if (!cf.pointer)
         return 0u;
 
     return TextInput_lineCount(cfEditorField(cf));
 }
 
-TextInput *CodeField_editor(const CodeField *cf)
+TextInput CodeField_editor(CodeField cf)
 {
     return cfEditorField(cf);
 }
 
-fn CodeField_onChange(CodeField *cf, CodeFieldChangeFn cb, any userdata)
+fn CodeField_onChange(CodeField cf, CodeFieldChangeFn cb, any userdata)
 {
     cfSetOnChangeFields(cf, cb, userdata);
 }

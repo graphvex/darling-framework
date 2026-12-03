@@ -9,18 +9,17 @@
 /**
  * Single top-level menu entry owned by MenuBar.
  *
- * MenuBar *owner           - borrowed owning MenuBar pointer
- * u32 index                - slot index within MenuBar
- * utf8 title[]             - NUL-terminated menu title
- * Button *triggerButton    - owned top-level bar button
- * Menu *dropdown           - owned dropdown Menu overlay
+ * MenuBar owner           - borrowed owning MenuBar pointer
+ * u32 index                - slot index within MenuBar utf8 title[]             - NUL-terminated menu title
+ * Button triggerButton    - owned top-level bar button
+ * Menu dropdown           - owned dropdown Menu overlay
  */
 typedef struct MenuBarSlot {
-    MenuBar *owner;
+    MenuBar owner;
     u32 index;
     utf8 title[MENU_TITLE_CAP];
-    Button *triggerButton;
-    Menu *dropdown;
+    Button triggerButton;
+    Menu dropdown;
 } MenuBarSlot;
 
 /**
@@ -29,15 +28,15 @@ typedef struct MenuBarSlot {
  * Panel base               - embedded Panel node (PANEL_KIND_MENU_BAR)
  * MenuBarSlot menus[]      - fixed-capacity top-level menu slots
  * u32 menuCount            - active top-level menu count
- * Frame *hostFrame         - borrowed host Frame for opening dropdowns
- * OsMenuBar *nativeBar     - owned native OsMenuBar synced on demand
+ * Frame hostFrame         - borrowed host Frame for opening dropdowns
+ * OsMenuBar nativeBar     - owned native OsMenuBar synced on demand
  */
-struct MenuBar {
-    ContentPanel base;
+struct MenuBarData {
+    ContentPanelData base;
     MenuBarSlot menus[MENU_BAR_MAX_MENUS];
     u32 menuCount;
-    Frame *hostFrame;
-    OsMenuBar *nativeBar;
+    Frame hostFrame;
+    OsMenuBar nativeBar;
 };
 
 #endif

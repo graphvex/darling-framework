@@ -62,8 +62,8 @@ i32 main(i32 argc, utf8 **argv) {
         }
     }
 
-    Frame *frame = Frame("Darling Demo (darling / collage / graphvex)", DEMO_WINDOW_W, DEMO_WINDOW_H);
-    if (!frame)
+    Frame frame = Frame("Darling Demo (darling / collage / graphvex)", DEMO_WINDOW_W, DEMO_WINDOW_H);
+    if (!frame.pointer)
         return 1;
 
     Frame_setScaleAgnostic(frame, true);
@@ -72,7 +72,7 @@ i32 main(i32 argc, utf8 **argv) {
 
     DemoShell *shell = DemoShell(frame);
     if (!shell) {
-        Frame_destroy(frame);
+        Frame_destroy(&frame);
         return 1;
     }
 
@@ -88,6 +88,6 @@ i32 main(i32 argc, utf8 **argv) {
         ok = Frame_run(frame);
     }
     DemoShell_destroy(shell);
-    Frame_destroy(frame);
+    Frame_destroy(&frame);
     return ok ? 0 : 1;
 }

@@ -1,6 +1,7 @@
 /** darling/panel/section_panel.c -- collapsible SectionPanel inheriting Panel. */
 
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "panel/section_panel_internal.h"
 #include "theme/theme.h"
 #include "window/window.h"
@@ -12,7 +13,7 @@
 #define SECTION_DEFAULT_HEIGHT 180.0f
 #define SECTION_HEADER_HEIGHT  36.0f
 
-_Static_assert(offsetof(SectionPanel, base) == 0, "SectionPanel must inherit Panel at offset 0");
+_Static_assert(offsetof(SectionPanelData, base) == 0, "SectionPanel must inherit Panel at offset 0");
 
 ;;INHERITS(Panel)
 ;;DEFINITION
@@ -41,11 +42,7 @@ _Static_assert(offsetof(SectionPanel, base) == 0, "SectionPanel must inherit Pan
  *
  * --FIELDS-------------------------------
  * public   Panel base             embedded Panel at offset 0
- * private  Panel *header          clickable header child Panel
- * private  Label *chevronLabel    owned 'v'/'>' indicator Label
- * private  Label *titleLabel      owned header title Label
- * private  Panel *body            collapsible content host Panel
- * private  Panel *content         mounted content Panel inside body
+ * private  Panel header          clickable header child Panel private  Label chevronLabel    owned 'v'/'>' indicator Label private  Label titleLabel      owned header title Label private  Panel body            collapsible content host Panel private  Panel content         mounted content Panel inside body
  * private  utf8 title[]           owned NUL-terminated title string
  * private  f32 headerHeight       header bar height
  * private  f32 expandedHeight     expanded card height
@@ -57,8 +54,7 @@ _Static_assert(offsetof(SectionPanel, base) == 0, "SectionPanel must inherit Pan
  * public   SectionPanel(...)      1/3-arity constructors
  *
  * --FUNCTIONS----------------------------
- * public   SectionPanel_destroy   destroys detached SectionPanel
- * public   SectionPanel_setContent mounts or replaces content inside body
+ * public   SectionPanel_destroy   destroys detached SectionPanel public   SectionPanel_setContent mounts or replaces content inside body
  * private  secCopyTitle           copies bounded title text
  * private  secSyncLayout          syncs header/body visibility and heights
  * private  secOnHeaderHover       header hover highlight
@@ -67,8 +63,7 @@ _Static_assert(offsetof(SectionPanel, base) == 0, "SectionPanel must inherit Pan
  *
  * --GETTERS------------------------------
  * public   SectionPanel_panel     returns base Panel pointer
- * public   SectionPanel_contentSlot returns body host Panel
- * public   SectionPanel_title     returns owned title string
+ * public   SectionPanel_contentSlot returns body host Panel public   SectionPanel_title     returns owned title string
  * public   SectionPanel_isExpanded returns expansion state
  *
  * --SETTERS------------------------------
@@ -79,214 +74,243 @@ _Static_assert(offsetof(SectionPanel, base) == 0, "SectionPanel must inherit Pan
  */
 
 ;;GETTER
-static Panel *Section_baseMut(SectionPanel *s)
+static Panel Section_baseMut(SectionPanel s)
 {
-    if (!s)
-        return nullptr;
+    SectionPanelData *d = s.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*s).base;
+    Panel out = Panel_zero();
+    out.id = s.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static const Panel *Section_baseConst(const SectionPanel *s)
+static Panel Section_baseConst(SectionPanel s)
 {
-    if (!s)
-        return nullptr;
+    SectionPanelData *d = s.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*s).base;
+    Panel out = Panel_zero();
+    out.id = s.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static Panel *Section_headerField(const SectionPanel *s)
+static Panel Section_headerField(SectionPanel s)
 {
-    if (!s)
-        return nullptr;
+    SectionPanelData *d = s.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (*s).header;
+    return (*d).header;
 }
 
 ;;SETTER
-static fn Section_setHeaderField(SectionPanel *s, Panel *h)
+static fn Section_setHeaderField(SectionPanel s, Panel h)
 {
-    if (!s)
+    SectionPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).header = h;
+    (*d).header = h;
 }
 
 ;;GETTER
-static Label *Section_chevronField(const SectionPanel *s)
+static Label Section_chevronField(SectionPanel s)
 {
-    if (!s)
-        return nullptr;
+    SectionPanelData *d = s.pointer;
+    if (!d || d == FREED)
+        return Label_zero();
 
-    return (*s).chevronLabel;
+    return (*d).chevronLabel;
 }
 
 ;;SETTER
-static fn Section_setChevronField(SectionPanel *s, Label *l)
+static fn Section_setChevronField(SectionPanel s, Label l)
 {
-    if (!s)
+    SectionPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).chevronLabel = l;
+    (*d).chevronLabel = l;
 }
 
 ;;GETTER
-static Label *Section_titleLabelField(const SectionPanel *s)
+static Label Section_titleLabelField(SectionPanel s)
 {
-    if (!s)
-        return nullptr;
+    SectionPanelData *d = s.pointer;
+    if (!d || d == FREED)
+        return Label_zero();
 
-    return (*s).titleLabel;
+    return (*d).titleLabel;
 }
 
 ;;SETTER
-static fn Section_setTitleLabelField(SectionPanel *s, Label *l)
+static fn Section_setTitleLabelField(SectionPanel s, Label l)
 {
-    if (!s)
+    SectionPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).titleLabel = l;
+    (*d).titleLabel = l;
 }
 
 ;;GETTER
-static Panel *Section_bodyField(const SectionPanel *s)
+static Panel Section_bodyField(SectionPanel s)
 {
-    if (!s)
-        return nullptr;
+    SectionPanelData *d = s.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (*s).body;
+    return (*d).body;
 }
 
 ;;SETTER
-static fn Section_setBodyField(SectionPanel *s, Panel *b)
+static fn Section_setBodyField(SectionPanel s, Panel b)
 {
-    if (!s)
+    SectionPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).body = b;
+    (*d).body = b;
 }
 
 ;;GETTER
-static Panel *Section_contentField(const SectionPanel *s)
+static Panel Section_contentField(SectionPanel s)
 {
-    if (!s)
-        return nullptr;
+    SectionPanelData *d = s.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (*s).content;
+    return (*d).content;
 }
 
 ;;SETTER
-static fn Section_setContentField(SectionPanel *s, Panel *c)
+static fn Section_setContentField(SectionPanel s, Panel c)
 {
-    if (!s)
+    SectionPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).content = c;
+    (*d).content = c;
 }
 
 ;;GETTER
-static string Section_titlePtr(const SectionPanel *s)
+static string Section_titlePtr(SectionPanel s)
 {
-    if (!s)
+    SectionPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return "";
 
-    return (*s).title;
+    return (*d).title;
 }
 
 ;;GETTER
-static utf8 *Section_titleBuf(SectionPanel *s)
+static utf8 *Section_titleBuf(SectionPanel s)
 {
-    if (!s)
+    SectionPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*s).title;
+    return (*d).title;
 }
 
 ;;GETTER
-static f32 Section_headerHField(const SectionPanel *s)
+static f32 Section_headerHField(SectionPanel s)
 {
-    if (!s)
+    SectionPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return SECTION_HEADER_HEIGHT;
 
-    return (*s).headerHeight;
+    return (*d).headerHeight;
 }
 
 ;;SETTER
-static fn Section_setHeaderHField(SectionPanel *s, f32 h)
+static fn Section_setHeaderHField(SectionPanel s, f32 h)
 {
-    if (!s)
+    SectionPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).headerHeight = h;
+    (*d).headerHeight = h;
 }
 
 ;;GETTER
-static f32 Section_expandedHField(const SectionPanel *s)
+static f32 Section_expandedHField(SectionPanel s)
 {
-    if (!s)
+    SectionPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return SECTION_DEFAULT_HEIGHT;
 
-    return (*s).expandedHeight;
+    return (*d).expandedHeight;
 }
 
 ;;SETTER
-static fn Section_setExpandedHField(SectionPanel *s, f32 h)
+static fn Section_setExpandedHField(SectionPanel s, f32 h)
 {
-    if (!s)
+    SectionPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).expandedHeight = h;
+    (*d).expandedHeight = h;
 }
 
 ;;GETTER
-static bool Section_expandedField(const SectionPanel *s)
+static bool Section_expandedField(SectionPanel s)
 {
-    if (!s)
+    SectionPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*s).expanded;
+    return (*d).expanded;
 }
 
 ;;SETTER
-static fn Section_setExpandedField(SectionPanel *s, bool v)
+static fn Section_setExpandedField(SectionPanel s, bool v)
 {
-    if (!s)
+    SectionPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).expanded = v;
+    (*d).expanded = v;
 }
 
 ;;GETTER
-static SectionToggleFn Section_onToggleFnField(const SectionPanel *s)
+static SectionToggleFn Section_onToggleFnField(SectionPanel s)
 {
-    if (!s)
+    SectionPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*s).onToggleCb;
+    return (*d).onToggleCb;
 }
 
 ;;GETTER
-static any Section_onToggleUdField(const SectionPanel *s)
+static any Section_onToggleUdField(SectionPanel s)
 {
-    if (!s)
+    SectionPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*s).onToggleUd;
+    return (*d).onToggleUd;
 }
 
 ;;SETTER
-static fn Section_setOnToggleFields(SectionPanel *s, SectionToggleFn cb, any ud)
+static fn Section_setOnToggleFields(SectionPanel s, SectionToggleFn cb, any ud)
 {
-    if (!s)
+    SectionPanelData *d = s.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*s).onToggleCb = cb;
-    (*s).onToggleUd = ud;
+    (*d).onToggleCb = cb;
+    (*d).onToggleUd = ud;
 }
 
-static fn secCopyTitle(SectionPanel *s, string title)
+static fn secCopyTitle(SectionPanel s, string title)
 {
     utf8 *dst = Section_titleBuf(s);
     if (!dst)
@@ -307,14 +331,14 @@ static fn secCopyTitle(SectionPanel *s, string title)
     dst[n] = '\0';
 }
 
-static fn secSyncLayout(SectionPanel *s, f32 w)
+static fn secSyncLayout(SectionPanel s, f32 w)
 {
-    Panel *base = Section_baseMut(s);
-    Panel *hdr = Section_headerField(s);
-    Panel *body = Section_bodyField(s);
-    Label *chev = Section_chevronField(s);
-    Label *tl = Section_titleLabelField(s);
-    if (!base || !hdr || !body)
+    Panel base = Section_baseMut(s);
+    Panel hdr = Section_headerField(s);
+    Panel body = Section_bodyField(s);
+    Label chev = Section_chevronField(s);
+    Label tl = Section_titleLabelField(s);
+    if (!base.pointer || !hdr.pointer || !body.pointer)
         return;
 
     f32 useW = w > 40.0f ? w : SECTION_DEFAULT_WIDTH;
@@ -327,13 +351,13 @@ static fn secSyncLayout(SectionPanel *s, f32 w)
     (Panel_setSize)(hdr, useW, hdrH);
     (Panel_setLocation)(hdr, 0.0f, 0.0f);
 
-    if (chev) {
+    if (chev.pointer) {
         Label_setText(chev, exp ? "v" : ">");
         f32 ch = 0.0f;
         Label_measure(chev, nullptr, &ch);
         Label_setOffset(chev, 14.0f, (hdrH - ch) * 0.5f);
     }
-    if (tl) {
+    if (tl.pointer) {
         f32 th = 0.0f;
         Label_measure(tl, nullptr, &th);
         Label_setOffset(tl, 32.0f, (hdrH - th) * 0.5f);
@@ -345,26 +369,28 @@ static fn secSyncLayout(SectionPanel *s, f32 w)
     (Panel_setLocation)(body, 0.0f, hdrH);
     (Panel_setSize)(body, useW, bodyH);
 
-    Panel *content = Section_contentField(s);
-    if (content) {
+    Panel content = Section_contentField(s);
+    if (content.pointer) {
         (Panel_setLocation)(content, 0.0f, 0.0f);
         (Panel_setSize)(content, useW, bodyH);
     }
 }
 
-static fn secOnHeaderHover(Panel *panel, bool hovered, [[maybe_unused]] any ud)
+static fn secOnHeaderHover(Panel panel, bool hovered, [[maybe_unused]] any ud)
 {
-    if (!panel)
+    if (!panel.pointer)
         return;
 
     (Panel_setBackground)(panel,
                           hovered ? Theme_color(THEME_COLOR_SURFACE_ALT) : Theme_color(THEME_COLOR_SURFACE));
 }
 
-static fn secOnHeaderRelease(Panel *panel, f32 lx, f32 ly, any ud)
+static fn secOnHeaderRelease(Panel panel, f32 lx, f32 ly, any ud)
 {
-    SectionPanel *s = (SectionPanel*) ud;
-    if (!s || !panel)
+    SectionPanel s = SectionPanel_zero();
+    s.id = TYPE_BYTE_ARRAY;
+    s.pointer = (SectionPanelData*) ud;
+    if (!s.pointer || !panel.pointer)
         return;
 
     f32 w = (Panel_width)(panel);
@@ -379,10 +405,12 @@ static fn secOnHeaderRelease(Panel *panel, f32 lx, f32 ly, any ud)
         cb(s, next, Section_onToggleUdField(s));
 }
 
-static fn secLayoutHook([[maybe_unused]] Panel *panel, Rect resolvedRect, any ud)
+static fn secLayoutHook([[maybe_unused]] Panel panel, Rect resolvedRect, any ud)
 {
-    SectionPanel *s = (SectionPanel*) ud;
-    if (!s || resolvedRect.width <= 0.0f)
+    SectionPanel s = SectionPanel_zero();
+    s.id = TYPE_BYTE_ARRAY;
+    s.pointer = (SectionPanelData*) ud;
+    if (!s.pointer || resolvedRect.width <= 0.0f)
         return;
 
     if (Section_expandedField(s) && resolvedRect.height > Section_headerHField(s))
@@ -392,19 +420,22 @@ static fn secLayoutHook([[maybe_unused]] Panel *panel, Rect resolvedRect, any ud
 }
 
 ;;CONSTRUCTOR
-SectionPanel *SectionPanel_3(string title, f32 width, f32 height)
+SectionPanel SectionPanel_3(string title, f32 width, f32 height)
 {
-    SectionPanel *s = (SectionPanel*) MemoryArena_alloc(Darling_arena(), 0, sizeof(SectionPanel));
-    if (!s)
-        return nullptr;
+    SectionPanelData *d = (SectionPanelData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(SectionPanelData));
+    if (!d)
+        return SectionPanel_zero();
 
-    memset(s, 0, sizeof(SectionPanel));
+    memset(d, 0, sizeof(SectionPanelData));
+    SectionPanel s = SectionPanel_zero();
+    s.id = TYPE_BYTE_ARRAY;
+    s.pointer = d;
     f32 w = width > 0.0f ? width : SECTION_DEFAULT_WIDTH;
     f32 h = height > SECTION_HEADER_HEIGHT ? height : SECTION_DEFAULT_HEIGHT;
-    Panel *base = Section_baseMut(s);
-    if (!ContentPanel_initBase((ContentPanel*) base, w, h, PanelHandler_fromPanel(base))) {
-        MemoryArena_free(Darling_arena(), s);
-        return nullptr;
+    Panel base = Section_baseMut(s);
+    if (!ContentPanel_initBase(ContentPanel_fromPanel(Panel_as(base)), w, h, PanelHandler_fromPanel(base))) {
+        MemoryArena_free(Darling_arena(), s.pointer);
+        return SectionPanel_zero();
     }
 
     secCopyTitle(s, title);
@@ -412,22 +443,22 @@ SectionPanel *SectionPanel_3(string title, f32 width, f32 height)
     Section_setExpandedHField(s, h);
     Section_setExpandedField(s, true);
 
-    Panel *hdr = Panel(w, SECTION_HEADER_HEIGHT);
-    Label *chev = Label("v", Theme_color(THEME_COLOR_TEXT_MUTED));
-    Label *tl = Label(Section_titlePtr(s), Theme_color(THEME_COLOR_TEXT));
-    Panel *body = Panel(w, h - SECTION_HEADER_HEIGHT);
+    Panel hdr = Panel(w, SECTION_HEADER_HEIGHT);
+    Label chev = Label("v", Theme_color(THEME_COLOR_TEXT_MUTED));
+    Label tl = Label(Section_titlePtr(s), Theme_color(THEME_COLOR_TEXT));
+    Panel body = Panel(w, h - SECTION_HEADER_HEIGHT);
 
-    if (!hdr || !chev || !tl || !body ||
+    if (!hdr.pointer || !chev.pointer || !tl.pointer || !body.pointer ||
         !(Panel_addLabel)(hdr, chev) ||
         !(Panel_addLabel)(hdr, tl) ||
         !(Panel_add)(base, hdr) ||
         !(Panel_add)(base, body)) {
-        Panel_destroy(body);
-        Label_destroy(tl);
-        Label_destroy(chev);
-        Panel_destroy(hdr);
-        Panel_destroy(base);
-        return nullptr;
+        Panel_destroy(&body);
+        Label_destroy(&tl);
+        Label_destroy(&chev);
+        Panel_destroy(&hdr);
+        Panel_destroy(&base);
+        return SectionPanel_zero();
     }
 
     Label_setFont(chev, "Menlo", 12.0f, true);
@@ -440,8 +471,8 @@ SectionPanel *SectionPanel_3(string title, f32 width, f32 height)
 
     (Panel_setBackground)(hdr, Theme_color(THEME_COLOR_SURFACE));
     (Panel_setCursor)(hdr, WINDOW_CURSOR_POINTING_HAND);
-    (Panel_onHover)(hdr, secOnHeaderHover, s);
-    (Panel_onRelease)(hdr, secOnHeaderRelease, s);
+    (Panel_onHover)(hdr, secOnHeaderHover, s.pointer);
+    (Panel_onRelease)(hdr, secOnHeaderRelease, s.pointer);
 
     (Panel_setBackground)(body, 0u);
     (Panel_setClipsChildren)(body, true);
@@ -451,13 +482,13 @@ SectionPanel *SectionPanel_3(string title, f32 width, f32 height)
     Section_setTitleLabelField(s, tl);
     Section_setBodyField(s, body);
 
-    (Panel_setOnLayout)(base, secLayoutHook, s);
+    (Panel_setOnLayout)(base, secLayoutHook, s.pointer);
     secSyncLayout(s, w);
     return s;
 }
 
 ;;CONSTRUCTOR
-SectionPanel *SectionPanel_1(string title)
+SectionPanel SectionPanel_1(string title)
 {
     return SectionPanel_3(title, SECTION_DEFAULT_WIDTH, SECTION_DEFAULT_HEIGHT);
 }
@@ -468,76 +499,76 @@ fn SectionPanel_destroy(SectionPanel *sec)
     if (!sec)
         return;
 
-    Panel *p = SectionPanel_panel(sec);
-    if (p && !(Panel_parent)(p) && !(Panel_isOwnedByFrame)(p))
-        Panel_destroy(p);
+    Panel p = SectionPanel_panel(*sec);
+    if (p.pointer && !(Panel_parent)(p).pointer && !(Panel_isOwnedByFrame)(p))
+        Panel_destroy(&p);
 }
 
 ;;GETTER
-Panel *SectionPanel_panel(const SectionPanel *sec)
+Panel SectionPanel_panel(SectionPanel sec)
 {
-    return (Panel*) Section_baseConst(sec);
+    return (Panel ) Section_baseConst(sec);
 }
 
 ;;GETTER
-Panel *SectionPanel_contentSlot(const SectionPanel *sec)
+Panel SectionPanel_contentSlot(SectionPanel sec)
 {
     return Section_bodyField(sec);
 }
 
-fn (SectionPanel_setContent)(SectionPanel *sec, Panel *content)
+fn (SectionPanel_setContent)(SectionPanel sec, Panel content)
 {
-    if (!sec)
+    if (!sec.pointer)
         return;
 
-    Panel *body = Section_bodyField(sec);
-    Panel *prev = Section_contentField(sec);
-    if (prev == content)
+    Panel body = Section_bodyField(sec);
+    Panel prev = Section_contentField(sec);
+    if (prev.pointer == content.pointer)
         return;
 
-    if (prev) {
+    if (prev.pointer) {
         (Panel_remove)(body, prev);
-        Panel_destroy(prev);
-        Section_setContentField(sec, nullptr);
+        Panel_destroy(&prev);
+        Section_setContentField(sec, Panel_zero());
     }
 
-    if (content && (Panel_add)(body, content))
+    if (content.pointer && (Panel_add)(body, content))
         Section_setContentField(sec, content);
 
     secSyncLayout(sec, (Panel_width)(Section_baseConst(sec)));
 }
 
-fn SectionPanel_setTitle(SectionPanel *sec, string title)
+fn SectionPanel_setTitle(SectionPanel sec, string title)
 {
-    if (!sec)
+    if (!sec.pointer)
         return;
 
     secCopyTitle(sec, title);
-    Label *tl = Section_titleLabelField(sec);
-    if (tl)
+    Label tl = Section_titleLabelField(sec);
+    if (tl.pointer)
         Label_setText(tl, Section_titlePtr(sec));
 }
 
-string SectionPanel_title(const SectionPanel *sec)
+string SectionPanel_title(SectionPanel sec)
 {
     return Section_titlePtr(sec);
 }
 
-fn SectionPanel_setExpanded(SectionPanel *sec, bool expanded)
+fn SectionPanel_setExpanded(SectionPanel sec, bool expanded)
 {
-    if (!sec)
+    if (!sec.pointer)
         return;
 
     Section_setExpandedField(sec, expanded);
     secSyncLayout(sec, (Panel_width)(Section_baseConst(sec)));
 }
 
-bool SectionPanel_isExpanded(const SectionPanel *sec)
+bool SectionPanel_isExpanded(SectionPanel sec)
 {
     return Section_expandedField(sec);
 }
 
-fn SectionPanel_onToggle(SectionPanel *sec, SectionToggleFn cb, any userdata)
+fn SectionPanel_onToggle(SectionPanel sec, SectionToggleFn cb, any userdata)
 {
     Section_setOnToggleFields(sec, cb, userdata);
 }

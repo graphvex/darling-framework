@@ -47,7 +47,7 @@ fn KeyOverlayPanel_destroy(KeyOverlayPanel *ko);
  * @param ko target KeyOverlayPanel
  * @return base Panel pointer, or nullptr
  */
-Panel *KeyOverlayPanel_panel(const KeyOverlayPanel *ko);
+Panel KeyOverlayPanel_panel(const KeyOverlayPanel *ko);
 
 /**
  * Adds a watched key column to the overlay and subscribes it to Key_addLiveEvent.

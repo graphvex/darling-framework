@@ -4,8 +4,8 @@
 /**
  * darling/overlay/context_menu.h -- right-click ContextMenu overlay wrapper.
  *
- * Wraps Menu * (Menu_openAt) and attaches a right-click handler onto any
- * target Panel * via Panel_setOnContextMenu. Clamps menu coordinates inside
+ * Wraps Menu (Menu_openAt) and attaches a right-click handler onto any
+ * target Panel via Panel_setOnContextMenu. Clamps menu coordinates inside
  * Frame_root(frame) when opened.
  */
 
@@ -16,20 +16,28 @@
 
 ;;CLASSNAME("ContextMenu")
 
-typedef struct ContextMenu ContextMenu;
+CLASS(ContextMenu);
+static inline ContextMenu ContextMenu_zero()
+{
+    ContextMenu out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
 
 /**
  * Allocates a ContextMenu backed by a default-width Menu.
  * @return newly allocated ContextMenu, or nullptr on allocation failure
  */
-ContextMenu *ContextMenu_0();
+ContextMenu ContextMenu_0();
 
 /**
  * Allocates a ContextMenu backed by a Menu with the specified width.
  * @param width menu width in Frame units
  * @return newly allocated ContextMenu, or nullptr on allocation failure
  */
-ContextMenu *ContextMenu_1(f32 width);
+ContextMenu ContextMenu_1(f32 width);
 
 #define ContextMenu(...) CONSTRUCTOR_DISPATCH(ContextMenu, __VA_ARGS__)
 
@@ -44,7 +52,7 @@ fn ContextMenu_destroy(ContextMenu *cm);
  * @param cm context menu instance
  * @return underlying Menu pointer, or nullptr if cm is nullptr
  */
-Menu *ContextMenu_menu(const ContextMenu *cm);
+Menu ContextMenu_menu(ContextMenu cm);
 
 /**
  * Returns the wrapped Menu's base Panel pointer.
@@ -52,7 +60,7 @@ Menu *ContextMenu_menu(const ContextMenu *cm);
  * @return underlying Menu Panel pointer, or nullptr if cm is nullptr
  */
 ;;GETTER
-Panel *ContextMenu_panel(const ContextMenu *cm);
+Panel ContextMenu_panel(ContextMenu cm);
 
 /**
  * Appends an actionable item to the underlying Menu.
@@ -64,7 +72,7 @@ Panel *ContextMenu_panel(const ContextMenu *cm);
  * @param userdata caller context passed to cb
  * @return true on success, false on invalid arguments or full capacity
  */
-bool ContextMenu_addItem(ContextMenu *cm, u32 itemId, string title,
+bool ContextMenu_addItem(ContextMenu cm, u32 itemId, string title,
                          string shortcut, MenuActionFn cb, any userdata);
 
 /**
@@ -72,7 +80,7 @@ bool ContextMenu_addItem(ContextMenu *cm, u32 itemId, string title,
  * @param cm context menu instance
  * @return true on success, false on invalid handle or full capacity
  */
-bool ContextMenu_addSeparator(ContextMenu *cm);
+bool ContextMenu_addSeparator(ContextMenu cm);
 
 /**
  * Updates the checkmark state of the item matching itemId.
@@ -80,7 +88,7 @@ bool ContextMenu_addSeparator(ContextMenu *cm);
  * @param itemId  target item identifier
  * @param checked true to mark checked, false to clear
  */
-fn ContextMenu_setItemChecked(ContextMenu *cm, u32 itemId, bool checked);
+fn ContextMenu_setItemChecked(ContextMenu cm, u32 itemId, bool checked);
 
 /**
  * Updates the enabled state of the item matching itemId.
@@ -88,42 +96,40 @@ fn ContextMenu_setItemChecked(ContextMenu *cm, u32 itemId, bool checked);
  * @param itemId  target item identifier
  * @param enabled true to enable, false to disable
  */
-fn ContextMenu_setItemEnabled(ContextMenu *cm, u32 itemId, bool enabled);
+fn ContextMenu_setItemEnabled(ContextMenu cm, u32 itemId, bool enabled);
 
 /**
  * Attaches a right-click context menu listener onto target Panel.
  * @param cm     context menu instance
- * @param frame  host Frame owning OverlayRoot
- * @param target target Panel receiving right-click events
+ * @param frame  host Frame owning OverlayRoot @param target target Panel receiving right-click events
  */
-fn ContextMenu_attach(ContextMenu *cm, Frame *frame, Panel *target);
+fn ContextMenu_attach(ContextMenu cm, Frame frame, Panel target);
 
 /**
  * Detaches the right-click listener from the current target Panel.
  * @param cm context menu instance
  */
-fn ContextMenu_detach(ContextMenu *cm);
+fn ContextMenu_detach(ContextMenu cm);
 
 /**
  * Opens the ContextMenu at (x, y) clamped inside Frame_root(frame).
  * @param cm    context menu instance
- * @param frame host Frame owning OverlayRoot
- * @param x     horizontal anchor coordinate in Frame units
+ * @param frame host Frame owning OverlayRoot @param x     horizontal anchor coordinate in Frame units
  * @param y     vertical anchor coordinate in Frame units
  */
-fn ContextMenu_openAt(ContextMenu *cm, Frame *frame, f32 x, f32 y);
+fn ContextMenu_openAt(ContextMenu cm, Frame frame, f32 x, f32 y);
 
 /**
  * Closes the ContextMenu if currently open.
  * @param cm context menu instance
  */
-fn ContextMenu_close(ContextMenu *cm);
+fn ContextMenu_close(ContextMenu cm);
 
 /**
  * Queries whether the wrapped Menu is currently open.
  * @param cm context menu instance
  * @return true if open, false otherwise
  */
-bool ContextMenu_isOpen(const ContextMenu *cm);
+bool ContextMenu_isOpen(ContextMenu cm);
 
 #endif

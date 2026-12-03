@@ -20,17 +20,17 @@
 /**
  * State container for the Gradients, Shapes & SVG exhibit.
  *
- * Panel *root     - scrollable root panel
- * FlexPanel *flow - vertical page flow
+ * Panel root     - scrollable root panel
+ * FlexPanel flow - vertical page flow
  */
 typedef struct GradientsSvgPage {
-    Panel *root;
-    FlexPanel *flow;
+    Panel root;
+    FlexPanel flow;
 } GradientsSvgPage;
 
 GradientsSvgPage *GradientsSvgPage_3(const DemoTheme *theme, f32 width, f32 height);
 #define GradientsSvgPage(theme, w, h) GradientsSvgPage_3((theme), (w), (h))
 fn GradientsSvgPage_destroy(GradientsSvgPage *page);
-Panel *GradientsSvgPage_panel(const GradientsSvgPage *page);
+Panel GradientsSvgPage_panel(const GradientsSvgPage *page);
 
 #endif

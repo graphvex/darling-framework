@@ -39,8 +39,7 @@
  * native OsMenuBar.
  *
  * --CONSTRUCTORS-------------------------
- * public   DemoShell_1(...)              builds shell and mounts onto Frame
- *
+ * public   DemoShell_1(...)              builds shell and mounts onto Frame 
  * --FUNCTIONS----------------------------
  * public   DemoShell_destroy(...)        tears down shell, OsMenuBar, and pages
  * public   DemoShell_selectPage(...)     mounts selected exhibit in pageScroll
@@ -67,9 +66,9 @@ static const DemoTheme *shellThemeConst(const DemoShell *s)
     return s ? &(*s).theme : nullptr;
 }
 ;;SETTER
-static fn DemoTheme_setFields(DemoTheme *t, Graphics *g, ImageArena *arena,
-                              TextAtlas *title, TextAtlas *body,
-                              TextAtlas *small, TextAtlas *mono,
+static fn DemoTheme_setFields(DemoTheme *t, Graphics g, ImageArena arena,
+                              TextAtlas title, TextAtlas body,
+                              TextAtlas small, TextAtlas mono,
                               GraphicsImage foxPortrait, GraphicsImage foxForest,
                               GraphicsImage sunflower)
 {
@@ -107,65 +106,65 @@ GraphicsImage DemoTheme_sunflower(const DemoTheme *theme)
     return theme ? (*theme).sunflower : empty;
 }
 ;;GETTER
-static SplitPanel *shellGetLayout(const DemoShell *s)
+static SplitPanel shellGetLayout(const DemoShell *s)
 {
-    return s ? (*s).layout : nullptr;
+    return s ? (*s).layout : SplitPanel_zero();
 }
 ;;SETTER
-static fn DemoShell_setLayout(DemoShell *s, SplitPanel *layout)
+static fn DemoShell_setLayout(DemoShell *s, SplitPanel layout)
 {
     if (s)
         (*s).layout = layout;
 }
 ;;GETTER
-static ScrollPanel *shellGetSidebarScroll(const DemoShell *s)
+static ScrollPanel shellGetSidebarScroll(const DemoShell *s)
 {
-    return s ? (*s).sidebarScroll : nullptr;
+    return s ? (*s).sidebarScroll : ScrollPanel_zero();
 }
 ;;SETTER
-static fn DemoShell_setSidebarScroll(DemoShell *s, ScrollPanel *sp)
+static fn DemoShell_setSidebarScroll(DemoShell *s, ScrollPanel sp)
 {
     if (s)
         (*s).sidebarScroll = sp;
 }
 ;;GETTER
-static ScrollPanel *shellGetPageScroll(const DemoShell *s)
+static ScrollPanel shellGetPageScroll(const DemoShell *s)
 {
-    return s ? (*s).pageScroll : nullptr;
+    return s ? (*s).pageScroll : ScrollPanel_zero();
 }
 ;;SETTER
-static fn DemoShell_setPageScroll(DemoShell *s, ScrollPanel *sp)
+static fn DemoShell_setPageScroll(DemoShell *s, ScrollPanel sp)
 {
     if (s)
         (*s).pageScroll = sp;
 }
 ;;GETTER
-static Panel *shellGetSidebar(const DemoShell *s)
+static Panel shellGetSidebar(const DemoShell *s)
 {
     if (!s)
-        return nullptr;
+        return Panel_zero();
 
     return (*s).sidebar;
 }
 ;;SETTER
-static fn DemoShell_setSidebar(DemoShell *s, Panel *sidebar)
+static fn DemoShell_setSidebar(DemoShell *s, Panel sidebar)
 {
     if (s)
         (*s).sidebar = sidebar;
 }
 ;;SETTER
-static fn DemoShell_setNavList(DemoShell *s, FlexPanel *nav)
+static fn DemoShell_setNavList(DemoShell *s, FlexPanel nav)
 {
     if (s)
         (*s).navList = nav;
 }
 ;;GETTER
-static Button *shellGetNavBtn(const DemoShell *s, u32 idx)
+static Button shellGetNavBtn(const DemoShell *s, u32 idx)
 {
-    return (s && idx < DEMO_PAGE_COUNT) ? (*s).navButtons[idx] : nullptr;
+    return (s && idx < DEMO_PAGE_COUNT) ? (*s).navButtons[idx] : Button_zero();
 }
 ;;SETTER
-static fn DemoShell_setNavBtn(DemoShell *s, u32 idx, Button *btn)
+static fn DemoShell_setNavBtn(DemoShell *s, u32 idx, Button btn)
 {
     if (s && idx < DEMO_PAGE_COUNT)
         (*s).navButtons[idx] = btn;
@@ -194,12 +193,12 @@ static u32 bindingGetIndex(const SidebarBinding *b)
     return b ? (*b).pageIndex : 0u;
 }
 ;;GETTER
-static Panel *shellGetPagePanel(const DemoShell *s, u32 idx)
+static Panel shellGetPagePanel(const DemoShell *s, u32 idx)
 {
-    return (s && idx < DEMO_PAGE_COUNT) ? (*s).pagePanels[idx] : nullptr;
+    return (s && idx < DEMO_PAGE_COUNT) ? (*s).pagePanels[idx] : Panel_zero();
 }
 ;;SETTER
-static fn DemoShell_setPagePanel(DemoShell *s, u32 idx, Panel *p)
+static fn DemoShell_setPagePanel(DemoShell *s, u32 idx, Panel p)
 {
     if (s && idx < DEMO_PAGE_COUNT)
         (*s).pagePanels[idx] = p;
@@ -216,26 +215,33 @@ static fn DemoShell_setActive(DemoShell *s, u32 idx)
         (*s).activePage = idx;
 }
 ;;GETTER
-static Frame *shellGetHostFrame(const DemoShell *s)
+static Frame shellGetHostFrame(const DemoShell *s)
 {
     if (!s)
-        return nullptr;
+        return Frame_zero();
 
     return (*s).hostFrame;
 }
 ;;SETTER
-static fn DemoShell_setHostFrame(DemoShell *s, Frame *f)
+static fn DemoShell_setHostFrame(DemoShell *s, Frame f)
 {
     if (s)
         (*s).hostFrame = f;
 }
 ;;GETTER
-static OsMenuBar *shellGetOsMenuBar(const DemoShell *s)
+static OsMenuBar shellGetOsMenuBar(const DemoShell *s)
 {
-    return s ? (*s).osMenuBar : nullptr;
+    if (s)
+    {
+        return (*s).osMenuBar;
+    }
+    OsMenuBar _z;
+    _z.id = 0;
+    _z.pointer = nullptr;
+    return _z;
 }
 ;;SETTER
-static fn DemoShell_setOsMenuBar(DemoShell *s, OsMenuBar *mb)
+static fn DemoShell_setOsMenuBar(DemoShell *s, OsMenuBar mb)
 {
     if (s)
         (*s).osMenuBar = mb;
@@ -661,24 +667,52 @@ static fn DemoShell_setWindowChrome(DemoShell *s, WindowChromePage *p)
     (*s).windowChromePage = p;
 }
 ;;GETTER
-static TextAtlas *themeGetTitle(const DemoTheme *t)
+static TextAtlas themeGetTitle(const DemoTheme *t)
 {
-    return t ? (*t).titleAtlas : nullptr;
+    if (t)
+    {
+        return (*t).titleAtlas;
+    }
+    TextAtlas _z;
+    _z.id = 0;
+    _z.pointer = nullptr;
+    return _z;
 }
 ;;GETTER
-static TextAtlas *themeGetBody(const DemoTheme *t)
+static TextAtlas themeGetBody(const DemoTheme *t)
 {
-    return t ? (*t).bodyAtlas : nullptr;
+    if (t)
+    {
+        return (*t).bodyAtlas;
+    }
+    TextAtlas _z;
+    _z.id = 0;
+    _z.pointer = nullptr;
+    return _z;
 }
 ;;GETTER
-static TextAtlas *themeGetSmall(const DemoTheme *t)
+static TextAtlas themeGetSmall(const DemoTheme *t)
 {
-    return t ? (*t).smallAtlas : nullptr;
+    if (t)
+    {
+        return (*t).smallAtlas;
+    }
+    TextAtlas _z;
+    _z.id = 0;
+    _z.pointer = nullptr;
+    return _z;
 }
 ;;GETTER
-static TextAtlas *themeGetMono(const DemoTheme *t)
+static TextAtlas themeGetMono(const DemoTheme *t)
 {
-    return t ? (*t).monoAtlas : nullptr;
+    if (t)
+    {
+        return (*t).monoAtlas;
+    }
+    TextAtlas _z;
+    _z.id = 0;
+    _z.pointer = nullptr;
+    return _z;
 }
 ;;GETTER
 static f32 rectGetX(const Rect *r)
@@ -701,11 +735,11 @@ static f32 rectGetH(const Rect *r)
     return r ? (*r).height : 0.0f;
 }
 
-static GraphicsImage loadResourceImage(Graphics *g, ImageArena *arena, string filename, u32 maxDim)
+static GraphicsImage loadResourceImage(Graphics g, ImageArena arena, string filename, u32 maxDim)
 {
     GraphicsImage img;
     memset(&img, 0, sizeof(GraphicsImage));
-    if (!g || !arena || !filename)
+    if (!g.pointer || !arena.pointer || !filename)
         return img;
 
     static string prefixes[4] = {
@@ -723,7 +757,7 @@ static GraphicsImage loadResourceImage(Graphics *g, ImageArena *arena, string fi
     return img;
 }
 
-static fn onSidebarClick([[maybe_unused]] Button *btn, any ud)
+static fn onSidebarClick([[maybe_unused]] Button btn, any ud)
 {
     const SidebarBinding *b = (const SidebarBinding*) ud;
     if (!b)
@@ -732,7 +766,7 @@ static fn onSidebarClick([[maybe_unused]] Button *btn, any ud)
     DemoShell_selectPage(bindingGetShell(b), bindingGetIndex(b));
 }
 
-static fn onDemoPaste([[maybe_unused]] Frame *frame, string text, any ud)
+static fn onDemoPaste([[maybe_unused]] Frame frame, string text, any ud)
 {
     DemoShell *shell = (DemoShell*) ud;
     if (!shell || !text)
@@ -776,8 +810,8 @@ static fn onOsMenuAction(u32 itemId, any ud)
     else if (itemId == 3009u)
         DemoShell_selectPage(shell, DEMO_PAGE_SCENE3D);
     else if (itemId == 3010u) {
-        Frame *f = shellGetHostFrame(shell);
-        if (f)
+        Frame f = shellGetHostFrame(shell);
+        if (f.pointer)
             Frame_setWireframe(f, !Frame_isWireframe(f));
     }
     else if (itemId == 4001u)
@@ -788,11 +822,16 @@ static fn onOsMenuAction(u32 itemId, any ud)
         DemoShell_selectPage(shell, DEMO_PAGE_LOCATION);
 }
 
-static OsMenuBar *buildDemoOsMenuBar(DemoShell *shell)
+static OsMenuBar buildDemoOsMenuBar(DemoShell *shell)
 {
-    OsMenuBar *mb = OsMenuBar();
-    if (!mb)
-        return nullptr;
+    OsMenuBar mb = OsMenuBar();
+    if (!mb.pointer)
+    {
+        OsMenuBar _z;
+        _z.id = 0;
+        _z.pointer = nullptr;
+        return _z;
+    }
 
     i32 mFile = OsMenuBar_addMenu(mb, "File");
     i32 mEdit = OsMenuBar_addMenu(mb, "Edit");
@@ -834,7 +873,7 @@ static OsMenuBar *buildDemoOsMenuBar(DemoShell *shell)
     return mb;
 }
 
-static fn clickPanelCenter(Frame *frame, const Panel *p)
+static fn clickPanelCenter(Frame frame, Panel p)
 {
     Rect r = Panel_resolvedRect(p);
     f32 cx = rectGetX(&r) + rectGetW(&r) * 0.5f;
@@ -845,14 +884,14 @@ static fn clickPanelCenter(Frame *frame, const Panel *p)
 }
 
 ;;CONSTRUCTOR
-DemoShell *DemoShell_1(Frame *frame)
+DemoShell *DemoShell_1(Frame frame)
 {
-    if (!frame)
+    if (!frame.pointer)
         return nullptr;
 
-    Graphics *g = Frame_graphics(frame);
-    ImageArena *arena = Frame_assetArena(frame);
-    if (!g || !arena)
+    Graphics g = Frame_graphics(frame);
+    ImageArena arena = Frame_assetArena(frame);
+    if (!g.pointer || !arena.pointer)
         return nullptr;
 
     Frame_setBackground(frame, ColorRGBA_pack(10u, 14u, 22u, 255u));
@@ -864,32 +903,32 @@ DemoShell *DemoShell_1(Frame *frame)
     memset(shell, 0, sizeof(DemoShell));
     DemoShell_setHostFrame(shell, frame);
 
-    TextAtlas *titleAtlas = TextAtlas(g, arena, "Helvetica Neue", 28.0f, true);
-    TextAtlas *bodyAtlas = TextAtlas(g, arena, "Helvetica Neue", 18.0f, false);
-    TextAtlas *smallAtlas = TextAtlas(g, arena, "Helvetica Neue", 14.0f, false);
-    TextAtlas *monoAtlas = TextAtlas(g, arena, "Menlo", 14.0f, false);
+    TextAtlas titleAtlas = TextAtlas(g, arena, "Helvetica Neue", 28.0f, true);
+    TextAtlas bodyAtlas = TextAtlas(g, arena, "Helvetica Neue", 18.0f, false);
+    TextAtlas smallAtlas = TextAtlas(g, arena, "Helvetica Neue", 14.0f, false);
+    TextAtlas monoAtlas = TextAtlas(g, arena, "Menlo", 14.0f, false);
     GraphicsImage foxP = loadResourceImage(g, arena, "fox_portrait.png", 512u);
     GraphicsImage foxF = loadResourceImage(g, arena, "fox_forest.png", 768u);
     GraphicsImage sun = loadResourceImage(g, arena, "sunflower.png", 768u);
     DemoTheme_setFields(shellThemeMut(shell), g, arena, titleAtlas, bodyAtlas, smallAtlas, monoAtlas,
                         foxP, foxF, sun);
-    if (!titleAtlas || !bodyAtlas || !smallAtlas || !monoAtlas) {
+    if (!titleAtlas.pointer || !bodyAtlas.pointer || !smallAtlas.pointer || !monoAtlas.pointer) {
         DemoShell_destroy(shell);
         return nullptr;
     }
 
     f32 sidebarContentH = 112.0f + (f32) DEMO_PAGE_COUNT * 48.0f + 56.0f;
-    SplitPanel *layout = SplitPanel(SPLIT_ROW, (f32) DEMO_WINDOW_W, (f32) DEMO_WINDOW_H);
-    ScrollPanel *sidebarScroll = ScrollPanel((f32) DEMO_SIDEBAR_W, (f32) DEMO_WINDOW_H);
-    ScrollPanel *pageScroll = ScrollPanel((f32) DEMO_PAGE_W, (f32) DEMO_PAGE_H);
-    Panel *sidebar = Panel((f32) DEMO_SIDEBAR_W, sidebarContentH);
-    FlexPanel *navList = FlexPanel(FLEX_COLUMN, (f32) (DEMO_SIDEBAR_W - 20), (f32) DEMO_PAGE_COUNT * 48.0f + 12.0f);
-    if (!layout || !sidebarScroll || !pageScroll || !sidebar || !navList) {
-        SplitPanel_destroy(layout);
-        ScrollPanel_destroy(sidebarScroll);
-        ScrollPanel_destroy(pageScroll);
-        Panel_destroy(sidebar);
-        FlexPanel_destroy(navList);
+    SplitPanel layout = SplitPanel(SPLIT_ROW, (f32) DEMO_WINDOW_W, (f32) DEMO_WINDOW_H);
+    ScrollPanel sidebarScroll = ScrollPanel((f32) DEMO_SIDEBAR_W, (f32) DEMO_WINDOW_H);
+    ScrollPanel pageScroll = ScrollPanel((f32) DEMO_PAGE_W, (f32) DEMO_PAGE_H);
+    Panel sidebar = Panel((f32) DEMO_SIDEBAR_W, sidebarContentH);
+    FlexPanel navList = FlexPanel(FLEX_COLUMN, (f32) (DEMO_SIDEBAR_W - 20), (f32) DEMO_PAGE_COUNT * 48.0f + 12.0f);
+    if (!layout.pointer || !sidebarScroll.pointer || !pageScroll.pointer || !sidebar.pointer || !navList.pointer) {
+        SplitPanel_destroy(&layout);
+        ScrollPanel_destroy(&sidebarScroll);
+        ScrollPanel_destroy(&pageScroll);
+        Panel_destroy(&sidebar);
+        FlexPanel_destroy(&navList);
         DemoShell_destroy(shell);
         return nullptr;
     }
@@ -917,14 +956,14 @@ DemoShell *DemoShell_1(Frame *frame)
     Panel_setBorderWidth(sidebar, 0.0f);
     Panel_setBackground(sidebar, ColorRGBA_pack(14u, 19u, 30u, 255u));
 
-    Label *brand = Label("Darling Showcase", ColorRGBA_pack(240u, 246u, 255u, 255u));
-    Label *stack = Label("darling | collage | metal", ColorRGBA_pack(124u, 158u, 206u, 255u));
-    if (brand) {
+    Label brand = Label("Darling Showcase", ColorRGBA_pack(240u, 246u, 255u, 255u));
+    Label stack = Label("darling | collage | metal", ColorRGBA_pack(124u, 158u, 206u, 255u));
+    if (brand.pointer) {
         Label_setFont(brand, "Helvetica Neue", 26.0f, true);
         Label_setOffset(brand, 16.0f, 16.0f);
         Panel_addLabel(sidebar, brand);
     }
-    if (stack) {
+    if (stack.pointer) {
         Label_setFont(stack, "Menlo", 14.0f, false);
         Label_setOffset(stack, 16.0f, 52.0f);
         Panel_addLabel(sidebar, stack);
@@ -979,8 +1018,8 @@ DemoShell *DemoShell_1(Frame *frame)
     };
 
     for (u32 i = 0u; i < DEMO_PAGE_COUNT; i++) {
-        Button *btn = Button(navNames[i], (f32) DEMO_SIDEBAR_W, 42.0f);
-        if (!btn) {
+        Button btn = Button(navNames[i], (f32) DEMO_SIDEBAR_W, 42.0f);
+        if (!btn.pointer) {
             DemoShell_destroy(shell);
             return nullptr;
         }
@@ -1201,16 +1240,21 @@ fn DemoShell_destroy(DemoShell *shell)
     AnimationsPage_destroy(shellGetAnimations(shell));
     WindowChromePage_destroy(shellGetWindowChrome(shell));
 
-    OsMenuBar_destroy(shellGetOsMenuBar(shell));
-    SplitPanel *layout = shellGetLayout(shell);
-    if (layout && !Panel_isOwnedByFrame(SplitPanel_panel(layout)))
-        SplitPanel_destroy(layout);
+    OsMenuBar _omb = shellGetOsMenuBar(shell);
+    OsMenuBar_destroy(&_omb);
+    SplitPanel layout = shellGetLayout(shell);
+    if (layout.pointer && !Panel_isOwnedByFrame(SplitPanel_panel(layout)))
+        SplitPanel_destroy(&layout);
 
     const DemoTheme *t = shellThemeConst(shell);
-    TextAtlas_destroy(themeGetTitle(t));
-    TextAtlas_destroy(themeGetBody(t));
-    TextAtlas_destroy(themeGetSmall(t));
-    TextAtlas_destroy(themeGetMono(t));
+    TextAtlas _ta0 = themeGetTitle(t);
+    TextAtlas_destroy(&_ta0);
+    TextAtlas _ta1 = themeGetBody(t);
+    TextAtlas_destroy(&_ta1);
+    TextAtlas _ta2 = themeGetSmall(t);
+    TextAtlas_destroy(&_ta2);
+    TextAtlas _ta3 = themeGetMono(t);
+    TextAtlas_destroy(&_ta3);
     MemoryArena_free(Darling_arena(), shell);
 }
 
@@ -1239,22 +1283,22 @@ fn DemoShell_setChromeBackdrop(DemoShell *shell, bool translucent)
     if (!shell)
         return;
 
-    ScrollPanel *sbScroll = shellGetSidebarScroll(shell);
-    ScrollPanel *pgScroll = shellGetPageScroll(shell);
-    Panel *sb = shellGetSidebar(shell);
+    ScrollPanel sbScroll = shellGetSidebarScroll(shell);
+    ScrollPanel pgScroll = shellGetPageScroll(shell);
+    Panel sb = shellGetSidebar(shell);
     if (translucent) {
-        if (sbScroll)
+        if (sbScroll.pointer)
             Panel_setBackgroundColor(sbScroll, 12u, 16u, 24u, 48u);
-        if (sb)
+        if (sb.pointer)
             Panel_setBackground(sb, ColorRGBA_pack(12u, 16u, 24u, 32u));
-        if (pgScroll)
+        if (pgScroll.pointer)
             Panel_setBackgroundColor(pgScroll, 11u, 15u, 24u, 28u);
     } else {
-        if (sbScroll)
+        if (sbScroll.pointer)
             Panel_setBackgroundColor(sbScroll, 14u, 19u, 30u, 255u);
-        if (sb)
+        if (sb.pointer)
             Panel_setBackground(sb, ColorRGBA_pack(14u, 19u, 30u, 255u));
-        if (pgScroll)
+        if (pgScroll.pointer)
             Panel_setBackgroundColor(pgScroll, 11u, 15u, 24u, 255u);
     }
 }
@@ -1274,13 +1318,13 @@ const DemoTheme *DemoShell_theme(const DemoShell *shell)
     return shellThemeConst(shell);
 }
 
-Panel *DemoShell_sidebarButtonPanel(const DemoShell *shell, u32 index)
+Panel DemoShell_sidebarButtonPanel(const DemoShell *shell, u32 index)
 {
     if (!shell || index >= DEMO_PAGE_COUNT)
-        return nullptr;
+        return Panel_zero();
 
-    Button *btn = shellGetNavBtn(shell, index);
-    return btn ? Button_panel(btn) : nullptr;
+    Button btn = shellGetNavBtn(shell, index);
+    return btn.pointer ? Button_panel(btn) : Panel_zero();
 }
 
 static i32 demoFakeHotPoll(any hot, u32 *loaded)
@@ -1294,7 +1338,7 @@ static i32 demoFakeHotPoll(any hot, u32 *loaded)
     return 0;
 }
 
-static fn demoOnScaleChanged([[maybe_unused]] Frame *frame,
+static fn demoOnScaleChanged([[maybe_unused]] Frame frame,
                              const WindowDisplayMetrics *metrics,
                              f32 effectiveScale, any userdata)
 {
@@ -1308,7 +1352,7 @@ static fn demoOnScaleChanged([[maybe_unused]] Frame *frame,
     *count = *count + 1u;
 }
 
-static fn demoOnHotReload([[maybe_unused]] Frame *frame, u32 loaded, any ud)
+static fn demoOnHotReload([[maybe_unused]] Frame frame, u32 loaded, any ud)
 {
     u32 *seen = ud;
     if (seen)
@@ -1319,13 +1363,13 @@ static bool verifyCanonicalPanelAndSplitEngine()
 {
     bool ok = true;
 
-    LeafPanel *leaf = LeafPanel(80.0f, 40.0f);
-    ContentPanel *cp = ContentPanel(200.0f, 120.0f);
-    Panel *kid = Panel(40.0f, 40.0f);
-    if (!leaf || !cp || !kid) {
-        LeafPanel_destroy(leaf);
-        ContentPanel_destroy(cp);
-        Panel_destroy(kid);
+    LeafPanel leaf = LeafPanel(80.0f, 40.0f);
+    ContentPanel cp = ContentPanel(200.0f, 120.0f);
+    Panel kid = Panel(40.0f, 40.0f);
+    if (!leaf.pointer || !cp.pointer || !kid.pointer) {
+        LeafPanel_destroy(&leaf);
+        ContentPanel_destroy(&cp);
+        Panel_destroy(&kid);
         return false;
     }
     if (!Panel_isLeaf(LeafPanel_panel(leaf)) || Panel_isContent(LeafPanel_panel(leaf)))
@@ -1336,19 +1380,19 @@ static bool verifyCanonicalPanelAndSplitEngine()
         ok = false;
     if (!ContentPanel_add(cp, kid) || ContentPanel_childCount(cp) != 1)
         ok = false;
-    LeafPanel_destroy(leaf);
-    ContentPanel_destroy(cp);
+    LeafPanel_destroy(&leaf);
+    ContentPanel_destroy(&cp);
 
-    SplitPanel *sp = SplitPanel(SPLIT_ROW, 1000.0f, 600.0f);
-    if (!sp)
+    SplitPanel sp = SplitPanel(SPLIT_ROW, 1000.0f, 600.0f);
+    if (!sp.pointer)
         return false;
 
-    Panel *p0 = Panel(200.0f, 600.0f);
-    Panel *p1 = Panel(200.0f, 600.0f);
-    SplitPanel *nested = SplitPanel(SPLIT_COLUMN, 400.0f, 600.0f);
-    Panel *n0 = Panel(400.0f, 300.0f);
-    Panel *n1 = Panel(400.0f, 300.0f);
-    if (!p0 || !p1 || !nested || !n0 || !n1 ||
+    Panel p0 = Panel(200.0f, 600.0f);
+    Panel p1 = Panel(200.0f, 600.0f);
+    SplitPanel nested = SplitPanel(SPLIT_COLUMN, 400.0f, 600.0f);
+    Panel n0 = Panel(400.0f, 300.0f);
+    Panel n1 = Panel(400.0f, 300.0f);
+    if (!p0.pointer || !p1.pointer || !nested.pointer || !n0.pointer || !n1.pointer ||
         !SplitPanel_add(nested, n0) || !SplitPanel_add(nested, n1) ||
         !SplitPanel_add(sp, p0) || !SplitPanel_add(sp, p1) || !SplitPanel_add(sp, nested)) {
         ok = false;
@@ -1380,34 +1424,34 @@ static bool verifyCanonicalPanelAndSplitEngine()
     if (rectGetW(&r0s) != 300.0f)
         ok = false;
 
-    SplitPanel_destroy(sp);
+    SplitPanel_destroy(&sp);
 
-    Panel *root = Panel(800.0f, 600.0f);
-    Panel *kids[6];
+    Panel root = Panel(800.0f, 600.0f);
+    Panel kids[6];
     memset(kids, 0, sizeof(kids));
-    if (!root)
+    if (!root.pointer)
         return false;
 
     for (i32 i = 0; i < 5; i++) {
         kids[i] = Panel(100.0f, 50.0f);
-        if (!kids[i] || !Panel_add(root, kids[i]))
+        if (!kids[i].pointer || !Panel_add(root, kids[i]))
             ok = false;
         Panel_setZ(kids[i], 7 + i);
     }
     kids[5] = Panel(100.0f, 50.0f);
-    if (!kids[5] || !Panel_add(root, kids[5]))
+    if (!kids[5].pointer || !Panel_add(root, kids[5]))
         ok = false;
     Panel_setZ(kids[5], 10);
     if (Panel_z(kids[0]) != 6 || Panel_z(kids[4]) != 11 || Panel_z(kids[5]) != 10)
         ok = false;
 
-    Panel_destroy(root);
+    Panel_destroy(&root);
 
-    Panel *box = Panel(100.0f, 60.0f);
-    ElementFilter *ef = ElementFilter();
-    if (!box || !ef) {
-        Panel_destroy(box);
-        ElementFilter_destroy(ef);
+    Panel box = Panel(100.0f, 60.0f);
+    ElementFilter ef = ElementFilter();
+    if (!box.pointer || !ef.pointer) {
+        Panel_destroy(&box);
+        ElementFilter_destroy(&ef);
         return false;
     }
     Panel_setLocation(box, 50.0f, 40.0f);
@@ -1426,8 +1470,8 @@ static bool verifyCanonicalPanelAndSplitEngine()
         rectGetW(&rb) <= 100.0f || rectGetH(&rb) <= 60.0f) {
         ok = false;
     }
-    Panel_destroy(box);
-    ElementFilter_destroy(ef);
+    Panel_destroy(&box);
+    ElementFilter_destroy(&ef);
 
     HitNode nodes[2] = {
         HitNode(1, -1, Rect(0.0f, 0.0f, 100.0f, 100.0f)),
@@ -1444,8 +1488,8 @@ static bool verifyCanonicalPanelAndSplitEngine()
     if (!Hit_resolve(nodes, 2, 50.0f, 50.0f, &hCenter) || Hit_id(&hCenter) != 2)
         ok = false;
 
-    Panel *farRot = Panel(120.0f, 68.0f);
-    if (!farRot)
+    Panel farRot = Panel(120.0f, 68.0f);
+    if (!farRot.pointer)
         return false;
     Panel_setLocation(farRot, 840.0f, 460.0f);
     Panel_setPivot(farRot, PART_CENTER);
@@ -1455,12 +1499,12 @@ static bool verifyCanonicalPanelAndSplitEngine()
     Panel_resolveLayout(farRot, Rect(0.0f, 0.0f, 1400.0f, 900.0f));
     if (!Panel_homographyInvertible(farRot))
         ok = false;
-    Panel_destroy(farRot);
+    Panel_destroy(&farRot);
 
     return ok;
 }
 
-static bool verifyNestedScrollEdgeLatch(DemoShell *shell, Frame *frame)
+static bool verifyNestedScrollEdgeLatch(DemoShell *shell, Frame frame)
 {
     DemoShell_selectPage(shell, DEMO_PAGE_SCROLL);
     GraphicsImage board;
@@ -1469,9 +1513,9 @@ static bool verifyNestedScrollEdgeLatch(DemoShell *shell, Frame *frame)
         return false;
 
     ScrollPage *spPage = shellGetScroll(shell);
-    ScrollPanel *outer = ScrollPage_outerScroll(spPage);
-    ScrollPanel *inner = ScrollPage_innerScroll(spPage);
-    if (!outer || !inner)
+    ScrollPanel outer = ScrollPage_outerScroll(spPage);
+    ScrollPanel inner = ScrollPage_innerScroll(spPage);
+    if (!outer.pointer || !inner.pointer)
         return false;
 
     ScrollPanel_setOffset(outer, 0.0f, 0.0f);
@@ -1505,11 +1549,11 @@ static bool verifyNestedScrollEdgeLatch(DemoShell *shell, Frame *frame)
     if (ScrollPanel_getOffsetY(outer) >= outerBeforeUp)
         return false;
 
-    ScrollPanel *stickySp = ScrollPage_stickyScroll(spPage);
-    Panel *pinHdr = ScrollPage_pinnedHeader(spPage);
-    Panel *pinFab = ScrollPage_pinnedFab(spPage);
-    Panel *row0 = ScrollPage_firstStickyRow(spPage);
-    if (!stickySp || !pinHdr || !pinFab || !row0)
+    ScrollPanel stickySp = ScrollPage_stickyScroll(spPage);
+    Panel pinHdr = ScrollPage_pinnedHeader(spPage);
+    Panel pinFab = ScrollPage_pinnedFab(spPage);
+    Panel row0 = ScrollPage_firstStickyRow(spPage);
+    if (!stickySp.pointer || !pinHdr.pointer || !pinFab.pointer || !row0.pointer)
         return false;
 
     ScrollPanel_setOffset(stickySp, 0.0f, 0.0f);
@@ -1546,12 +1590,12 @@ static bool verifyNestedScrollEdgeLatch(DemoShell *shell, Frame *frame)
         (discard) ScrollPanel_applyWheelAt(stickySp, 0.0f, 0.6f, 3000u + ti * 8u);
 
     f32 tinyOver = ScrollPanel_overshootY(stickySp);
-    Panel *vpBase = ScrollPanel_panel(stickySp);
-    Panel *host = Panel_child(vpBase, 0);
-    if (tinyOver >= -1.0f || !host || Panel_scaleY(host) != 1.0f ||
+    Panel vpBase = ScrollPanel_panel(stickySp);
+    Panel host = Panel_child(vpBase, 0);
+    if (tinyOver >= -1.0f || !host.pointer || Panel_scaleY(host) != 1.0f ||
         !Panel_clipsChildren(vpBase) || Panel_clipsChildren(host)) {
         fprint(stderr, "verify: FAIL scroll overscroll/clip contract over=", tinyOver,
-               " scaleY=", host ? Panel_scaleY(host) : 0.0f);
+               " scaleY=", host.pointer ? Panel_scaleY(host) : 0.0f);
         return false;
     }
 
@@ -1593,7 +1637,7 @@ static bool verifyNestedScrollEdgeLatch(DemoShell *shell, Frame *frame)
     }
     ScrollPanel_setHorizontalScroll(stickySp, SCROLL_AXIS_AUTO);
     ScrollPanel_setVerticalScroll(stickySp, SCROLL_AXIS_AUTO);
-    if (!ScrollPanel_canScrollY(stickySp) || !ScrollPanel_physics(stickySp)) {
+    if (!ScrollPanel_canScrollY(stickySp) || !ScrollPanel_physics(stickySp).pointer) {
         fprint(stderr, "verify: FAIL scroll axis AUTO / ramon physics restore");
         return false;
     }
@@ -1616,7 +1660,7 @@ static bool verifyNestedScrollEdgeLatch(DemoShell *shell, Frame *frame)
     return true;
 }
 
-static bool verifyResizableStageAndClipHit(DemoShell *shell, Frame *frame)
+static bool verifyResizableStageAndClipHit(DemoShell *shell, Frame frame)
 {
     GraphicsImage board;
     memset(&board, 0, sizeof(GraphicsImage));
@@ -1626,7 +1670,7 @@ static bool verifyResizableStageAndClipHit(DemoShell *shell, Frame *frame)
         return false;
 
     AnchoringPage *ap = shellGetAnchoring(shell);
-    Panel *stage = AnchoringPage_stage(ap);
+    Panel stage = AnchoringPage_stage(ap);
     Rect sr = Panel_resolvedRect(stage);
     f32 w0 = Panel_width(stage);
     f32 h0 = Panel_height(stage);
@@ -1650,8 +1694,8 @@ static bool verifyResizableStageAndClipHit(DemoShell *shell, Frame *frame)
         return false;
 
     ClippingPage *cp = shellGetClipping(shell);
-    Panel *nested = ClippingPage_nestedBox(cp);
-    Panel *btnP = ClippingPage_clippedButtonPanel(cp);
+    Panel nested = ClippingPage_nestedBox(cp);
+    Panel btnP = ClippingPage_clippedButtonPanel(cp);
     Rect nr = Panel_resolvedRect(nested);
     Rect brBtn = Panel_resolvedRect(btnP);
 
@@ -1680,7 +1724,7 @@ static bool verifyResizableStageAndClipHit(DemoShell *shell, Frame *frame)
  * @param frame headless frame driving layout and render
  * @return true when all resize layout invariants hold
  */
-static bool verifyResizeExpansion(DemoShell *shell, Frame *frame)
+static bool verifyResizeExpansion(DemoShell *shell, Frame frame)
 {
     GraphicsImage board;
     memset(&board, 0, sizeof(GraphicsImage));
@@ -1693,9 +1737,9 @@ static bool verifyResizeExpansion(DemoShell *shell, Frame *frame)
         fprint(stderr, "verify: FAIL resize animations render");
         return false;
     }
-    Panel *animRoot = AnimationsPage_panel(shellGetAnimations(shell));
+    Panel animRoot = AnimationsPage_panel(shellGetAnimations(shell));
     Rect animRootR = Panel_resolvedRect(animRoot);
-    Panel *raceCard = Panel_child(animRoot, 1);
+    Panel raceCard = Panel_child(animRoot, 1);
     Rect raceR = Panel_resolvedRect(raceCard);
     if (rectGetW(&animRootR) < 1200.0f ||
         rectGetW(&raceR) < rectGetW(&animRootR) - 64.0f) {
@@ -1708,10 +1752,10 @@ static bool verifyResizeExpansion(DemoShell *shell, Frame *frame)
         fprint(stderr, "verify: FAIL resize events render");
         return false;
     }
-    Panel *evRoot = EventsPage_panel(shellGetEvents(shell));
+    Panel evRoot = EventsPage_panel(shellGetEvents(shell));
     Rect evRootR = Panel_resolvedRect(evRoot);
-    Panel *evTop = Panel_child(evRoot, 0);
-    Panel *evArena = Panel_child(evRoot, 1);
+    Panel evTop = Panel_child(evRoot, 0);
+    Panel evArena = Panel_child(evRoot, 1);
     Rect evTopR = Panel_resolvedRect(evTop);
     Rect evArenaR = Panel_resolvedRect(evArena);
     if (rectGetW(&evTopR) < rectGetW(&evRootR) - 64.0f ||
@@ -1724,23 +1768,23 @@ static bool verifyResizeExpansion(DemoShell *shell, Frame *frame)
     }
 
     DemoShell_selectPage(shell, DEMO_PAGE_WIDGETS);
-    TabPanel *tabs = WidgetsPage_tabs(shellGetWidgets(shell));
+    TabPanel tabs = WidgetsPage_tabs(shellGetWidgets(shell));
     TabPanel_select(tabs, 1u);
     if (!Frame_renderInto(frame, wideW, wideH, &board)) {
         fprint(stderr, "verify: FAIL resize widgets card grid render");
         return false;
     }
-    Panel *cardsTab = Panel_child(TabPanel_panel(tabs), 2);
-    if (!cardsTab) {
+    Panel cardsTab = Panel_child(TabPanel_panel(tabs), 2);
+    if (!cardsTab.pointer) {
         fprint(stderr, "verify: FAIL resize widgets card grid missing");
         return false;
     }
-    Panel *row0 = Panel_child(cardsTab, 0);
-    Panel *row1 = Panel_child(cardsTab, 1);
-    Panel *card0 = row0 ? Panel_child(row0, 0) : nullptr;
-    Panel *card1 = row0 ? Panel_child(row0, 1) : nullptr;
-    Panel *card2 = row1 ? Panel_child(row1, 0) : nullptr;
-    if (!card0 || !card1 || !card2) {
+    Panel row0 = Panel_child(cardsTab, 0);
+    Panel row1 = Panel_child(cardsTab, 1);
+    Panel card0 = row0.pointer ? Panel_child(row0, 0) : Panel_zero();
+    Panel card1 = row0.pointer ? Panel_child(row0, 1) : Panel_zero();
+    Panel card2 = row1.pointer ? Panel_child(row1, 0) : Panel_zero();
+    if (!card0.pointer || !card1.pointer || !card2.pointer) {
         fprint(stderr, "verify: FAIL resize widgets nested SplitPanel cards missing");
         return false;
     }
@@ -1767,9 +1811,9 @@ static bool verifyResizeExpansion(DemoShell *shell, Frame *frame)
     return true;
 }
 
-bool DemoShell_verifyAllPages(DemoShell *shell, Frame *frame)
+bool DemoShell_verifyAllPages(DemoShell *shell, Frame frame)
 {
-    if (!shell || !frame)
+    if (!shell || !frame.pointer)
         return false;
 
     Frame_setScale(frame, 1.0f);
@@ -1780,8 +1824,8 @@ bool DemoShell_verifyAllPages(DemoShell *shell, Frame *frame)
         return false;
     }
 
-    Graphics *g = Frame_graphics(frame);
-    const ImagePool *pool = Frame_pool(frame);
+    Graphics g = Frame_graphics(frame);
+    ImagePool pool = Frame_pool(frame);
     const DemoTheme *theme = shellThemeConst(shell);
 
     GraphicsImage foxP = DemoTheme_foxPortrait(theme);
@@ -1795,8 +1839,8 @@ bool DemoShell_verifyAllPages(DemoShell *shell, Frame *frame)
     GraphicsImage board;
     memset(&board, 0, sizeof(GraphicsImage));
 
-    ScrollPanel *sbSp = shellGetSidebarScroll(shell);
-    if (!sbSp || !Frame_renderInto(frame, DEMO_WINDOW_W, DEMO_WINDOW_H, &board)) {
+    ScrollPanel sbSp = shellGetSidebarScroll(shell);
+    if (!sbSp.pointer || !Frame_renderInto(frame, DEMO_WINDOW_W, DEMO_WINDOW_H, &board)) {
         fprint(stderr, "verify: FAIL initial render");
         return false;
     }
@@ -1846,14 +1890,14 @@ bool DemoShell_verifyAllPages(DemoShell *shell, Frame *frame)
         return false;
     }
 
-    ScrollPanel *pageSp = shellGetPageScroll(shell);
+    ScrollPanel pageSp = shellGetPageScroll(shell);
     DemoShell_selectPage(shell, DEMO_PAGE_TRANSPARENCY);
     if (!Frame_renderInto(frame, DEMO_WINDOW_W, DEMO_WINDOW_H, &board)) {
         fprint(stderr, "verify: FAIL transparency render");
         return false;
     }
-    Panel *tpRoot = TransparencyPage_panel(shellGetTransparency(shell));
-    if (!tpRoot || Panel_fillsParent(tpRoot) || Panel_sticky(tpRoot) != 0u) {
+    Panel tpRoot = TransparencyPage_panel(shellGetTransparency(shell));
+    if (!tpRoot.pointer || Panel_fillsParent(tpRoot) || Panel_sticky(tpRoot) != 0u) {
         fprint(stderr, "verify: FAIL transparency root fill/sticky");
         return false;
     }
@@ -1906,8 +1950,8 @@ bool DemoShell_verifyAllPages(DemoShell *shell, Frame *frame)
         return false;
     }
     CompositorPage *cmpPage = shellGetCompositor(shell);
-    Panel *glassCard = CompositorPage_glassCard(cmpPage);
-    if (glassCard) {
+    Panel glassCard = CompositorPage_glassCard(cmpPage);
+    if (glassCard.pointer) {
         Rect gr = Panel_resolvedRect(glassCard);
         f32 gx = rectGetX(&gr) + 40.0f;
         f32 gy = rectGetY(&gr) + 40.0f;
@@ -1930,11 +1974,11 @@ bool DemoShell_verifyAllPages(DemoShell *shell, Frame *frame)
         fprint(stderr, "verify: FAIL filters offscreen flag");
         return false;
     }
-    Panel *fltTarget = FiltersPage_labTarget(shellGetFilters(shell));
-    ElementFilter *fltEf = Panel_backdropFilter(fltTarget);
-    if (!fltEf)
+    Panel fltTarget = FiltersPage_labTarget(shellGetFilters(shell));
+    ElementFilter fltEf = Panel_backdropFilter(fltTarget);
+    if (!fltEf.pointer)
         fltEf = Panel_elementFilter(fltTarget);
-    if (fltEf) {
+    if (fltEf.pointer) {
         for (u32 bm = 0u; bm < 4u; bm++) {
             ElementFilter_setBlurMode(fltEf, (PanelBlurMode) bm);
             if (!Frame_renderInto(frame, DEMO_WINDOW_W, DEMO_WINDOW_H, &board)) {
@@ -1988,8 +2032,8 @@ bool DemoShell_verifyAllPages(DemoShell *shell, Frame *frame)
                 fprint(stderr, "verify: FAIL images halo");
                 return false;
             }
-            AnimatedImage *gif = ImagesPage_gifAnim(shellGetImages(shell));
-            if (!gif || AnimatedImage_frameCount(gif) != 24u) {
+            AnimatedImage gif = ImagesPage_gifAnim(shellGetImages(shell));
+            if (!gif.pointer || AnimatedImage_frameCount(gif) != 24u) {
                 fprint(stderr, "verify: FAIL images GIF sequence");
                 return false;
             }
@@ -1999,29 +2043,29 @@ bool DemoShell_verifyAllPages(DemoShell *shell, Frame *frame)
             }
         } else if (i == DEMO_PAGE_TEXT_INPUTS) {
             TextInputsPage *tip = shellGetTextInputs(shell);
-            if (!TextInputsPage_textField(tip) || !TextInputsPage_passwordField(tip) ||
-                !TextInputsPage_inputOTP(tip) || !TextInputsPage_numberInput(tip)) {
+            if (!TextInputsPage_textField(tip).pointer || !TextInputsPage_passwordField(tip).pointer ||
+                !TextInputsPage_inputOTP(tip).pointer || !TextInputsPage_numberInput(tip).pointer) {
                 fprint(stderr, "verify: FAIL text inputs handles");
                 return false;
             }
         } else if (i == DEMO_PAGE_OVERLAYS_FEEDBACK) {
             OverlaysFeedbackPage *ovp = shellGetOverlaysFeedback(shell);
-            if (!OverlaysFeedbackPage_tooltip(ovp) || !OverlaysFeedbackPage_popover(ovp) ||
-                !OverlaysFeedbackPage_contextMenu(ovp) || !OverlaysFeedbackPage_toastStack(ovp) ||
-                !OverlaysFeedbackPage_sheet(ovp) || !OverlaysFeedbackPage_commandPalette(ovp)) {
+            if (!OverlaysFeedbackPage_tooltip(ovp).pointer || !OverlaysFeedbackPage_popover(ovp).pointer ||
+                !OverlaysFeedbackPage_contextMenu(ovp).pointer || !OverlaysFeedbackPage_toastStack(ovp).pointer ||
+                !OverlaysFeedbackPage_sheet(ovp).pointer || !OverlaysFeedbackPage_commandPalette(ovp).pointer) {
                 fprint(stderr, "verify: FAIL overlays feedback handles");
                 return false;
             }
         } else if (i == DEMO_PAGE_KIT_CHARTS) {
             KitChartsPage *kcp = shellGetKitCharts(shell);
-            Plot *pl = KitChartsPage_plot(kcp);
-            if (!pl || Plot_seriesCount(pl) == 0u || !KitChartsPage_richLabel(kcp)) {
+            Plot pl = KitChartsPage_plot(kcp);
+            if (!pl.pointer || Plot_seriesCount(pl) == 0u || !KitChartsPage_richLabel(kcp).pointer) {
                 fprint(stderr, "verify: FAIL kit charts plot/richLabel");
                 return false;
             }
         } else if (i == DEMO_PAGE_MARKDOWN) {
-            MarkdownPanel *mp = MarkdownPage_markdownPanel(shellGetMarkdown(shell));
-            if (!mp) {
+            MarkdownPanel mp = MarkdownPage_markdownPanel(shellGetMarkdown(shell));
+            if (!mp.pointer) {
                 fprint(stderr, "verify: FAIL markdown panel missing");
                 return false;
             }
@@ -2074,7 +2118,7 @@ bool DemoShell_verifyAllPages(DemoShell *shell, Frame *frame)
             }
             KeyOverlayPanel_reset(ko);
             ScalePage *sc = shellGetScale(shell);
-            if (sc && ScalePage_agnosticButtonPanel(sc)) {
+            if (sc && ScalePage_agnosticButtonPanel(sc).pointer) {
                 DemoShell_selectPage(shell, DEMO_PAGE_SCALE);
                 (discard) Frame_renderInto(frame, DEMO_WINDOW_W, DEMO_WINDOW_H, &board);
                 bool beforeAg = Frame_isScaleAgnostic(frame);
@@ -2091,8 +2135,8 @@ bool DemoShell_verifyAllPages(DemoShell *shell, Frame *frame)
                 DemoShell_selectPage(shell, DEMO_PAGE_EVENTS);
             }
         } else if (i == DEMO_PAGE_VIDEO) {
-            VideoPanel *vp = VideoPage_videoPanel(shellGetVideo(shell));
-            if (!vp) {
+            VideoPanel vp = VideoPage_videoPanel(shellGetVideo(shell));
+            if (!vp.pointer) {
                 fprint(stderr, "verify: FAIL video panel missing");
                 return false;
             }
@@ -2108,8 +2152,8 @@ bool DemoShell_verifyAllPages(DemoShell *shell, Frame *frame)
                 return false;
             }
         } else if (i == DEMO_PAGE_SCENE3D) {
-            ScenePanel *sp = Scene3dPage_scenePanel(shellGetScene3d(shell));
-            if (!sp || !ScenePanel_meldView(sp)) {
+            ScenePanel sp = Scene3dPage_scenePanel(shellGetScene3d(shell));
+            if (!sp.pointer || !ScenePanel_meldView(sp)) {
                 fprint(stderr, "verify: FAIL scene3d panel/meldView");
                 return false;
             }
@@ -2147,15 +2191,15 @@ bool DemoShell_verifyAllPages(DemoShell *shell, Frame *frame)
             }
         } else if (i == DEMO_PAGE_ANIMATIONS) {
             AnimationsPage *ap = shellGetAnimations(shell);
-            SimLoop *loop = AnimationsPage_simLoop(ap);
-            Anim *norm = AnimationsPage_laneAnim(ap, (u32) CURVE_NORMAL);
-            Anim *expo = AnimationsPage_laneAnim(ap, (u32) CURVE_EXPONENTIAL);
-            Track *tr = AnimationsPage_heroTrack(ap);
-            World *w = AnimationsPage_world(ap);
-            Body *b0 = AnimationsPage_body(ap, 0u);
-            ElementMove *gm = AnimationsPage_glideMove(ap);
-            if (!ap || !loop || !norm || !expo || !tr || !w || !b0 || !gm ||
-                !AnimationsPage_springScale(ap)) {
+            SimLoop loop = AnimationsPage_simLoop(ap);
+            Anim norm = AnimationsPage_laneAnim(ap, (u32) CURVE_NORMAL);
+            Anim expo = AnimationsPage_laneAnim(ap, (u32) CURVE_EXPONENTIAL);
+            Track tr = AnimationsPage_heroTrack(ap);
+            World w = AnimationsPage_world(ap);
+            Body b0 = AnimationsPage_body(ap, 0u);
+            ElementMove gm = AnimationsPage_glideMove(ap);
+            if (!ap || !loop.pointer || !norm.pointer || !expo.pointer || !tr.pointer || !w.pointer || !b0.pointer || !gm.pointer ||
+                !AnimationsPage_springScale(ap).pointer) {
                 fprint(stderr, "verify: FAIL ramon animations+physics handles");
                 return false;
             }

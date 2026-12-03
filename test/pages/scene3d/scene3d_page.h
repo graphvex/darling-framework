@@ -20,33 +20,33 @@
 /**
  * State container for the live 3D / Meld exhibit.
  *
- * Panel *root          - scrollable root panel
- * FlexPanel *flow      - vertical page flow
- * ScenePanel *scene    - live interactive 3D ScenePanel viewport
- * Button *spinBtn      - Auto-Spin toggle toolbar button
- * Button *wireBtn      - Wireframe toggle toolbar button
- * Label *readout       - live SceneImage ring version and MeldView readout
+ * Panel root          - scrollable root panel
+ * FlexPanel flow      - vertical page flow
+ * ScenePanel scene    - live interactive 3D ScenePanel viewport
+ * Button spinBtn      - Auto-Spin toggle toolbar button
+ * Button wireBtn      - Wireframe toggle toolbar button
+ * Label readout       - live SceneImage ring version and MeldView readout
  * utf8 readoutBuf[]    - formatted readout string buffer
  */
 typedef struct Scene3dPage {
-    Panel *root;
-    FlexPanel *flow;
-    ScenePanel *scene;
-    Button *spinBtn;
-    Button *wireBtn;
-    Button *fwdBtn;
-    Button *defBtn;
-    Button *fps60Btn;
-    Button *fps120Btn;
-    Button *fpsUncappedBtn;
-    Label *readout;
+    Panel root;
+    FlexPanel flow;
+    ScenePanel scene;
+    Button spinBtn;
+    Button wireBtn;
+    Button fwdBtn;
+    Button defBtn;
+    Button fps60Btn;
+    Button fps120Btn;
+    Button fpsUncappedBtn;
+    Label readout;
     utf8 readoutBuf[192];
 } Scene3dPage;
 
 Scene3dPage *Scene3dPage_3(const DemoTheme *theme, f32 width, f32 height);
 #define Scene3dPage(theme, width, height) Scene3dPage_3((theme), (width), (height))
 fn Scene3dPage_destroy(Scene3dPage *page);
-Panel *Scene3dPage_panel(const Scene3dPage *page);
-ScenePanel *Scene3dPage_scenePanel(const Scene3dPage *page);
+Panel Scene3dPage_panel(const Scene3dPage *page);
+ScenePanel Scene3dPage_scenePanel(const Scene3dPage *page);
 
 #endif

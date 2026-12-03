@@ -27,16 +27,16 @@
  * numeric stepper, multiline notes, and a C23 CodeField snippet editor.
  *
  * --FIELDS-------------------------------
- * private  Panel         *root         owns Panel tree, 1:1
- * private  FlexPanel     *flow         borrows vertical FlexPanel child, 1:1
- * private  TextField     *textField    borrows single-line TextField child, 1:1
- * private  TextArea      *textArea     borrows multiline TextArea child, 1:1
- * private  PasswordField *passField    borrows PasswordField child, 1:1
- * private  SearchField   *searchField  borrows SearchField child, 1:1
- * private  InputOTP      *inputOTP     borrows 6-digit InputOTP child, 1:1
- * private  NumberInput   *numberInput  borrows NumberInput child, 1:1
- * private  CodeField     *codeField    borrows CodeField child, 1:1
- * private  Label         *readout      borrows readout Label child, 1:1
+ * private  Panel root         owns Panel tree, 1:1
+ * private  FlexPanel flow         borrows vertical FlexPanel child, 1:1
+ * private  TextField textField    borrows single-line TextField child, 1:1
+ * private  TextArea textArea     borrows multiline TextArea child, 1:1
+ * private  PasswordField passField    borrows PasswordField child, 1:1
+ * private  SearchField searchField  borrows SearchField child, 1:1
+ * private  InputOTP inputOTP     borrows 6-digit InputOTP child, 1:1
+ * private  NumberInput numberInput  borrows NumberInput child, 1:1
+ * private  CodeField codeField    borrows CodeField child, 1:1
+ * private  Label readout      borrows readout Label child, 1:1
  * private  bool           errorMode    attribute, active validation error flag
  * private  utf8           readoutBuf[] formatted status readout buffer
  *
@@ -45,11 +45,8 @@
  *
  * --FUNCTIONS----------------------------
  * public   TextInputsPage_destroy(...) frees page wrapper and unmounted root
- * public   TextInputsPage_panel(...)   returns root Panel
- * private  tiSyncStatus(...)           formats status text into readout Label
- * private  addFieldCaption(...)        adds styled caption Label onto parent
- * private  makeInputActionBtn(...)     builds compact action Button
- * private  onTextFieldChange(...)      handles TextField live edits
+ * public   TextInputsPage_panel(...)   returns root Panel  private  tiSyncStatus(...)           formats status text into readout Label  private  addFieldCaption(...)        adds styled caption Label onto parent
+ * private  makeInputActionBtn(...)     builds compact action Button  private  onTextFieldChange(...)      handles TextField live edits
  * private  onTextFieldSubmit(...)      handles TextField Enter submit
  * private  onPasswordChange(...)       handles PasswordField live edits
  * private  onPasswordSubmit(...)       handles PasswordField Enter submit
@@ -63,42 +60,22 @@
  * private  onToggleErrors(...)         toggles error state on form fields
  * private  onClearOtp(...)             clears the 6-digit InputOTP slots
  * private  onClearSearch(...)          clears SearchField query text
- * private  onResetCode(...)            restores sample C23 snippet in CodeField
- *
+ * private  onResetCode(...)            restores sample C23 snippet in CodeField 
  * --GETTERS------------------------------
  * public   TextInputsPage_textField(...)     borrows TextField widget
  * public   TextInputsPage_passwordField(...) borrows PasswordField widget
  * public   TextInputsPage_inputOTP(...)      borrows InputOTP widget
  * public   TextInputsPage_numberInput(...)   borrows NumberInput widget
- * private  tiGetRoot(...)                    borrows root Panel
- * private  tiGetTextField(...)               borrows TextField
- * private  tiGetTextArea(...)                borrows TextArea
- * private  tiGetPassField(...)               borrows PasswordField
- * private  tiGetSearchField(...)             borrows SearchField
- * private  tiGetInputOTP(...)                borrows InputOTP
- * private  tiGetNumberInput(...)             borrows NumberInput
- * private  tiGetCodeField(...)               borrows CodeField
- * private  tiGetReadout(...)                 borrows readout Label
- * private  tiGetErrorMode(...)               returns errorMode flag
+ * private  tiGetRoot(...)                    borrows root Panel  private  tiGetTextField(...)               borrows TextField  private  tiGetTextArea(...)                borrows TextArea  private  tiGetPassField(...)               borrows PasswordField  private  tiGetSearchField(...)             borrows SearchField  private  tiGetInputOTP(...)                borrows InputOTP  private  tiGetNumberInput(...)             borrows NumberInput  private  tiGetCodeField(...)               borrows CodeField  private  tiGetReadout(...)                 borrows readout Label  private  tiGetErrorMode(...)               returns errorMode flag
  * private  tiGetBuf(...)                     borrows readoutBuf
  *
  * --SETTERS------------------------------
- * private  tiSetRoot(...)                    stores root Panel
- * private  tiSetFlow(...)                    stores flow FlexPanel
- * private  tiSetTextField(...)               stores TextField
- * private  tiSetTextArea(...)                stores TextArea
- * private  tiSetPassField(...)               stores PasswordField
- * private  tiSetSearchField(...)             stores SearchField
- * private  tiSetInputOTP(...)                stores InputOTP
- * private  tiSetNumberInput(...)             stores NumberInput
- * private  tiSetCodeField(...)               stores CodeField
- * private  tiSetReadout(...)                 stores readout Label
- * private  tiSetErrorMode(...)               stores errorMode flag
+ * private  tiSetRoot(...)                    stores root Panel  private  tiSetFlow(...)                    stores flow FlexPanel  private  tiSetTextField(...)               stores TextField  private  tiSetTextArea(...)                stores TextArea  private  tiSetPassField(...)               stores PasswordField  private  tiSetSearchField(...)             stores SearchField  private  tiSetInputOTP(...)                stores InputOTP  private  tiSetNumberInput(...)             stores NumberInput  private  tiSetCodeField(...)               stores CodeField  private  tiSetReadout(...)                 stores readout Label  private  tiSetErrorMode(...)               stores errorMode flag
  * ============================================================================
  */
 
 static string kCodeSample =
-    "fn Widget_configure(Panel *root, f32 radius)\n"
+    "fn Widget_configure(Panel root, f32 radius)\n"
     "{\n"
     "    if (!root)\n"
     "        return;\n"
@@ -108,16 +85,16 @@ static string kCodeSample =
     "}\n";
 
 ;;GETTER
-static Panel *tiGetRoot(const TextInputsPage *p)
+static Panel tiGetRoot(const TextInputsPage *p)
 {
     if (!p)
-        return nullptr;
+        return Panel_zero();
 
     return (*p).root;
 }
 
 ;;SETTER
-static fn tiSetRoot(TextInputsPage *p, Panel *root)
+static fn tiSetRoot(TextInputsPage *p, Panel root)
 {
     if (!p)
         return;
@@ -126,7 +103,7 @@ static fn tiSetRoot(TextInputsPage *p, Panel *root)
 }
 
 ;;SETTER
-static fn tiSetFlow(TextInputsPage *p, FlexPanel *flow)
+static fn tiSetFlow(TextInputsPage *p, FlexPanel flow)
 {
     if (!p)
         return;
@@ -135,16 +112,16 @@ static fn tiSetFlow(TextInputsPage *p, FlexPanel *flow)
 }
 
 ;;GETTER
-static TextField *tiGetTextField(const TextInputsPage *p)
+static TextField tiGetTextField(const TextInputsPage *p)
 {
     if (!p)
-        return nullptr;
+        return TextInput_zero();
 
     return (*p).textField;
 }
 
 ;;SETTER
-static fn tiSetTextField(TextInputsPage *p, TextField *tf)
+static fn tiSetTextField(TextInputsPage *p, TextField tf)
 {
     if (!p)
         return;
@@ -153,16 +130,16 @@ static fn tiSetTextField(TextInputsPage *p, TextField *tf)
 }
 
 ;;GETTER
-static TextArea *tiGetTextArea(const TextInputsPage *p)
+static TextArea tiGetTextArea(const TextInputsPage *p)
 {
     if (!p)
-        return nullptr;
+        return TextInput_zero();
 
     return (*p).textArea;
 }
 
 ;;SETTER
-static fn tiSetTextArea(TextInputsPage *p, TextArea *ta)
+static fn tiSetTextArea(TextInputsPage *p, TextArea ta)
 {
     if (!p)
         return;
@@ -171,16 +148,16 @@ static fn tiSetTextArea(TextInputsPage *p, TextArea *ta)
 }
 
 ;;GETTER
-static PasswordField *tiGetPassField(const TextInputsPage *p)
+static PasswordField tiGetPassField(const TextInputsPage *p)
 {
     if (!p)
-        return nullptr;
+        return PasswordField_zero();
 
     return (*p).passField;
 }
 
 ;;SETTER
-static fn tiSetPassField(TextInputsPage *p, PasswordField *pf)
+static fn tiSetPassField(TextInputsPage *p, PasswordField pf)
 {
     if (!p)
         return;
@@ -189,16 +166,16 @@ static fn tiSetPassField(TextInputsPage *p, PasswordField *pf)
 }
 
 ;;GETTER
-static SearchField *tiGetSearchField(const TextInputsPage *p)
+static SearchField tiGetSearchField(const TextInputsPage *p)
 {
     if (!p)
-        return nullptr;
+        return SearchField_zero();
 
     return (*p).searchField;
 }
 
 ;;SETTER
-static fn tiSetSearchField(TextInputsPage *p, SearchField *sf)
+static fn tiSetSearchField(TextInputsPage *p, SearchField sf)
 {
     if (!p)
         return;
@@ -207,16 +184,16 @@ static fn tiSetSearchField(TextInputsPage *p, SearchField *sf)
 }
 
 ;;GETTER
-static InputOTP *tiGetInputOTP(const TextInputsPage *p)
+static InputOTP tiGetInputOTP(const TextInputsPage *p)
 {
     if (!p)
-        return nullptr;
+        return InputOTP_zero();
 
     return (*p).inputOTP;
 }
 
 ;;SETTER
-static fn tiSetInputOTP(TextInputsPage *p, InputOTP *otp)
+static fn tiSetInputOTP(TextInputsPage *p, InputOTP otp)
 {
     if (!p)
         return;
@@ -225,16 +202,16 @@ static fn tiSetInputOTP(TextInputsPage *p, InputOTP *otp)
 }
 
 ;;GETTER
-static NumberInput *tiGetNumberInput(const TextInputsPage *p)
+static NumberInput tiGetNumberInput(const TextInputsPage *p)
 {
     if (!p)
-        return nullptr;
+        return NumberInput_zero();
 
     return (*p).numberInput;
 }
 
 ;;SETTER
-static fn tiSetNumberInput(TextInputsPage *p, NumberInput *ni)
+static fn tiSetNumberInput(TextInputsPage *p, NumberInput ni)
 {
     if (!p)
         return;
@@ -243,16 +220,16 @@ static fn tiSetNumberInput(TextInputsPage *p, NumberInput *ni)
 }
 
 ;;GETTER
-static CodeField *tiGetCodeField(const TextInputsPage *p)
+static CodeField tiGetCodeField(const TextInputsPage *p)
 {
     if (!p)
-        return nullptr;
+        return CodeField_zero();
 
     return (*p).codeField;
 }
 
 ;;SETTER
-static fn tiSetCodeField(TextInputsPage *p, CodeField *cf)
+static fn tiSetCodeField(TextInputsPage *p, CodeField cf)
 {
     if (!p)
         return;
@@ -261,16 +238,16 @@ static fn tiSetCodeField(TextInputsPage *p, CodeField *cf)
 }
 
 ;;GETTER
-static Label *tiGetReadout(const TextInputsPage *p)
+static Label tiGetReadout(const TextInputsPage *p)
 {
     if (!p)
-        return nullptr;
+        return Label_zero();
 
     return (*p).readout;
 }
 
 ;;SETTER
-static fn tiSetReadout(TextInputsPage *p, Label *label)
+static fn tiSetReadout(TextInputsPage *p, Label label)
 {
     if (!p)
         return;
@@ -310,21 +287,21 @@ static fn tiSyncStatus(TextInputsPage *p, string msg)
     if (!p)
         return;
 
-    Label *ro = tiGetReadout(p);
+    Label ro = tiGetReadout(p);
     utf8 *buf = tiGetBuf(p);
-    if (ro && buf) {
+    if (ro.pointer && buf) {
         snprintf(buf, 256u, "%s", msg ? msg : "");
         Label_setText(ro, buf);
     }
 }
 
-static fn addFieldCaption(Panel *parent, string text, f32 x, f32 y)
+static fn addFieldCaption(Panel parent, string text, f32 x, f32 y)
 {
-    if (!parent || !text)
+    if (!parent.pointer || !text)
         return;
 
-    Label *lbl = Label(text, ColorRGBA_pack(186u, 206u, 236u, 255u));
-    if (!lbl)
+    Label lbl = Label(text, ColorRGBA_pack(186u, 206u, 236u, 255u));
+    if (!lbl.pointer)
         return;
 
     Label_setFont(lbl, "Helvetica Neue", 14.0f, true);
@@ -332,18 +309,18 @@ static fn addFieldCaption(Panel *parent, string text, f32 x, f32 y)
     Panel_addLabel(parent, lbl);
 }
 
-static Button *makeInputActionBtn(string label, ButtonClickFn cb, any ud)
+static Button makeInputActionBtn(string label, ButtonClickFn cb, any ud)
 {
-    Button *b = Button(label, SIZE_AUTO, 32.0f);
-    if (!b)
-        return nullptr;
+    Button b = Button(label, SIZE_AUTO, 32.0f);
+    if (!b.pointer)
+        return Button_zero();
 
     Button_setFont(b, "Menlo", 13.0f, true);
     Button_onClick(b, cb, ud);
     return b;
 }
 
-static fn onTextFieldChange([[maybe_unused]] TextField *field, string text, any ud)
+static fn onTextFieldChange([[maybe_unused]] TextField field, string text, any ud)
 {
     TextInputsPage *p = (TextInputsPage*) ud;
     utf8 msg[256];
@@ -351,7 +328,7 @@ static fn onTextFieldChange([[maybe_unused]] TextField *field, string text, any 
     tiSyncStatus(p, msg);
 }
 
-static fn onTextFieldSubmit([[maybe_unused]] TextField *field, string text, any ud)
+static fn onTextFieldSubmit([[maybe_unused]] TextField field, string text, any ud)
 {
     TextInputsPage *p = (TextInputsPage*) ud;
     utf8 msg[256];
@@ -359,7 +336,7 @@ static fn onTextFieldSubmit([[maybe_unused]] TextField *field, string text, any 
     tiSyncStatus(p, msg);
 }
 
-static fn onPasswordChange(PasswordField *pf, string text, any ud)
+static fn onPasswordChange(PasswordField pf, string text, any ud)
 {
     TextInputsPage *p = (TextInputsPage*) ud;
     bytes len = text ? strlen(text) : 0u;
@@ -370,7 +347,7 @@ static fn onPasswordChange(PasswordField *pf, string text, any ud)
     tiSyncStatus(p, msg);
 }
 
-static fn onPasswordSubmit(PasswordField *pf, string text, any ud)
+static fn onPasswordSubmit(PasswordField pf, string text, any ud)
 {
     TextInputsPage *p = (TextInputsPage*) ud;
     bytes len = text ? strlen(text) : 0u;
@@ -381,7 +358,7 @@ static fn onPasswordSubmit(PasswordField *pf, string text, any ud)
     tiSyncStatus(p, msg);
 }
 
-static fn onSearchChange([[maybe_unused]] SearchField *sf, string query, any ud)
+static fn onSearchChange([[maybe_unused]] SearchField sf, string query, any ud)
 {
     TextInputsPage *p = (TextInputsPage*) ud;
     utf8 msg[256];
@@ -390,7 +367,7 @@ static fn onSearchChange([[maybe_unused]] SearchField *sf, string query, any ud)
     tiSyncStatus(p, msg);
 }
 
-static fn onSearchSubmit([[maybe_unused]] SearchField *sf, string query, any ud)
+static fn onSearchSubmit([[maybe_unused]] SearchField sf, string query, any ud)
 {
     TextInputsPage *p = (TextInputsPage*) ud;
     utf8 msg[256];
@@ -399,7 +376,7 @@ static fn onSearchSubmit([[maybe_unused]] SearchField *sf, string query, any ud)
     tiSyncStatus(p, msg);
 }
 
-static fn onOtpChange(InputOTP *otp, string code, any ud)
+static fn onOtpChange(InputOTP otp, string code, any ud)
 {
     TextInputsPage *p = (TextInputsPage*) ud;
     utf8 msg[256];
@@ -409,7 +386,7 @@ static fn onOtpChange(InputOTP *otp, string code, any ud)
     tiSyncStatus(p, msg);
 }
 
-static fn onOtpComplete([[maybe_unused]] InputOTP *otp, string code, any ud)
+static fn onOtpComplete([[maybe_unused]] InputOTP otp, string code, any ud)
 {
     TextInputsPage *p = (TextInputsPage*) ud;
     utf8 msg[256];
@@ -417,7 +394,7 @@ static fn onOtpComplete([[maybe_unused]] InputOTP *otp, string code, any ud)
     tiSyncStatus(p, msg);
 }
 
-static fn onNumberChange([[maybe_unused]] NumberInput *ni, f32 value, any ud)
+static fn onNumberChange([[maybe_unused]] NumberInput ni, f32 value, any ud)
 {
     TextInputsPage *p = (TextInputsPage*) ud;
     utf8 msg[256];
@@ -425,7 +402,7 @@ static fn onNumberChange([[maybe_unused]] NumberInput *ni, f32 value, any ud)
     tiSyncStatus(p, msg);
 }
 
-static fn onTextAreaChange(TextArea *area, string text, any ud)
+static fn onTextAreaChange(TextArea area, string text, any ud)
 {
     TextInputsPage *p = (TextInputsPage*) ud;
     bytes len = text ? strlen(text) : 0u;
@@ -435,7 +412,7 @@ static fn onTextAreaChange(TextArea *area, string text, any ud)
     tiSyncStatus(p, msg);
 }
 
-static fn onCodeChange(CodeField *cf, string code, any ud)
+static fn onCodeChange(CodeField cf, string code, any ud)
 {
     TextInputsPage *p = (TextInputsPage*) ud;
     bytes len = code ? strlen(code) : 0u;
@@ -446,52 +423,52 @@ static fn onCodeChange(CodeField *cf, string code, any ud)
     tiSyncStatus(p, msg);
 }
 
-static fn onToggleErrors([[maybe_unused]] Button *b, any ud)
+static fn onToggleErrors([[maybe_unused]] Button b, any ud)
 {
     TextInputsPage *p = (TextInputsPage*) ud;
     bool next = !tiGetErrorMode(p);
     tiSetErrorMode(p, next);
 
-    TextField *tf = tiGetTextField(p);
-    if (tf)
+    TextField tf = tiGetTextField(p);
+    if (tf.pointer)
         TextField_setError(tf, next);
 
-    PasswordField *pf = tiGetPassField(p);
-    if (pf)
+    PasswordField pf = tiGetPassField(p);
+    if (pf.pointer)
         PasswordField_setError(pf, next);
 
-    TextArea *ta = tiGetTextArea(p);
-    if (ta)
+    TextArea ta = tiGetTextArea(p);
+    if (ta.pointer)
         TextArea_setError(ta, next);
 
     tiSyncStatus(p, next ? "Validation error rings ON" : "Validation error rings OFF");
 }
 
-static fn onClearOtp([[maybe_unused]] Button *b, any ud)
+static fn onClearOtp([[maybe_unused]] Button b, any ud)
 {
     TextInputsPage *p = (TextInputsPage*) ud;
-    InputOTP *otp = tiGetInputOTP(p);
-    if (otp)
+    InputOTP otp = tiGetInputOTP(p);
+    if (otp.pointer)
         InputOTP_clear(otp);
 
     tiSyncStatus(p, "InputOTP cleared");
 }
 
-static fn onClearSearch([[maybe_unused]] Button *b, any ud)
+static fn onClearSearch([[maybe_unused]] Button b, any ud)
 {
     TextInputsPage *p = (TextInputsPage*) ud;
-    SearchField *sf = tiGetSearchField(p);
-    if (sf)
+    SearchField sf = tiGetSearchField(p);
+    if (sf.pointer)
         SearchField_clear(sf);
 
     tiSyncStatus(p, "SearchField query cleared");
 }
 
-static fn onResetCode([[maybe_unused]] Button *b, any ud)
+static fn onResetCode([[maybe_unused]] Button b, any ud)
 {
     TextInputsPage *p = (TextInputsPage*) ud;
-    CodeField *cf = tiGetCodeField(p);
-    if (cf)
+    CodeField cf = tiGetCodeField(p);
+    if (cf.pointer)
         CodeField_setText(cf, kCodeSample);
 
     tiSyncStatus(p, "CodeField reset to C23 sample snippet");
@@ -510,11 +487,11 @@ TextInputsPage *TextInputsPage_3(const DemoTheme *theme, f32 width, f32 height)
     memset(page, 0, sizeof(TextInputsPage));
 
     f32 pageH = height > 960.0f ? height : 960.0f;
-    Panel *root = Panel(width, pageH);
-    FlexPanel *flow = FlexPanel(FLEX_COLUMN, width, pageH);
-    if (!root || !flow) {
-        Panel_destroy(root);
-        FlexPanel_destroy(flow);
+    Panel root = Panel(width, pageH);
+    FlexPanel flow = FlexPanel(FLEX_COLUMN, width, pageH);
+    if (!root.pointer || !flow.pointer) {
+        Panel_destroy(&root);
+        FlexPanel_destroy(&flow);
         MemoryArena_free(Darling_arena(), page);
         return nullptr;
     }
@@ -535,19 +512,19 @@ TextInputsPage *TextInputsPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     f32 innerW = width - 48.0f;
 
-    Panel *hdr = Panel(innerW, 68.0f);
-    if (hdr) {
+    Panel hdr = Panel(innerW, 68.0f);
+    if (hdr.pointer) {
         Panel_setBackground(hdr, ColorRGBA_pack(0u, 0u, 0u, 0u));
-        Label *t = Label("Text Inputs & Code Editor",
+        Label t = Label("Text Inputs & Code Editor",
                          ColorRGBA_pack(240u, 246u, 255u, 255u));
-        Label *s = Label("Unified TextInput (TextField & TextArea), PasswordField, SearchField, InputOTP, NumberInput, and CodeField",
+        Label s = Label("Unified TextInput (TextField & TextArea), PasswordField, SearchField, InputOTP, NumberInput, and CodeField",
                          ColorRGBA_pack(146u, 174u, 214u, 255u));
-        if (t) {
+        if (t.pointer) {
             Label_setFont(t, "Helvetica Neue", 28.0f, true);
             Label_setOffset(t, 0.0f, 0.0f);
             Panel_addLabel(hdr, t);
         }
-        if (s) {
+        if (s.pointer) {
             Label_setFont(s, "Helvetica Neue", 16.0f, false);
             Label_setOffset(s, 0.0f, 38.0f);
             Panel_addLabel(hdr, s);
@@ -555,14 +532,14 @@ TextInputsPage *TextInputsPage_3(const DemoTheme *theme, f32 width, f32 height)
         FlexPanel_add(flow, hdr);
     }
 
-    Panel *roBar = Panel(innerW, 46.0f);
-    if (roBar) {
+    Panel roBar = Panel(innerW, 46.0f);
+    if (roBar.pointer) {
         Panel_setRadius(roBar, 5.0f);
         Panel_setBackground(roBar, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(roBar, ColorRGBA_pack(52u, 72u, 110u, 255u), 1.5f);
-        Label *ro = Label("Click any input control to type, step, toggle password visibility, or edit C23 code",
+        Label ro = Label("Click any input control to type, step, toggle password visibility, or edit C23 code",
                           ColorRGBA_pack(94u, 234u, 212u, 255u));
-        if (ro) {
+        if (ro.pointer) {
             Label_setFont(ro, "Menlo", 14.0f, false);
             Label_setOffset(ro, 16.0f, 13.0f);
             Panel_addLabel(roBar, ro);
@@ -571,28 +548,28 @@ TextInputsPage *TextInputsPage_3(const DemoTheme *theme, f32 width, f32 height)
         FlexPanel_add(flow, roBar);
     }
 
-    Panel *formCard = Panel(innerW, 278.0f);
-    if (formCard) {
+    Panel formCard = Panel(innerW, 278.0f);
+    if (formCard.pointer) {
         Panel_setRadius(formCard, 6.0f);
         Panel_setBackground(formCard, ColorRGBA_pack(18u, 25u, 40u, 255u));
         Panel_setBorder(formCard, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
         f32 colW = (innerW - 56.0f) * 0.5f;
-        GridPanel *formGrid = GridPanel(2u, innerW - 36.0f, 250.0f);
-        if (formGrid) {
+        GridPanel formGrid = GridPanel(2u, innerW - 36.0f, 250.0f);
+        if (formGrid.pointer) {
             Panel_setStickiness(formGrid, true, true, false, false);
             Panel_setPaddingEdges(formGrid, 0.0f, 18.0f, 0.0f, 18.0f);
             Panel_setLocation(formGrid, 0.0f, 14.0f);
             Panel_setBackground(formGrid, ColorRGBA_pack(0u, 0u, 0u, 0u));
             GridPanel_setGap(formGrid, 20.0f, 0.0f);
 
-            Panel *leftCol = Panel(colW, 250.0f);
-            if (leftCol) {
+            Panel leftCol = Panel(colW, 250.0f);
+            if (leftCol.pointer) {
                 Panel_setBackground(leftCol, ColorRGBA_pack(0u, 0u, 0u, 0u));
 
                 addFieldCaption(leftCol, "TextField (Single-Line TextInput)", 0.0f, 0.0f);
-                TextField *tf = TextField(colW, 38.0f);
-                if (tf) {
+                TextField tf = TextField(colW, 38.0f);
+                if (tf.pointer) {
                     Panel_setStickiness(TextField_panel(tf), true, true, false, false);
                     Panel_setLocation(TextField_panel(tf), 0.0f, 24.0f);
                     TextField_setPlaceholder(tf, "Enter module identifier...");
@@ -604,8 +581,8 @@ TextInputsPage *TextInputsPage_3(const DemoTheme *theme, f32 width, f32 height)
                 }
 
                 addFieldCaption(leftCol, "PasswordField (Show / Hide Reveal Toggle)", 0.0f, 78.0f);
-                PasswordField *pf = PasswordField(colW, 38.0f);
-                if (pf) {
+                PasswordField pf = PasswordField(colW, 38.0f);
+                if (pf.pointer) {
                     Panel_setStickiness(PasswordField_panel(pf), true, true, false, false);
                     Panel_setLocation(PasswordField_panel(pf), 0.0f, 102.0f);
                     PasswordField_setPlaceholder(pf, "Enter API token...");
@@ -617,8 +594,8 @@ TextInputsPage *TextInputsPage_3(const DemoTheme *theme, f32 width, f32 height)
                 }
 
                 addFieldCaption(leftCol, "SearchField (Live Filter & Clear Action)", 0.0f, 156.0f);
-                SearchField *sf = SearchField(colW, 38.0f);
-                if (sf) {
+                SearchField sf = SearchField(colW, 38.0f);
+                if (sf.pointer) {
                     Panel_setStickiness(SearchField_panel(sf), true, true, false, false);
                     Panel_setLocation(SearchField_panel(sf), 0.0f, 180.0f);
                     SearchField_setPlaceholder(sf, "Search widgets, colors, glyphs...");
@@ -631,13 +608,13 @@ TextInputsPage *TextInputsPage_3(const DemoTheme *theme, f32 width, f32 height)
                 GridPanel_add(formGrid, leftCol);
             }
 
-            Panel *rightCol = Panel(colW, 250.0f);
-            if (rightCol) {
+            Panel rightCol = Panel(colW, 250.0f);
+            if (rightCol.pointer) {
                 Panel_setBackground(rightCol, ColorRGBA_pack(0u, 0u, 0u, 0u));
 
                 addFieldCaption(rightCol, "InputOTP (6-Digit Verification Slots)", 0.0f, 0.0f);
-                InputOTP *otp = InputOTP(6u, colW, 46.0f);
-                if (otp) {
+                InputOTP otp = InputOTP(6u, colW, 46.0f);
+                if (otp.pointer) {
                     Panel_setStickiness(InputOTP_panel(otp), true, true, false, false);
                     Panel_setLocation(InputOTP_panel(otp), 0.0f, 24.0f);
                     InputOTP_setValue(otp, "420918");
@@ -648,8 +625,8 @@ TextInputsPage *TextInputsPage_3(const DemoTheme *theme, f32 width, f32 height)
                 }
 
                 addFieldCaption(rightCol, "NumberInput (Clamped Numeric Stepper)", 0.0f, 88.0f);
-                NumberInput *ni = NumberInput(220.0f, 38.0f);
-                if (ni) {
+                NumberInput ni = NumberInput(220.0f, 38.0f);
+                if (ni.pointer) {
                     Panel_setLocation(NumberInput_panel(ni), 0.0f, 112.0f);
                     NumberInput_setRange(ni, 0.0f, 128.0f);
                     NumberInput_setStep(ni, 4.0f);
@@ -660,20 +637,20 @@ TextInputsPage *TextInputsPage_3(const DemoTheme *theme, f32 width, f32 height)
                     tiSetNumberInput(page, ni);
                 }
 
-                FlexPanel *actRow = FlexPanel(FLEX_ROW, colW, 36.0f);
-                if (actRow) {
+                FlexPanel actRow = FlexPanel(FLEX_ROW, colW, 36.0f);
+                if (actRow.pointer) {
                     Panel_setStickiness(actRow, true, true, false, false);
                     Panel_setLocation(actRow, 0.0f, 180.0f);
                     Panel_setBackground(actRow, ColorRGBA_pack(0u, 0u, 0u, 0u));
                     FlexPanel_setGap(actRow, 10.0f);
-                    Button *bErr = makeInputActionBtn("Toggle Error", onToggleErrors, page);
-                    Button *bClr = makeInputActionBtn("Clear OTP", onClearOtp, page);
-                    Button *bSrch = makeInputActionBtn("Clear Search", onClearSearch, page);
-                    if (bErr)
+                    Button bErr = makeInputActionBtn("Toggle Error", onToggleErrors, page);
+                    Button bClr = makeInputActionBtn("Clear OTP", onClearOtp, page);
+                    Button bSrch = makeInputActionBtn("Clear Search", onClearSearch, page);
+                    if (bErr.pointer)
                         FlexPanel_add(actRow, bErr);
-                    if (bClr)
+                    if (bClr.pointer)
                         FlexPanel_add(actRow, bClr);
-                    if (bSrch)
+                    if (bSrch.pointer)
                         FlexPanel_add(actRow, bSrch);
                     Panel_add(rightCol, actRow);
                 }
@@ -687,15 +664,15 @@ TextInputsPage *TextInputsPage_3(const DemoTheme *theme, f32 width, f32 height)
         FlexPanel_add(flow, formCard);
     }
 
-    Panel *multiCard = Panel(innerW, 194.0f);
-    if (multiCard) {
+    Panel multiCard = Panel(innerW, 194.0f);
+    if (multiCard.pointer) {
         Panel_setRadius(multiCard, 6.0f);
         Panel_setBackground(multiCard, ColorRGBA_pack(18u, 25u, 40u, 255u));
         Panel_setBorder(multiCard, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
         addFieldCaption(multiCard, "TextArea (Multiline TextInput with Undo/Redo & Scroll)", 18.0f, 14.0f);
-        TextArea *ta = TextArea(innerW - 36.0f, 134.0f);
-        if (ta) {
+        TextArea ta = TextArea(innerW - 36.0f, 134.0f);
+        if (ta.pointer) {
             Panel_setStickiness(TextArea_panel(ta), true, true, false, false);
             Panel_setPaddingEdges(TextArea_panel(ta), 0.0f, 18.0f, 0.0f, 18.0f);
             Panel_setLocation(TextArea_panel(ta), 0.0f, 40.0f);
@@ -712,23 +689,23 @@ TextInputsPage *TextInputsPage_3(const DemoTheme *theme, f32 width, f32 height)
         FlexPanel_add(flow, multiCard);
     }
 
-    Panel *codeCard = Panel(innerW, 286.0f);
-    if (codeCard) {
+    Panel codeCard = Panel(innerW, 286.0f);
+    if (codeCard.pointer) {
         Panel_setRadius(codeCard, 6.0f);
         Panel_setBackground(codeCard, ColorRGBA_pack(18u, 25u, 40u, 255u));
         Panel_setBorder(codeCard, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
         addFieldCaption(codeCard, "CodeField (Line-Number Gutter, Monospace Editor & Token Status Footer)", 18.0f, 14.0f);
-        Button *resetBtn = makeInputActionBtn("Reset C23 Snippet", onResetCode, page);
-        if (resetBtn) {
+        Button resetBtn = makeInputActionBtn("Reset C23 Snippet", onResetCode, page);
+        if (resetBtn.pointer) {
             Panel_setAnchor(resetBtn, PART_TOP_RIGHT);
             Panel_setPivot(resetBtn, PART_TOP_RIGHT);
             Panel_setLocation(resetBtn, -18.0f, 8.0f);
             Panel_add(codeCard, resetBtn);
         }
 
-        CodeField *cf = CodeField(innerW - 36.0f, 222.0f);
-        if (cf) {
+        CodeField cf = CodeField(innerW - 36.0f, 222.0f);
+        if (cf.pointer) {
             Panel_setStickiness(CodeField_panel(cf), true, true, false, false);
             Panel_setPaddingEdges(CodeField_panel(cf), 0.0f, 18.0f, 0.0f, 18.0f);
             Panel_setLocation(CodeField_panel(cf), 0.0f, 46.0f);
@@ -751,34 +728,34 @@ fn TextInputsPage_destroy(TextInputsPage *page)
     if (!page)
         return;
 
-    Panel *root = tiGetRoot(page);
-    if (root && !Panel_parent(root) && !Panel_isOwnedByFrame(root))
-        Panel_destroy(root);
+    Panel root = tiGetRoot(page);
+    if (root.pointer && !Panel_parent(root).pointer && !Panel_isOwnedByFrame(root))
+        Panel_destroy(&root);
 
     MemoryArena_free(Darling_arena(), page);
 }
 
-Panel *TextInputsPage_panel(const TextInputsPage *page)
+Panel TextInputsPage_panel(const TextInputsPage *page)
 {
     return tiGetRoot(page);
 }
 
-TextField *TextInputsPage_textField(const TextInputsPage *page)
+TextField TextInputsPage_textField(const TextInputsPage *page)
 {
     return tiGetTextField(page);
 }
 
-PasswordField *TextInputsPage_passwordField(const TextInputsPage *page)
+PasswordField TextInputsPage_passwordField(const TextInputsPage *page)
 {
     return tiGetPassField(page);
 }
 
-InputOTP *TextInputsPage_inputOTP(const TextInputsPage *page)
+InputOTP TextInputsPage_inputOTP(const TextInputsPage *page)
 {
     return tiGetInputOTP(page);
 }
 
-NumberInput *TextInputsPage_numberInput(const TextInputsPage *page)
+NumberInput TextInputsPage_numberInput(const TextInputsPage *page)
 {
     return tiGetNumberInput(page);
 }

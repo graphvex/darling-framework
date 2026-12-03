@@ -1,6 +1,7 @@
 /** darling/kit/chip.c -- selectable/removable filter Chip inheriting Panel. */
 
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "kit/chip_internal.h"
 #include "theme/theme.h"
 #include "window/window.h"
@@ -15,7 +16,7 @@
 #define CHIP_FONT_SIZE  13.0f
 #define CHIP_HEIGHT     28.0f
 
-_Static_assert(offsetof(Chip, base) == 0, "Chip must inherit Panel at offset 0");
+_Static_assert(offsetof(ChipData, base) == 0, "Chip must inherit Panel at offset 0");
 
 ;;INHERITS(Panel)
 ;;DEFINITION
@@ -47,9 +48,7 @@ _Static_assert(offsetof(Chip, base) == 0, "Chip must inherit Panel at offset 0")
  *
  * --FIELDS-------------------------------
  * public   Panel base          embedded Panel at offset 0
- * private  Label *label        owned caption Label
- * private  Panel *closeBtn     owned dismiss child Panel
- * private  Label *closeLabel   owned 'x' Label inside closeBtn
+ * private  Label label        owned caption Label private  Panel closeBtn     owned dismiss child Panel private  Label closeLabel   owned 'x' Label inside closeBtn
  * private  utf8 text[]         owned NUL-terminated caption buffer
  * private  bool removable      dismiss button visibility toggle
  * private  bool selected       selection state toggle
@@ -62,8 +61,7 @@ _Static_assert(offsetof(Chip, base) == 0, "Chip must inherit Panel at offset 0")
  * public   Chip(...)           1/2-arity constructors
  *
  * --FUNCTIONS----------------------------
- * public   Chip_destroy        destroys detached Chip
- * private  chipCopyText        copies bounded caption text
+ * public   Chip_destroy        destroys detached Chip private  chipCopyText        copies bounded caption text
  * private  chipSyncVisual      applies selected/normal colors and hover style
  * private  chipSyncLayout      updates size and positions caption + closeBtn
  * private  chipOnBodyRelease   body click toggle + callback
@@ -86,188 +84,214 @@ _Static_assert(offsetof(Chip, base) == 0, "Chip must inherit Panel at offset 0")
  */
 
 ;;GETTER
-static Panel *Chip_baseMut(Chip *c)
+static Panel Chip_baseMut(Chip c)
 {
-    if (!c)
-        return nullptr;
+    ChipData *d = c.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*c).base;
+    Panel out = Panel_zero();
+    out.id = c.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static const Panel *Chip_baseConst(const Chip *c)
+static Panel Chip_baseConst(Chip c)
 {
-    if (!c)
-        return nullptr;
+    ChipData *d = c.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*c).base;
+    Panel out = Panel_zero();
+    out.id = c.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static Label *Chip_labelField(const Chip *c)
+static Label Chip_labelField(Chip c)
 {
-    if (!c)
-        return nullptr;
+    ChipData *d = c.pointer;
+    if (!d || d == FREED)
+        return Label_zero();
 
-    return (*c).label;
+    return (*d).label;
 }
 
 ;;SETTER
-static fn Chip_setLabelField(Chip *c, Label *l)
+static fn Chip_setLabelField(Chip c, Label l)
 {
-    if (!c)
+    ChipData *d = c.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*c).label = l;
+    (*d).label = l;
 }
 
 ;;GETTER
-static Panel *Chip_closeBtnField(const Chip *c)
+static Panel Chip_closeBtnField(Chip c)
 {
-    if (!c)
-        return nullptr;
+    ChipData *d = c.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (*c).closeBtn;
+    return (*d).closeBtn;
 }
 
 ;;SETTER
-static fn Chip_setCloseBtnField(Chip *c, Panel *btn)
+static fn Chip_setCloseBtnField(Chip c, Panel btn)
 {
-    if (!c)
+    ChipData *d = c.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*c).closeBtn = btn;
+    (*d).closeBtn = btn;
 }
 
 ;;GETTER
-static Label *Chip_closeLabelField(const Chip *c)
+static Label Chip_closeLabelField(Chip c)
 {
-    if (!c)
-        return nullptr;
+    ChipData *d = c.pointer;
+    if (!d || d == FREED)
+        return Label_zero();
 
-    return (*c).closeLabel;
+    return (*d).closeLabel;
 }
 
 ;;SETTER
-static fn Chip_setCloseLabelField(Chip *c, Label *l)
+static fn Chip_setCloseLabelField(Chip c, Label l)
 {
-    if (!c)
+    ChipData *d = c.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*c).closeLabel = l;
+    (*d).closeLabel = l;
 }
 
 ;;GETTER
-static string Chip_textField(const Chip *c)
+static string Chip_textField(Chip c)
 {
-    if (!c)
+    ChipData *d = c.pointer;
+    if (!d || d == FREED)
         return "";
 
-    return (*c).text;
+    return (*d).text;
 }
 
 ;;GETTER
-static utf8 *Chip_textBuf(Chip *c)
+static utf8 *Chip_textBuf(Chip c)
 {
-    if (!c)
+    ChipData *d = c.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*c).text;
+    return (*d).text;
 }
 
 ;;GETTER
-static bool Chip_removableField(const Chip *c)
+static bool Chip_removableField(Chip c)
 {
-    if (!c)
+    ChipData *d = c.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*c).removable;
+    return (*d).removable;
 }
 
 ;;SETTER
-static fn Chip_setRemovableField(Chip *c, bool v)
+static fn Chip_setRemovableField(Chip c, bool v)
 {
-    if (!c)
+    ChipData *d = c.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*c).removable = v;
+    (*d).removable = v;
 }
 
 ;;GETTER
-static bool Chip_selectedField(const Chip *c)
+static bool Chip_selectedField(Chip c)
 {
-    if (!c)
+    ChipData *d = c.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*c).selected;
+    return (*d).selected;
 }
 
 ;;SETTER
-static fn Chip_setSelectedField(Chip *c, bool v)
+static fn Chip_setSelectedField(Chip c, bool v)
 {
-    if (!c)
+    ChipData *d = c.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*c).selected = v;
+    (*d).selected = v;
 }
 
 ;;GETTER
-static ChipClickFn Chip_onClickFnField(const Chip *c)
+static ChipClickFn Chip_onClickFnField(Chip c)
 {
-    if (!c)
+    ChipData *d = c.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*c).onClickCb;
+    return (*d).onClickCb;
 }
 
 ;;GETTER
-static any Chip_onClickUdField(const Chip *c)
+static any Chip_onClickUdField(Chip c)
 {
-    if (!c)
+    ChipData *d = c.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*c).onClickUd;
+    return (*d).onClickUd;
 }
 
 ;;SETTER
-static fn Chip_setOnClickFields(Chip *c, ChipClickFn cb, any ud)
+static fn Chip_setOnClickFields(Chip c, ChipClickFn cb, any ud)
 {
-    if (!c)
+    ChipData *d = c.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*c).onClickCb = cb;
-    (*c).onClickUd = ud;
+    (*d).onClickCb = cb;
+    (*d).onClickUd = ud;
 }
 
 ;;GETTER
-static ChipRemoveFn Chip_onRemoveFnField(const Chip *c)
+static ChipRemoveFn Chip_onRemoveFnField(Chip c)
 {
-    if (!c)
+    ChipData *d = c.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*c).onRemoveCb;
+    return (*d).onRemoveCb;
 }
 
 ;;GETTER
-static any Chip_onRemoveUdField(const Chip *c)
+static any Chip_onRemoveUdField(Chip c)
 {
-    if (!c)
+    ChipData *d = c.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*c).onRemoveUd;
+    return (*d).onRemoveUd;
 }
 
 ;;SETTER
-static fn Chip_setOnRemoveFields(Chip *c, ChipRemoveFn cb, any ud)
+static fn Chip_setOnRemoveFields(Chip c, ChipRemoveFn cb, any ud)
 {
-    if (!c)
+    ChipData *d = c.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*c).onRemoveCb = cb;
-    (*c).onRemoveUd = ud;
+    (*d).onRemoveCb = cb;
+    (*d).onRemoveUd = ud;
 }
 
-static fn chipCopyText(Chip *c, string text)
+static fn chipCopyText(Chip c, string text)
 {
     utf8 *dst = Chip_textBuf(c);
     if (!dst)
@@ -288,13 +312,13 @@ static fn chipCopyText(Chip *c, string text)
     dst[n] = '\0';
 }
 
-static fn chipSyncVisual(Chip *c)
+static fn chipSyncVisual(Chip c)
 {
-    Panel *p = Chip_baseMut(c);
-    Label *l = Chip_labelField(c);
-    Panel *closeBtn = Chip_closeBtnField(c);
-    Label *closeLbl = Chip_closeLabelField(c);
-    if (!p || !l)
+    Panel p = Chip_baseMut(c);
+    Label l = Chip_labelField(c);
+    Panel closeBtn = Chip_closeBtnField(c);
+    Label closeLbl = Chip_closeLabelField(c);
+    if (!p.pointer || !l.pointer)
         return;
 
     bool sel = Chip_selectedField(c);
@@ -307,21 +331,21 @@ static fn chipSyncVisual(Chip *c)
     (Panel_setHoverStyle)(p, Theme_color(THEME_COLOR_ACCENT), 1.5f, 0.0f);
     Label_setColor(l, fg);
 
-    if (closeBtn) {
+    if (closeBtn.pointer) {
         u32 closeBg = sel ? ColorRGBA_pack(0u, 0u, 0u, 55u) : ColorRGBA_pack(255u, 255u, 255u, 22u);
         (Panel_setBackground)(closeBtn, closeBg);
         (Panel_setVisible)(closeBtn, Chip_removableField(c));
     }
-    if (closeLbl)
+    if (closeLbl.pointer)
         Label_setColor(closeLbl, fg);
 }
 
-static fn chipArrangeChildren(Chip *c, f32 w, f32 h)
+static fn chipArrangeChildren(Chip c, f32 w, f32 h)
 {
-    Label *l = Chip_labelField(c);
-    Panel *closeBtn = Chip_closeBtnField(c);
-    Label *closeLbl = Chip_closeLabelField(c);
-    if (!l)
+    Label l = Chip_labelField(c);
+    Panel closeBtn = Chip_closeBtnField(c);
+    Label closeLbl = Chip_closeLabelField(c);
+    if (!l.pointer)
         return;
 
     f32 lw = 0.0f;
@@ -329,12 +353,12 @@ static fn chipArrangeChildren(Chip *c, f32 w, f32 h)
     Label_measure(l, &lw, &lh);
     f32 cy = h > lh ? (h - lh) * 0.5f : CHIP_PAD_Y;
 
-    if (Chip_removableField(c) && closeBtn) {
+    if (Chip_removableField(c) && closeBtn.pointer) {
         Label_setOffset(l, CHIP_PAD_X, cy);
         f32 bx = w - CHIP_PAD_X * 0.7f - CHIP_CLOSE_SIZE;
         f32 by = (h - CHIP_CLOSE_SIZE) * 0.5f;
         (Panel_setLocation)(closeBtn, bx, by);
-        if (closeLbl) {
+        if (closeLbl.pointer) {
             f32 xw = 0.0f;
             f32 xh = 0.0f;
             Label_measure(closeLbl, &xw, &xh);
@@ -348,11 +372,11 @@ static fn chipArrangeChildren(Chip *c, f32 w, f32 h)
     }
 }
 
-static fn chipSyncLayout(Chip *c)
+static fn chipSyncLayout(Chip c)
 {
-    Panel *p = Chip_baseMut(c);
-    Label *l = Chip_labelField(c);
-    if (!p || !l)
+    Panel p = Chip_baseMut(c);
+    Label l = Chip_labelField(c);
+    if (!p.pointer || !l.pointer)
         return;
 
     f32 lw = 0.0f;
@@ -375,10 +399,12 @@ static fn chipSyncLayout(Chip *c)
     chipArrangeChildren(c, w, h);
 }
 
-static fn chipOnBodyRelease(Panel *panel, f32 lx, f32 ly, any ud)
+static fn chipOnBodyRelease(Panel panel, f32 lx, f32 ly, any ud)
 {
-    Chip *c = (Chip*) ud;
-    if (!c || !panel)
+    Chip c = Chip_zero();
+    c.id = TYPE_BYTE_ARRAY;
+    c.pointer = (ChipData*) ud;
+    if (!c.pointer || !panel.pointer)
         return;
 
     f32 w = (Panel_width)(panel);
@@ -392,10 +418,12 @@ static fn chipOnBodyRelease(Panel *panel, f32 lx, f32 ly, any ud)
         cb(c, Chip_onClickUdField(c));
 }
 
-static fn chipOnCloseRelease(Panel *panel, f32 lx, f32 ly, any ud)
+static fn chipOnCloseRelease(Panel panel, f32 lx, f32 ly, any ud)
 {
-    Chip *c = (Chip*) ud;
-    if (!c || !panel)
+    Chip c = Chip_zero();
+    c.id = TYPE_BYTE_ARRAY;
+    c.pointer = (ChipData*) ud;
+    if (!c.pointer || !panel.pointer)
         return;
 
     f32 w = (Panel_width)(panel);
@@ -408,31 +436,35 @@ static fn chipOnCloseRelease(Panel *panel, f32 lx, f32 ly, any ud)
         cb(c, Chip_onRemoveUdField(c));
 }
 
-static fn chipOnCloseHover(Panel *panel, bool hovered, any ud)
+static fn chipOnCloseHover(Panel panel, bool hovered, any ud)
 {
-    Chip *c = (Chip*) ud;
-    if (!c || !panel)
+    Chip c = Chip_zero();
+    c.id = TYPE_BYTE_ARRAY;
+    c.pointer = (ChipData*) ud;
+    if (!c.pointer || !panel.pointer)
         return;
 
     bool sel = Chip_selectedField(c);
     if (hovered) {
         (Panel_setBackground)(panel, Theme_color(THEME_COLOR_DANGER));
-        Label *xl = Chip_closeLabelField(c);
-        if (xl)
+        Label xl = Chip_closeLabelField(c);
+        if (xl.pointer)
             Label_setColor(xl, ColorRGBA_pack(255u, 255u, 255u, 255u));
     } else {
         u32 closeBg = sel ? ColorRGBA_pack(0u, 0u, 0u, 55u) : ColorRGBA_pack(255u, 255u, 255u, 22u);
         (Panel_setBackground)(panel, closeBg);
-        Label *xl = Chip_closeLabelField(c);
-        if (xl)
+        Label xl = Chip_closeLabelField(c);
+        if (xl.pointer)
             Label_setColor(xl, sel ? Theme_color(THEME_COLOR_ACCENT_FG) : Theme_color(THEME_COLOR_TEXT));
     }
 }
 
-static fn chipLayoutHook([[maybe_unused]] Panel *panel, Rect resolvedRect, any ud)
+static fn chipLayoutHook([[maybe_unused]] Panel panel, Rect resolvedRect, any ud)
 {
-    Chip *c = (Chip*) ud;
-    if (!c || resolvedRect.width <= 0.0f || resolvedRect.height <= 0.0f)
+    Chip c = Chip_zero();
+    c.id = TYPE_BYTE_ARRAY;
+    c.pointer = (ChipData*) ud;
+    if (!c.pointer || resolvedRect.width <= 0.0f || resolvedRect.height <= 0.0f)
         return;
 
     (Panel_setRadius)(panel, resolvedRect.height * 0.5f);
@@ -440,47 +472,50 @@ static fn chipLayoutHook([[maybe_unused]] Panel *panel, Rect resolvedRect, any u
 }
 
 ;;CONSTRUCTOR
-Chip *Chip_2(string text, bool removable)
+Chip Chip_2(string text, bool removable)
 {
-    Chip *c = (Chip*) MemoryArena_alloc(Darling_arena(), 0, sizeof(Chip));
-    if (!c)
-        return nullptr;
+    ChipData *d = (ChipData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(ChipData));
+    if (!d)
+        return Chip_zero();
 
-    memset(c, 0, sizeof(Chip));
-    Panel *p = Chip_baseMut(c);
-    if (!ContentPanel_initBase((ContentPanel*) p, 64.0f, CHIP_HEIGHT, PanelHandler_fromPanel(p))) {
-        MemoryArena_free(Darling_arena(), c);
-        return nullptr;
+    memset(d, 0, sizeof(ChipData));
+    Chip c = Chip_zero();
+    c.id = TYPE_BYTE_ARRAY;
+    c.pointer = d;
+    Panel p = Chip_baseMut(c);
+    if (!ContentPanel_initBase(ContentPanel_fromPanel(Panel_as(p)), 64.0f, CHIP_HEIGHT, PanelHandler_fromPanel(p))) {
+        MemoryArena_free(Darling_arena(), c.pointer);
+        return Chip_zero();
     }
 
     chipCopyText(c, text);
     Chip_setRemovableField(c, removable);
 
-    Label *l = Label(Chip_textField(c), Theme_color(THEME_COLOR_TEXT));
-    Panel *closeBtn = Panel(CHIP_CLOSE_SIZE, CHIP_CLOSE_SIZE);
-    Label *closeLbl = Label("x", Theme_color(THEME_COLOR_TEXT));
+    Label l = Label(Chip_textField(c), Theme_color(THEME_COLOR_TEXT));
+    Panel closeBtn = Panel(CHIP_CLOSE_SIZE, CHIP_CLOSE_SIZE);
+    Label closeLbl = Label("x", Theme_color(THEME_COLOR_TEXT));
 
-    if (!l || !closeBtn || !closeLbl ||
+    if (!l.pointer || !closeBtn.pointer || !closeLbl.pointer ||
         !(Panel_addLabel)(p, l) ||
         !(Panel_addLabel)(closeBtn, closeLbl) ||
         !(Panel_add)(p, closeBtn)) {
-        Label_destroy(closeLbl);
-        Panel_destroy(closeBtn);
-        Label_destroy(l);
-        Panel_destroy(p);
-        return nullptr;
+        Label_destroy(&closeLbl);
+        Panel_destroy(&closeBtn);
+        Label_destroy(&l);
+        Panel_destroy(&p);
+        return Chip_zero();
     }
 
     Label_setFont(l, "Helvetica", CHIP_FONT_SIZE, false);
     Label_setFont(closeLbl, "Helvetica", 11.0f, true);
     (Panel_setRadius)(closeBtn, CHIP_CLOSE_SIZE * 0.5f);
     (Panel_setCursor)(closeBtn, WINDOW_CURSOR_POINTING_HAND);
-    (Panel_onHover)(closeBtn, chipOnCloseHover, c);
-    (Panel_onRelease)(closeBtn, chipOnCloseRelease, c);
+    (Panel_onHover)(closeBtn, chipOnCloseHover, c.pointer);
+    (Panel_onRelease)(closeBtn, chipOnCloseRelease, c.pointer);
 
     (Panel_setCursor)(p, WINDOW_CURSOR_POINTING_HAND);
-    (Panel_onRelease)(p, chipOnBodyRelease, c);
-    (Panel_setOnLayout)(p, chipLayoutHook, c);
+    (Panel_onRelease)(p, chipOnBodyRelease, c.pointer);
+    (Panel_setOnLayout)(p, chipLayoutHook, c.pointer);
 
     Chip_setLabelField(c, l);
     Chip_setCloseBtnField(c, closeBtn);
@@ -492,7 +527,7 @@ Chip *Chip_2(string text, bool removable)
 }
 
 ;;CONSTRUCTOR
-Chip *Chip_1(string text)
+Chip Chip_1(string text)
 {
     return Chip_2(text, false);
 }
@@ -503,72 +538,72 @@ fn Chip_destroy(Chip *chip)
     if (!chip)
         return;
 
-    Panel *p = Chip_panel(chip);
-    if (p && !(Panel_parent)(p) && !(Panel_isOwnedByFrame)(p))
-        Panel_destroy(p);
+    Panel p = Chip_panel(*chip);
+    if (p.pointer && !(Panel_parent)(p).pointer && !(Panel_isOwnedByFrame)(p))
+        Panel_destroy(&p);
 }
 
 ;;GETTER
-Panel *Chip_panel(const Chip *chip)
+Panel Chip_panel(Chip chip)
 {
-    return (Panel*) Chip_baseConst(chip);
+    return (Panel ) Chip_baseConst(chip);
 }
 
-fn (Chip_setText)(Chip *chip, string text)
+fn (Chip_setText)(Chip chip, string text)
 {
-    if (!chip)
+    if (!chip.pointer)
         return;
 
     chipCopyText(chip, text);
-    Label *l = Chip_labelField(chip);
-    if (l)
+    Label l = Chip_labelField(chip);
+    if (l.pointer)
         Label_setText(l, Chip_textField(chip));
 
     chipSyncLayout(chip);
 }
 
-fn Chip_setTextArgs(Chip *chip, const PrintArg *args, bytes count)
+fn Chip_setTextArgs(Chip chip, const PrintArg *args, bytes count)
 {
-    if (!chip)
+    if (!chip.pointer)
         return;
 
-    Label *l = Chip_labelField(chip);
-    if (l) {
+    Label l = Chip_labelField(chip);
+    if (l.pointer) {
         Label_setTextArgs(l, args, count);
         chipCopyText(chip, Label_text(l));
     }
     chipSyncLayout(chip);
 }
 
-string Chip_text(const Chip *chip)
+string Chip_text(Chip chip)
 {
-    if (!chip)
+    if (!chip.pointer)
         return "";
 
-    Label *l = Chip_labelField(chip);
-    if (l && Label_hasReactive(l))
+    Label l = Chip_labelField(chip);
+    if (l.pointer && Label_hasReactive(l))
         return Label_text(l);
 
     return Chip_textField(chip);
 }
 
-fn Chip_setSelected(Chip *chip, bool selected)
+fn Chip_setSelected(Chip chip, bool selected)
 {
-    if (!chip)
+    if (!chip.pointer)
         return;
 
     Chip_setSelectedField(chip, selected);
     chipSyncVisual(chip);
 }
 
-bool Chip_isSelected(const Chip *chip)
+bool Chip_isSelected(Chip chip)
 {
     return Chip_selectedField(chip);
 }
 
-fn Chip_setRemovable(Chip *chip, bool removable)
+fn Chip_setRemovable(Chip chip, bool removable)
 {
-    if (!chip)
+    if (!chip.pointer)
         return;
 
     Chip_setRemovableField(chip, removable);
@@ -576,17 +611,17 @@ fn Chip_setRemovable(Chip *chip, bool removable)
     chipSyncLayout(chip);
 }
 
-bool Chip_isRemovable(const Chip *chip)
+bool Chip_isRemovable(Chip chip)
 {
     return Chip_removableField(chip);
 }
 
-fn Chip_onClick(Chip *chip, ChipClickFn cb, any userdata)
+fn Chip_onClick(Chip chip, ChipClickFn cb, any userdata)
 {
     Chip_setOnClickFields(chip, cb, userdata);
 }
 
-fn Chip_onRemove(Chip *chip, ChipRemoveFn cb, any userdata)
+fn Chip_onRemove(Chip chip, ChipRemoveFn cb, any userdata)
 {
     Chip_setOnRemoveFields(chip, cb, userdata);
 }

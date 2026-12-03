@@ -30,45 +30,44 @@
 /**
  * State container for the Overlays & Feedback exhibit.
  *
- * Panel *root                  - scrollable root panel
- * FlexPanel *flow              - vertical page flow
- * Frame *frame                 - borrowed host Frame for overlay presentation
- * Button *tooltipTarget        - button with hover Tooltip attached
- * Button *popoverTrigger       - button anchoring Popover popup
- * Panel *contextCard           - right-click ContextMenu target surface
- * Button *contextFallbackBtn   - click fallback button opening ContextMenu
- * Tooltip *tooltip             - owned hover Tooltip overlay (non-child)
- * Popover *popover             - owned click-anchored Popover overlay (non-child)
- * ContextMenu *contextMenu     - owned right-click ContextMenu overlay (non-child)
- * ToastStack *toastStack       - owned ToastStack coordinator (non-child)
- * Sheet *sheet                 - owned slide-in modal Sheet drawer (non-child)
- * CommandPalette *palette      - owned Cmd+K CommandPalette modal (non-child)
- * Spinner *spinners[]          - three animated Spinner children
- * Skeleton *skeletons[]        - animated Skeleton placeholder bars and avatars
+ * Panel root                  - scrollable root panel
+ * FlexPanel flow              - vertical page flow
+ * Frame frame                 - borrowed host Frame for overlay presentation
+ * Button tooltipTarget        - button with hover Tooltip attached
+ * Button popoverTrigger       - button anchoring Popover popup
+ * Panel contextCard           - right-click ContextMenu target surface
+ * Button contextFallbackBtn   - click fallback button opening ContextMenu  Tooltip tooltip             - owned hover Tooltip overlay (non-child)
+ * Popover popover             - owned click-anchored Popover overlay (non-child)
+ * ContextMenu contextMenu     - owned right-click ContextMenu overlay (non-child)
+ * ToastStack toastStack       - owned ToastStack coordinator (non-child)
+ * Sheet sheet                 - owned slide-in modal Sheet drawer (non-child)
+ * CommandPalette palette      - owned Cmd+K CommandPalette modal (non-child)
+ * Spinner spinners[]          - three animated Spinner children
+ * Skeleton skeletons[]        - animated Skeleton placeholder bars and avatars
  * bool spinnersActive          - whether Spinners are currently spinning
  * bool shimmerActive           - whether Skeleton shimmer is active
- * Label *readout               - live overlay and feedback status readout
+ * Label readout               - live overlay and feedback status readout
  * utf8 readoutBuf[]            - formatted readout string buffer
  */
 typedef struct OverlaysFeedbackPage {
-    Panel *root;
-    FlexPanel *flow;
-    Frame *frame;
-    Button *tooltipTarget;
-    Button *popoverTrigger;
-    Panel *contextCard;
-    Button *contextFallbackBtn;
-    Tooltip *tooltip;
-    Popover *popover;
-    ContextMenu *contextMenu;
-    ToastStack *toastStack;
-    Sheet *sheet;
-    CommandPalette *palette;
-    Spinner *spinners[3];
-    Skeleton *skeletons[8];
+    Panel root;
+    FlexPanel flow;
+    Frame frame;
+    Button tooltipTarget;
+    Button popoverTrigger;
+    Panel contextCard;
+    Button contextFallbackBtn;
+    Tooltip tooltip;
+    Popover popover;
+    ContextMenu contextMenu;
+    ToastStack toastStack;
+    Sheet sheet;
+    CommandPalette palette;
+    Spinner spinners[3];
+    Skeleton skeletons[8];
     bool spinnersActive;
     bool shimmerActive;
-    Label *readout;
+    Label readout;
     utf8 readoutBuf[256];
 } OverlaysFeedbackPage;
 
@@ -93,7 +92,7 @@ fn OverlaysFeedbackPage_destroy(OverlaysFeedbackPage *page);
  * @param page page instance
  * @return root Panel pointer, or nullptr if page is nullptr
  */
-Panel *OverlaysFeedbackPage_panel(const OverlaysFeedbackPage *page);
+Panel OverlaysFeedbackPage_panel(const OverlaysFeedbackPage *page);
 
 /**
  * Binds the host Frame to Tooltip, ContextMenu, ToastStack, Sheet, and
@@ -101,48 +100,48 @@ Panel *OverlaysFeedbackPage_panel(const OverlaysFeedbackPage *page);
  * @param page  page instance
  * @param frame host Frame pointer (or nullptr to detach)
  */
-fn OverlaysFeedbackPage_bindFrame(OverlaysFeedbackPage *page, Frame *frame);
+fn OverlaysFeedbackPage_bindFrame(OverlaysFeedbackPage *page, Frame frame);
 
 /**
  * Returns the owned Tooltip overlay.
  * @param page page instance
  * @return Tooltip pointer, or nullptr if page is nullptr
  */
-Tooltip *OverlaysFeedbackPage_tooltip(const OverlaysFeedbackPage *page);
+Tooltip OverlaysFeedbackPage_tooltip(const OverlaysFeedbackPage *page);
 
 /**
  * Returns the owned Popover overlay.
  * @param page page instance
  * @return Popover pointer, or nullptr if page is nullptr
  */
-Popover *OverlaysFeedbackPage_popover(const OverlaysFeedbackPage *page);
+Popover OverlaysFeedbackPage_popover(const OverlaysFeedbackPage *page);
 
 /**
  * Returns the owned ContextMenu overlay.
  * @param page page instance
  * @return ContextMenu pointer, or nullptr if page is nullptr
  */
-ContextMenu *OverlaysFeedbackPage_contextMenu(const OverlaysFeedbackPage *page);
+ContextMenu OverlaysFeedbackPage_contextMenu(const OverlaysFeedbackPage *page);
 
 /**
  * Returns the owned ToastStack coordinator.
  * @param page page instance
  * @return ToastStack pointer, or nullptr if page is nullptr
  */
-ToastStack *OverlaysFeedbackPage_toastStack(const OverlaysFeedbackPage *page);
+ToastStack OverlaysFeedbackPage_toastStack(const OverlaysFeedbackPage *page);
 
 /**
  * Returns the owned modal Sheet drawer.
  * @param page page instance
  * @return Sheet pointer, or nullptr if page is nullptr
  */
-Sheet *OverlaysFeedbackPage_sheet(const OverlaysFeedbackPage *page);
+Sheet OverlaysFeedbackPage_sheet(const OverlaysFeedbackPage *page);
 
 /**
  * Returns the owned Cmd+K CommandPalette overlay.
  * @param page page instance
  * @return CommandPalette pointer, or nullptr if page is nullptr
  */
-CommandPalette *OverlaysFeedbackPage_commandPalette(const OverlaysFeedbackPage *page);
+CommandPalette OverlaysFeedbackPage_commandPalette(const OverlaysFeedbackPage *page);
 
 #endif

@@ -55,15 +55,14 @@ typedef enum PanelInternalLayer {
 } PanelInternalLayer;
 
 /**
- * Canonical rect-first base Panel storage embedded at offset 0 of LeafPanel
- * and ContentPanel. Carries zero child-array storage; child ownership lives
+ * Canonical rect-first base Panel storage embedded at offset 0 of LeafPanel and ContentPanel. Carries zero child-array storage; child ownership lives
  * strictly in ContentPanel.
  *
  * PanelHandler handler            - typed identity & concrete kind discriminant
  * PanelClass panelClass           - PANEL_CLASS_CONTENT or PANEL_CLASS_LEAF
  * u32 id                          - caller-assigned numeric identifier
  * string tag                      - optional symbolic tag
- * Panel *parent                   - borrowed parent node in Panel tree
+ * Panel parent                   - borrowed parent node in Panel tree
  * f32 width / height              - authored (initial) dimensions in unscaled logical units
  * f32 currentWidth / currentHeight - current resolved dimensions (scale-agnostic, uiScale-applied)
  * f32 layoutWidth / layoutHeight  - optional parent-container layout size override
@@ -118,9 +117,9 @@ typedef enum PanelInternalLayer {
  * f32 opacity                     - surface opacity in [0.0, 1.0]
  * f32 minOpacity / maxOpacity     - opacity clamp bounds
  * PanelBlendMode blendMode        - compositing blend mode (17 W3C modes)
- * ElementFilter *elementFilter    - whole-element GPU filter pointer (borrowed)
- * ElementFilter *backdropFilter   - backdrop behind-panel GPU filter pointer (borrowed)
- * ElementFilter *childFilter      - child-subtree GPU filter pointer (borrowed)
+ * ElementFilter elementFilter    - whole-element GPU filter pointer (borrowed)
+ * ElementFilter backdropFilter   - backdrop behind-panel GPU filter pointer (borrowed)
+ * ElementFilter childFilter      - child-subtree GPU filter pointer (borrowed)
  * PanelVisibility visibility      - VISIBLE / HIDDEN / COLLAPSED mode
  * PanelPointerEvents pointerEvents - AUTO / NONE hit-test participation
  * i32 cursorType                  - OS cursor preference hint
@@ -129,7 +128,7 @@ typedef enum PanelInternalLayer {
  * u32 badgeFillRGBA / BorderRGBA  - badge colors
  * PanelImageSlot images[]         - attached image slots
  * u32 imageCount                  - active attached image count
- * Label *labels[]                 - owned Label pointers
+ * Label labels[]                 - owned Label pointers
  * u32 labelCount                  - active Label count
  * bool visible                    - visibility flag
  * bool clipLeft/Right/Up/Down     - per-edge child clipping flags
@@ -158,13 +157,13 @@ typedef enum PanelInternalLayer {
  * PanelContextMenuFn onContextMenuCb - optional right-click context menu hook
  * any onContextMenuUd             - user context menu callback context
  */
-struct Panel {
+struct PanelData {
     PanelHandler handler;
     PanelClass panelClass;
     u32 id;
     string tag;
 
-    Panel *parent;
+    Panel parent;
 
     f32 width;
     f32 height;
@@ -249,9 +248,9 @@ struct Panel {
     f32 minOpacity;
     f32 maxOpacity;
     PanelBlendMode blendMode;
-    ElementFilter *elementFilter;
-    ElementFilter *backdropFilter;
-    ElementFilter *childFilter;
+    ElementFilter elementFilter;
+    ElementFilter backdropFilter;
+    ElementFilter childFilter;
 
     PanelVisibility visibility;
     PanelPointerEvents pointerEvents;
@@ -266,7 +265,7 @@ struct Panel {
 
     PanelImageSlot images[PANEL_MAX_IMAGES];
     u32 imageCount;
-    Label *labels[PANEL_MAX_LABELS];
+    Label labels[PANEL_MAX_LABELS];
     u32 labelCount;
 
     bool visible;
@@ -320,8 +319,8 @@ struct Panel {
  * Panel base - embedded rect-first Panel at offset 0
  * u32 leafId - caller or widget leaf identity
  */
-struct LeafPanel {
-    Panel base;
+struct LeafPanelData {
+    PanelData base;
     u32 leafId;
 };
 
@@ -329,13 +328,13 @@ struct LeafPanel {
  * ContentPanel storage inheriting Panel at offset 0 and owning child Panels.
  *
  * Panel base       - embedded rect-first Panel at offset 0
- * Panel **children - owned growable child Panel pointer array
+ * Panel *children - owned growable child Panel pointer array
  * i32 childCount   - number of mounted children
  * i32 childCap     - allocated capacity of children array
  */
-struct ContentPanel {
-    Panel base;
-    Panel **children;
+struct ContentPanelData {
+    PanelData base;
+    Panel *children;
     i32 childCount;
     i32 childCap;
 };
@@ -343,12 +342,8 @@ struct ContentPanel {
 /**
  * ScrollPanel storage inheriting ContentPanel at offset 0.
  *
- * ContentPanel base      - embedded outer clipped viewport ContentPanel
- * Panel *contentHost     - inner transparent clip host keeping thumbs on top
- * Panel *content         - attached scrollable content Panel
- * Panel *hThumb          - horizontal scrollthumb Panel
- * Panel *vThumb          - vertical scrollthumb Panel
- * f32 viewW / viewH      - resolved viewport width and height
+ * ContentPanel base      - embedded outer clipped viewport ContentPanel Panel contentHost     - inner transparent clip host keeping thumbs on top
+ * Panel content         - attached scrollable content Panel Panel hThumb          - horizontal scrollthumb Panel Panel vThumb          - vertical scrollthumb Panel f32 viewW / viewH      - resolved viewport width and height
  * f32 contentW / H       - effective content width and height
  * f32 minContentW / H    - natural minimum content bounds before scrolling engages
  * f32 offsetX / offsetY  - clamped scroll offsets
@@ -366,13 +361,13 @@ struct ContentPanel {
  * i8 lastScrollDirX      - latched horizontal scroll direction (-1, 0, +1)
  * i8 lastScrollDirY      - latched vertical scroll direction (-1, 0, +1)
  */
-struct ScrollPanel {
-    INHERITS(ContentPanel) ContentPanel base;
-    Panel *contentHost;
-    Panel *content;
-    Panel *hThumb;
-    Panel *vThumb;
-    ScrollPhysics *physics;
+struct ScrollPanelData {
+    INHERITS(ContentPanelData) ContentPanelData base;
+    Panel contentHost;
+    Panel content;
+    Panel hThumb;
+    Panel vThumb;
+    ScrollPhysics physics;
     f32 viewW;
     f32 viewH;
     f32 contentW;
@@ -395,14 +390,13 @@ struct ScrollPanel {
 /**
  * FlexPanel storage inheriting ContentPanel at offset 0.
  *
- * ContentPanel base       - embedded host ContentPanel
- * FlexDirection direction - primary layout axis (FLEX_ROW or FLEX_COLUMN)
+ * ContentPanel base       - embedded host ContentPanel FlexDirection direction - primary layout axis (FLEX_ROW or FLEX_COLUMN)
  * FlexAlign crossAlign    - cross-axis alignment (START, CENTER, END, STRETCH)
  * f32 gap                 - spacing between consecutive children
  * f32 padX / padY         - horizontal and vertical container padding
  */
-struct FlexPanel {
-    ContentPanel base;
+struct FlexPanelData {
+    ContentPanelData base;
     FlexDirection direction;
     FlexAlign crossAlign;
     f32 gap;
@@ -413,9 +407,8 @@ struct FlexPanel {
 /**
  * SplitPanel storage inheriting ContentPanel at offset 0.
  *
- * ContentPanel base                - embedded host ContentPanel
- * SplitOrientation orientation     - SPLIT_ROW or SPLIT_COLUMN
- * Panel *panes[]                   - mounted pane Panels in order
+ * ContentPanel base                - embedded host ContentPanel SplitOrientation orientation     - SPLIT_ROW or SPLIT_COLUMN
+ * Panel panes[]                   - mounted pane Panels in order
  * f32 fixedSizes[]                 - fixed pixel size for anchored/non-resizable panes
  * f32 weights[]                    - normalized flex share weights
  * bool anchored[]                  - per-pane anchor lock flags (default false)
@@ -431,10 +424,10 @@ struct FlexPanel {
  * u32 dividerColorRGBA             - resting divider fill color
  * u32 dividerHoverRGBA             - hovered divider border color
  */
-struct SplitPanel {
-    INHERITS(ContentPanel) ContentPanel base;
+struct SplitPanelData {
+    INHERITS(ContentPanelData) ContentPanelData base;
     SplitOrientation orientation;
-    Panel *panes[SPLIT_PANEL_MAX_PANES];
+    Panel panes[SPLIT_PANEL_MAX_PANES];
     f32 fixedSizes[SPLIT_PANEL_MAX_PANES];
     f32 weights[SPLIT_PANEL_MAX_PANES];
     bool anchored[SPLIT_PANEL_MAX_PANES];
@@ -455,14 +448,13 @@ struct SplitPanel {
 /**
  * GridPanel storage inheriting ContentPanel at offset 0.
  *
- * ContentPanel base - embedded host ContentPanel
- * u32 columns       - number of grid columns (>= 1)
+ * ContentPanel base - embedded host ContentPanel u32 columns       - number of grid columns (>= 1)
  * f32 gapX/gapY     - horizontal and vertical cell gaps
  * f32 padX/padY     - outer grid padding
  * f32 rowHeight     - fixed row height (> 0) or 0 for equal auto split
  */
-struct GridPanel {
-    ContentPanel base;
+struct GridPanelData {
+    ContentPanelData base;
     u32 columns;
     f32 gapX;
     f32 gapY;
@@ -474,13 +466,12 @@ struct GridPanel {
 /**
  * LayeredPanel storage inheriting ContentPanel at offset 0.
  *
- * ContentPanel base  - embedded host ContentPanel
- * LayeredSlot *slots - growable z-sorted layer slot array
+ * ContentPanel base  - embedded host ContentPanel LayeredSlot *slots - growable z-sorted layer slot array
  * u32 count          - active layer count
  * u32 capacity       - allocated slot capacity
  */
-struct LayeredPanel {
-    ContentPanel base;
+struct LayeredPanelData {
+    ContentPanelData base;
     LayeredSlot *slots;
     u32 count;
     u32 capacity;
@@ -489,24 +480,22 @@ struct LayeredPanel {
 /**
  * CardPanel storage inheriting ContentPanel at offset 0.
  *
- * ContentPanel base    - embedded card surface ContentPanel
- * Label *titleLabel    - card headline Label (owned by base)
- * Label *subtitleLabel - card subhead Label (owned by base)
+ * ContentPanel base    - embedded card surface ContentPanel Label titleLabel    - card headline Label (owned by base)
+ * Label subtitleLabel - card subhead Label (owned by base)
  * u32 accentRGBA       - packed RGBA8 accent dot and hover border color
  */
-struct CardPanel {
-    ContentPanel base;
-    Label *titleLabel;
-    Label *subtitleLabel;
+struct CardPanelData {
+    ContentPanelData base;
+    Label titleLabel;
+    Label subtitleLabel;
     u32 accentRGBA;
 };
 
 /**
  * TabPanel storage inheriting ContentPanel at offset 0.
  *
- * ContentPanel base         - embedded outer container ContentPanel
- * FlexPanel *bar            - top horizontal tab bar FlexPanel (child of base)
- * const TextAtlas *tabAtlas - optional custom TextAtlas for tab labels
+ * ContentPanel base         - embedded outer container ContentPanel FlexPanel bar            - top horizontal tab bar FlexPanel (child of base)
+ * TextAtlas tabAtlas - optional custom TextAtlas for tab labels
  * f32 tabBarHeight          - tab bar height in Frame units
  * TabSlot slots[]           - registered tab button/page bindings
  * u32 count                 - active tab count
@@ -514,10 +503,10 @@ struct CardPanel {
  * TabChangeFn onChangeCb    - optional tab change callback
  * any onChangeUd            - tab change callback context
  */
-struct TabPanel {
-    ContentPanel base;
-    FlexPanel *bar;
-    const TextAtlas *tabAtlas;
+struct TabPanelData {
+    ContentPanelData base;
+    FlexPanel bar;
+    TextAtlas tabAtlas;
     f32 tabBarHeight;
     TabSlot slots[TAB_PANEL_MAX_TABS];
     u32 count;
@@ -529,8 +518,7 @@ struct TabPanel {
 /**
  * Button storage inheriting LeafPanel at offset 0 (zero child array).
  *
- * LeafPanel base       - embedded clickable button LeafPanel
- * Label *label         - centered caption Label (owned by base)
+ * LeafPanel base       - embedded clickable button LeafPanel Label label         - centered caption Label (owned by base)
  * f32 rawWidth         - requested width or SIZE_AUTO
  * f32 rawHeight        - requested height or SIZE_AUTO
  * u32 normalBgRGBA     - resting fill color
@@ -544,9 +532,9 @@ struct TabPanel {
  * ButtonClickFn onClickCb - click handler callback
  * any onClickUd        - click handler context
  */
-struct Button {
-    LeafPanel base;
-    Label *label;
+struct ButtonData {
+    LeafPanelData base;
+    Label label;
     f32 rawWidth;
     f32 rawHeight;
     u32 normalBgRGBA;
@@ -562,42 +550,42 @@ struct Button {
 };
 
 /** Base Panel, LeafPanel, and ContentPanel in-place initializers. */
-bool Panel_initBase(Panel *p, f32 width, f32 height, PanelHandler handler);
-bool LeafPanel_initBase(LeafPanel *lp, f32 width, f32 height, PanelHandler handler);
-bool ContentPanel_initBase(ContentPanel *cp, f32 width, f32 height, PanelHandler handler);
-fn ContentPanel_setParentLink(Panel *child, Panel *parent);
-fn ContentPanel_destroyChildren(ContentPanel *cp);
-fn Panel_setLayoutSize(Panel *panel, f32 width, f32 height);
-fn Panel_setLayoutLocation(Panel *panel, f32 x, f32 y);
-fn Panel_clearLayoutOverrides(Panel *panel);
-fn Panel_setTopMaximumLayer(Panel *panel);
-bool Panel_isTopMaximumLayer(const Panel *panel);
+bool Panel_initBase(Panel p, f32 width, f32 height, PanelHandler handler);
+bool LeafPanel_initBase(LeafPanel lp, f32 width, f32 height, PanelHandler handler);
+bool ContentPanel_initBase(ContentPanel cp, f32 width, f32 height, PanelHandler handler);
+fn ContentPanel_setParentLink(Panel child, Panel parent);
+fn ContentPanel_destroyChildren(ContentPanel cp);
+fn Panel_setLayoutSize(Panel panel, f32 width, f32 height);
+fn Panel_setLayoutLocation(Panel panel, f32 x, f32 y);
+fn Panel_clearLayoutOverrides(Panel panel);
+fn Panel_setTopMaximumLayer(Panel panel);
+bool Panel_isTopMaximumLayer(Panel panel);
 
 /** Flat type-switched internal lifecycle hooks (zero vtables). */
-fn SplitPanel_onResolveLayout(SplitPanel *split, Rect resolvedRect);
-fn ScrollPanel_onResolveLayout(ScrollPanel *scroll, Rect resolvedRect);
-bool ScrollPanel_onPostResolveLayout(ScrollPanel *scroll);
-bool ScrollPanel_onTickStep(ScrollPanel *scroll, f32 dtSeconds);
-fn FlexPanel_onResolveLayout(FlexPanel *flex, Rect resolvedRect);
-bool FlexPanel_onPostResolveLayout(FlexPanel *flex);
-fn FlexPanel_contentExtent(const FlexPanel *flex, f32 *outW, f32 *outH);
-fn GridPanel_onResolveLayout(GridPanel *grid, Rect resolvedRect);
-fn TabPanel_onResolveLayout(TabPanel *tabs, Rect resolvedRect);
-fn CardPanel_onResolveLayout(CardPanel *card, Rect resolvedRect);
-fn Button_onResolveLayout(Button *button, Rect resolvedRect);
-fn OverlayRoot_onResolveLayout(OverlayRoot *root, Rect resolvedRect);
-fn MarkdownPanel_onResolveLayout(MarkdownPanel *mp, Rect resolvedRect);
-fn MarkdownPanel_onCleanup(MarkdownPanel *mp);
-fn SvgPanel_onResolveLayout(SvgPanel *p, Rect resolvedRect);
-fn SvgPanel_onCleanup(SvgPanel *p);
-fn LayeredPanel_onCleanup(LayeredPanel *layered);
+fn SplitPanel_onResolveLayout(SplitPanel split, Rect resolvedRect);
+fn ScrollPanel_onResolveLayout(ScrollPanel scroll, Rect resolvedRect);
+bool ScrollPanel_onPostResolveLayout(ScrollPanel scroll);
+bool ScrollPanel_onTickStep(ScrollPanel scroll, f32 dtSeconds);
+fn FlexPanel_onResolveLayout(FlexPanel flex, Rect resolvedRect);
+bool FlexPanel_onPostResolveLayout(FlexPanel flex);
+fn FlexPanel_contentExtent(FlexPanel flex, f32 *outW, f32 *outH);
+fn GridPanel_onResolveLayout(GridPanel grid, Rect resolvedRect);
+fn TabPanel_onResolveLayout(TabPanel tabs, Rect resolvedRect);
+fn CardPanel_onResolveLayout(CardPanel card, Rect resolvedRect);
+fn Button_onResolveLayout(Button button, Rect resolvedRect);
+fn OverlayRoot_onResolveLayout(OverlayRoot root, Rect resolvedRect);
+fn MarkdownPanel_onResolveLayout(MarkdownPanel mp, Rect resolvedRect);
+fn MarkdownPanel_onCleanup(MarkdownPanel mp);
+fn SvgPanel_onResolveLayout(SvgPanel p, Rect resolvedRect);
+fn SvgPanel_onCleanup(SvgPanel p);
+fn LayeredPanel_onCleanup(LayeredPanel layered);
 
 /** Clock-aware scroll dispatch & latch helpers used by darling/frame. */
-bool Panel_fireScrollAt(Panel *panel, f32 dx, f32 dy, u64 nowMs);
-fn Panel_resetScrollLatches(Panel *panel);
+bool Panel_fireScrollAt(Panel panel, f32 dx, f32 dy, u64 nowMs);
+fn Panel_resetScrollLatches(Panel panel);
 
 /** Legacy ownership seam retained for ops layer compatibility. */
-fn Panel_ownChild(Panel *parent, Panel *child);
-bool Panel_disownChild(Panel *parent, Panel *child);
+fn Panel_ownChild(Panel parent, Panel child);
+bool Panel_disownChild(Panel parent, Panel child);
 
 #endif

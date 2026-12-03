@@ -1,5 +1,6 @@
 #define DARLING_PANEL_IMPL
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "overlay/toast_internal.h"
 #include "nio/darling_memory.h"
 
@@ -17,14 +18,13 @@
 #define TOAST_MSG_RGBA      0xCBD5E1FFu
 #define TOAST_SHADOW_RGBA   0x00000080u
 
-_Static_assert(offsetof(Toast, base) == 0, "Toast must embed Panel at offset 0");
+_Static_assert(offsetof(ToastData, base) == 0, "Toast must embed Panel at offset 0");
 
 ;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * ============================================================================
- * DEFINITION: Toast
- * ============================================================================
+ * DEFINITION: Toast ============================================================================
  * Non-modal notification card widget embedding Panel at offset 0. Renders a
  * colored left accent bar, headline and wrapped body Labels, and an optional
  * dismiss 'x' Button, with owner-stepped auto-dismiss timing.
@@ -46,18 +46,17 @@ _Static_assert(offsetof(Toast, base) == 0, "Toast must embed Panel at offset 0")
  *
  * --FIELDS-------------------------------
  * public   Panel base             embedded card Panel at offset 0
- * private  Panel *accentBar       owns left accent bar Panel, 1:1
- * private  Label *titleLabel      owns title Label, 1:1
- * private  Label *messageLabel    owns body message Label, 1:1
- * private  Button *dismissButton  owns dismiss 'x' Button, 1:1
+ * private  Panel accentBar       owns left accent bar Panel, 1:1
+ * private  Label titleLabel      owns title Label, 1:1
+ * private  Label messageLabel    owns body message Label, 1:1
+ * private  Button dismissButton  owns dismiss 'x' Button, 1:1
  * private  ToastVariant variant   semantic variant
  * private  f32 width              card width
  * private  f32 durationSec        auto-dismiss timeout in seconds
  * private  f32 elapsedSec         elapsed active time in seconds
  * private  bool dismissible       true if close button is visible
  * private  bool dismissed         true once dismissed or expired
- * private  bool managedByStack    true when ticked by ToastStack
- * private  utf8 title[]           NUL-terminated title text
+ * private  bool managedByStack    true when ticked by ToastStack private  utf8 title[]           NUL-terminated title text
  * private  utf8 message[]         NUL-terminated message text
  * private  ToastDismissFn onDismissCb optional dismiss callback
  * private  any onDismissUd        dismiss callback userdata
@@ -74,8 +73,7 @@ _Static_assert(offsetof(Toast, base) == 0, "Toast must embed Panel at offset 0")
  * private  toastVariantColor      maps ToastVariant to RGBA8 accent color
  * private  toastCopyText          bounded string copy helper
  * private  toastSyncLayout        sizes and positions accent, labels, and button
- * private  toastOnCloseClick      ButtonClickFn dismissing Toast
- * private  toastLayoutHook        PanelLayoutFn keeping layout aligned
+ * private  toastOnCloseClick      ButtonClickFn dismissing Toast private  toastLayoutHook        PanelLayoutFn keeping layout aligned
  * private  toastTickHook          PanelTickFn for standalone auto-dismiss
  *
  * --GETTERS------------------------------
@@ -100,224 +98,254 @@ _Static_assert(offsetof(Toast, base) == 0, "Toast must embed Panel at offset 0")
  */
 
 ;;GETTER
-Panel *Toast_panel(const Toast *t)
+Panel Toast_panel(Toast t)
 {
-    if (!t)
-        return nullptr;
+    ToastData *d = t.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*t).base;
+    Panel out = Panel_zero();
+    out.id = t.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static Panel *Toast_accentField(const Toast *t)
+static Panel Toast_accentField(Toast t)
 {
-    if (!t)
-        return nullptr;
+    ToastData *d = t.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (*t).accentBar;
+    return (*d).accentBar;
 }
 
 ;;SETTER
-static fn Toast_setAccentField(Toast *t, Panel *bar)
+static fn Toast_setAccentField(Toast t, Panel bar)
 {
-    if (t)
-        (*t).accentBar = bar;
+    ToastData *d = t.pointer;
+    if (d && d != FREED)
+        (*d).accentBar = bar;
 }
 
 ;;GETTER
-static Label *Toast_titleLabelField(const Toast *t)
+static Label Toast_titleLabelField(Toast t)
 {
-    if (!t)
-        return nullptr;
+    ToastData *d = t.pointer;
+    if (!d || d == FREED)
+        return Label_zero();
 
-    return (*t).titleLabel;
+    return (*d).titleLabel;
 }
 
 ;;SETTER
-static fn Toast_setTitleLabelField(Toast *t, Label *lbl)
+static fn Toast_setTitleLabelField(Toast t, Label lbl)
 {
-    if (t)
-        (*t).titleLabel = lbl;
+    ToastData *d = t.pointer;
+    if (d && d != FREED)
+        (*d).titleLabel = lbl;
 }
 
 ;;GETTER
-static Label *Toast_msgLabelField(const Toast *t)
+static Label Toast_msgLabelField(Toast t)
 {
-    if (!t)
-        return nullptr;
+    ToastData *d = t.pointer;
+    if (!d || d == FREED)
+        return Label_zero();
 
-    return (*t).messageLabel;
+    return (*d).messageLabel;
 }
 
 ;;SETTER
-static fn Toast_setMsgLabelField(Toast *t, Label *lbl)
+static fn Toast_setMsgLabelField(Toast t, Label lbl)
 {
-    if (t)
-        (*t).messageLabel = lbl;
+    ToastData *d = t.pointer;
+    if (d && d != FREED)
+        (*d).messageLabel = lbl;
 }
 
 ;;GETTER
-static Button *Toast_dismissBtnField(const Toast *t)
+static Button Toast_dismissBtnField(Toast t)
 {
-    if (!t)
-        return nullptr;
+    ToastData *d = t.pointer;
+    if (!d || d == FREED)
+        return Button_zero();
 
-    return (*t).dismissButton;
+    return (*d).dismissButton;
 }
 
 ;;SETTER
-static fn Toast_setDismissBtnField(Toast *t, Button *btn)
+static fn Toast_setDismissBtnField(Toast t, Button btn)
 {
-    if (t)
-        (*t).dismissButton = btn;
+    ToastData *d = t.pointer;
+    if (d && d != FREED)
+        (*d).dismissButton = btn;
 }
 
 ;;GETTER
-ToastVariant Toast_variant(const Toast *t)
+ToastVariant Toast_variant(Toast t)
 {
-    if (!t)
+    ToastData *d = t.pointer;
+    if (!d || d == FREED)
         return TOAST_INFO;
 
-    return (*t).variant;
+    return (*d).variant;
 }
 
 ;;SETTER
-static fn Toast_setVariantField(Toast *t, ToastVariant variant)
+static fn Toast_setVariantField(Toast t, ToastVariant variant)
 {
-    if (t)
-        (*t).variant = variant;
+    ToastData *d = t.pointer;
+    if (d && d != FREED)
+        (*d).variant = variant;
 }
 
 ;;GETTER
-static f32 Toast_widthField(const Toast *t)
+static f32 Toast_widthField(Toast t)
 {
-    if (!t)
+    ToastData *d = t.pointer;
+    if (!d || d == FREED)
         return TOAST_DEFAULT_WIDTH;
 
-    return (*t).width;
+    return (*d).width;
 }
 
 ;;SETTER
-static fn Toast_setWidthField(Toast *t, f32 width)
+static fn Toast_setWidthField(Toast t, f32 width)
 {
-    if (t)
-        (*t).width = width;
+    ToastData *d = t.pointer;
+    if (d && d != FREED)
+        (*d).width = width;
 }
 
 ;;GETTER
-f32 Toast_duration(const Toast *t)
+f32 Toast_duration(Toast t)
 {
-    if (!t)
+    ToastData *d = t.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*t).durationSec;
+    return (*d).durationSec;
 }
 
 ;;SETTER
-static fn Toast_setDurationField(Toast *t, f32 sec)
+static fn Toast_setDurationField(Toast t, f32 sec)
 {
-    if (t)
-        (*t).durationSec = sec;
+    ToastData *d = t.pointer;
+    if (d && d != FREED)
+        (*d).durationSec = sec;
 }
 
 ;;GETTER
-static f32 Toast_elapsedField(const Toast *t)
+static f32 Toast_elapsedField(Toast t)
 {
-    if (!t)
+    ToastData *d = t.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*t).elapsedSec;
+    return (*d).elapsedSec;
 }
 
 ;;SETTER
-static fn Toast_setElapsedField(Toast *t, f32 sec)
+static fn Toast_setElapsedField(Toast t, f32 sec)
 {
-    if (t)
-        (*t).elapsedSec = sec;
+    ToastData *d = t.pointer;
+    if (d && d != FREED)
+        (*d).elapsedSec = sec;
 }
 
 ;;GETTER
-bool Toast_isDismissible(const Toast *t)
+bool Toast_isDismissible(Toast t)
 {
-    if (!t)
+    ToastData *d = t.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*t).dismissible;
+    return (*d).dismissible;
 }
 
 ;;SETTER
-static fn Toast_setDismissibleField(Toast *t, bool dismissible)
+static fn Toast_setDismissibleField(Toast t, bool dismissible)
 {
-    if (t)
-        (*t).dismissible = dismissible;
+    ToastData *d = t.pointer;
+    if (d && d != FREED)
+        (*d).dismissible = dismissible;
 }
 
 ;;GETTER
-bool Toast_isDismissed(const Toast *t)
+bool Toast_isDismissed(Toast t)
 {
-    if (!t)
+    ToastData *d = t.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*t).dismissed;
+    return (*d).dismissed;
 }
 
 ;;SETTER
-static fn Toast_setDismissedField(Toast *t, bool dismissed)
+static fn Toast_setDismissedField(Toast t, bool dismissed)
 {
-    if (t)
-        (*t).dismissed = dismissed;
+    ToastData *d = t.pointer;
+    if (d && d != FREED)
+        (*d).dismissed = dismissed;
 }
 
 ;;GETTER
-static bool Toast_managedField(const Toast *t)
+static bool Toast_managedField(Toast t)
 {
-    if (!t)
+    ToastData *d = t.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*t).managedByStack;
+    return (*d).managedByStack;
 }
 
 ;;SETTER
-fn Toast_setManagedByStack(Toast *t, bool managed)
+fn Toast_setManagedByStack(Toast t, bool managed)
 {
-    if (t)
-        (*t).managedByStack = managed;
+    ToastData *d = t.pointer;
+    if (d && d != FREED)
+        (*d).managedByStack = managed;
 }
 
 ;;GETTER
-string Toast_title(const Toast *t)
+string Toast_title(Toast t)
 {
-    if (!t)
+    ToastData *d = t.pointer;
+    if (!d || d == FREED)
         return "";
 
-    return (*t).title;
+    return (*d).title;
 }
 
 ;;GETTER
-static utf8 *Toast_titleBufMut(Toast *t)
+static utf8 *Toast_titleBufMut(Toast t)
 {
-    if (!t)
+    ToastData *d = t.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*t).title;
+    return (*d).title;
 }
 
 ;;GETTER
-string Toast_message(const Toast *t)
+string Toast_message(Toast t)
 {
-    if (!t)
+    ToastData *d = t.pointer;
+    if (!d || d == FREED)
         return "";
 
-    return (*t).message;
+    return (*d).message;
 }
 
 ;;GETTER
-static utf8 *Toast_messageBufMut(Toast *t)
+static utf8 *Toast_messageBufMut(Toast t)
 {
-    if (!t)
+    ToastData *d = t.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*t).message;
+    return (*d).message;
 }
 
 static fn toastCopyText(utf8 *dst, bytes cap, string src)
@@ -338,31 +366,34 @@ static fn toastCopyText(utf8 *dst, bytes cap, string src)
 }
 
 ;;GETTER
-static ToastDismissFn Toast_onDismissFnField(const Toast *t)
+static ToastDismissFn Toast_onDismissFnField(Toast t)
 {
-    if (!t)
+    ToastData *d = t.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*t).onDismissCb;
+    return (*d).onDismissCb;
 }
 
 ;;GETTER
-static any Toast_onDismissUdField(const Toast *t)
+static any Toast_onDismissUdField(Toast t)
 {
-    if (!t)
+    ToastData *d = t.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*t).onDismissUd;
+    return (*d).onDismissUd;
 }
 
 ;;SETTER
-fn Toast_onDismiss(Toast *t, ToastDismissFn cb, any userdata)
+fn Toast_onDismiss(Toast t, ToastDismissFn cb, any userdata)
 {
-    if (!t)
+    ToastData *d = t.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*t).onDismissCb = cb;
-    (*t).onDismissUd = userdata;
+    (*d).onDismissCb = cb;
+    (*d).onDismissUd = userdata;
 }
 
 /**
@@ -389,12 +420,12 @@ static u32 toastVariantColor(ToastVariant variant)
  * @param t      toast instance
  * @param targetW target width in Frame units (<= 0 uses configured width)
  */
-static fn toastSyncLayout(Toast *t, f32 targetW)
+static fn toastSyncLayout(Toast t, f32 targetW)
 {
-    if (!t)
+    if (!t.pointer)
         return;
 
-    Panel *base = Toast_panel(t);
+    Panel base = Toast_panel(t);
     f32 w = targetW > 0.0f ? targetW : Toast_widthField(t);
     if (w <= 0.0f)
         w = TOAST_DEFAULT_WIDTH;
@@ -404,11 +435,11 @@ static fn toastSyncLayout(Toast *t, f32 targetW)
     if (textMaxW < 60.0f)
         textMaxW = 60.0f;
 
-    Label *tl = Toast_titleLabelField(t);
-    Label *ml = Toast_msgLabelField(t);
+    Label tl = Toast_titleLabelField(t);
+    Label ml = Toast_msgLabelField(t);
     f32 curY = TOAST_PAD_Y;
 
-    if (tl) {
+    if (tl.pointer) {
         Label_setMaxWidth(tl, textMaxW);
         Label_setOffset(tl, TOAST_TEXT_X, curY);
         f32 th = Label_height(tl);
@@ -417,7 +448,7 @@ static fn toastSyncLayout(Toast *t, f32 targetW)
         curY += th + 4.0f;
     }
 
-    if (ml && Toast_message(t)[0] != '\0') {
+    if (ml.pointer && Toast_message(t)[0] != '\0') {
         Label_setVisible(ml, true);
         Label_setMaxWidth(ml, textMaxW);
         Label_setOffset(ml, TOAST_TEXT_X, curY);
@@ -426,7 +457,7 @@ static fn toastSyncLayout(Toast *t, f32 targetW)
             mh = 16.0f;
         curY += mh + TOAST_PAD_Y;
     } else {
-        if (ml)
+        if (ml.pointer)
             Label_setVisible(ml, false);
         curY += TOAST_PAD_Y;
     }
@@ -436,33 +467,37 @@ static fn toastSyncLayout(Toast *t, f32 targetW)
 
     (Panel_setSize)(base, w, curY);
 
-    Panel *bar = Toast_accentField(t);
-    if (bar) {
+    Panel bar = Toast_accentField(t);
+    if (bar.pointer) {
         (Panel_setLocation)(bar, 8.0f, 8.0f);
         (Panel_setSize)(bar, TOAST_ACCENT_W, curY - 16.0f);
     }
 
-    Button *btn = Toast_dismissBtnField(t);
-    if (btn) {
-        Panel *bp = Button_panel(btn);
+    Button btn = Toast_dismissBtnField(t);
+    if (btn.pointer) {
+        Panel bp = Button_panel(btn);
         (Panel_setLocation)(bp, w - TOAST_CLOSE_SIZE - 8.0f, 8.0f);
         (Panel_setVisible)(bp, Toast_isDismissible(t));
     }
 }
 
-static fn toastOnCloseClick(Button *button, any userdata)
+static fn toastOnCloseClick(Button button, any userdata)
 {
     (discard) button;
-    Toast *t = (Toast*) userdata;
-    if (t)
+    Toast t = Toast_zero();
+    t.id = TYPE_BYTE_ARRAY;
+    t.pointer = (ToastData*) userdata;
+    if (t.pointer)
         Toast_dismiss(t);
 }
 
-static fn toastLayoutHook(Panel *panel, Rect resolvedRect, any userdata)
+static fn toastLayoutHook(Panel panel, Rect resolvedRect, any userdata)
 {
     (discard) panel;
-    Toast *t = (Toast*) userdata;
-    if (!t || resolvedRect.width <= 0.0f)
+    Toast t = Toast_zero();
+    t.id = TYPE_BYTE_ARRAY;
+    t.pointer = (ToastData*) userdata;
+    if (!t.pointer || resolvedRect.width <= 0.0f)
         return;
 
     if (fabsf(resolvedRect.width - Toast_widthField(t)) > 0.5f) {
@@ -471,11 +506,13 @@ static fn toastLayoutHook(Panel *panel, Rect resolvedRect, any userdata)
     }
 }
 
-static bool toastTickHook(Panel *panel, f32 dtSeconds, any userdata)
+static bool toastTickHook(Panel panel, f32 dtSeconds, any userdata)
 {
     (discard) panel;
-    Toast *t = (Toast*) userdata;
-    if (!t || Toast_managedField(t) || Toast_isDismissed(t))
+    Toast t = Toast_zero();
+    t.id = TYPE_BYTE_ARRAY;
+    t.pointer = (ToastData*) userdata;
+    if (!t.pointer || Toast_managedField(t) || Toast_isDismissed(t))
         return false;
 
     if (Toast_step(t, dtSeconds)) {
@@ -487,15 +524,18 @@ static bool toastTickHook(Panel *panel, f32 dtSeconds, any userdata)
 }
 
 ;;CONSTRUCTOR
-Toast *Toast_4(string title, string message, ToastVariant variant, f32 width)
+Toast Toast_4(string title, string message, ToastVariant variant, f32 width)
 {
     f32 w = (isfinite(width) && width > 0.0f) ? width : TOAST_DEFAULT_WIDTH;
 
-    Toast *t = (Toast*) MemoryArena_alloc(Darling_arena(), 0, sizeof(Toast));
-    if (!t)
-        return nullptr;
+    ToastData *d = (ToastData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(ToastData));
+    if (!d)
+        return Toast_zero();
 
-    memset(t, 0, sizeof(Toast));
+    memset(d, 0, sizeof(ToastData));
+    Toast t = Toast_zero();
+    t.id = TYPE_BYTE_ARRAY;
+    t.pointer = d;
     Toast_setWidthField(t, w);
     Toast_setVariantField(t, variant);
     Toast_setDurationField(t, TOAST_DEFAULT_DURATION);
@@ -503,30 +543,30 @@ Toast *Toast_4(string title, string message, ToastVariant variant, f32 width)
     toastCopyText(Toast_titleBufMut(t), TOAST_TITLE_CAP, title ? title : "");
     toastCopyText(Toast_messageBufMut(t), TOAST_MESSAGE_CAP, message ? message : "");
 
-    Panel *base = Toast_panel(t);
+    Panel base = Toast_panel(t);
     PanelHandler handler;
     memset(&handler, 0, sizeof(PanelHandler));
     handler.panel = base;
-    handler.instance = t;
+    handler.instance = t.pointer;
     handler.kind = PANEL_KIND_PANEL;
 
-    if (!ContentPanel_initBase((ContentPanel*) base, w, TOAST_MIN_HEIGHT, handler)) {
-        MemoryArena_free(Darling_arena(), t);
-        return nullptr;
+    if (!ContentPanel_initBase(ContentPanel_fromPanel(Panel_as(base)), w, TOAST_MIN_HEIGHT, handler)) {
+        MemoryArena_free(Darling_arena(), t.pointer);
+        return Toast_zero();
     }
 
-    Panel *bar = Panel(TOAST_ACCENT_W, TOAST_MIN_HEIGHT - 16.0f);
-    Label *tl = Label(Toast_title(t), TOAST_TITLE_RGBA);
-    Label *ml = Label(Toast_message(t), TOAST_MSG_RGBA);
-    Button *btn = Button("x", TOAST_CLOSE_SIZE, TOAST_CLOSE_SIZE);
+    Panel bar = Panel(TOAST_ACCENT_W, TOAST_MIN_HEIGHT - 16.0f);
+    Label tl = Label(Toast_title(t), TOAST_TITLE_RGBA);
+    Label ml = Label(Toast_message(t), TOAST_MSG_RGBA);
+    Button btn = Button("x", TOAST_CLOSE_SIZE, TOAST_CLOSE_SIZE);
 
-    if (!bar || !tl || !ml || !btn) {
-        Button_destroy(btn);
-        Label_destroy(ml);
-        Label_destroy(tl);
-        Panel_destroy(bar);
-        Panel_destroy(base);
-        return nullptr;
+    if (!bar.pointer || !tl.pointer || !ml.pointer || !btn.pointer) {
+        Button_destroy(&btn);
+        Label_destroy(&ml);
+        Label_destroy(&tl);
+        Panel_destroy(&bar);
+        Panel_destroy(&base);
+        return Toast_zero();
     }
 
     (Panel_setBackground)(base, TOAST_BG_RGBA);
@@ -548,16 +588,16 @@ Toast *Toast_4(string title, string message, ToastVariant variant, f32 width)
     Button_setBorderColors(btn, 0x00000000u, 0x00000000u, 0.0f);
     Button_setTextColor(btn, 0x94A3B8FFu);
     (Panel_setRadius)(Button_panel(btn), 6.0f);
-    Button_onClick(btn, toastOnCloseClick, t);
+    Button_onClick(btn, toastOnCloseClick, t.pointer);
 
     if (!(Panel_add)(base, bar) || !(Panel_addLabel)(base, tl) ||
         !(Panel_addLabel)(base, ml) || !(Panel_add)(base, Button_panel(btn))) {
-        Button_destroy(btn);
-        Label_destroy(ml);
-        Label_destroy(tl);
-        Panel_destroy(bar);
-        Panel_destroy(base);
-        return nullptr;
+        Button_destroy(&btn);
+        Label_destroy(&ml);
+        Label_destroy(&tl);
+        Panel_destroy(&bar);
+        Panel_destroy(&base);
+        return Toast_zero();
     }
 
     Toast_setAccentField(t, bar);
@@ -565,20 +605,20 @@ Toast *Toast_4(string title, string message, ToastVariant variant, f32 width)
     Toast_setMsgLabelField(t, ml);
     Toast_setDismissBtnField(t, btn);
 
-    Panel_setOnLayout(base, toastLayoutHook, t);
-    Panel_onTick(base, toastTickHook, t);
+    Panel_setOnLayout(base, toastLayoutHook, t.pointer);
+    Panel_onTick(base, toastTickHook, t.pointer);
     toastSyncLayout(t, w);
     return t;
 }
 
 ;;CONSTRUCTOR
-Toast *Toast_3(string title, string message, ToastVariant variant)
+Toast Toast_3(string title, string message, ToastVariant variant)
 {
     return Toast_4(title, message, variant, TOAST_DEFAULT_WIDTH);
 }
 
 ;;CONSTRUCTOR
-Toast *Toast_2(string title, string message)
+Toast Toast_2(string title, string message)
 {
     return Toast_4(title, message, TOAST_INFO, TOAST_DEFAULT_WIDTH);
 }
@@ -589,51 +629,51 @@ fn Toast_destroy(Toast *t)
     if (!t)
         return;
 
-    Panel *base = Toast_panel(t);
-    if (base && !(Panel_parent)(base) && !(Panel_isOwnedByFrame)(base))
-        Panel_destroy(base);
+    Panel base = Toast_panel(*t);
+    if (base.pointer && !(Panel_parent)(base).pointer && !(Panel_isOwnedByFrame)(base))
+        Panel_destroy(&base);
 }
 
-fn Toast_setVariant(Toast *t, ToastVariant variant)
+fn Toast_setVariant(Toast t, ToastVariant variant)
 {
-    if (!t)
+    if (!t.pointer)
         return;
 
     Toast_setVariantField(t, variant);
-    Panel *bar = Toast_accentField(t);
-    if (bar)
+    Panel bar = Toast_accentField(t);
+    if (bar.pointer)
         (Panel_setBackground)(bar, toastVariantColor(variant));
 }
 
-fn Toast_setTitle(Toast *t, string title)
+fn Toast_setTitle(Toast t, string title)
 {
-    if (!t)
+    if (!t.pointer)
         return;
 
     toastCopyText(Toast_titleBufMut(t), TOAST_TITLE_CAP, title ? title : "");
-    Label *tl = Toast_titleLabelField(t);
-    if (tl)
+    Label tl = Toast_titleLabelField(t);
+    if (tl.pointer)
         Label_setText(tl, Toast_title(t));
 
     toastSyncLayout(t, Toast_widthField(t));
 }
 
-fn Toast_setMessage(Toast *t, string message)
+fn Toast_setMessage(Toast t, string message)
 {
-    if (!t)
+    if (!t.pointer)
         return;
 
     toastCopyText(Toast_messageBufMut(t), TOAST_MESSAGE_CAP, message ? message : "");
-    Label *ml = Toast_msgLabelField(t);
-    if (ml)
+    Label ml = Toast_msgLabelField(t);
+    if (ml.pointer)
         Label_setText(ml, Toast_message(t));
 
     toastSyncLayout(t, Toast_widthField(t));
 }
 
-fn Toast_setDuration(Toast *t, f32 seconds)
+fn Toast_setDuration(Toast t, f32 seconds)
 {
-    if (!t)
+    if (!t.pointer)
         return;
 
     f32 d = isfinite(seconds) ? seconds : TOAST_DEFAULT_DURATION;
@@ -644,9 +684,9 @@ fn Toast_setDuration(Toast *t, f32 seconds)
     Toast_setElapsedField(t, 0.0f);
 }
 
-f32 Toast_remaining(const Toast *t)
+f32 Toast_remaining(Toast t)
 {
-    if (!t || Toast_isDismissed(t))
+    if (!t.pointer || Toast_isDismissed(t))
         return 0.0f;
 
     f32 dur = Toast_duration(t);
@@ -657,18 +697,18 @@ f32 Toast_remaining(const Toast *t)
     return rem > 0.0f ? rem : 0.0f;
 }
 
-fn Toast_setDismissible(Toast *t, bool dismissible)
+fn Toast_setDismissible(Toast t, bool dismissible)
 {
-    if (!t)
+    if (!t.pointer)
         return;
 
     Toast_setDismissibleField(t, dismissible);
     toastSyncLayout(t, Toast_widthField(t));
 }
 
-fn Toast_dismiss(Toast *t)
+fn Toast_dismiss(Toast t)
 {
-    if (!t || Toast_isDismissed(t))
+    if (!t.pointer || Toast_isDismissed(t))
         return;
 
     Toast_setDismissedField(t, true);
@@ -677,9 +717,9 @@ fn Toast_dismiss(Toast *t)
         cb(t, Toast_onDismissUdField(t));
 }
 
-bool Toast_step(Toast *t, f32 dtSeconds)
+bool Toast_step(Toast t, f32 dtSeconds)
 {
-    if (!t)
+    if (!t.pointer)
         return false;
 
     if (Toast_isDismissed(t))

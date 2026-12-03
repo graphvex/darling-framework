@@ -1,6 +1,7 @@
 /** darling/input/range_slider.c -- dual-thumb RangeSlider inheriting ProgressBar. */
 
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "input/range_slider_internal.h"
 #include "nio/darling_memory.h"
 
@@ -11,7 +12,7 @@
 #define RANGE_SLIDER_DEFAULT_HEIGHT  20.0f
 #define RANGE_SLIDER_HANDLE_SIZE     18.0f
 
-_Static_assert(offsetof(RangeSlider, base) == 0, "RangeSlider must inherit ProgressBar at offset 0");
+_Static_assert(offsetof(RangeSliderData, base) == 0, "RangeSlider must inherit ProgressBar at offset 0");
 
 ;;INHERITS(ProgressBar)
 ;;DEFINITION
@@ -36,8 +37,8 @@ _Static_assert(offsetof(RangeSlider, base) == 0, "RangeSlider must inherit Progr
  *
  * --FIELDS-------------------------------
  * public   ProgressBar base             embedded ProgressBar at offset 0
- * private  Panel *lowHandle             owns low thumb Panel, 1:1
- * private  Panel *highHandle            owns high thumb Panel, 1:1
+ * private  Panel lowHandle             owns low thumb Panel, 1:1
+ * private  Panel highHandle            owns high thumb Panel, 1:1
  * private  f32 minVal                   sanitized lower bound
  * private  f32 maxVal                   sanitized upper bound
  * private  f32 lowVal                   current low value
@@ -53,15 +54,12 @@ _Static_assert(offsetof(RangeSlider, base) == 0, "RangeSlider must inherit Progr
  * public   RangeSlider(...)             0/2-arity constructors
  *
  * --FUNCTIONS----------------------------
- * public   RangeSlider_destroy          destroys detached RangeSlider
- * public   RangeSlider_onResolveLayout  repositions range fill and handles
+ * public   RangeSlider_destroy          destroys detached RangeSlider public   RangeSlider_onResolveLayout  repositions range fill and handles
  *
  * --GETTERS------------------------------
  * public   RangeSlider_progressBar      returns base ProgressBar pointer
  * public   RangeSlider_panel            returns base Panel pointer
- * public   RangeSlider_lowHandle        returns low thumb Panel
- * public   RangeSlider_highHandle       returns high thumb Panel
- * public   RangeSlider_lowValue         returns low value
+ * public   RangeSlider_lowHandle        returns low thumb Panel public   RangeSlider_highHandle       returns high thumb Panel public   RangeSlider_lowValue         returns low value
  * public   RangeSlider_highValue        returns high value
  * public   RangeSlider_min              returns minimum range bound
  * public   RangeSlider_max              returns maximum range bound
@@ -74,199 +72,223 @@ _Static_assert(offsetof(RangeSlider, base) == 0, "RangeSlider must inherit Progr
  */
 
 ;;GETTER
-static ProgressBar *RangeSlider_baseMut(RangeSlider *rs)
+static ProgressBar RangeSlider_baseMut(RangeSlider rs)
 {
-    if (!rs)
-        return nullptr;
+    RangeSliderData *d = rs.pointer;
+    if (!d || d == FREED)
+        return ProgressBar_zero();
 
-    return &(*rs).base;
+    ProgressBar out = ProgressBar_zero();
+    out.id = TYPE_BYTE_ARRAY;
+    out.pointer = &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static Panel *RangeSlider_lowHandleField(const RangeSlider *rs)
+static Panel RangeSlider_lowHandleField(RangeSlider rs)
 {
-    if (!rs)
-        return nullptr;
+    RangeSliderData *d = rs.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (*rs).lowHandle;
+    return (*d).lowHandle;
 }
 
 ;;SETTER
-static fn RangeSlider_setLowHandleField(RangeSlider *rs, Panel *h)
+static fn RangeSlider_setLowHandleField(RangeSlider rs, Panel h)
 {
-    if (!rs)
+    RangeSliderData *d = rs.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*rs).lowHandle = h;
+    (*d).lowHandle = h;
 }
 
 ;;GETTER
-static Panel *RangeSlider_highHandleField(const RangeSlider *rs)
+static Panel RangeSlider_highHandleField(RangeSlider rs)
 {
-    if (!rs)
-        return nullptr;
+    RangeSliderData *d = rs.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (*rs).highHandle;
+    return (*d).highHandle;
 }
 
 ;;SETTER
-static fn RangeSlider_setHighHandleField(RangeSlider *rs, Panel *h)
+static fn RangeSlider_setHighHandleField(RangeSlider rs, Panel h)
 {
-    if (!rs)
+    RangeSliderData *d = rs.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*rs).highHandle = h;
+    (*d).highHandle = h;
 }
 
 ;;GETTER
-static f32 RangeSlider_minField(const RangeSlider *rs)
+static f32 RangeSlider_minField(RangeSlider rs)
 {
-    if (!rs)
+    RangeSliderData *d = rs.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*rs).minVal;
+    return (*d).minVal;
 }
 
 ;;GETTER
-static f32 RangeSlider_maxField(const RangeSlider *rs)
+static f32 RangeSlider_maxField(RangeSlider rs)
 {
-    if (!rs)
+    RangeSliderData *d = rs.pointer;
+    if (!d || d == FREED)
         return 1.0f;
 
-    return (*rs).maxVal;
+    return (*d).maxVal;
 }
 
 ;;SETTER
-static fn RangeSlider_setRangeFields(RangeSlider *rs, f32 minVal, f32 maxVal)
+static fn RangeSlider_setRangeFields(RangeSlider rs, f32 minVal, f32 maxVal)
 {
-    if (!rs)
+    RangeSliderData *d = rs.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*rs).minVal = minVal;
-    (*rs).maxVal = maxVal;
+    (*d).minVal = minVal;
+    (*d).maxVal = maxVal;
 }
 
 ;;GETTER
-static f32 RangeSlider_lowField(const RangeSlider *rs)
+static f32 RangeSlider_lowField(RangeSlider rs)
 {
-    if (!rs)
+    RangeSliderData *d = rs.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*rs).lowVal;
+    return (*d).lowVal;
 }
 
 ;;GETTER
-static f32 RangeSlider_highField(const RangeSlider *rs)
+static f32 RangeSlider_highField(RangeSlider rs)
 {
-    if (!rs)
+    RangeSliderData *d = rs.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*rs).highVal;
+    return (*d).highVal;
 }
 
 ;;SETTER
-static fn RangeSlider_setValueFields(RangeSlider *rs, f32 lowVal, f32 highVal)
+static fn RangeSlider_setValueFields(RangeSlider rs, f32 lowVal, f32 highVal)
 {
-    if (!rs)
+    RangeSliderData *d = rs.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*rs).lowVal = lowVal;
-    (*rs).highVal = highVal;
+    (*d).lowVal = lowVal;
+    (*d).highVal = highVal;
 }
 
 ;;GETTER
-static u32 RangeSlider_activeThumbField(const RangeSlider *rs)
+static u32 RangeSlider_activeThumbField(RangeSlider rs)
 {
-    if (!rs)
+    RangeSliderData *d = rs.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*rs).activeThumb;
+    return (*d).activeThumb;
 }
 
 ;;SETTER
-static fn RangeSlider_setActiveThumbField(RangeSlider *rs, u32 thumb)
+static fn RangeSlider_setActiveThumbField(RangeSlider rs, u32 thumb)
 {
-    if (!rs)
+    RangeSliderData *d = rs.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*rs).activeThumb = thumb;
+    (*d).activeThumb = thumb;
 }
 
 ;;GETTER
-static bool RangeSlider_draggingField(const RangeSlider *rs)
+static bool RangeSlider_draggingField(RangeSlider rs)
 {
-    if (!rs)
+    RangeSliderData *d = rs.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*rs).dragging;
+    return (*d).dragging;
 }
 
 ;;SETTER
-static fn RangeSlider_setDraggingField(RangeSlider *rs, bool dragging)
+static fn RangeSlider_setDraggingField(RangeSlider rs, bool dragging)
 {
-    if (!rs)
+    RangeSliderData *d = rs.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*rs).dragging = dragging;
+    (*d).dragging = dragging;
 }
 
 ;;GETTER
-static f32 RangeSlider_dragScreenXField(const RangeSlider *rs)
+static f32 RangeSlider_dragScreenXField(RangeSlider rs)
 {
-    if (!rs)
+    RangeSliderData *d = rs.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*rs).dragScreenX;
+    return (*d).dragScreenX;
 }
 
 ;;GETTER
-static f32 RangeSlider_dragScreenYField(const RangeSlider *rs)
+static f32 RangeSlider_dragScreenYField(RangeSlider rs)
 {
-    if (!rs)
+    RangeSliderData *d = rs.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*rs).dragScreenY;
+    return (*d).dragScreenY;
 }
 
 ;;SETTER
-static fn RangeSlider_setDragScreenPos(RangeSlider *rs, f32 sx, f32 sy)
+static fn RangeSlider_setDragScreenPos(RangeSlider rs, f32 sx, f32 sy)
 {
-    if (!rs)
+    RangeSliderData *d = rs.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*rs).dragScreenX = sx;
-    (*rs).dragScreenY = sy;
+    (*d).dragScreenX = sx;
+    (*d).dragScreenY = sy;
 }
 
 ;;GETTER
-static RangeSliderChangeFn RangeSlider_onChangeFnField(const RangeSlider *rs)
+static RangeSliderChangeFn RangeSlider_onChangeFnField(RangeSlider rs)
 {
-    if (!rs)
+    RangeSliderData *d = rs.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*rs).onChangeCb;
+    return (*d).onChangeCb;
 }
 
 ;;GETTER
-static any RangeSlider_onChangeUdField(const RangeSlider *rs)
+static any RangeSlider_onChangeUdField(RangeSlider rs)
 {
-    if (!rs)
+    RangeSliderData *d = rs.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*rs).onChangeUd;
+    return (*d).onChangeUd;
 }
 
 ;;SETTER
-static fn RangeSlider_setOnChangeFields(RangeSlider *rs, RangeSliderChangeFn cb, any userdata)
+static fn RangeSlider_setOnChangeFields(RangeSlider rs, RangeSliderChangeFn cb, any userdata)
 {
-    if (!rs)
+    RangeSliderData *d = rs.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*rs).onChangeCb = cb;
-    (*rs).onChangeUd = userdata;
+    (*d).onChangeCb = cb;
+    (*d).onChangeUd = userdata;
 }
 
-static fn rangeSliderNorms(const RangeSlider *rs, f32 *outLowNorm, f32 *outHighNorm)
+static fn rangeSliderNorms(RangeSlider rs, f32 *outLowNorm, f32 *outHighNorm)
 {
     f32 minV = RangeSlider_minField(rs);
     f32 maxV = RangeSlider_maxField(rs);
@@ -295,9 +317,9 @@ static fn rangeSliderNorms(const RangeSlider *rs, f32 *outLowNorm, f32 *outHighN
     *outHighNorm = hiN;
 }
 
-static fn rangeSliderSyncGeometry(RangeSlider *rs, f32 width, f32 height)
+static fn rangeSliderSyncGeometry(RangeSlider rs, f32 width, f32 height)
 {
-    if (!rs)
+    if (!rs.pointer)
         return;
 
     f32 w = width > 0.0f ? width : 0.0f;
@@ -306,8 +328,8 @@ static fn rangeSliderSyncGeometry(RangeSlider *rs, f32 width, f32 height)
     f32 hiN = 0.0f;
     rangeSliderNorms(rs, &loN, &hiN);
 
-    Panel *fill = ProgressBar_fill(RangeSlider_progressBar(rs));
-    if (fill) {
+    Panel fill = ProgressBar_fill(RangeSlider_progressBar(rs));
+    if (fill.pointer) {
         f32 fx = loN * w;
         f32 fw = (hiN - loN) * w;
         if (fw < 0.0f)
@@ -317,8 +339,8 @@ static fn rangeSliderSyncGeometry(RangeSlider *rs, f32 width, f32 height)
         (Panel_setSize)(fill, fw, h);
     }
 
-    Panel *loH = RangeSlider_lowHandleField(rs);
-    if (loH) {
+    Panel loH = RangeSlider_lowHandleField(rs);
+    if (loH.pointer) {
         f32 hw = (Panel_width)(loH);
         f32 hh = (Panel_height)(loH);
         f32 travel = w - hw;
@@ -328,8 +350,8 @@ static fn rangeSliderSyncGeometry(RangeSlider *rs, f32 width, f32 height)
         (Panel_setLocation)(loH, loN * travel, (h - hh) * 0.5f);
     }
 
-    Panel *hiH = RangeSlider_highHandleField(rs);
-    if (hiH) {
+    Panel hiH = RangeSlider_highHandleField(rs);
+    if (hiH.pointer) {
         f32 hw = (Panel_width)(hiH);
         f32 hh = (Panel_height)(hiH);
         f32 travel = w - hw;
@@ -340,10 +362,10 @@ static fn rangeSliderSyncGeometry(RangeSlider *rs, f32 width, f32 height)
     }
 }
 
-static fn rangeSliderSyncCurrent(RangeSlider *rs)
+static fn rangeSliderSyncCurrent(RangeSlider rs)
 {
-    Panel *p = RangeSlider_panel(rs);
-    if (!p)
+    Panel p = RangeSlider_panel(rs);
+    if (!p.pointer)
         return;
 
     Rect r = (Panel_resolvedRect)(p);
@@ -352,9 +374,9 @@ static fn rangeSliderSyncCurrent(RangeSlider *rs)
     rangeSliderSyncGeometry(rs, w, h);
 }
 
-static fn rangeSliderApplyValues(RangeSlider *rs, f32 lowVal, f32 highVal, bool fireChange)
+static fn rangeSliderApplyValues(RangeSlider rs, f32 lowVal, f32 highVal, bool fireChange)
 {
-    if (!rs)
+    if (!rs.pointer)
         return;
 
     f32 minV = RangeSlider_minField(rs);
@@ -389,10 +411,10 @@ static fn rangeSliderApplyValues(RangeSlider *rs, f32 lowVal, f32 highVal, bool 
     }
 }
 
-static f32 rangeSliderNormFromLocalX(RangeSlider *rs, f32 localX)
+static f32 rangeSliderNormFromLocalX(RangeSlider rs, f32 localX)
 {
-    Panel *p = RangeSlider_panel(rs);
-    if (!p)
+    Panel p = RangeSlider_panel(rs);
+    if (!p.pointer)
         return 0.0f;
 
     Rect r = (Panel_resolvedRect)(p);
@@ -407,7 +429,7 @@ static f32 rangeSliderNormFromLocalX(RangeSlider *rs, f32 localX)
     return t;
 }
 
-static fn rangeSliderApplyNormToActiveThumb(RangeSlider *rs, f32 t)
+static fn rangeSliderApplyNormToActiveThumb(RangeSlider rs, f32 t)
 {
     f32 minV = RangeSlider_minField(rs);
     f32 maxV = RangeSlider_maxField(rs);
@@ -429,10 +451,12 @@ static fn rangeSliderApplyNormToActiveThumb(RangeSlider *rs, f32 t)
     }
 }
 
-static fn rangeSliderOnPress(Panel *panel, f32 localX, f32 localY, any userdata)
+static fn rangeSliderOnPress(Panel panel, f32 localX, f32 localY, any userdata)
 {
-    RangeSlider *rs = (RangeSlider*) userdata;
-    if (!rs || !panel)
+    RangeSlider rs = RangeSlider_zero();
+    rs.id = TYPE_BYTE_ARRAY;
+    rs.pointer = (RangeSliderData*) userdata;
+    if (!rs.pointer || !panel.pointer)
         return;
 
     f32 sx = 0.0f;
@@ -462,10 +486,12 @@ static fn rangeSliderOnPress(Panel *panel, f32 localX, f32 localY, any userdata)
     rangeSliderApplyNormToActiveThumb(rs, t);
 }
 
-static fn rangeSliderOnDrag(Panel *panel, f32 dx, f32 dy, any userdata)
+static fn rangeSliderOnDrag(Panel panel, f32 dx, f32 dy, any userdata)
 {
-    RangeSlider *rs = (RangeSlider*) userdata;
-    if (!rs || !panel)
+    RangeSlider rs = RangeSlider_zero();
+    rs.id = TYPE_BYTE_ARRAY;
+    rs.pointer = (RangeSliderData*) userdata;
+    if (!rs.pointer || !panel.pointer)
         return;
 
     (Panel_moveBy)(panel, -dx, -dy);
@@ -498,48 +524,56 @@ static fn rangeSliderOnDrag(Panel *panel, f32 dx, f32 dy, any userdata)
         rangeSliderApplyNormToActiveThumb(rs, rangeSliderNormFromLocalX(rs, localX));
 }
 
-static fn rangeSliderOnRelease([[maybe_unused]] Panel *panel,
+static fn rangeSliderOnRelease([[maybe_unused]] Panel panel,
                                [[maybe_unused]] f32 localX,
                                [[maybe_unused]] f32 localY,
                                any userdata)
 {
-    RangeSlider *rs = (RangeSlider*) userdata;
-    if (!rs)
+    RangeSlider rs = RangeSlider_zero();
+    rs.id = TYPE_BYTE_ARRAY;
+    rs.pointer = (RangeSliderData*) userdata;
+    if (!rs.pointer)
         return;
 
     RangeSlider_setDraggingField(rs, false);
     RangeSlider_setActiveThumbField(rs, 0u);
 }
 
-static fn rangeSliderLayoutHook([[maybe_unused]] Panel *panel, Rect resolvedRect, any userdata)
+static fn rangeSliderLayoutHook([[maybe_unused]] Panel panel, Rect resolvedRect, any userdata)
 {
-    RangeSlider_onResolveLayout((RangeSlider*) userdata, resolvedRect);
+    RangeSlider _h = RangeSlider_zero();
+    _h.id = TYPE_BYTE_ARRAY;
+    _h.pointer = (RangeSliderData*) userdata;
+    RangeSlider_onResolveLayout(_h, resolvedRect);
 }
 
-static RangeSlider *RangeSlider_init(f32 width, f32 height)
+static RangeSlider RangeSlider_init(f32 width, f32 height)
 {
-    RangeSlider *rs = (RangeSlider*) MemoryArena_alloc(Darling_arena(), 0, sizeof(RangeSlider));
-    if (!rs)
-        return nullptr;
+    RangeSliderData *d = (RangeSliderData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(RangeSliderData));
+    if (!d)
+        return RangeSlider_zero();
 
-    memset(rs, 0, sizeof(RangeSlider));
+    memset(d, 0, sizeof(RangeSliderData));
+    RangeSlider rs = RangeSlider_zero();
+    rs.id = TYPE_BYTE_ARRAY;
+    rs.pointer = d;
     f32 w = width > 0.0f ? width : RANGE_SLIDER_DEFAULT_WIDTH;
     f32 h = height > 0.0f ? height : RANGE_SLIDER_DEFAULT_HEIGHT;
-    ProgressBar *pb = RangeSlider_baseMut(rs);
-    Panel *p = ProgressBar_panel(pb);
+    ProgressBar pb = RangeSlider_baseMut(rs);
+    Panel p = ProgressBar_panel(pb);
 
     if (!ProgressBar_initInPlace(pb, w, h, PanelHandler_fromPanel(p))) {
-        MemoryArena_free(Darling_arena(), rs);
-        return nullptr;
+        MemoryArena_free(Darling_arena(), rs.pointer);
+        return RangeSlider_zero();
     }
 
-    Panel *loH = Panel(RANGE_SLIDER_HANDLE_SIZE, RANGE_SLIDER_HANDLE_SIZE);
-    Panel *hiH = Panel(RANGE_SLIDER_HANDLE_SIZE, RANGE_SLIDER_HANDLE_SIZE);
-    if (!loH || !hiH) {
-        Panel_destroy(hiH);
-        Panel_destroy(loH);
-        Panel_destroy(p);
-        return nullptr;
+    Panel loH = Panel(RANGE_SLIDER_HANDLE_SIZE, RANGE_SLIDER_HANDLE_SIZE);
+    Panel hiH = Panel(RANGE_SLIDER_HANDLE_SIZE, RANGE_SLIDER_HANDLE_SIZE);
+    if (!loH.pointer || !hiH.pointer) {
+        Panel_destroy(&hiH);
+        Panel_destroy(&loH);
+        Panel_destroy(&p);
+        return RangeSlider_zero();
     }
 
     (Panel_setBackground)(loH, ColorRGBA_pack(245u, 248u, 255u, 255u));
@@ -553,21 +587,21 @@ static RangeSlider *RangeSlider_init(f32 width, f32 height)
     (Panel_setPointerEvents)(hiH, PANEL_POINTER_NONE);
 
     if (!(Panel_add)(p, loH) || !(Panel_add)(p, hiH)) {
-        if (!Panel_parent(hiH))
-            Panel_destroy(hiH);
-        if (!Panel_parent(loH))
-            Panel_destroy(loH);
-        Panel_destroy(p);
-        return nullptr;
+        if (!Panel_parent(hiH).pointer)
+            Panel_destroy(&hiH);
+        if (!Panel_parent(loH).pointer)
+            Panel_destroy(&loH);
+        Panel_destroy(&p);
+        return RangeSlider_zero();
     }
 
     (Panel_setClipsChildren)(p, false);
     (Panel_setDraggable)(p, true);
     (Panel_onTick)(p, nullptr, nullptr);
-    (Panel_onPress)(p, rangeSliderOnPress, rs);
-    (Panel_onDrag)(p, rangeSliderOnDrag, rs);
-    (Panel_onRelease)(p, rangeSliderOnRelease, rs);
-    (Panel_setOnLayout)(p, rangeSliderLayoutHook, rs);
+    (Panel_onPress)(p, rangeSliderOnPress, rs.pointer);
+    (Panel_onDrag)(p, rangeSliderOnDrag, rs.pointer);
+    (Panel_onRelease)(p, rangeSliderOnRelease, rs.pointer);
+    (Panel_setOnLayout)(p, rangeSliderLayoutHook, rs.pointer);
 
     RangeSlider_setLowHandleField(rs, loH);
     RangeSlider_setHighHandleField(rs, hiH);
@@ -578,13 +612,13 @@ static RangeSlider *RangeSlider_init(f32 width, f32 height)
 }
 
 ;;CONSTRUCTOR
-RangeSlider *RangeSlider_0()
+RangeSlider RangeSlider_0()
 {
     return RangeSlider_init(RANGE_SLIDER_DEFAULT_WIDTH, RANGE_SLIDER_DEFAULT_HEIGHT);
 }
 
 ;;CONSTRUCTOR
-RangeSlider *RangeSlider_2(f32 width, f32 height)
+RangeSlider RangeSlider_2(f32 width, f32 height)
 {
     return RangeSlider_init(width, height);
 }
@@ -595,42 +629,50 @@ fn RangeSlider_destroy(RangeSlider *rs)
     if (!rs)
         return;
 
-    Panel *p = RangeSlider_panel(rs);
-    if (p && !Panel_parent(p) && !Panel_isOwnedByFrame(p))
-        Panel_destroy(p);
+    Panel p = RangeSlider_panel(*rs);
+    if (p.pointer && !Panel_parent(p).pointer && !Panel_isOwnedByFrame(p))
+        Panel_destroy(&p);
 }
 
 ;;GETTER
-ProgressBar *RangeSlider_progressBar(const RangeSlider *rs)
+ProgressBar RangeSlider_progressBar(RangeSlider rs)
 {
-    if (!rs)
-        return nullptr;
+    RangeSliderData *d = rs.pointer;
+    if (!d || d == FREED)
+        return ProgressBar_zero();
 
-    return (ProgressBar*) &(*rs).base;
+    ProgressBar out = ProgressBar_zero();
+    out.id = TYPE_BYTE_ARRAY;
+    out.pointer = &(*d).base;
+    return out;
 }
 
 ;;GETTER
-Panel *RangeSlider_panel(const RangeSlider *rs)
+Panel RangeSlider_panel(RangeSlider rs)
 {
-    if (!rs)
-        return nullptr;
+    RangeSliderData *d = rs.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return ProgressBar_panel(&(*rs).base);
+    ProgressBar out = ProgressBar_zero();
+    out.id = TYPE_BYTE_ARRAY;
+    out.pointer = &(*d).base;
+    return ProgressBar_panel(out);
 }
 
-Panel *RangeSlider_lowHandle(const RangeSlider *rs)
+Panel RangeSlider_lowHandle(RangeSlider rs)
 {
     return RangeSlider_lowHandleField(rs);
 }
 
-Panel *RangeSlider_highHandle(const RangeSlider *rs)
+Panel RangeSlider_highHandle(RangeSlider rs)
 {
     return RangeSlider_highHandleField(rs);
 }
 
-fn RangeSlider_setRange(RangeSlider *rs, f32 minVal, f32 maxVal)
+fn RangeSlider_setRange(RangeSlider rs, f32 minVal, f32 maxVal)
 {
-    if (!rs)
+    if (!rs.pointer)
         return;
 
     f32 lo = isfinite(minVal) ? minVal : 0.0f;
@@ -645,39 +687,39 @@ fn RangeSlider_setRange(RangeSlider *rs, f32 minVal, f32 maxVal)
     rangeSliderApplyValues(rs, RangeSlider_lowField(rs), RangeSlider_highField(rs), false);
 }
 
-fn RangeSlider_setValues(RangeSlider *rs, f32 lowVal, f32 highVal)
+fn RangeSlider_setValues(RangeSlider rs, f32 lowVal, f32 highVal)
 {
     rangeSliderApplyValues(rs, lowVal, highVal, false);
 }
 
-f32 RangeSlider_lowValue(const RangeSlider *rs)
+f32 RangeSlider_lowValue(RangeSlider rs)
 {
     return RangeSlider_lowField(rs);
 }
 
-f32 RangeSlider_highValue(const RangeSlider *rs)
+f32 RangeSlider_highValue(RangeSlider rs)
 {
     return RangeSlider_highField(rs);
 }
 
-f32 RangeSlider_min(const RangeSlider *rs)
+f32 RangeSlider_min(RangeSlider rs)
 {
     return RangeSlider_minField(rs);
 }
 
-f32 RangeSlider_max(const RangeSlider *rs)
+f32 RangeSlider_max(RangeSlider rs)
 {
     return RangeSlider_maxField(rs);
 }
 
-fn RangeSlider_onChange(RangeSlider *rs, RangeSliderChangeFn callback, any userdata)
+fn RangeSlider_onChange(RangeSlider rs, RangeSliderChangeFn callback, any userdata)
 {
     RangeSlider_setOnChangeFields(rs, callback, userdata);
 }
 
-fn RangeSlider_onResolveLayout(RangeSlider *rs, Rect resolvedRect)
+fn RangeSlider_onResolveLayout(RangeSlider rs, Rect resolvedRect)
 {
-    if (!rs)
+    if (!rs.pointer)
         return;
 
     rangeSliderSyncGeometry(rs, resolvedRect.width, resolvedRect.height);

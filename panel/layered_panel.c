@@ -2,6 +2,7 @@
 
 #define DARLING_PANEL_IMPL
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "panel/panel_element.h"
 #include "nio/darling_memory.h"
 
@@ -9,7 +10,7 @@
 
 #define LAYERED_DEFAULT_CAP 8u
 
-_Static_assert(offsetof(LayeredPanel, base) == 0, "LayeredPanel must inherit Panel at offset 0");
+_Static_assert(offsetof(LayeredPanelData, base) == 0, "LayeredPanel must inherit Panel at offset 0");
 
 ;;INHERITS(Panel)
 ;;DEFINITION
@@ -34,9 +35,7 @@ _Static_assert(offsetof(LayeredPanel, base) == 0, "LayeredPanel must inherit Pan
  * public   LayeredPanel_setLayerZ         updates a layer's zIndex and re-sorts
  * public   LayeredPanel_bringToFront      moves a layer above the current maximum z
  * public   LayeredPanel_sendToBack        moves a layer below the current minimum z
- * public   LayeredPanel_destroy           destroys detached LayeredPanel
- *
- * --GETTERS------------------------------
+ * public   LayeredPanel_destroy           destroys detached LayeredPanel * --GETTERS------------------------------
  * public   LayeredPanel_panel             returns base Panel pointer
  * public   LayeredPanel_layerCount        number of stacked layers
  * public   LayeredPanel_layerAt           layer Panel by sorted index
@@ -53,78 +52,92 @@ _Static_assert(offsetof(LayeredPanel, base) == 0, "LayeredPanel must inherit Pan
  */
 
 ;;GETTER
-static Panel *LayeredPanel_baseMut(LayeredPanel *lp)
+static Panel LayeredPanel_baseMut(LayeredPanel lp)
 {
-    if (!lp)
-        return nullptr;
+    LayeredPanelData *d = lp.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*lp).base;
+    Panel out = Panel_zero();
+    out.id = lp.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static const Panel *LayeredPanel_baseConst(const LayeredPanel *lp)
+static Panel LayeredPanel_baseConst(LayeredPanel lp)
 {
-    if (!lp)
-        return nullptr;
+    LayeredPanelData *d = lp.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*lp).base;
+    Panel out = Panel_zero();
+    out.id = lp.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static LayeredSlot *LayeredPanel_slotsField(const LayeredPanel *lp)
+static LayeredSlot *LayeredPanel_slotsField(LayeredPanel lp)
 {
-    if (!lp)
+    LayeredPanelData *d = lp.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*lp).slots;
+    return (*d).slots;
 }
 
 ;;SETTER
-static fn LayeredPanel_setSlotsField(LayeredPanel *lp, LayeredSlot *s)
+static fn LayeredPanel_setSlotsField(LayeredPanel lp, LayeredSlot *s)
 {
-    if (!lp)
+    LayeredPanelData *d = lp.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*lp).slots = s;
+    (*d).slots = s;
 }
 
 ;;GETTER
-static u32 LayeredPanel_countField(const LayeredPanel *lp)
+static u32 LayeredPanel_countField(LayeredPanel lp)
 {
-    if (!lp)
+    LayeredPanelData *d = lp.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*lp).count;
+    return (*d).count;
 }
 
 ;;SETTER
-static fn LayeredPanel_setCountField(LayeredPanel *lp, u32 n)
+static fn LayeredPanel_setCountField(LayeredPanel lp, u32 n)
 {
-    if (!lp)
+    LayeredPanelData *d = lp.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*lp).count = n;
+    (*d).count = n;
 }
 
 ;;GETTER
-static u32 LayeredPanel_capField(const LayeredPanel *lp)
+static u32 LayeredPanel_capField(LayeredPanel lp)
 {
-    if (!lp)
+    LayeredPanelData *d = lp.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*lp).capacity;
+    return (*d).capacity;
 }
 
 ;;SETTER
-static fn LayeredPanel_setCapField(LayeredPanel *lp, u32 n)
+static fn LayeredPanel_setCapField(LayeredPanel lp, u32 n)
 {
-    if (!lp)
+    LayeredPanelData *d = lp.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*lp).capacity = n;
+    (*d).capacity = n;
 }
 
-static bool layeredGrow(LayeredPanel *lp, u32 needed)
+static bool layeredGrow(LayeredPanel lp, u32 needed)
 {
     u32 cap = LayeredPanel_capField(lp);
     if (needed <= cap)
@@ -144,7 +157,7 @@ static bool layeredGrow(LayeredPanel *lp, u32 needed)
     return true;
 }
 
-static fn layeredSortSlots(LayeredPanel *lp)
+static fn layeredSortSlots(LayeredPanel lp)
 {
     LayeredSlot *slots = LayeredPanel_slotsField(lp);
     u32 count = LayeredPanel_countField(lp);
@@ -158,7 +171,7 @@ static fn layeredSortSlots(LayeredPanel *lp)
         slots[j] = key;
     }
 
-    Panel *root = LayeredPanel_baseMut(lp);
+    Panel root = LayeredPanel_baseMut(lp);
     for (u32 i = 0u; i < count; i++) {
         Panel_setZ(slots[i].panel, slots[i].zIndex);
         (discard) Panel_reorderChild(root, slots[i].panel, (i32) i);
@@ -169,9 +182,9 @@ static fn layeredSortSlots(LayeredPanel *lp)
  * Releases the internal LayeredSlot array during Panel_destroy.
  * @param layered target LayeredPanel
  */
-fn LayeredPanel_onCleanup(LayeredPanel *layered)
+fn LayeredPanel_onCleanup(LayeredPanel layered)
 {
-    if (!layered)
+    if (!layered.pointer)
         return;
 
     LayeredSlot *slots = LayeredPanel_slotsField(layered);
@@ -183,17 +196,20 @@ fn LayeredPanel_onCleanup(LayeredPanel *layered)
     LayeredPanel_setCapField(layered, 0u);
 }
 
-static LayeredPanel *LayeredPanel_init(f32 width, f32 height)
+static LayeredPanel LayeredPanel_init(f32 width, f32 height)
 {
-    LayeredPanel *lp = (LayeredPanel*) MemoryArena_alloc(Darling_arena(), 0, sizeof(LayeredPanel));
-    if (!lp)
-        return nullptr;
+    LayeredPanelData *d = (LayeredPanelData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(LayeredPanelData));
+    if (!d)
+        return LayeredPanel_zero();
 
-    memset(lp, 0, sizeof(LayeredPanel));
-    Panel *root = LayeredPanel_baseMut(lp);
-    if (!ContentPanel_initBase((ContentPanel*) root, width, height, PanelHandler_fromLayered(lp))) {
-        MemoryArena_free(Darling_arena(), lp);
-        return nullptr;
+    memset(d, 0, sizeof(LayeredPanelData));
+    LayeredPanel lp = LayeredPanel_zero();
+    lp.id = TYPE_BYTE_ARRAY;
+    lp.pointer = d;
+    Panel root = LayeredPanel_baseMut(lp);
+    if (!ContentPanel_initBase(ContentPanel_fromPanel(Panel_as(root)), width, height, PanelHandler_fromLayered(lp))) {
+        MemoryArena_free(Darling_arena(), lp.pointer);
+        return LayeredPanel_zero();
     }
 
     Panel_setBackground(root, ColorRGBA_pack(0u, 0u, 0u, 0u));
@@ -202,13 +218,13 @@ static LayeredPanel *LayeredPanel_init(f32 width, f32 height)
 }
 
 ;;CONSTRUCTOR
-LayeredPanel *LayeredPanel_0()
+LayeredPanel LayeredPanel_0()
 {
     return LayeredPanel_init(300.0f, 200.0f);
 }
 
 ;;CONSTRUCTOR
-LayeredPanel *LayeredPanel_2(f32 width, f32 height)
+LayeredPanel LayeredPanel_2(f32 width, f32 height)
 {
     return LayeredPanel_init(width, height);
 }
@@ -219,24 +235,24 @@ fn LayeredPanel_destroy(LayeredPanel *layered)
     if (!layered)
         return;
 
-    Panel *root = LayeredPanel_baseMut(layered);
-    if (!Panel_parent(root) && !Panel_isOwnedByFrame(root))
-        Panel_destroy(root);
+    Panel root = LayeredPanel_baseMut(*layered);
+    if (!Panel_parent(root).pointer && !Panel_isOwnedByFrame(root))
+        Panel_destroy(&root);
 }
 
-Panel *LayeredPanel_panel(const LayeredPanel *layered)
+Panel LayeredPanel_panel(LayeredPanel layered)
 {
-    return (Panel*) LayeredPanel_baseConst(layered);
+    return (Panel ) LayeredPanel_baseConst(layered);
 }
 
-bool LayeredPanel_add(LayeredPanel *layered, Panel *layer)
+bool LayeredPanel_add(LayeredPanel layered, Panel layer)
 {
     return LayeredPanel_addLayer(layered, layer, 0);
 }
 
-bool LayeredPanel_addLayer(LayeredPanel *layered, Panel *layer, i32 zIndex)
+bool LayeredPanel_addLayer(LayeredPanel layered, Panel layer, i32 zIndex)
 {
-    if (!layered || !layer)
+    if (!layered.pointer || !layer.pointer)
         return false;
 
     u32 count = LayeredPanel_countField(layered);
@@ -255,15 +271,15 @@ bool LayeredPanel_addLayer(LayeredPanel *layered, Panel *layer, i32 zIndex)
     return true;
 }
 
-bool LayeredPanel_remove(LayeredPanel *layered, Panel *layer)
+bool LayeredPanel_remove(LayeredPanel layered, Panel layer)
 {
-    if (!layered || !layer)
+    if (!layered.pointer || !layer.pointer)
         return false;
 
     LayeredSlot *slots = LayeredPanel_slotsField(layered);
     u32 count = LayeredPanel_countField(layered);
     for (u32 i = 0u; i < count; i++) {
-        if (slots[i].panel == layer) {
+        if (slots[i].panel.pointer == layer.pointer) {
             for (u32 j = i; j + 1u < count; j++)
                 slots[j] = slots[j + 1u];
 
@@ -276,15 +292,15 @@ bool LayeredPanel_remove(LayeredPanel *layered, Panel *layer)
     return false;
 }
 
-bool LayeredPanel_setLayerZ(LayeredPanel *layered, Panel *layer, i32 zIndex)
+bool LayeredPanel_setLayerZ(LayeredPanel layered, Panel layer, i32 zIndex)
 {
-    if (!layered || !layer)
+    if (!layered.pointer || !layer.pointer)
         return false;
 
     LayeredSlot *slots = LayeredPanel_slotsField(layered);
     u32 count = LayeredPanel_countField(layered);
     for (u32 i = 0u; i < count; i++) {
-        if (slots[i].panel == layer) {
+        if (slots[i].panel.pointer == layer.pointer) {
             slots[i].zIndex = zIndex;
             layeredSortSlots(layered);
             return true;
@@ -294,9 +310,9 @@ bool LayeredPanel_setLayerZ(LayeredPanel *layered, Panel *layer, i32 zIndex)
     return false;
 }
 
-bool LayeredPanel_bringToFront(LayeredPanel *layered, Panel *layer)
+bool LayeredPanel_bringToFront(LayeredPanel layered, Panel layer)
 {
-    if (!layered || !layer)
+    if (!layered.pointer || !layer.pointer)
         return false;
 
     u32 count = LayeredPanel_countField(layered);
@@ -308,9 +324,9 @@ bool LayeredPanel_bringToFront(LayeredPanel *layered, Panel *layer)
     return LayeredPanel_setLayerZ(layered, layer, maxZ + 1);
 }
 
-bool LayeredPanel_sendToBack(LayeredPanel *layered, Panel *layer)
+bool LayeredPanel_sendToBack(LayeredPanel layered, Panel layer)
 {
-    if (!layered || !layer)
+    if (!layered.pointer || !layer.pointer)
         return false;
 
     u32 count = LayeredPanel_countField(layered);
@@ -322,28 +338,28 @@ bool LayeredPanel_sendToBack(LayeredPanel *layered, Panel *layer)
     return LayeredPanel_setLayerZ(layered, layer, minZ - 1);
 }
 
-u32 LayeredPanel_layerCount(const LayeredPanel *layered)
+u32 LayeredPanel_layerCount(LayeredPanel layered)
 {
     return LayeredPanel_countField(layered);
 }
 
-Panel *LayeredPanel_layerAt(const LayeredPanel *layered, u32 index)
+Panel LayeredPanel_layerAt(LayeredPanel layered, u32 index)
 {
-    if (!layered || index >= LayeredPanel_countField(layered))
-        return nullptr;
+    if (!layered.pointer || index >= LayeredPanel_countField(layered))
+        return Panel_zero();
 
     return LayeredPanel_slotsField(layered)[index].panel;
 }
 
-i32 LayeredPanel_layerZ(const LayeredPanel *layered, const Panel *layer)
+i32 LayeredPanel_layerZ(LayeredPanel layered, Panel layer)
 {
-    if (!layered || !layer)
+    if (!layered.pointer || !layer.pointer)
         return 0;
 
     LayeredSlot *slots = LayeredPanel_slotsField(layered);
     u32 count = LayeredPanel_countField(layered);
     for (u32 i = 0u; i < count; i++) {
-        if (slots[i].panel == layer)
+        if (slots[i].panel.pointer == layer.pointer)
             return slots[i].zIndex;
     }
 

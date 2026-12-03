@@ -34,49 +34,41 @@
 /**
  * State container for the Toggles, Dials & Pickers exhibit.
  *
- * Panel *root              - scrollable root panel
- * FlexPanel *flow          - vertical page flow
- * Frame *frame             - borrowed host Frame for ColorDialog presentation
- * Checkbox *cbChecked      - checked Checkbox sample
- * Checkbox *cbMixed        - indeterminate tri-state Checkbox sample
- * Checkbox *cbUnchecked    - unchecked Checkbox sample
- * Switch *swPrimary        - primary animated Switch
- * Switch *swSecondary      - secondary animated Switch
- * RadioGroup *radioGroup   - mutually exclusive RadioGroup
- * ToggleGroup *toggleGroup - segmented ToggleGroup bar
- * RangeSlider *rangeSlider - dual-thumb interval RangeSlider
- * Knob *knob               - rotary dial Knob
- * ScrollPanel *miniScroll  - inner ScrollPanel synced with ScrollBar
- * ScrollBar *scrollBar     - vertical ScrollBar bound to miniScroll
- * ColorPicker *colorPicker - interactive HSVA ColorPicker
- * ColorSwatch *swatches[]  - standalone preset ColorSwatch chips
- * DatePicker *datePicker   - interactive monthly calendar DatePicker
- * ColorDialog *colorDlg    - owned modal ColorDialog instance
- * FileDialog *fileDlg      - owned FileDialog bridge instance
- * Label *readout           - live interaction readout label
+ * Panel root              - scrollable root panel
+ * FlexPanel flow          - vertical page flow
+ * Frame frame             - borrowed host Frame for ColorDialog presentation
+ * Checkbox cbChecked      - checked Checkbox sample
+ * Checkbox cbMixed        - indeterminate tri-state Checkbox sample
+ * Checkbox cbUnchecked    - unchecked Checkbox sample
+ * Switch swPrimary        - primary animated Switch  Switch swSecondary      - secondary animated Switch  RadioGroup radioGroup   - mutually exclusive RadioGroup  ToggleGroup toggleGroup - segmented ToggleGroup bar
+ * RangeSlider rangeSlider - dual-thumb interval RangeSlider  Knob knob               - rotary dial Knob  ScrollPanel miniScroll  - inner ScrollPanel synced with ScrollBar  ScrollBar scrollBar     - vertical ScrollBar bound to miniScroll
+ * ColorPicker colorPicker - interactive HSVA ColorPicker  ColorSwatch swatches[]  - standalone preset ColorSwatch chips
+ * DatePicker datePicker   - interactive monthly calendar DatePicker  ColorDialog colorDlg    - owned modal ColorDialog instance
+ * FileDialog fileDlg      - owned FileDialog bridge instance
+ * Label readout           - live interaction readout label
  * utf8 readoutBuf[]        - formatted readout string buffer
  */
 typedef struct TogglesPickersPage {
-    Panel *root;
-    FlexPanel *flow;
-    Frame *frame;
-    Checkbox *cbChecked;
-    Checkbox *cbMixed;
-    Checkbox *cbUnchecked;
-    Switch *swPrimary;
-    Switch *swSecondary;
-    RadioGroup *radioGroup;
-    ToggleGroup *toggleGroup;
-    RangeSlider *rangeSlider;
-    Knob *knob;
-    ScrollPanel *miniScroll;
-    ScrollBar *scrollBar;
-    ColorPicker *colorPicker;
-    ColorSwatch *swatches[6];
-    DatePicker *datePicker;
-    ColorDialog *colorDlg;
-    FileDialog *fileDlg;
-    Label *readout;
+    Panel root;
+    FlexPanel flow;
+    Frame frame;
+    Checkbox cbChecked;
+    Checkbox cbMixed;
+    Checkbox cbUnchecked;
+    Switch swPrimary;
+    Switch swSecondary;
+    RadioGroup radioGroup;
+    ToggleGroup toggleGroup;
+    RangeSlider rangeSlider;
+    Knob knob;
+    ScrollPanel miniScroll;
+    ScrollBar scrollBar;
+    ColorPicker colorPicker;
+    ColorSwatch swatches[6];
+    DatePicker datePicker;
+    ColorDialog colorDlg;
+    FileDialog fileDlg;
+    Label readout;
     utf8 readoutBuf[256];
 } TogglesPickersPage;
 
@@ -101,13 +93,13 @@ fn TogglesPickersPage_destroy(TogglesPickersPage *page);
  * @param page page instance
  * @return root Panel pointer, or nullptr if page is nullptr
  */
-Panel *TogglesPickersPage_panel(const TogglesPickersPage *page);
+Panel TogglesPickersPage_panel(const TogglesPickersPage *page);
 
 /**
  * Binds the host Frame for presenting ColorDialog overlays.
  * @param page  page instance
  * @param frame host Frame pointer (or nullptr to unbind)
  */
-fn TogglesPickersPage_bindFrame(TogglesPickersPage *page, Frame *frame);
+fn TogglesPickersPage_bindFrame(TogglesPickersPage *page, Frame frame);
 
 #endif

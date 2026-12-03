@@ -11,18 +11,18 @@
 
 ;;CLASSNAME("Separator")
 
-typedef struct Separator Separator;
 
-Separator *Separator_0();
-Separator *Separator_2(bool vertical, f32 length);
+
+Separator Separator_0();
+Separator Separator_2(bool vertical, f32 length);
 #define Separator(...) CONSTRUCTOR_DISPATCH(Separator, __VA_ARGS__)
 fn Separator_destroy(Separator *sep);
 
-Panel *Separator_panel(const Separator *sep);
-fn Separator_setVertical(Separator *sep, bool vertical);
-bool Separator_isVertical(const Separator *sep);
-fn Separator_setLength(Separator *sep, f32 length);
-fn Separator_setThickness(Separator *sep, f32 thickness);
-fn Separator_setColor(Separator *sep, u32 rgba);
+Panel Separator_panel(Separator sep);
+fn Separator_setVertical(Separator sep, bool vertical);
+bool Separator_isVertical(Separator sep);
+fn Separator_setLength(Separator sep, f32 length);
+fn Separator_setThickness(Separator sep, f32 thickness);
+fn Separator_setColor(Separator sep, u32 rgba);
 
 #endif

@@ -1,6 +1,7 @@
 /** darling/dialog/color_dialog.c -- ColorPicker dialog composition over Dialog. */
 
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "dialog/color_dialog_internal.h"
 #include "dialog/dialog_internal.h"
 #include "nio/darling_memory.h"
@@ -13,8 +14,7 @@
 ;;DEFINITION
 /**
  * ============================================================================
- * DEFINITION: ColorDialog
- * ============================================================================
+ * DEFINITION: ColorDialog ============================================================================
  * Modal or floating color selection dialog owning a Dialog(340, 390), a
  * ColorPicker widget, and Cancel/Apply action buttons.
  * ============================================================================
@@ -32,12 +32,12 @@
  * private  COLOR_DIALOG_HEIGHT       default dialog height (390.0)
  *
  * --FIELDS-------------------------------
- * private  Dialog *dialog            owns Dialog, 1:1
- * private  FlexPanel *root           owns FlexPanel content root, 1:1
- * private  ColorPicker *picker       owns ColorPicker widget, 1:1
- * private  FlexPanel *buttonRow      owns FlexPanel action row, 1:1
- * private  Button *cancelButton      owns Cancel Button, 1:1
- * private  Button *applyButton       owns Apply Button, 1:1
+ * private  Dialog dialog            owns Dialog, 1:1
+ * private  FlexPanel root           owns FlexPanel content root, 1:1
+ * private  ColorPicker picker       owns ColorPicker widget, 1:1
+ * private  FlexPanel buttonRow      owns FlexPanel action row, 1:1
+ * private  Button cancelButton      owns Cancel Button, 1:1
+ * private  Button applyButton       owns Apply Button, 1:1
  * private  u32 acceptedRGBA          last accepted/configured RGBA8 color
  * private  ColorDialogApplyFn onApply   apply callback
  * private  any applyUserdata         apply callback userdata
@@ -49,171 +49,181 @@
  *
  * --FUNCTIONS----------------------------
  * public   ColorDialog_destroy       closes and frees ColorDialog + widgets
- * public   ColorDialog_show          shows Dialog on parent Frame
- * public   ColorDialog_close         closes Dialog
- *
- * --GETTERS------------------------------
- * public   ColorDialog_dialog        returns underlying Dialog *
- * public   ColorDialog_picker        returns embedded ColorPicker *
- * public   ColorDialog_color         returns active RGBA8 color
+ * public   ColorDialog_show          shows Dialog on parent Frame public   ColorDialog_close         closes Dialog * --GETTERS------------------------------
+ * public   ColorDialog_dialog        returns underlying Dialog * public   ColorDialog_picker        returns embedded ColorPicker * public   ColorDialog_color         returns active RGBA8 color
  *
  * --SETTERS------------------------------
  * public   ColorDialog_setColor      sets picker and accepted RGBA8 color
- * public   ColorDialog_setMode       forwards DialogMode to Dialog
- * public   ColorDialog_setModal      forwards modal flag to Dialog
- * public   ColorDialog_onApply       registers apply callback
+ * public   ColorDialog_setMode       forwards DialogMode to Dialog public   ColorDialog_setModal      forwards modal flag to Dialog public   ColorDialog_onApply       registers apply callback
  * public   ColorDialog_onCancel      registers cancel callback
  * ============================================================================
  */
 
 ;;GETTER
-Dialog *ColorDialog_dialog(const ColorDialog *cd)
+Dialog ColorDialog_dialog(ColorDialog cd)
 {
-    if (!cd)
-        return nullptr;
+    ColorDialogData *d = cd.pointer;
+    if (!d || d == FREED)
+        return Dialog_zero();
 
-    return (*cd).dialog;
+    return (*d).dialog;
 }
 
 ;;GETTER
-ColorPicker *ColorDialog_picker(const ColorDialog *cd)
+ColorPicker ColorDialog_picker(ColorDialog cd)
 {
-    if (!cd)
-        return nullptr;
+    ColorDialogData *d = cd.pointer;
+    if (!d || d == FREED)
+        return ColorPicker_zero();
 
-    return (*cd).picker;
+    return (*d).picker;
 }
 
 ;;GETTER
-static FlexPanel *ColorDialog_rootField(const ColorDialog *cd)
+static FlexPanel ColorDialog_rootField(ColorDialog cd)
 {
-    if (!cd)
-        return nullptr;
+    ColorDialogData *d = cd.pointer;
+    if (!d || d == FREED)
+        return FlexPanel_zero();
 
-    return (*cd).root;
+    return (*d).root;
 }
 
 ;;GETTER
-static FlexPanel *ColorDialog_buttonRowField(const ColorDialog *cd)
+static FlexPanel ColorDialog_buttonRowField(ColorDialog cd)
 {
-    if (!cd)
-        return nullptr;
+    ColorDialogData *d = cd.pointer;
+    if (!d || d == FREED)
+        return FlexPanel_zero();
 
-    return (*cd).buttonRow;
+    return (*d).buttonRow;
 }
 
 ;;GETTER
-static Button *ColorDialog_cancelBtnField(const ColorDialog *cd)
+static Button ColorDialog_cancelBtnField(ColorDialog cd)
 {
-    if (!cd)
-        return nullptr;
+    ColorDialogData *d = cd.pointer;
+    if (!d || d == FREED)
+        return Button_zero();
 
-    return (*cd).cancelButton;
+    return (*d).cancelButton;
 }
 
 ;;GETTER
-static Button *ColorDialog_applyBtnField(const ColorDialog *cd)
+static Button ColorDialog_applyBtnField(ColorDialog cd)
 {
-    if (!cd)
-        return nullptr;
+    ColorDialogData *d = cd.pointer;
+    if (!d || d == FREED)
+        return Button_zero();
 
-    return (*cd).applyButton;
+    return (*d).applyButton;
 }
 
 ;;SETTER
-static fn ColorDialog_setWidgetFields(ColorDialog *cd, Dialog *d, FlexPanel *root,
-                                      ColorPicker *picker, FlexPanel *btnRow,
-                                      Button *cancelBtn, Button *applyBtn)
+static fn ColorDialog_setWidgetFields(ColorDialog cd, Dialog d, FlexPanel root,
+                                      ColorPicker picker, FlexPanel btnRow,
+                                      Button cancelBtn, Button applyBtn)
 {
-    if (!cd)
+    ColorDialogData *_d = cd.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*cd).dialog = d;
-    (*cd).root = root;
-    (*cd).picker = picker;
-    (*cd).buttonRow = btnRow;
-    (*cd).cancelButton = cancelBtn;
-    (*cd).applyButton = applyBtn;
+    (*_d).dialog = d;
+    (*_d).root = root;
+    (*_d).picker = picker;
+    (*_d).buttonRow = btnRow;
+    (*_d).cancelButton = cancelBtn;
+    (*_d).applyButton = applyBtn;
 }
 
 ;;GETTER
-static u32 ColorDialog_acceptedField(const ColorDialog *cd)
+static u32 ColorDialog_acceptedField(ColorDialog cd)
 {
-    if (!cd)
+    ColorDialogData *d = cd.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*cd).acceptedRGBA;
+    return (*d).acceptedRGBA;
 }
 
 ;;SETTER
-static fn ColorDialog_setAcceptedField(ColorDialog *cd, u32 rgba)
+static fn ColorDialog_setAcceptedField(ColorDialog cd, u32 rgba)
 {
-    if (!cd)
+    ColorDialogData *d = cd.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*cd).acceptedRGBA = rgba;
+    (*d).acceptedRGBA = rgba;
 }
 
 ;;GETTER
-static ColorDialogApplyFn ColorDialog_onApplyField(const ColorDialog *cd)
+static ColorDialogApplyFn ColorDialog_onApplyField(ColorDialog cd)
 {
-    if (!cd)
+    ColorDialogData *d = cd.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*cd).onApply;
+    return (*d).onApply;
 }
 
 ;;GETTER
-static any ColorDialog_applyUdField(const ColorDialog *cd)
+static any ColorDialog_applyUdField(ColorDialog cd)
 {
-    if (!cd)
+    ColorDialogData *d = cd.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*cd).applyUserdata;
+    return (*d).applyUserdata;
 }
 
 ;;SETTER
-fn ColorDialog_onApply(ColorDialog *cd, ColorDialogApplyFn callback, any userdata)
+fn ColorDialog_onApply(ColorDialog cd, ColorDialogApplyFn callback, any userdata)
 {
-    if (!cd)
+    ColorDialogData *d = cd.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*cd).onApply = callback;
-    (*cd).applyUserdata = userdata;
+    (*d).onApply = callback;
+    (*d).applyUserdata = userdata;
 }
 
 ;;GETTER
-static ColorDialogCancelFn ColorDialog_onCancelField(const ColorDialog *cd)
+static ColorDialogCancelFn ColorDialog_onCancelField(ColorDialog cd)
 {
-    if (!cd)
+    ColorDialogData *d = cd.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*cd).onCancel;
+    return (*d).onCancel;
 }
 
 ;;GETTER
-static any ColorDialog_cancelUdField(const ColorDialog *cd)
+static any ColorDialog_cancelUdField(ColorDialog cd)
 {
-    if (!cd)
+    ColorDialogData *d = cd.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*cd).cancelUserdata;
+    return (*d).cancelUserdata;
 }
 
 ;;SETTER
-fn ColorDialog_onCancel(ColorDialog *cd, ColorDialogCancelFn callback, any userdata)
+fn ColorDialog_onCancel(ColorDialog cd, ColorDialogCancelFn callback, any userdata)
 {
-    if (!cd)
+    ColorDialogData *d = cd.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*cd).onCancel = callback;
-    (*cd).cancelUserdata = userdata;
+    (*d).onCancel = callback;
+    (*d).cancelUserdata = userdata;
 }
 
-static fn colorDialogOnApplyClick([[maybe_unused]] Button *btn, any userdata)
+static fn colorDialogOnApplyClick([[maybe_unused]] Button btn, any userdata)
 {
-    ColorDialog *cd = (ColorDialog*) userdata;
-    if (!cd)
+    ColorDialog cd = ColorDialog_zero();
+    cd.id = TYPE_BYTE_ARRAY;
+    cd.pointer = (ColorDialogData*) userdata;
+    if (!cd.pointer)
         return;
 
     u32 chosen = ColorPicker_rgba(ColorDialog_picker(cd));
@@ -226,10 +236,12 @@ static fn colorDialogOnApplyClick([[maybe_unused]] Button *btn, any userdata)
         cb(cd, chosen, ud);
 }
 
-static fn colorDialogOnCancelClick([[maybe_unused]] Button *btn, any userdata)
+static fn colorDialogOnCancelClick([[maybe_unused]] Button btn, any userdata)
 {
-    ColorDialog *cd = (ColorDialog*) userdata;
-    if (!cd)
+    ColorDialog cd = ColorDialog_zero();
+    cd.id = TYPE_BYTE_ARRAY;
+    cd.pointer = (ColorDialogData*) userdata;
+    if (!cd.pointer)
         return;
 
     ColorDialogCancelFn cb = ColorDialog_onCancelField(cd);
@@ -239,30 +251,34 @@ static fn colorDialogOnCancelClick([[maybe_unused]] Button *btn, any userdata)
         cb(cd, ud);
 }
 
-static ColorDialog *ColorDialog_init(string title, u32 initialRGBA)
+static ColorDialog ColorDialog_init(string title, u32 initialRGBA)
 {
-    ColorDialog *cd = (ColorDialog*) MemoryArena_alloc(Darling_arena(), 0, sizeof(ColorDialog));
-    if (!cd)
-        return nullptr;
-
-    memset(cd, 0, sizeof(ColorDialog));
+    ColorDialogData *allocData = (ColorDialogData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(ColorDialogData));
+    if (!allocData)
+    {
+        return ColorDialog_zero();
+    }
+    memset(allocData, 0, sizeof(ColorDialogData));
+    ColorDialog cd = ColorDialog_zero();
+    cd.id = TYPE_BYTE_ARRAY;
+    cd.pointer = allocData;
     f32 bodyH = COLOR_DIALOG_HEIGHT;
-    Dialog *d = Dialog(title ? title : "Choose Color", COLOR_DIALOG_WIDTH, COLOR_DIALOG_HEIGHT);
-    FlexPanel *root = FlexPanel(FLEX_COLUMN, COLOR_DIALOG_WIDTH, bodyH);
-    ColorPicker *picker = ColorPicker(COLOR_DIALOG_WIDTH - 24.0f, 282.0f);
-    FlexPanel *btnRow = FlexPanel(FLEX_ROW, COLOR_DIALOG_WIDTH - 24.0f, 34.0f);
-    Button *cancelBtn = Button("Cancel", 96.0f, 32.0f);
-    Button *applyBtn = Button("Apply", 96.0f, 32.0f);
+    Dialog d = Dialog(title ? title : "Choose Color", COLOR_DIALOG_WIDTH, COLOR_DIALOG_HEIGHT);
+    FlexPanel root = FlexPanel(FLEX_COLUMN, COLOR_DIALOG_WIDTH, bodyH);
+    ColorPicker picker = ColorPicker(COLOR_DIALOG_WIDTH - 24.0f, 282.0f);
+    FlexPanel btnRow = FlexPanel(FLEX_ROW, COLOR_DIALOG_WIDTH - 24.0f, 34.0f);
+    Button cancelBtn = Button("Cancel", 96.0f, 32.0f);
+    Button applyBtn = Button("Apply", 96.0f, 32.0f);
 
-    if (!d || !root || !picker || !btnRow || !cancelBtn || !applyBtn) {
-        Button_destroy(applyBtn);
-        Button_destroy(cancelBtn);
-        FlexPanel_destroy(btnRow);
-        ColorPicker_destroy(picker);
-        FlexPanel_destroy(root);
-        Dialog_destroy(d);
-        MemoryArena_free(Darling_arena(), cd);
-        return nullptr;
+    if (!d.pointer || !root.pointer || !picker.pointer || !btnRow.pointer || !cancelBtn.pointer || !applyBtn.pointer) {
+        Button_destroy(&applyBtn);
+        Button_destroy(&cancelBtn);
+        FlexPanel_destroy(&btnRow);
+        ColorPicker_destroy(&picker);
+        FlexPanel_destroy(&root);
+        Dialog_destroy(&d);
+        MemoryArena_free(Darling_arena(), cd.pointer);
+        return ColorDialog_zero();
     }
 
     ColorPicker_setRGBA(picker, initialRGBA);
@@ -275,11 +291,11 @@ static ColorDialog *ColorDialog_init(string title, u32 initialRGBA)
 
     Button_setColors(cancelBtn, 0x334155FFu, 0x475569FFu, 0x1E293BFFu);
     Button_setTextColor(cancelBtn, 0xF8FAFCFFu);
-    Button_onClick(cancelBtn, colorDialogOnCancelClick, cd);
+    Button_onClick(cancelBtn, colorDialogOnCancelClick, cd.pointer);
 
     Button_setColors(applyBtn, 0x2563EBFFu, 0x3B82F6FFu, 0x1D4ED8FFu);
     Button_setTextColor(applyBtn, 0xFFFFFFFFu);
-    Button_onClick(applyBtn, colorDialogOnApplyClick, cd);
+    Button_onClick(applyBtn, colorDialogOnApplyClick, cd.pointer);
 
     FlexPanel_add(btnRow, Button_panel(cancelBtn));
     FlexPanel_add(btnRow, Button_panel(applyBtn));
@@ -296,19 +312,19 @@ static ColorDialog *ColorDialog_init(string title, u32 initialRGBA)
 }
 
 ;;CONSTRUCTOR
-ColorDialog *ColorDialog_0()
+ColorDialog ColorDialog_0()
 {
     return ColorDialog_init("Choose Color", 0x3B82F6FFu);
 }
 
 ;;CONSTRUCTOR
-ColorDialog *ColorDialog_1(string title)
+ColorDialog ColorDialog_1(string title)
 {
     return ColorDialog_init(title, 0x3B82F6FFu);
 }
 
 ;;CONSTRUCTOR
-ColorDialog *ColorDialog_2(string title, u32 initialRGBA)
+ColorDialog ColorDialog_2(string title, u32 initialRGBA)
 {
     return ColorDialog_init(title, initialRGBA);
 }
@@ -318,73 +334,76 @@ fn ColorDialog_destroy(ColorDialog *cd)
 {
     if (!cd)
         return;
+    ColorDialog _h = *cd;
+    if (!_h.pointer)
+        return;
 
-    Dialog *d = ColorDialog_dialog(cd);
-    if (d)
-        Dialog_destroy(d);
+    Dialog d = ColorDialog_dialog(*cd);
+    if (d.pointer)
+        Dialog_destroy(&d);
 
-    FlexPanel *btnRow = ColorDialog_buttonRowField(cd);
-    Button *cancelBtn = ColorDialog_cancelBtnField(cd);
-    Button *applyBtn = ColorDialog_applyBtnField(cd);
-    if (btnRow && cancelBtn) {
+    FlexPanel btnRow = ColorDialog_buttonRowField(*cd);
+    Button cancelBtn = ColorDialog_cancelBtnField(*cd);
+    Button applyBtn = ColorDialog_applyBtnField(*cd);
+    if (btnRow.pointer && cancelBtn.pointer) {
         Panel_remove(FlexPanel_panel(btnRow), Button_panel(cancelBtn));
-        Button_destroy(cancelBtn);
+        Button_destroy(&cancelBtn);
     }
-    if (btnRow && applyBtn) {
+    if (btnRow.pointer && applyBtn.pointer) {
         Panel_remove(FlexPanel_panel(btnRow), Button_panel(applyBtn));
-        Button_destroy(applyBtn);
+        Button_destroy(&applyBtn);
     }
 
-    FlexPanel *root = ColorDialog_rootField(cd);
-    ColorPicker *picker = ColorDialog_picker(cd);
-    if (root && picker) {
+    FlexPanel root = ColorDialog_rootField(*cd);
+    ColorPicker picker = ColorDialog_picker(*cd);
+    if (root.pointer && picker.pointer) {
         Panel_remove(FlexPanel_panel(root), ColorPicker_panel(picker));
-        ColorPicker_destroy(picker);
+        ColorPicker_destroy(&picker);
     }
 
-    if (root)
-        FlexPanel_destroy(root);
+    if (root.pointer)
+        FlexPanel_destroy(&root);
 
-    MemoryArena_free(Darling_arena(), cd);
+    (discard) Object_free(*cd);
 }
 
-fn ColorDialog_setColor(ColorDialog *cd, u32 rgba)
+fn ColorDialog_setColor(ColorDialog cd, u32 rgba)
 {
-    if (!cd)
+    if (!cd.pointer)
         return;
 
     ColorDialog_setAcceptedField(cd, rgba);
     ColorPicker_setRGBA(ColorDialog_picker(cd), rgba);
 }
 
-u32 ColorDialog_color(const ColorDialog *cd)
+u32 ColorDialog_color(ColorDialog cd)
 {
-    if (!cd)
+    if (!cd.pointer)
         return 0u;
 
-    ColorPicker *picker = ColorDialog_picker(cd);
-    if (picker)
+    ColorPicker picker = ColorDialog_picker(cd);
+    if (picker.pointer)
         return ColorPicker_rgba(picker);
 
     return ColorDialog_acceptedField(cd);
 }
 
-fn ColorDialog_setMode(ColorDialog *cd, DialogMode mode)
+fn ColorDialog_setMode(ColorDialog cd, DialogMode mode)
 {
     Dialog_setMode(ColorDialog_dialog(cd), mode);
 }
 
-fn ColorDialog_setModal(ColorDialog *cd, bool modal)
+fn ColorDialog_setModal(ColorDialog cd, bool modal)
 {
     Dialog_setModal(ColorDialog_dialog(cd), modal);
 }
 
-bool ColorDialog_show(ColorDialog *cd, Frame *parent)
+bool ColorDialog_show(ColorDialog cd, Frame parent)
 {
     return Dialog_show(ColorDialog_dialog(cd), parent);
 }
 
-fn ColorDialog_close(ColorDialog *cd)
+fn ColorDialog_close(ColorDialog cd)
 {
     Dialog_close(ColorDialog_dialog(cd));
 }

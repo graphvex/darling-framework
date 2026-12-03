@@ -1,6 +1,7 @@
 /** darling/input/knob.c -- rotary dial Knob inheriting Panel. */
 
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "input/knob_internal.h"
 #include "nio/darling_memory.h"
 #include "input/key.h"
@@ -15,7 +16,7 @@
 #define KNOB_SWEEP_ANGLE_DEG  270.0f
 #define KNOB_PI               3.1415926535f
 
-_Static_assert(offsetof(Knob, base) == 0, "Knob must inherit Panel at offset 0");
+_Static_assert(offsetof(KnobData, base) == 0, "Knob must inherit Panel at offset 0");
 
 ;;INHERITS(Panel)
 ;;DEFINITION
@@ -43,8 +44,8 @@ _Static_assert(offsetof(Knob, base) == 0, "Knob must inherit Panel at offset 0")
  *
  * --FIELDS-------------------------------
  * public   Panel base              embedded circular ring Panel at offset 0
- * private  Panel *pip              owns orbiting indicator pip Panel, 1:1
- * private  Label *valueLabel       owns numeric readout Label, 1:1
+ * private  Panel pip              owns orbiting indicator pip Panel, 1:1
+ * private  Label valueLabel       owns numeric readout Label, 1:1
  * private  f32 minVal              minimum range bound
  * private  f32 maxVal              maximum range bound
  * private  f32 currentVal          current clamped value
@@ -55,13 +56,9 @@ _Static_assert(offsetof(Knob, base) == 0, "Knob must inherit Panel at offset 0")
  * public   Knob(...)               0/1-arity constructors
  *
  * --FUNCTIONS----------------------------
- * public   Knob_destroy            destroys detached Knob
- *
- * --GETTERS------------------------------
+ * public   Knob_destroy            destroys detached Knob * --GETTERS------------------------------
  * public   Knob_panel              returns base Panel pointer
- * public   Knob_pip                returns indicator pip Panel
- * public   Knob_valueLabel         returns centered readout Label
- * public   Knob_value              returns current value
+ * public   Knob_pip                returns indicator pip Panel public   Knob_valueLabel         returns centered readout Label public   Knob_value              returns current value
  * public   Knob_min                returns minimum range bound
  * public   Knob_max                returns maximum range bound
  *
@@ -73,130 +70,146 @@ _Static_assert(offsetof(Knob, base) == 0, "Knob must inherit Panel at offset 0")
  */
 
 ;;GETTER
-static Panel *Knob_baseMut(Knob *k)
+static Panel Knob_baseMut(Knob k)
 {
-    if (!k)
-        return nullptr;
+    KnobData *d = k.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*k).base;
+    Panel out = Panel_zero();
+    out.id = k.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static Panel *Knob_pipField(const Knob *k)
+static Panel Knob_pipField(Knob k)
 {
-    if (!k)
-        return nullptr;
+    KnobData *d = k.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (*k).pip;
+    return (*d).pip;
 }
 
 ;;SETTER
-static fn Knob_setPipField(Knob *k, Panel *pip)
+static fn Knob_setPipField(Knob k, Panel pip)
 {
-    if (!k)
+    KnobData *d = k.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*k).pip = pip;
+    (*d).pip = pip;
 }
 
 ;;GETTER
-static Label *Knob_valueLabelField(const Knob *k)
+static Label Knob_valueLabelField(Knob k)
 {
-    if (!k)
-        return nullptr;
+    KnobData *d = k.pointer;
+    if (!d || d == FREED)
+        return Label_zero();
 
-    return (*k).valueLabel;
+    return (*d).valueLabel;
 }
 
 ;;SETTER
-static fn Knob_setValueLabelField(Knob *k, Label *lbl)
+static fn Knob_setValueLabelField(Knob k, Label lbl)
 {
-    if (!k)
+    KnobData *d = k.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*k).valueLabel = lbl;
+    (*d).valueLabel = lbl;
 }
 
 ;;GETTER
-static f32 Knob_minField(const Knob *k)
+static f32 Knob_minField(Knob k)
 {
-    if (!k)
+    KnobData *d = k.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*k).minVal;
+    return (*d).minVal;
 }
 
 ;;GETTER
-static f32 Knob_maxField(const Knob *k)
+static f32 Knob_maxField(Knob k)
 {
-    if (!k)
+    KnobData *d = k.pointer;
+    if (!d || d == FREED)
         return 1.0f;
 
-    return (*k).maxVal;
+    return (*d).maxVal;
 }
 
 ;;SETTER
-static fn Knob_setRangeFields(Knob *k, f32 minVal, f32 maxVal)
+static fn Knob_setRangeFields(Knob k, f32 minVal, f32 maxVal)
 {
-    if (!k)
+    KnobData *d = k.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*k).minVal = minVal;
-    (*k).maxVal = maxVal;
+    (*d).minVal = minVal;
+    (*d).maxVal = maxVal;
 }
 
 ;;GETTER
-static f32 Knob_valueField(const Knob *k)
+static f32 Knob_valueField(Knob k)
 {
-    if (!k)
+    KnobData *d = k.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*k).currentVal;
+    return (*d).currentVal;
 }
 
 ;;SETTER
-static fn Knob_setValueField(Knob *k, f32 val)
+static fn Knob_setValueField(Knob k, f32 val)
 {
-    if (!k)
+    KnobData *d = k.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*k).currentVal = val;
+    (*d).currentVal = val;
 }
 
 ;;GETTER
-static KnobChangeFn Knob_onChangeFnField(const Knob *k)
+static KnobChangeFn Knob_onChangeFnField(Knob k)
 {
-    if (!k)
+    KnobData *d = k.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*k).onChangeCb;
+    return (*d).onChangeCb;
 }
 
 ;;GETTER
-static any Knob_onChangeUdField(const Knob *k)
+static any Knob_onChangeUdField(Knob k)
 {
-    if (!k)
+    KnobData *d = k.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*k).onChangeUd;
+    return (*d).onChangeUd;
 }
 
 ;;SETTER
-static fn Knob_setOnChangeFields(Knob *k, KnobChangeFn cb, any userdata)
+static fn Knob_setOnChangeFields(Knob k, KnobChangeFn cb, any userdata)
 {
-    if (!k)
+    KnobData *d = k.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*k).onChangeCb = cb;
-    (*k).onChangeUd = userdata;
+    (*d).onChangeCb = cb;
+    (*d).onChangeUd = userdata;
 }
 
-static fn knobSyncVisuals(Knob *k, f32 width, f32 height)
+static fn knobSyncVisuals(Knob k, f32 width, f32 height)
 {
-    Panel *p = Knob_baseMut(k);
-    Panel *pip = Knob_pipField(k);
-    Label *lbl = Knob_valueLabelField(k);
-    if (!p)
+    Panel p = Knob_baseMut(k);
+    Panel pip = Knob_pipField(k);
+    Label lbl = Knob_valueLabelField(k);
+    if (!p.pointer)
         return;
 
     f32 w = width > KNOB_MIN_SIZE ? width : KNOB_MIN_SIZE;
@@ -215,7 +228,7 @@ static fn knobSyncVisuals(Knob *k, f32 width, f32 height)
     if (norm > 1.0f)
         norm = 1.0f;
 
-    if (pip) {
+    if (pip.pointer) {
         f32 pipSize = dia * 0.14f;
         if (pipSize < 6.0f)
             pipSize = 6.0f;
@@ -234,7 +247,7 @@ static fn knobSyncVisuals(Knob *k, f32 width, f32 height)
         Panel_setLocation(pip, px, py);
     }
 
-    if (lbl) {
+    if (lbl.pointer) {
         utf8 buf[32];
         memset(buf, 0, sizeof(buf));
         if (span >= 10.0f)
@@ -249,10 +262,10 @@ static fn knobSyncVisuals(Knob *k, f32 width, f32 height)
     }
 }
 
-static fn knobSyncCurrent(Knob *k)
+static fn knobSyncCurrent(Knob k)
 {
-    Panel *p = Knob_panel(k);
-    if (!p)
+    Panel p = Knob_panel(k);
+    if (!p.pointer)
         return;
 
     Rect r = Panel_resolvedRect(p);
@@ -261,9 +274,9 @@ static fn knobSyncCurrent(Knob *k)
     knobSyncVisuals(k, w, h);
 }
 
-static fn knobApplyValue(Knob *k, f32 val, bool fireChange)
+static fn knobApplyValue(Knob k, f32 val, bool fireChange)
 {
-    if (!k)
+    if (!k.pointer)
         return;
 
     f32 minV = Knob_minField(k);
@@ -286,10 +299,12 @@ static fn knobApplyValue(Knob *k, f32 val, bool fireChange)
     }
 }
 
-static fn knobOnHover(Panel *panel, bool hovered, any ud)
+static fn knobOnHover(Panel panel, bool hovered, any ud)
 {
-    Knob *k = (Knob*) ud;
-    if (!k || !panel)
+    Knob k = Knob_zero();
+    k.id = TYPE_BYTE_ARRAY;
+    k.pointer = (KnobData*) ud;
+    if (!k.pointer || !panel.pointer)
         return;
 
     u32 border = hovered
@@ -298,10 +313,12 @@ static fn knobOnHover(Panel *panel, bool hovered, any ud)
     Panel_setBorder(panel, border, 2.0f);
 }
 
-static fn knobOnDrag(Panel *panel, f32 dx, f32 dy, any ud)
+static fn knobOnDrag(Panel panel, f32 dx, f32 dy, any ud)
 {
-    Knob *k = (Knob*) ud;
-    if (!k || !panel)
+    Knob k = Knob_zero();
+    k.id = TYPE_BYTE_ARRAY;
+    k.pointer = (KnobData*) ud;
+    if (!k.pointer || !panel.pointer)
         return;
 
     (Panel_moveBy)(panel, -dx, -dy);
@@ -317,10 +334,12 @@ static fn knobOnDrag(Panel *panel, f32 dx, f32 dy, any ud)
     knobApplyValue(k, Knob_valueField(k) + deltaVal, true);
 }
 
-static bool knobOnScroll([[maybe_unused]] Panel *panel, f32 dx, f32 dy, any ud)
+static bool knobOnScroll([[maybe_unused]] Panel panel, f32 dx, f32 dy, any ud)
 {
-    Knob *k = (Knob*) ud;
-    if (!k)
+    Knob k = Knob_zero();
+    k.id = TYPE_BYTE_ARRAY;
+    k.pointer = (KnobData*) ud;
+    if (!k.pointer)
         return false;
 
     f32 delta = dy != 0.0f ? -dy : dx;
@@ -336,11 +355,13 @@ static bool knobOnScroll([[maybe_unused]] Panel *panel, f32 dx, f32 dy, any ud)
     return true;
 }
 
-static bool knobOnKey(Panel *panel, i32 keyCode, [[maybe_unused]] u32 modifiers,
+static bool knobOnKey(Panel panel, i32 keyCode, [[maybe_unused]] u32 modifiers,
                       [[maybe_unused]] bool isRepeat, any ud)
 {
-    Knob *k = (Knob*) ud;
-    if (!k || !panel || !Panel_isEnabled(panel))
+    Knob k = Knob_zero();
+    k.id = TYPE_BYTE_ARRAY;
+    k.pointer = (KnobData*) ud;
+    if (!k.pointer || !panel.pointer || !Panel_isEnabled(panel))
         return false;
 
     f32 span = Knob_maxField(k) - Knob_minField(k);
@@ -361,36 +382,41 @@ static bool knobOnKey(Panel *panel, i32 keyCode, [[maybe_unused]] u32 modifiers,
     return false;
 }
 
-static fn knobOnLayout([[maybe_unused]] Panel *panel, Rect resolvedRect, any ud)
+static fn knobOnLayout([[maybe_unused]] Panel panel, Rect resolvedRect, any ud)
 {
-    Knob *k = (Knob*) ud;
-    if (!k || resolvedRect.width <= 0.0f || resolvedRect.height <= 0.0f)
+    Knob k = Knob_zero();
+    k.id = TYPE_BYTE_ARRAY;
+    k.pointer = (KnobData*) ud;
+    if (!k.pointer || resolvedRect.width <= 0.0f || resolvedRect.height <= 0.0f)
         return;
 
     knobSyncVisuals(k, resolvedRect.width, resolvedRect.height);
 }
 
-static Knob *Knob_init(f32 size)
+static Knob Knob_init(f32 size)
 {
-    Knob *k = (Knob*) MemoryArena_alloc(Darling_arena(), 0, sizeof(Knob));
-    if (!k)
-        return nullptr;
+    KnobData *d = (KnobData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(KnobData));
+    if (!d)
+        return Knob_zero();
 
-    memset(k, 0, sizeof(Knob));
+    memset(d, 0, sizeof(KnobData));
+    Knob k = Knob_zero();
+    k.id = TYPE_BYTE_ARRAY;
+    k.pointer = d;
     f32 s = (isfinite(size) && size >= KNOB_MIN_SIZE) ? size : KNOB_DEFAULT_SIZE;
-    Panel *p = Knob_baseMut(k);
-    if (!ContentPanel_initBase((ContentPanel*) p, s, s, PanelHandler_fromPanel(p))) {
-        MemoryArena_free(Darling_arena(), k);
-        return nullptr;
+    Panel p = Knob_baseMut(k);
+    if (!ContentPanel_initBase(ContentPanel_fromPanel(Panel_as(p)), s, s, PanelHandler_fromPanel(p))) {
+        MemoryArena_free(Darling_arena(), k.pointer);
+        return Knob_zero();
     }
 
-    Panel *pip = Panel(8.0f, 8.0f);
-    Label *lbl = Label("0.00", ColorRGBA_pack(226u, 236u, 255u, 255u));
-    if (!pip || !lbl) {
-        Label_destroy(lbl);
-        Panel_destroy(pip);
-        Panel_destroy(p);
-        return nullptr;
+    Panel pip = Panel(8.0f, 8.0f);
+    Label lbl = Label("0.00", ColorRGBA_pack(226u, 236u, 255u, 255u));
+    if (!pip.pointer || !lbl.pointer) {
+        Label_destroy(&lbl);
+        Panel_destroy(&pip);
+        Panel_destroy(&p);
+        return Knob_zero();
     }
 
     Panel_setBackground(pip, ColorRGBA_pack(96u, 165u, 250u, 255u));
@@ -399,12 +425,12 @@ static Knob *Knob_init(f32 size)
     Label_setFontSize(lbl, 11.0f);
 
     if (!Panel_add(p, pip) || !Panel_addLabel(p, lbl)) {
-        if (!Panel_parent(pip))
-            Panel_destroy(pip);
+        if (!Panel_parent(pip).pointer)
+            Panel_destroy(&pip);
         if (Panel_labelCount(p) == 0u)
-            Label_destroy(lbl);
-        Panel_destroy(p);
-        return nullptr;
+            Label_destroy(&lbl);
+        Panel_destroy(&p);
+        return Knob_zero();
     }
 
     Panel_setBackground(p, ColorRGBA_pack(24u, 31u, 46u, 255u));
@@ -418,24 +444,24 @@ static Knob *Knob_init(f32 size)
     Knob_setRangeFields(k, 0.0f, 1.0f);
     Knob_setValueField(k, 0.0f);
 
-    Panel_onHover(p, knobOnHover, k);
-    Panel_onDrag(p, knobOnDrag, k);
-    Panel_onScroll(p, knobOnScroll, k);
-    Panel_setOnKey(p, knobOnKey, k);
-    Panel_setOnLayout(p, knobOnLayout, k);
+    Panel_onHover(p, knobOnHover, k.pointer);
+    Panel_onDrag(p, knobOnDrag, k.pointer);
+    Panel_onScroll(p, knobOnScroll, k.pointer);
+    Panel_setOnKey(p, knobOnKey, k.pointer);
+    Panel_setOnLayout(p, knobOnLayout, k.pointer);
 
     knobSyncVisuals(k, s, s);
     return k;
 }
 
 ;;CONSTRUCTOR
-Knob *Knob_0()
+Knob Knob_0()
 {
     return Knob_init(KNOB_DEFAULT_SIZE);
 }
 
 ;;CONSTRUCTOR
-Knob *Knob_1(f32 size)
+Knob Knob_1(f32 size)
 {
     return Knob_init(size);
 }
@@ -446,33 +472,37 @@ fn Knob_destroy(Knob *knob)
     if (!knob)
         return;
 
-    Panel *p = Knob_panel(knob);
-    if (p && !Panel_parent(p) && !Panel_isOwnedByFrame(p))
-        Panel_destroy(p);
+    Panel p = Knob_panel(*knob);
+    if (p.pointer && !Panel_parent(p).pointer && !Panel_isOwnedByFrame(p))
+        Panel_destroy(&p);
 }
 
 ;;GETTER
-Panel *Knob_panel(const Knob *knob)
+Panel Knob_panel(Knob knob)
 {
-    if (!knob)
-        return nullptr;
+    KnobData *d = knob.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*knob).base;
+    Panel out = Panel_zero();
+    out.id = knob.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
-Panel *Knob_pip(const Knob *knob)
+Panel Knob_pip(Knob knob)
 {
     return Knob_pipField(knob);
 }
 
-Label *Knob_valueLabel(const Knob *knob)
+Label Knob_valueLabel(Knob knob)
 {
     return Knob_valueLabelField(knob);
 }
 
-fn Knob_setRange(Knob *knob, f32 minVal, f32 maxVal)
+fn Knob_setRange(Knob knob, f32 minVal, f32 maxVal)
 {
-    if (!knob)
+    if (!knob.pointer)
         return;
 
     f32 lo = isfinite(minVal) ? minVal : 0.0f;
@@ -487,27 +517,27 @@ fn Knob_setRange(Knob *knob, f32 minVal, f32 maxVal)
     knobApplyValue(knob, Knob_valueField(knob), false);
 }
 
-fn Knob_setValue(Knob *knob, f32 val)
+fn Knob_setValue(Knob knob, f32 val)
 {
     knobApplyValue(knob, val, false);
 }
 
-f32 Knob_value(const Knob *knob)
+f32 Knob_value(Knob knob)
 {
     return Knob_valueField(knob);
 }
 
-f32 Knob_min(const Knob *knob)
+f32 Knob_min(Knob knob)
 {
     return Knob_minField(knob);
 }
 
-f32 Knob_max(const Knob *knob)
+f32 Knob_max(Knob knob)
 {
     return Knob_maxField(knob);
 }
 
-fn Knob_onChange(Knob *knob, KnobChangeFn callback, any userdata)
+fn Knob_onChange(Knob knob, KnobChangeFn callback, any userdata)
 {
     Knob_setOnChangeFields(knob, callback, userdata);
 }

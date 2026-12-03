@@ -1,6 +1,7 @@
 /** darling/graph/plot.c -- vector chart Plot widget inheriting Panel. */
 
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "graph/plot_internal.h"
 #include "theme/theme.h"
 #include "nio/darling_memory.h"
@@ -17,7 +18,7 @@
 #define PLOT_PAD_TOP        32.0f
 #define PLOT_PAD_BOTTOM     18.0f
 
-_Static_assert(offsetof(Plot, base) == 0, "Plot must inherit Panel at offset 0");
+_Static_assert(offsetof(PlotData, base) == 0, "Plot must inherit Panel at offset 0");
 
 ;;INHERITS(Panel)
 ;;DEFINITION
@@ -50,10 +51,7 @@ _Static_assert(offsetof(Plot, base) == 0, "Plot must inherit Panel at offset 0")
  *
  * --FIELDS-------------------------------
  * public   Panel base          embedded Panel at offset 0
- * private  Canvas *canvas      owned child Canvas
- * private  Panel *legendRow    owned legend pill row Panel
- * private  Label *titleLabel   owned chart title Label
- * private  Label *axisLabels[] owned Y-axis min/mid/max Labels
+ * private  Canvas canvas      owned child Canvas private  Panel legendRow    owned legend pill row Panel private  Label titleLabel   owned chart title Label private  Label axisLabels[] owned Y-axis min/mid/max Labels
  * private  utf8 title[]        owned title string buffer
  * private  utf8 axisTexts[][]  owned axis formatted string buffers
  * private  PlotSeries *series  owned series array
@@ -70,11 +68,8 @@ _Static_assert(offsetof(Plot, base) == 0, "Plot must inherit Panel at offset 0")
  * public   Plot(...)           0/2-arity constructors
  *
  * --FUNCTIONS----------------------------
- * public   Plot_destroy        destroys detached Plot
- * public   Plot_bindGraphics   forwards Graphics/ImageArena to Canvas
- * public   Plot_addSeries      copies finite/non-finite series and redraws
- * public   Plot_clear          frees all series and clears Canvas
- * private  plotCleanupHook     Panel_setOnCleanup releases series buffers
+ * public   Plot_destroy        destroys detached Plot public   Plot_bindGraphics   forwards Graphics/ImageArena to Canvas public   Plot_addSeries      copies finite/non-finite series and redraws
+ * public   Plot_clear          frees all series and clears Canvas private  plotCleanupHook     Panel_setOnCleanup releases series buffers
  * private  plotComputeBounds   NaN/Inf-safe min/max calculation
  * private  plotRebuild         renders gridlines, series shapes, axes, legend
  * private  plotLayoutHook      Panel_setOnLayout callback
@@ -94,258 +89,292 @@ _Static_assert(offsetof(Plot, base) == 0, "Plot must inherit Panel at offset 0")
  */
 
 ;;GETTER
-static Panel *Plot_baseMut(Plot *p)
+static Panel Plot_baseMut(Plot p)
 {
-    if (!p)
-        return nullptr;
+    PlotData *d = p.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*p).base;
+    Panel out = Panel_zero();
+    out.id = p.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static const Panel *Plot_baseConst(const Plot *p)
+static Panel Plot_baseConst(Plot p)
 {
-    if (!p)
-        return nullptr;
+    PlotData *d = p.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*p).base;
+    Panel out = Panel_zero();
+    out.id = p.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static Canvas *Plot_canvasField(const Plot *p)
+static Canvas Plot_canvasField(Plot p)
 {
-    if (!p)
-        return nullptr;
+    PlotData *d = p.pointer;
+    if (!d || d == FREED)
+        return Canvas_zero();
 
-    return (*p).canvas;
+    return (*d).canvas;
 }
 
 ;;SETTER
-static fn Plot_setCanvasField(Plot *p, Canvas *c)
+static fn Plot_setCanvasField(Plot p, Canvas c)
 {
-    if (!p)
+    PlotData *d = p.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*p).canvas = c;
+    (*d).canvas = c;
 }
 
 ;;GETTER
-static Panel *Plot_legendField(const Plot *p)
+static Panel Plot_legendField(Plot p)
 {
-    if (!p)
-        return nullptr;
+    PlotData *d = p.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (*p).legendRow;
+    return (*d).legendRow;
 }
 
 ;;SETTER
-static fn Plot_setLegendField(Plot *p, Panel *row)
+static fn Plot_setLegendField(Plot p, Panel row)
 {
-    if (!p)
+    PlotData *d = p.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*p).legendRow = row;
+    (*d).legendRow = row;
 }
 
 ;;GETTER
-static Label *Plot_titleLabelField(const Plot *p)
+static Label Plot_titleLabelField(Plot p)
 {
-    if (!p)
-        return nullptr;
+    PlotData *d = p.pointer;
+    if (!d || d == FREED)
+        return Label_zero();
 
-    return (*p).titleLabel;
+    return (*d).titleLabel;
 }
 
 ;;SETTER
-static fn Plot_setTitleLabelField(Plot *p, Label *l)
+static fn Plot_setTitleLabelField(Plot p, Label l)
 {
-    if (!p)
+    PlotData *d = p.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*p).titleLabel = l;
+    (*d).titleLabel = l;
 }
 
 ;;GETTER
-static Label *Plot_axisLabelAt(const Plot *p, u32 idx)
+static Label Plot_axisLabelAt(Plot p, u32 idx)
 {
-    if (!p || idx >= 3u)
-        return nullptr;
+    PlotData *d = p.pointer;
+    if (!d || d == FREED || idx >= 3u)
+        return Label_zero();
 
-    return (*p).axisLabels[idx];
+    return (*d).axisLabels[idx];
 }
 
 ;;SETTER
-static fn Plot_setAxisLabelAt(Plot *p, u32 idx, Label *l)
+static fn Plot_setAxisLabelAt(Plot p, u32 idx, Label l)
 {
-    if (!p || idx >= 3u)
+    PlotData *d = p.pointer;
+    if (!d || d == FREED || idx >= 3u)
         return;
 
-    (*p).axisLabels[idx] = l;
+    (*d).axisLabels[idx] = l;
 }
 
 ;;GETTER
-static string Plot_titlePtr(const Plot *p)
+static string Plot_titlePtr(Plot p)
 {
-    if (!p)
+    PlotData *d = p.pointer;
+    if (!d || d == FREED)
         return "";
 
-    return (*p).title;
+    return (*d).title;
 }
 
 ;;GETTER
-static utf8 *Plot_titleBuf(Plot *p)
+static utf8 *Plot_titleBuf(Plot p)
 {
-    if (!p)
+    PlotData *d = p.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*p).title;
+    return (*d).title;
 }
 
 ;;GETTER
-static utf8 *Plot_axisBufAt(Plot *p, u32 idx)
+static utf8 *Plot_axisBufAt(Plot p, u32 idx)
 {
-    if (!p || idx >= 3u)
+    PlotData *d = p.pointer;
+    if (!d || d == FREED || idx >= 3u)
         return nullptr;
 
-    return (*p).axisTexts[idx];
+    return (*d).axisTexts[idx];
 }
 
 ;;GETTER
-static PlotSeries *Plot_seriesField(const Plot *p)
+static PlotSeries *Plot_seriesField(Plot p)
 {
-    if (!p)
+    PlotData *d = p.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*p).series;
+    return (*d).series;
 }
 
 ;;GETTER
-static u32 Plot_seriesCountField(const Plot *p)
+static u32 Plot_seriesCountField(Plot p)
 {
-    if (!p)
+    PlotData *d = p.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*p).seriesCount;
+    return (*d).seriesCount;
 }
 
 ;;SETTER
-static fn Plot_setSeriesCountField(Plot *p, u32 count)
+static fn Plot_setSeriesCountField(Plot p, u32 count)
 {
-    if (!p)
+    PlotData *d = p.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*p).seriesCount = count;
+    (*d).seriesCount = count;
 }
 
 ;;GETTER
-static u32 Plot_seriesCapField(const Plot *p)
+static u32 Plot_seriesCapField(Plot p)
 {
-    if (!p)
+    PlotData *d = p.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*p).seriesCap;
+    return (*d).seriesCap;
 }
 
 ;;SETTER
-static fn Plot_setSeriesStorage(Plot *p, PlotSeries *s, u32 cap)
+static fn Plot_setSeriesStorage(Plot p, PlotSeries *s, u32 cap)
 {
-    if (!p)
+    PlotData *d = p.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*p).series = s;
-    (*p).seriesCap = cap;
+    (*d).series = s;
+    (*d).seriesCap = cap;
 }
 
 ;;GETTER
-static PlotMode Plot_modeField(const Plot *p)
+static PlotMode Plot_modeField(Plot p)
 {
-    if (!p)
+    PlotData *d = p.pointer;
+    if (!d || d == FREED)
         return PLOT_LINE;
 
-    return (*p).mode;
+    return (*d).mode;
 }
 
 ;;SETTER
-static fn Plot_setModeField(Plot *p, PlotMode m)
+static fn Plot_setModeField(Plot p, PlotMode m)
 {
-    if (!p)
+    PlotData *d = p.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*p).mode = m;
+    (*d).mode = m;
 }
 
 ;;GETTER
-static f32 Plot_minYField(const Plot *p)
+static f32 Plot_minYField(Plot p)
 {
-    if (!p)
+    PlotData *d = p.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*p).minY;
+    return (*d).minY;
 }
 
 ;;GETTER
-static f32 Plot_maxYField(const Plot *p)
+static f32 Plot_maxYField(Plot p)
 {
-    if (!p)
+    PlotData *d = p.pointer;
+    if (!d || d == FREED)
         return 1.0f;
 
-    return (*p).maxY;
+    return (*d).maxY;
 }
 
 ;;SETTER
-static fn Plot_setBoundsFields(Plot *p, f32 minY, f32 maxY)
+static fn Plot_setBoundsFields(Plot p, f32 minY, f32 maxY)
 {
-    if (!p)
+    PlotData *d = p.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*p).minY = minY;
-    (*p).maxY = maxY;
+    (*d).minY = minY;
+    (*d).maxY = maxY;
 }
 
 ;;GETTER
-static f32 Plot_lastWField(const Plot *p)
+static f32 Plot_lastWField(Plot p)
 {
-    if (!p)
+    PlotData *d = p.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*p).lastW;
+    return (*d).lastW;
 }
 
 ;;GETTER
-static f32 Plot_lastHField(const Plot *p)
+static f32 Plot_lastHField(Plot p)
 {
-    if (!p)
+    PlotData *d = p.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*p).lastH;
+    return (*d).lastH;
 }
 
 ;;SETTER
-static fn Plot_setLastDimsFields(Plot *p, f32 w, f32 h)
+static fn Plot_setLastDimsFields(Plot p, f32 w, f32 h)
 {
-    if (!p)
+    PlotData *d = p.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*p).lastW = w;
-    (*p).lastH = h;
+    (*d).lastW = w;
+    (*d).lastH = h;
 }
 
 ;;GETTER
-static bool Plot_dirtyField(const Plot *p)
+static bool Plot_dirtyField(Plot p)
 {
-    if (!p)
+    PlotData *d = p.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*p).dirty;
+    return (*d).dirty;
 }
 
 ;;SETTER
-static fn Plot_setDirtyField(Plot *p, bool v)
+static fn Plot_setDirtyField(Plot p, bool v)
 {
-    if (!p)
+    PlotData *d = p.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*p).dirty = v;
+    (*d).dirty = v;
 }
 
 ;;GETTER
@@ -426,7 +455,7 @@ static fn Series_clearOwned(PlotSeries *s)
     (*s).count = 0u;
 }
 
-static fn plotFreeSeriesBuffers(Plot *p)
+static fn plotFreeSeriesBuffers(Plot p)
 {
     PlotSeries *series = Plot_seriesField(p);
     u32 scount = Plot_seriesCountField(p);
@@ -440,7 +469,7 @@ static fn plotFreeSeriesBuffers(Plot *p)
     Plot_setSeriesCountField(p, 0u);
 }
 
-static fn plotComputeBounds(Plot *p)
+static fn plotComputeBounds(Plot p)
 {
     PlotSeries *series = Plot_seriesField(p);
     u32 scount = Plot_seriesCountField(p);
@@ -522,10 +551,10 @@ static fn plotFormatAxisValue(utf8 *buf, f32 val)
         snprintf(buf, PLOT_AXIS_TXT_CAP, "%.2f", (d64) val);
 }
 
-static fn plotRebuildLegend(Plot *p, f32 availW)
+static fn plotRebuildLegend(Plot p, f32 availW)
 {
-    Panel *legend = Plot_legendField(p);
-    if (!legend)
+    Panel legend = Plot_legendField(p);
+    if (!legend.pointer)
         return;
 
     Panel_clearChildren(legend);
@@ -549,8 +578,8 @@ static fn plotRebuildLegend(Plot *p, f32 availW)
 
         u32 col = Series_colorField(&series[si]);
         u32 pillBg = (col & 0xFFFFFF00u) | 0x26u;
-        Label *lbl = Label(name, Theme_color(THEME_COLOR_TEXT));
-        if (!lbl)
+        Label lbl = Label(name, Theme_color(THEME_COLOR_TEXT));
+        if (!lbl.pointer)
             continue;
 
         Label_setFont(lbl, "Helvetica", 11.0f, true);
@@ -560,16 +589,16 @@ static fn plotRebuildLegend(Plot *p, f32 availW)
         f32 pw = lw + 22.0f;
         f32 ph = 20.0f;
         if (curX - pw < 10.0f) {
-            Label_destroy(lbl);
+            Label_destroy(&lbl);
             break;
         }
 
-        Panel *pill = Panel(pw, ph);
-        Panel *dot = Panel(8.0f, 8.0f);
-        if (!pill || !dot) {
-            Label_destroy(lbl);
-            Panel_destroy(pill);
-            Panel_destroy(dot);
+        Panel pill = Panel(pw, ph);
+        Panel dot = Panel(8.0f, 8.0f);
+        if (!pill.pointer || !dot.pointer) {
+            Label_destroy(&lbl);
+            Panel_destroy(&pill);
+            Panel_destroy(&dot);
             continue;
         }
 
@@ -584,11 +613,11 @@ static fn plotRebuildLegend(Plot *p, f32 availW)
         Label_setOffset(lbl, 17.0f, (ph - lh) * 0.5f);
 
         if (!(Panel_add)(pill, dot) || !(Panel_addLabel)(pill, lbl) || !(Panel_add)(legend, pill)) {
-            if (!Panel_parent(dot))
-                Panel_destroy(dot);
+            if (!Panel_parent(dot).pointer)
+                Panel_destroy(&dot);
 
-            if (!Panel_parent(pill))
-                Panel_destroy(pill);
+            if (!Panel_parent(pill).pointer)
+                Panel_destroy(&pill);
 
             continue;
         }
@@ -596,7 +625,7 @@ static fn plotRebuildLegend(Plot *p, f32 availW)
     }
 }
 
-static fn plotDrawSeriesLineOrArea(Canvas *cv, const PlotSeries *ser, PlotMode mode,
+static fn plotDrawSeriesLineOrArea(Canvas cv, const PlotSeries *ser, PlotMode mode,
                                     f32 minY, f32 maxY, f32 px, f32 py, f32 pw, f32 ph)
 {
     const f32 *vals = Series_valuesField(ser);
@@ -650,7 +679,7 @@ static fn plotDrawSeriesLineOrArea(Canvas *cv, const PlotSeries *ser, PlotMode m
     MemoryArena_free(Darling_arena(), pts);
 }
 
-static fn plotDrawBars(Canvas *cv, Plot *p, f32 minY, f32 maxY, f32 px, f32 py, f32 pw, f32 ph)
+static fn plotDrawBars(Canvas cv, Plot p, f32 minY, f32 maxY, f32 px, f32 py, f32 pw, f32 ph)
 {
     PlotSeries *series = Plot_seriesField(p);
     u32 scount = Plot_seriesCountField(p);
@@ -702,9 +731,9 @@ static fn plotDrawBars(Canvas *cv, Plot *p, f32 minY, f32 maxY, f32 px, f32 py, 
     }
 }
 
-static fn plotRebuild(Plot *p, f32 w, f32 h)
+static fn plotRebuild(Plot p, f32 w, f32 h)
 {
-    if (!p)
+    if (!p.pointer)
         return;
 
     f32 useW = w > 40.0f ? w : PLOT_DEFAULT_WIDTH;
@@ -712,7 +741,7 @@ static fn plotRebuild(Plot *p, f32 w, f32 h)
     PlotMode mode = Plot_modeField(p);
     bool spark = (mode == PLOT_SPARKLINE);
 
-    Panel *base = Plot_baseMut(p);
+    Panel base = Plot_baseMut(p);
     if (!spark) {
         (Panel_setBackground)(base, Theme_color(THEME_COLOR_SURFACE));
         (Panel_setBorder)(base, Theme_color(THEME_COLOR_BORDER), 1.0f);
@@ -728,11 +757,11 @@ static fn plotRebuild(Plot *p, f32 w, f32 h)
     f32 maxY = Plot_maxYField(p);
     f32 midY = (minY + maxY) * 0.5f;
 
-    Canvas *cv = Plot_canvasField(p);
-    if (!cv)
+    Canvas cv = Plot_canvasField(p);
+    if (!cv.pointer)
         return;
 
-    Panel *cvPanel = Canvas_panel(cv);
+    Panel cvPanel = Canvas_panel(cv);
     (Panel_setLocation)(cvPanel, 0.0f, 0.0f);
     (Panel_setSize)(cvPanel, useW, useH);
     Canvas_clear(cv);
@@ -747,8 +776,8 @@ static fn plotRebuild(Plot *p, f32 w, f32 h)
     if (gh < 16.0f)
         gh = 16.0f;
 
-    Label *tl = Plot_titleLabelField(p);
-    if (tl) {
+    Label tl = Plot_titleLabelField(p);
+    if (tl.pointer) {
         string titleStr = Plot_titlePtr(p);
         Label_setVisible(tl, !spark && titleStr[0] != '\0');
         Label_setColor(tl, Theme_color(THEME_COLOR_TEXT));
@@ -776,9 +805,9 @@ static fn plotRebuild(Plot *p, f32 w, f32 h)
         axisYs[2] = gy + gh - 7.0f;
         for (u32 ai = 0u; ai < 3u; ai++) {
             utf8 *buf = Plot_axisBufAt(p, ai);
-            Label *al = Plot_axisLabelAt(p, ai);
+            Label al = Plot_axisLabelAt(p, ai);
             plotFormatAxisValue(buf, axisVals[ai]);
-            if (al) {
+            if (al.pointer) {
                 Label_setVisible(al, true);
                 Label_setText(al, buf);
                 Label_setColor(al, Theme_color(THEME_COLOR_TEXT_MUTED));
@@ -787,8 +816,8 @@ static fn plotRebuild(Plot *p, f32 w, f32 h)
         }
     } else {
         for (u32 ai = 0u; ai < 3u; ai++) {
-            Label *al = Plot_axisLabelAt(p, ai);
-            if (al)
+            Label al = Plot_axisLabelAt(p, ai);
+            if (al.pointer)
                 Label_setVisible(al, false);
         }
     }
@@ -808,10 +837,12 @@ static fn plotRebuild(Plot *p, f32 w, f32 h)
     Plot_setDirtyField(p, false);
 }
 
-static fn plotLayoutHook([[maybe_unused]] Panel *panel, Rect resolvedRect, any ud)
+static fn plotLayoutHook([[maybe_unused]] Panel panel, Rect resolvedRect, any ud)
 {
-    Plot *p = (Plot*) ud;
-    if (!p || resolvedRect.width < 1.0f || resolvedRect.height < 1.0f)
+    Plot p = Plot_zero();
+    p.id = TYPE_BYTE_ARRAY;
+    p.pointer = (PlotData*) ud;
+    if (!p.pointer || resolvedRect.width < 1.0f || resolvedRect.height < 1.0f)
         return;
 
     if (Plot_dirtyField(p) ||
@@ -821,13 +852,15 @@ static fn plotLayoutHook([[maybe_unused]] Panel *panel, Rect resolvedRect, any u
     }
 }
 
-static fn plotCleanupHook(Panel *panel, any ud)
+static fn plotCleanupHook(Panel panel, any ud)
 {
-    Plot *p = (Plot*) ud;
-    if (panel)
+    Plot p = Plot_zero();
+    p.id = TYPE_BYTE_ARRAY;
+    p.pointer = (PlotData*) ud;
+    if (panel.pointer)
         Panel_clearChildren(panel);
 
-    if (!p)
+    if (!p.pointer)
         return;
 
     plotFreeSeriesBuffers(p);
@@ -839,33 +872,36 @@ static fn plotCleanupHook(Panel *panel, any ud)
 }
 
 ;;CONSTRUCTOR
-Plot *Plot_2(f32 width, f32 height)
+Plot Plot_2(f32 width, f32 height)
 {
-    Plot *p = (Plot*) MemoryArena_alloc(Darling_arena(), 0, sizeof(Plot));
-    if (!p)
-        return nullptr;
+    PlotData *d = (PlotData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(PlotData));
+    if (!d)
+        return Plot_zero();
 
-    memset(p, 0, sizeof(Plot));
+    memset(d, 0, sizeof(PlotData));
+    Plot p = Plot_zero();
+    p.id = TYPE_BYTE_ARRAY;
+    p.pointer = d;
     f32 w = (isfinite(width) && width > 0.0f) ? width : PLOT_DEFAULT_WIDTH;
     f32 h = (isfinite(height) && height > 0.0f) ? height : PLOT_DEFAULT_HEIGHT;
-    Panel *base = Plot_baseMut(p);
-    if (!ContentPanel_initBase((ContentPanel*) base, w, h, PanelHandler_fromPanel(base))) {
-        MemoryArena_free(Darling_arena(), p);
-        return nullptr;
+    Panel base = Plot_baseMut(p);
+    if (!ContentPanel_initBase(ContentPanel_fromPanel(Panel_as(base)), w, h, PanelHandler_fromPanel(base))) {
+        MemoryArena_free(Darling_arena(), p.pointer);
+        return Plot_zero();
     }
 
-    Canvas *cv = Canvas(w, h);
-    Panel *legend = Panel(w, 24.0f);
-    Label *tl = Label(Plot_titlePtr(p), Theme_color(THEME_COLOR_TEXT));
-    if (!cv || !legend || !tl ||
+    Canvas cv = Canvas(w, h);
+    Panel legend = Panel(w, 24.0f);
+    Label tl = Label(Plot_titlePtr(p), Theme_color(THEME_COLOR_TEXT));
+    if (!cv.pointer || !legend.pointer || !tl.pointer ||
         !(Panel_add)(base, Canvas_panel(cv)) ||
         !(Panel_add)(base, legend) ||
         !(Panel_addLabel)(base, tl)) {
-        Label_destroy(tl);
-        Panel_destroy(legend);
-        Canvas_destroy(cv);
-        Panel_destroy(base);
-        return nullptr;
+        Label_destroy(&tl);
+        Panel_destroy(&legend);
+        Canvas_destroy(&cv);
+        Panel_destroy(&base);
+        return Plot_zero();
     }
 
     Label_setFont(tl, "Helvetica", 13.0f, true);
@@ -881,24 +917,24 @@ Plot *Plot_2(f32 width, f32 height)
     Plot_setBoundsFields(p, 0.0f, 1.0f);
 
     for (u32 ai = 0u; ai < 3u; ai++) {
-        Label *al = Label(Plot_axisBufAt(p, ai), Theme_color(THEME_COLOR_TEXT_MUTED));
-        if (!al || !(Panel_addLabel)(base, al)) {
-            Label_destroy(al);
-            Panel_destroy(base);
-            return nullptr;
+        Label al = Label(Plot_axisBufAt(p, ai), Theme_color(THEME_COLOR_TEXT_MUTED));
+        if (!al.pointer || !(Panel_addLabel)(base, al)) {
+            Label_destroy(&al);
+            Panel_destroy(&base);
+            return Plot_zero();
         }
         Label_setFont(al, "Menlo", 10.5f, false);
         Plot_setAxisLabelAt(p, ai, al);
     }
 
-    (Panel_setOnCleanup)(base, plotCleanupHook, p);
-    (Panel_setOnLayout)(base, plotLayoutHook, p);
+    (Panel_setOnCleanup)(base, plotCleanupHook, p.pointer);
+    (Panel_setOnLayout)(base, plotLayoutHook, p.pointer);
     plotRebuild(p, w, h);
     return p;
 }
 
 ;;CONSTRUCTOR
-Plot *Plot_0()
+Plot Plot_0()
 {
     return Plot_2(PLOT_DEFAULT_WIDTH, PLOT_DEFAULT_HEIGHT);
 }
@@ -909,35 +945,35 @@ fn Plot_destroy(Plot *plot)
     if (!plot)
         return;
 
-    Panel *p = Plot_panel(plot);
-    if (p && !(Panel_parent)(p) && !(Panel_isOwnedByFrame)(p))
-        Panel_destroy(p);
+    Panel p = Plot_panel(*plot);
+    if (p.pointer && !(Panel_parent)(p).pointer && !(Panel_isOwnedByFrame)(p))
+        Panel_destroy(&p);
 }
 
 ;;GETTER
-Panel *Plot_panel(const Plot *plot)
+Panel Plot_panel(Plot plot)
 {
-    return (Panel*) Plot_baseConst(plot);
+    return (Panel ) Plot_baseConst(plot);
 }
 
 ;;GETTER
-Canvas *Plot_canvas(const Plot *plot)
+Canvas Plot_canvas(Plot plot)
 {
     return Plot_canvasField(plot);
 }
 
-fn Plot_bindGraphics(Plot *plot, Graphics *g, ImageArena *arena)
+fn Plot_bindGraphics(Plot plot, Graphics g, ImageArena arena)
 {
-    Canvas *cv = Plot_canvasField(plot);
-    if (!cv)
+    Canvas cv = Plot_canvasField(plot);
+    if (!cv.pointer)
         return;
 
     Canvas_bindGraphics(cv, g, arena);
 }
 
-i32 Plot_addSeries(Plot *plot, string name, const f32 *values, u32 count, u32 colorRGBA)
+i32 Plot_addSeries(Plot plot, string name, const f32 *values, u32 count, u32 colorRGBA)
 {
-    if (!plot || !values || count == 0u)
+    if (!plot.pointer || !values || count == 0u)
         return -1;
 
     u32 scount = Plot_seriesCountField(plot);
@@ -969,39 +1005,39 @@ i32 Plot_addSeries(Plot *plot, string name, const f32 *values, u32 count, u32 co
     Series_initRecord(&series[scount], name ? name : "", valCopy, count, colorRGBA);
     Plot_setSeriesCountField(plot, scount + 1u);
 
-    Panel *base = Plot_baseMut(plot);
+    Panel base = Plot_baseMut(plot);
     plotRebuild(plot, (Panel_width)(base), (Panel_height)(base));
     return (i32) scount;
 }
 
-fn Plot_clear(Plot *plot)
+fn Plot_clear(Plot plot)
 {
-    if (!plot)
+    if (!plot.pointer)
         return;
 
     plotFreeSeriesBuffers(plot);
-    Panel *base = Plot_baseMut(plot);
+    Panel base = Plot_baseMut(plot);
     plotRebuild(plot, (Panel_width)(base), (Panel_height)(base));
 }
 
-fn Plot_setMode(Plot *plot, PlotMode mode)
+fn Plot_setMode(Plot plot, PlotMode mode)
 {
-    if (!plot)
+    if (!plot.pointer)
         return;
 
     Plot_setModeField(plot, mode);
-    Panel *base = Plot_baseMut(plot);
+    Panel base = Plot_baseMut(plot);
     plotRebuild(plot, (Panel_width)(base), (Panel_height)(base));
 }
 
-PlotMode Plot_mode(const Plot *plot)
+PlotMode Plot_mode(Plot plot)
 {
     return Plot_modeField(plot);
 }
 
-fn Plot_setTitle(Plot *plot, string title)
+fn Plot_setTitle(Plot plot, string title)
 {
-    if (!plot)
+    if (!plot.pointer)
         return;
 
     utf8 *dst = Plot_titleBuf(plot);
@@ -1020,25 +1056,25 @@ fn Plot_setTitle(Plot *plot, string title)
         }
     }
 
-    Label *tl = Plot_titleLabelField(plot);
-    if (tl)
+    Label tl = Plot_titleLabelField(plot);
+    if (tl.pointer)
         Label_setText(tl, Plot_titlePtr(plot));
 
-    Panel *base = Plot_baseMut(plot);
+    Panel base = Plot_baseMut(plot);
     plotRebuild(plot, (Panel_width)(base), (Panel_height)(base));
 }
 
-u32 Plot_seriesCount(const Plot *plot)
+u32 Plot_seriesCount(Plot plot)
 {
     return Plot_seriesCountField(plot);
 }
 
-f32 Plot_minY(const Plot *plot)
+f32 Plot_minY(Plot plot)
 {
     return Plot_minYField(plot);
 }
 
-f32 Plot_maxY(const Plot *plot)
+f32 Plot_maxY(Plot plot)
 {
     return Plot_maxYField(plot);
 }

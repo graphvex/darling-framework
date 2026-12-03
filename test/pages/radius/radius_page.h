@@ -19,18 +19,18 @@
 /**
  * State container for the Corner Radius exhibit.
  *
- * Panel *root          - scrollable root panel
- * FlexPanel *flow      - vertical page flow
- * Panel *liveCard      - interactive per-corner radius preview card
- * Label *readout       - live TL/TR/BR/BL value readout
+ * Panel root          - scrollable root panel
+ * FlexPanel flow      - vertical page flow
+ * Panel liveCard      - interactive per-corner radius preview card
+ * Label readout       - live TL/TR/BR/BL value readout
  * f32 tl / tr / br / bl - active per-corner radii in pixels
  * utf8 readoutBuf[]    - formatted readout string buffer
  */
 typedef struct RadiusPage {
-    Panel *root;
-    FlexPanel *flow;
-    Panel *liveCard;
-    Label *readout;
+    Panel root;
+    FlexPanel flow;
+    Panel liveCard;
+    Label readout;
     f32 tl;
     f32 tr;
     f32 br;
@@ -41,6 +41,6 @@ typedef struct RadiusPage {
 RadiusPage *RadiusPage_3(const DemoTheme *theme, f32 width, f32 height);
 #define RadiusPage(theme, w, h) RadiusPage_3((theme), (w), (h))
 fn RadiusPage_destroy(RadiusPage *page);
-Panel *RadiusPage_panel(const RadiusPage *page);
+Panel RadiusPage_panel(const RadiusPage *page);
 
 #endif

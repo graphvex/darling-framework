@@ -30,25 +30,25 @@ typedef enum PlotMode {
 
 ;;CLASSNAME("Plot")
 
-typedef struct Plot Plot;
 
-Plot *Plot_0();
-Plot *Plot_2(f32 width, f32 height);
+
+Plot Plot_0();
+Plot Plot_2(f32 width, f32 height);
 #define Plot(...) CONSTRUCTOR_DISPATCH(Plot, __VA_ARGS__)
 fn Plot_destroy(Plot *plot);
 
-Panel *Plot_panel(const Plot *plot);
-Canvas *Plot_canvas(const Plot *plot);
-fn Plot_bindGraphics(Plot *plot, Graphics *g, ImageArena *arena);
+Panel Plot_panel(Plot plot);
+Canvas Plot_canvas(Plot plot);
+fn Plot_bindGraphics(Plot plot, Graphics g, ImageArena arena);
 
-i32 Plot_addSeries(Plot *plot, string name, const f32 *values, u32 count, u32 colorRGBA);
-fn Plot_clear(Plot *plot);
-fn Plot_setMode(Plot *plot, PlotMode mode);
-PlotMode Plot_mode(const Plot *plot);
-fn Plot_setTitle(Plot *plot, string title);
+i32 Plot_addSeries(Plot plot, string name, const f32 *values, u32 count, u32 colorRGBA);
+fn Plot_clear(Plot plot);
+fn Plot_setMode(Plot plot, PlotMode mode);
+PlotMode Plot_mode(Plot plot);
+fn Plot_setTitle(Plot plot, string title);
 
-u32 Plot_seriesCount(const Plot *plot);
-f32 Plot_minY(const Plot *plot);
-f32 Plot_maxY(const Plot *plot);
+u32 Plot_seriesCount(Plot plot);
+f32 Plot_minY(Plot plot);
+f32 Plot_maxY(Plot plot);
 
 #endif

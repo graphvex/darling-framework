@@ -1,6 +1,7 @@
 /** darling/input/input.c -- single-line TextField facade over TextInput. */
 
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "input/input.h"
 
 #define TEXT_FIELD_DEFAULT_W 260.0f
@@ -10,8 +11,7 @@
 ;;DEFINITION
 /**
  * ============================================================================
- * DEFINITION: TextField
- * ============================================================================
+ * DEFINITION: TextField  ============================================================================
  * Single-line text entry facade over TextInput configured in TEXT_INPUT_SINGLE
  * mode. Provides concise Swing/Web-familiar TextField(...) constructors and
  * forwarding wrappers without duplicating text buffer, caret, or history state.
@@ -33,8 +33,7 @@
  * public   TextField(...)         0/2-arity single-line constructors
  *
  * --FUNCTIONS----------------------------
- * public   TextField_destroy      destroys detached TextField
- * public   TextField_selectAll    selects entire text value
+ * public   TextField_destroy      destroys detached TextField  public   TextField_selectAll    selects entire text value
  *
  * --GETTERS------------------------------
  * public   TextField_panel        returns base Panel pointer
@@ -57,13 +56,13 @@
  */
 
 ;;CONSTRUCTOR
-TextField *TextField_0()
+TextField TextField_0()
 {
     return TextInput_3(TEXT_INPUT_SINGLE, TEXT_FIELD_DEFAULT_W, TEXT_FIELD_DEFAULT_H);
 }
 
 ;;CONSTRUCTOR
-TextField *TextField_2(f32 width, f32 height)
+TextField TextField_2(f32 width, f32 height)
 {
     return TextInput_3(TEXT_INPUT_SINGLE, width, height);
 }
@@ -74,77 +73,77 @@ fn TextField_destroy(TextField *field)
     TextInput_destroy(field);
 }
 
-Panel *TextField_panel(const TextField *field)
+Panel TextField_panel(TextField field)
 {
     return TextInput_panel(field);
 }
 
-fn TextField_setText(TextField *field, string text)
+fn TextField_setText(TextField field, string text)
 {
     TextInput_setText(field, text);
 }
 
-string TextField_text(const TextField *field)
+string TextField_text(TextField field)
 {
     return TextInput_text(field);
 }
 
-fn TextField_setPlaceholder(TextField *field, string placeholder)
+fn TextField_setPlaceholder(TextField field, string placeholder)
 {
     TextInput_setPlaceholder(field, placeholder);
 }
 
-string TextField_placeholder(const TextField *field)
+string TextField_placeholder(TextField field)
 {
     return TextInput_placeholder(field);
 }
 
-fn TextField_setMaxLength(TextField *field, u32 maxLen)
+fn TextField_setMaxLength(TextField field, u32 maxLen)
 {
     TextInput_setMaxLength(field, maxLen);
 }
 
-fn TextField_setReadOnly(TextField *field, bool ro)
+fn TextField_setReadOnly(TextField field, bool ro)
 {
     TextInput_setReadOnly(field, ro);
 }
 
-bool TextField_isReadOnly(const TextField *field)
+bool TextField_isReadOnly(TextField field)
 {
     return TextInput_isReadOnly(field);
 }
 
-fn TextField_setError(TextField *field, bool err)
+fn TextField_setError(TextField field, bool err)
 {
     TextInput_setError(field, err);
 }
 
-bool TextField_hasError(const TextField *field)
+bool TextField_hasError(TextField field)
 {
     return TextInput_hasError(field);
 }
 
-fn TextField_setFont(TextField *field, string family, f32 sizePx, bool bold)
+fn TextField_setFont(TextField field, string family, f32 sizePx, bool bold)
 {
     TextInput_setFont(field, family, sizePx, bold);
 }
 
-fn TextField_setSelection(TextField *field, u32 start, u32 end)
+fn TextField_setSelection(TextField field, u32 start, u32 end)
 {
     TextInput_setSelection(field, start, end);
 }
 
-fn TextField_selectAll(TextField *field)
+fn TextField_selectAll(TextField field)
 {
     TextInput_selectAll(field);
 }
 
-fn TextField_onChange(TextField *field, TextFieldChangeFn cb, any userdata)
+fn TextField_onChange(TextField field, TextFieldChangeFn cb, any userdata)
 {
     TextInput_onChange(field, cb, userdata);
 }
 
-fn TextField_onSubmit(TextField *field, TextFieldSubmitFn cb, any userdata)
+fn TextField_onSubmit(TextField field, TextFieldSubmitFn cb, any userdata)
 {
     TextInput_onSubmit(field, cb, userdata);
 }

@@ -1,6 +1,7 @@
 /** darling/input/text_input.c -- unified single/multiline TextInput inheriting Panel. */
 
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "input/text_input_internal.h"
 #include "bridge/clipboard.h"
 #include "theme/theme.h"
@@ -25,14 +26,13 @@
 #define TEXT_INPUT_SCROLL_STEP    28.0f
 #define TEXT_INPUT_PASTE_CAP      4096u
 
-_Static_assert(offsetof(TextInput, base) == 0, "TextInput must inherit Panel at offset 0");
+_Static_assert(offsetof(TextInputData, base) == 0, "TextInput must inherit Panel at offset 0");
 
 ;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * ============================================================================
- * DEFINITION: TextInput
- * ============================================================================
+ * DEFINITION: TextInput ============================================================================
  * Unified single-line and multiline text input widget inheriting Panel at
  * offset 0. Owns an arena-backed UTF-8 buffer, a History undo/redo snapshot
  * stack, a clipped inner viewport Panel holding text/placeholder Labels and
@@ -58,11 +58,11 @@ _Static_assert(offsetof(TextInput, base) == 0, "TextInput must inherit Panel at 
  *
  * --FIELDS-------------------------------
  * public   Panel base             embedded host Panel at offset 0
- * private  Panel *viewport        owns clipped viewport Panel, 1:1
- * private  Label *textLabel       owns text display Label, 1:1
- * private  Label *placeholderLabel owns placeholder Label, 1:1
- * private  Panel *caretPanel      owns caret bar Panel, 1:1
- * private  History *history       owns undo/redo History stack, 1:1
+ * private  Panel viewport        owns clipped viewport Panel, 1:1
+ * private  Label textLabel       owns text display Label, 1:1
+ * private  Label placeholderLabel owns placeholder Label, 1:1
+ * private  Panel caretPanel      owns caret bar Panel, 1:1
+ * private  History history       owns undo/redo History stack, 1:1
  * private  utf8 *textBuf          owns UTF-8 text buffer, 1:N
  * private  utf8 *displayBuf       owns masked '*' display buffer, 1:N
  * private  utf8 *placeholderBuf   owns placeholder string buffer, 1:N
@@ -72,9 +72,7 @@ _Static_assert(offsetof(TextInput, base) == 0, "TextInput must inherit Panel at 
  * public   TextInput_initInPlace  shared initializer for subclasses
  *
  * --FUNCTIONS----------------------------
- * public   TextInput_destroy      destroys detached TextInput
- * public   TextInput_cleanup      frees extra owned buffers and History
- * public   TextInput_selectAll    selects entire text buffer
+ * public   TextInput_destroy      destroys detached TextInput public   TextInput_cleanup      frees extra owned buffers and History public   TextInput_selectAll    selects entire text buffer
  * public   TextInput_onResolveLayout  updates inner viewport, labels, caret
  *
  * --GETTERS------------------------------
@@ -106,472 +104,657 @@ _Static_assert(offsetof(TextInput, base) == 0, "TextInput must inherit Panel at 
  */
 
 ;;GETTER
-static Panel *tiBaseMut(TextInput *ti)
+static Panel tiBaseMut(TextInput ti)
 {
-    if (!ti)
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
+
+    Panel out = Panel_zero();
+    out.id = ti.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
+}
+
+;;GETTER
+static Panel tiBaseConst(TextInput ti)
+{
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
+
+    Panel out = Panel_zero();
+    out.id = ti.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
+}
+
+;;GETTER
+static Panel tiViewport(TextInput ti)
+{
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
+
+    return (*d).viewport;
+}
+
+;;SETTER
+static fn tiSetViewport(TextInput ti, Panel v)
+{
+    TextInputData *d = ti.pointer;
+    if (d && d != FREED)
+        (*d).viewport = v;
+}
+
+;;GETTER
+static Label tiTextLabel(TextInput ti)
+{
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
+        return Label_zero();
+
+    return (*d).textLabel;
+}
+
+;;SETTER
+static fn tiSetTextLabel(TextInput ti, Label l)
+{
+    TextInputData *d = ti.pointer;
+    if (d && d != FREED)
+        (*d).textLabel = l;
+}
+
+;;GETTER
+static Label tiPlaceholderLabel(TextInput ti)
+{
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
+        return Label_zero();
+
+    return (*d).placeholderLabel;
+}
+
+;;SETTER
+static fn tiSetPlaceholderLabel(TextInput ti, Label l)
+{
+    TextInputData *d = ti.pointer;
+    if (d && d != FREED)
+        (*d).placeholderLabel = l;
+}
+
+;;GETTER
+static Panel tiCaretPanel(TextInput ti)
+{
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
+
+    return (*d).caretPanel;
+}
+
+;;SETTER
+static fn tiSetCaretPanel(TextInput ti, Panel c)
+{
+    TextInputData *d = ti.pointer;
+    if (d && d != FREED)
+        (*d).caretPanel = c;
+}
+
+;;GETTER
+static History tiHistory(TextInput ti)
+{
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
+        return History_zero();
+
+    return (*d).history;
+}
+
+;;SETTER
+static fn tiSetHistory(TextInput ti, History h)
+{
+    TextInputData *d = ti.pointer;
+    if (d && d != FREED)
+        (*d).history = h;
+}
+
+;;GETTER
+static utf8 *tiTextBuf(TextInput ti)
+{
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (Panel*) &(*ti).base;
+    return (*d).textBuf;
 }
 
 ;;GETTER
-static const Panel *tiBaseConst(const TextInput *ti)
+static u32 tiTextLen(TextInput ti)
 {
-    if (!ti)
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
+        return 0u;
+
+    return (*d).textLen;
+}
+
+;;GETTER
+static u32 tiTextCap(TextInput ti)
+{
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
+        return 0u;
+
+    return (*d).textCap;
+}
+
+;;SETTER
+static fn tiSetTextStorage(TextInput ti, utf8 *buf, u32 len, u32 cap)
+{
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
+        return;
+
+    (*d).textBuf = buf;
+    (*d).textLen = len;
+    (*d).textCap = cap;
+}
+
+;;SETTER
+static fn tiSetTextLenField(TextInput ti, u32 len)
+{
+    TextInputData *d = ti.pointer;
+    if (d && d != FREED)
+        (*d).textLen = len;
+}
+
+;;GETTER
+static utf8 *tiDisplayBuf(TextInput ti)
+{
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (Panel*) &(*ti).base;
+    return (*d).displayBuf;
 }
 
 ;;GETTER
-static Panel *tiViewport(const TextInput *ti)
+static u32 tiDisplayCap(TextInput ti)
 {
-    return ti ? (*ti).viewport : nullptr;
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
+        return 0u;
+
+    return (*d).displayCap;
 }
 
 ;;SETTER
-static fn tiSetViewport(TextInput *ti, Panel *v)
+static fn tiSetDisplayStorage(TextInput ti, utf8 *buf, u32 cap)
 {
-    if (ti)
-        (*ti).viewport = v;
-}
-
-;;GETTER
-static Label *tiTextLabel(const TextInput *ti)
-{
-    return ti ? (*ti).textLabel : nullptr;
-}
-
-;;SETTER
-static fn tiSetTextLabel(TextInput *ti, Label *l)
-{
-    if (ti)
-        (*ti).textLabel = l;
-}
-
-;;GETTER
-static Label *tiPlaceholderLabel(const TextInput *ti)
-{
-    return ti ? (*ti).placeholderLabel : nullptr;
-}
-
-;;SETTER
-static fn tiSetPlaceholderLabel(TextInput *ti, Label *l)
-{
-    if (ti)
-        (*ti).placeholderLabel = l;
-}
-
-;;GETTER
-static Panel *tiCaretPanel(const TextInput *ti)
-{
-    return ti ? (*ti).caretPanel : nullptr;
-}
-
-;;SETTER
-static fn tiSetCaretPanel(TextInput *ti, Panel *c)
-{
-    if (ti)
-        (*ti).caretPanel = c;
-}
-
-;;GETTER
-static History *tiHistory(const TextInput *ti)
-{
-    return ti ? (*ti).history : nullptr;
-}
-
-;;SETTER
-static fn tiSetHistory(TextInput *ti, History *h)
-{
-    if (ti)
-        (*ti).history = h;
-}
-
-;;GETTER
-static utf8 *tiTextBuf(const TextInput *ti)
-{
-    return ti ? (*ti).textBuf : nullptr;
-}
-
-;;GETTER
-static u32 tiTextLen(const TextInput *ti)
-{
-    return ti ? (*ti).textLen : 0u;
-}
-
-;;GETTER
-static u32 tiTextCap(const TextInput *ti)
-{
-    return ti ? (*ti).textCap : 0u;
-}
-
-;;SETTER
-static fn tiSetTextStorage(TextInput *ti, utf8 *buf, u32 len, u32 cap)
-{
-    if (!ti)
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*ti).textBuf = buf;
-    (*ti).textLen = len;
-    (*ti).textCap = cap;
-}
-
-;;SETTER
-static fn tiSetTextLenField(TextInput *ti, u32 len)
-{
-    if (ti)
-        (*ti).textLen = len;
+    (*d).displayBuf = buf;
+    (*d).displayCap = cap;
 }
 
 ;;GETTER
-static utf8 *tiDisplayBuf(const TextInput *ti)
+static utf8 *tiPlaceholderBuf(TextInput ti)
 {
-    return ti ? (*ti).displayBuf : nullptr;
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
+        return nullptr;
+
+    return (*d).placeholderBuf;
 }
 
 ;;GETTER
-static u32 tiDisplayCap(const TextInput *ti)
+static u32 tiPlaceholderCap(TextInput ti)
 {
-    return ti ? (*ti).displayCap : 0u;
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
+        return 0u;
+
+    return (*d).placeholderCap;
 }
 
 ;;SETTER
-static fn tiSetDisplayStorage(TextInput *ti, utf8 *buf, u32 cap)
+static fn tiSetPlaceholderStorage(TextInput ti, utf8 *buf, u32 cap)
 {
-    if (!ti)
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*ti).displayBuf = buf;
-    (*ti).displayCap = cap;
+    (*d).placeholderBuf = buf;
+    (*d).placeholderCap = cap;
 }
 
 ;;GETTER
-static utf8 *tiPlaceholderBuf(const TextInput *ti)
+static string tiFontFamilyField(TextInput ti)
 {
-    return ti ? (*ti).placeholderBuf : nullptr;
-}
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
+        return "Helvetica Neue";
 
-;;GETTER
-static u32 tiPlaceholderCap(const TextInput *ti)
-{
-    return ti ? (*ti).placeholderCap : 0u;
+    return (*d).fontFamilyBuf;
 }
 
 ;;SETTER
-static fn tiSetPlaceholderStorage(TextInput *ti, utf8 *buf, u32 cap)
+static fn tiSetFontFamilyField(TextInput ti, string family)
 {
-    if (!ti)
-        return;
-
-    (*ti).placeholderBuf = buf;
-    (*ti).placeholderCap = cap;
-}
-
-;;GETTER
-static string tiFontFamilyField(const TextInput *ti)
-{
-    return ti ? (*ti).fontFamilyBuf : "Helvetica Neue";
-}
-
-;;SETTER
-static fn tiSetFontFamilyField(TextInput *ti, string family)
-{
-    if (!ti)
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
         return;
 
     string src = (family && family[0] != '\0') ? family : "Helvetica Neue";
     bytes i = 0u;
     while (i + 1u < TEXT_INPUT_FONT_FAMILY_CAP && src[i] != '\0') {
-        (*ti).fontFamilyBuf[i] = src[i];
+        (*d).fontFamilyBuf[i] = src[i];
         i = i + 1u;
     }
-    (*ti).fontFamilyBuf[i] = '\0';
+    (*d).fontFamilyBuf[i] = '\0';
 }
 
 ;;GETTER
-static f32 tiFontSizeField(const TextInput *ti)
+static f32 tiFontSizeField(TextInput ti)
 {
-    return ti ? (*ti).fontSize : LABEL_DEFAULT_FONT_SIZE;
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
+        return LABEL_DEFAULT_FONT_SIZE;
+
+    return (*d).fontSize;
 }
 
 ;;SETTER
-static fn tiSetFontProps(TextInput *ti, f32 sizePx, bool bold)
+static fn tiSetFontProps(TextInput ti, f32 sizePx, bool bold)
 {
-    if (!ti)
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*ti).fontSize = sizePx;
-    (*ti).fontBold = bold;
+    (*d).fontSize = sizePx;
+    (*d).fontBold = bold;
 }
 
 ;;GETTER
-static TextInputMode tiModeField(const TextInput *ti)
+static TextInputMode tiModeField(TextInput ti)
 {
-    return ti ? (*ti).mode : TEXT_INPUT_SINGLE;
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
+        return TEXT_INPUT_SINGLE;
+
+    return (*d).mode;
 }
 
 ;;SETTER
-static fn tiSetModeField(TextInput *ti, TextInputMode mode)
+static fn tiSetModeField(TextInput ti, TextInputMode mode)
 {
-    if (ti)
-        (*ti).mode = mode;
+    TextInputData *d = ti.pointer;
+    if (d && d != FREED)
+        (*d).mode = mode;
 }
 
 ;;GETTER
-static u32 tiMaxLenField(const TextInput *ti)
+static u32 tiMaxLenField(TextInput ti)
 {
-    return ti ? (*ti).maxLength : 0u;
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
+        return 0u;
+
+    return (*d).maxLength;
 }
 
 ;;SETTER
-static fn tiSetMaxLenField(TextInput *ti, u32 maxLen)
+static fn tiSetMaxLenField(TextInput ti, u32 maxLen)
 {
-    if (ti)
-        (*ti).maxLength = maxLen;
+    TextInputData *d = ti.pointer;
+    if (d && d != FREED)
+        (*d).maxLength = maxLen;
 }
 
 ;;GETTER
-static u32 tiSelStartField(const TextInput *ti)
+static u32 tiSelStartField(TextInput ti)
 {
-    return ti ? (*ti).selStart : 0u;
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
+        return 0u;
+
+    return (*d).selStart;
 }
 
 ;;GETTER
-static u32 tiSelEndField(const TextInput *ti)
+static u32 tiSelEndField(TextInput ti)
 {
-    return ti ? (*ti).selEnd : 0u;
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
+        return 0u;
+
+    return (*d).selEnd;
 }
 
 ;;SETTER
-static fn tiSetSelectionFields(TextInput *ti, u32 start, u32 end)
+static fn tiSetSelectionFields(TextInput ti, u32 start, u32 end)
 {
-    if (!ti)
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*ti).selStart = start;
-    (*ti).selEnd = end;
+    (*d).selStart = start;
+    (*d).selEnd = end;
 }
 
 ;;GETTER
-static f32 tiScrollXField(const TextInput *ti)
+static f32 tiScrollXField(TextInput ti)
 {
-    return ti ? (*ti).scrollX : 0.0f;
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
+        return 0.0f;
+
+    return (*d).scrollX;
 }
 
 ;;GETTER
-static f32 tiScrollYField(const TextInput *ti)
+static f32 tiScrollYField(TextInput ti)
 {
-    return ti ? (*ti).scrollY : 0.0f;
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
+        return 0.0f;
+
+    return (*d).scrollY;
 }
 
 ;;SETTER
-static fn tiSetScrollFields(TextInput *ti, f32 sx, f32 sy)
+static fn tiSetScrollFields(TextInput ti, f32 sx, f32 sy)
 {
-    if (!ti)
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*ti).scrollX = sx;
-    (*ti).scrollY = sy;
+    (*d).scrollX = sx;
+    (*d).scrollY = sy;
 }
 
 ;;GETTER
-static f32 tiLeftInsetField(const TextInput *ti)
+static f32 tiLeftInsetField(TextInput ti)
 {
-    return ti ? (*ti).leftInset : 0.0f;
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
+        return 0.0f;
+
+    return (*d).leftInset;
 }
 
 ;;GETTER
-static f32 tiRightInsetField(const TextInput *ti)
+static f32 tiRightInsetField(TextInput ti)
 {
-    return ti ? (*ti).rightInset : 0.0f;
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
+        return 0.0f;
+
+    return (*d).rightInset;
 }
 
 ;;SETTER
-static fn tiSetInsetsFields(TextInput *ti, f32 leftInset, f32 rightInset)
+static fn tiSetInsetsFields(TextInput ti, f32 leftInset, f32 rightInset)
 {
-    if (!ti)
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*ti).leftInset = leftInset;
-    (*ti).rightInset = rightInset;
+    (*d).leftInset = leftInset;
+    (*d).rightInset = rightInset;
 }
 
 ;;GETTER
-static f32 tiBlinkTimerField(const TextInput *ti)
+static f32 tiBlinkTimerField(TextInput ti)
 {
-    return ti ? (*ti).blinkTimer : 0.0f;
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
+        return 0.0f;
+
+    return (*d).blinkTimer;
 }
 
 ;;GETTER
-static bool tiCaretBlinkOnField(const TextInput *ti)
+static bool tiCaretBlinkOnField(TextInput ti)
 {
-    return ti ? (*ti).caretBlinkOn : false;
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
+        return false;
+
+    return (*d).caretBlinkOn;
 }
 
 ;;SETTER
-static fn tiSetBlinkFields(TextInput *ti, f32 timer, bool on)
+static fn tiSetBlinkFields(TextInput ti, f32 timer, bool on)
 {
-    if (!ti)
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*ti).blinkTimer = timer;
-    (*ti).caretBlinkOn = on;
+    (*d).blinkTimer = timer;
+    (*d).caretBlinkOn = on;
 }
 
 ;;GETTER
-static bool tiReadOnlyField(const TextInput *ti)
+static bool tiReadOnlyField(TextInput ti)
 {
-    return ti ? (*ti).readOnly : false;
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
+        return false;
+
+    return (*d).readOnly;
 }
 
 ;;SETTER
-static fn tiSetReadOnlyField(TextInput *ti, bool ro)
+static fn tiSetReadOnlyField(TextInput ti, bool ro)
 {
-    if (ti)
-        (*ti).readOnly = ro;
+    TextInputData *d = ti.pointer;
+    if (d && d != FREED)
+        (*d).readOnly = ro;
 }
 
 ;;GETTER
-static bool tiHasErrorField(const TextInput *ti)
+static bool tiHasErrorField(TextInput ti)
 {
-    return ti ? (*ti).hasError : false;
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
+        return false;
+
+    return (*d).hasError;
 }
 
 ;;SETTER
-static fn tiSetHasErrorField(TextInput *ti, bool err)
+static fn tiSetHasErrorField(TextInput ti, bool err)
 {
-    if (ti)
-        (*ti).hasError = err;
+    TextInputData *d = ti.pointer;
+    if (d && d != FREED)
+        (*d).hasError = err;
 }
 
 ;;GETTER
-static bool tiMaskedField(const TextInput *ti)
+static bool tiMaskedField(TextInput ti)
 {
-    return ti ? (*ti).masked : false;
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
+        return false;
+
+    return (*d).masked;
 }
 
 ;;SETTER
-static fn tiSetMaskedField(TextInput *ti, bool masked)
+static fn tiSetMaskedField(TextInput ti, bool masked)
 {
-    if (ti)
-        (*ti).masked = masked;
+    TextInputData *d = ti.pointer;
+    if (d && d != FREED)
+        (*d).masked = masked;
 }
 
 ;;GETTER
-static bool tiDraggingField(const TextInput *ti)
+static bool tiDraggingField(TextInput ti)
 {
-    return ti ? (*ti).dragging : false;
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
+        return false;
+
+    return (*d).dragging;
 }
 
 ;;SETTER
-static fn tiSetDraggingField(TextInput *ti, bool dragging)
+static fn tiSetDraggingField(TextInput ti, bool dragging)
 {
-    if (ti)
-        (*ti).dragging = dragging;
+    TextInputData *d = ti.pointer;
+    if (d && d != FREED)
+        (*d).dragging = dragging;
 }
 
 ;;GETTER
-static f32 tiDragScreenXField(const TextInput *ti)
+static f32 tiDragScreenXField(TextInput ti)
 {
-    return ti ? (*ti).dragScreenX : 0.0f;
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
+        return 0.0f;
+
+    return (*d).dragScreenX;
 }
 
 ;;GETTER
-static f32 tiDragScreenYField(const TextInput *ti)
+static f32 tiDragScreenYField(TextInput ti)
 {
-    return ti ? (*ti).dragScreenY : 0.0f;
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
+        return 0.0f;
+
+    return (*d).dragScreenY;
 }
 
 ;;SETTER
-static fn tiSetDragScreenPos(TextInput *ti, f32 sx, f32 sy)
+static fn tiSetDragScreenPos(TextInput ti, f32 sx, f32 sy)
 {
-    if (!ti)
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*ti).dragScreenX = sx;
-    (*ti).dragScreenY = sy;
+    (*d).dragScreenX = sx;
+    (*d).dragScreenY = sy;
 }
 
 ;;GETTER
-static TextInputChangeFn tiOnChangeFn(const TextInput *ti)
+static TextInputChangeFn tiOnChangeFn(TextInput ti)
 {
-    return ti ? (*ti).onChangeCb : nullptr;
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
+        return nullptr;
+
+    return (*d).onChangeCb;
 }
 
 ;;GETTER
-static any tiOnChangeUd(const TextInput *ti)
+static any tiOnChangeUd(TextInput ti)
 {
-    return ti ? (*ti).onChangeUd : nullptr;
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
+        return nullptr;
+
+    return (*d).onChangeUd;
 }
 
 ;;SETTER
-static fn tiSetOnChangeFields(TextInput *ti, TextInputChangeFn cb, any ud)
+static fn tiSetOnChangeFields(TextInput ti, TextInputChangeFn cb, any ud)
 {
-    if (!ti)
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*ti).onChangeCb = cb;
-    (*ti).onChangeUd = ud;
+    (*d).onChangeCb = cb;
+    (*d).onChangeUd = ud;
 }
 
 ;;GETTER
-static TextInputSubmitFn tiOnSubmitFn(const TextInput *ti)
+static TextInputSubmitFn tiOnSubmitFn(TextInput ti)
 {
-    return ti ? (*ti).onSubmitCb : nullptr;
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
+        return nullptr;
+
+    return (*d).onSubmitCb;
 }
 
 ;;GETTER
-static any tiOnSubmitUd(const TextInput *ti)
+static any tiOnSubmitUd(TextInput ti)
 {
-    return ti ? (*ti).onSubmitUd : nullptr;
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
+        return nullptr;
+
+    return (*d).onSubmitUd;
 }
 
 ;;SETTER
-static fn tiSetOnSubmitFields(TextInput *ti, TextInputSubmitFn cb, any ud)
+static fn tiSetOnSubmitFields(TextInput ti, TextInputSubmitFn cb, any ud)
 {
-    if (!ti)
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*ti).onSubmitCb = cb;
-    (*ti).onSubmitUd = ud;
+    (*d).onSubmitCb = cb;
+    (*d).onSubmitUd = ud;
 }
 
 ;;GETTER
-static TextInputChangeFn tiObserverChangeFn(const TextInput *ti)
+static TextInputChangeFn tiObserverChangeFn(TextInput ti)
 {
-    return ti ? (*ti).observerChangeCb : nullptr;
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
+        return nullptr;
+
+    return (*d).observerChangeCb;
 }
 
 ;;GETTER
-static TextInputSubmitFn tiObserverSubmitFn(const TextInput *ti)
+static TextInputSubmitFn tiObserverSubmitFn(TextInput ti)
 {
-    return ti ? (*ti).observerSubmitCb : nullptr;
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
+        return nullptr;
+
+    return (*d).observerSubmitCb;
 }
 
 ;;GETTER
-static TextInputStateFn tiObserverStateFn(const TextInput *ti)
+static TextInputStateFn tiObserverStateFn(TextInput ti)
 {
-    return ti ? (*ti).observerStateCb : nullptr;
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
+        return nullptr;
+
+    return (*d).observerStateCb;
 }
 
 ;;GETTER
-static any tiObserverUd(const TextInput *ti)
+static any tiObserverUd(TextInput ti)
 {
-    return ti ? (*ti).observerUd : nullptr;
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
+        return nullptr;
+
+    return (*d).observerUd;
 }
 
 ;;SETTER
-static fn tiSetObserverFields(TextInput *ti, TextInputChangeFn onChange,
+static fn tiSetObserverFields(TextInput ti, TextInputChangeFn onChange,
                                TextInputSubmitFn onSubmit, TextInputStateFn onState, any ud)
 {
-    if (!ti)
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*ti).observerChangeCb = onChange;
-    (*ti).observerSubmitCb = onSubmit;
-    (*ti).observerStateCb = onState;
-    (*ti).observerUd = ud;
+    (*d).observerChangeCb = onChange;
+    (*d).observerSubmitCb = onSubmit;
+    (*d).observerStateCb = onState;
+    (*d).observerUd = ud;
 }
 
 static bool utf8IsCont(u8 b)
@@ -705,7 +888,7 @@ static bool tiIsWordByte(utf8 ch)
     return false;
 }
 
-static bool tiEnsureTextCap(TextInput *ti, u32 neededBytes)
+static bool tiEnsureTextCap(TextInput ti, u32 neededBytes)
 {
     u32 curCap = tiTextCap(ti);
     if (neededBytes + 1u <= curCap && tiTextBuf(ti) != nullptr)
@@ -731,7 +914,7 @@ static bool tiEnsureTextCap(TextInput *ti, u32 neededBytes)
     return true;
 }
 
-static bool tiEnsureDisplayCap(TextInput *ti, u32 neededBytes)
+static bool tiEnsureDisplayCap(TextInput ti, u32 neededBytes)
 {
     u32 curCap = tiDisplayCap(ti);
     if (neededBytes + 1u <= curCap && tiDisplayBuf(ti) != nullptr)
@@ -753,7 +936,7 @@ static bool tiEnsureDisplayCap(TextInput *ti, u32 neededBytes)
     return true;
 }
 
-static u32 tiByteToDispIndex(const TextInput *ti, u32 byteIdx)
+static u32 tiByteToDispIndex(TextInput ti, u32 byteIdx)
 {
     string buf = tiTextBuf(ti);
     u32 len = tiTextLen(ti);
@@ -764,7 +947,7 @@ static u32 tiByteToDispIndex(const TextInput *ti, u32 byteIdx)
     return utf8CountCodepoints(buf, clamped);
 }
 
-static u32 tiDispToByteIndex(const TextInput *ti, u32 dispIdx)
+static u32 tiDispToByteIndex(TextInput ti, u32 dispIdx)
 {
     string buf = tiTextBuf(ti);
     u32 len = tiTextLen(ti);
@@ -774,9 +957,9 @@ static u32 tiDispToByteIndex(const TextInput *ti, u32 dispIdx)
     return utf8ByteForCodepoints(buf, len, dispIdx);
 }
 
-static string tiActiveDisplayText(const TextInput *ti)
+static string tiActiveDisplayText(TextInput ti)
 {
-    if (!ti)
+    if (!ti.pointer)
         return "";
 
     if (tiMaskedField(ti)) {
@@ -787,12 +970,12 @@ static string tiActiveDisplayText(const TextInput *ti)
     return txt ? txt : "";
 }
 
-static f32 tiMeasureLineHeight(const TextInput *ti)
+static f32 tiMeasureLineHeight(TextInput ti)
 {
-    Label *lbl = tiTextLabel(ti);
-    if (lbl) {
-        const TextAtlas *atlas = Label_atlas(lbl);
-        if (atlas) {
+    Label lbl = tiTextLabel(ti);
+    if (lbl.pointer) {
+        TextAtlas atlas = Label_atlas(lbl);
+        if (atlas.pointer) {
             f32 lh = TextAtlas_lineHeight(atlas);
             if (lh > 0.0f)
                 return lh;
@@ -801,13 +984,19 @@ static f32 tiMeasureLineHeight(const TextInput *ti)
     return tiFontSizeField(ti) * 1.25f;
 }
 
-static f32 tiMeasureRangeWidth(const Label *lbl, string text, bytes start, bytes end, f32 fontSize)
+static f32 tiMeasureRangeWidth(Label lbl, string text, bytes start, bytes end, f32 fontSize)
 {
     if (!text || end <= start)
         return 0.0f;
 
-    const TextAtlas *atlas = lbl ? Label_atlas(lbl) : nullptr;
-    if (atlas)
+    TextAtlas atlas;
+    atlas.id = 0;
+    atlas.pointer = nullptr;
+    if (lbl.pointer)
+    {
+        atlas = Label_atlas(lbl);
+    }
+    if (atlas.pointer)
         return TextAtlas_measureRange(atlas, text, start, end);
 
     f32 cw = fontSize * 0.56f;
@@ -830,7 +1019,7 @@ static f32 tiMeasureRangeWidth(const Label *lbl, string text, bytes start, bytes
     return w;
 }
 
-static f32 tiComputePadY(const TextInput *ti, f32 panelH, f32 lh)
+static f32 tiComputePadY(TextInput ti, f32 panelH, f32 lh)
 {
     if (tiModeField(ti) == TEXT_INPUT_MULTILINE)
         return TEXT_INPUT_MULTI_PAD_Y;
@@ -842,7 +1031,7 @@ static f32 tiComputePadY(const TextInput *ti, f32 panelH, f32 lh)
     return py;
 }
 
-static fn tiComputeDispCaretPos(const TextInput *ti, u32 dispCaret, f32 lh, f32 *outX, f32 *outY)
+static fn tiComputeDispCaretPos(TextInput ti, u32 dispCaret, f32 lh, f32 *outX, f32 *outY)
 {
     string disp = tiActiveDisplayText(ti);
     bytes dispLen = strlen(disp);
@@ -864,22 +1053,27 @@ static fn tiComputeDispCaretPos(const TextInput *ti, u32 dispCaret, f32 lh, f32 
 }
 
 ;;GETTER
-static bool tiFramelessField(const TextInput *ti)
+static bool tiFramelessField(TextInput ti)
 {
-    return ti ? (*ti).frameless : false;
+    TextInputData *d = ti.pointer;
+    if (!d || d == FREED)
+        return false;
+
+    return (*d).frameless;
 }
 
 ;;SETTER
-static fn tiSetFramelessField(TextInput *ti, bool v)
+static fn tiSetFramelessField(TextInput ti, bool v)
 {
-    if (ti)
-        (*ti).frameless = v;
+    TextInputData *d = ti.pointer;
+    if (d && d != FREED)
+        (*d).frameless = v;
 }
 
-static fn tiSyncVisualBorders(TextInput *ti)
+static fn tiSyncVisualBorders(TextInput ti)
 {
-    Panel *p = tiBaseMut(ti);
-    if (!p)
+    Panel p = tiBaseMut(ti);
+    if (!p.pointer)
         return;
 
     if (tiFramelessField(ti)) {
@@ -909,16 +1103,16 @@ static fn tiSyncVisualBorders(TextInput *ti)
     (Panel_setHoverStyle)(p, err ? Theme_color(THEME_COLOR_DANGER) : Theme_color(THEME_COLOR_ACCENT), bw, 0.0f);
 }
 
-static fn tiSyncDisplayAndLayout(TextInput *ti, f32 panelW, f32 panelH)
+static fn tiSyncDisplayAndLayout(TextInput ti, f32 panelW, f32 panelH)
 {
-    if (!ti)
+    if (!ti.pointer)
         return;
 
-    Label *txtLbl = tiTextLabel(ti);
-    Label *phLbl = tiPlaceholderLabel(ti);
-    Panel *vp = tiViewport(ti);
-    Panel *caret = tiCaretPanel(ti);
-    if (!txtLbl || !phLbl || !vp || !caret)
+    Label txtLbl = tiTextLabel(ti);
+    Label phLbl = tiPlaceholderLabel(ti);
+    Panel vp = tiViewport(ti);
+    Panel caret = tiCaretPanel(ti);
+    if (!txtLbl.pointer || !phLbl.pointer || !vp.pointer || !caret.pointer)
         return;
 
     u32 len = tiTextLen(ti);
@@ -993,7 +1187,7 @@ static fn tiSyncDisplayAndLayout(TextInput *ti, f32 panelW, f32 panelH)
     Label_setOffset(txtLbl, -sx, -sy);
     Label_setOffset(phLbl, 0.0f, 0.0f);
 
-    Panel *p = tiBaseMut(ti);
+    Panel p = tiBaseMut(ti);
     bool showCaret = Panel_isFocused(p) && !tiReadOnlyField(ti) && tiCaretBlinkOnField(ti);
     (Panel_setSize)(caret, TEXT_INPUT_CARET_W, lh);
     (Panel_setLocation)(caret, cx - sx, cy - sy);
@@ -1001,10 +1195,10 @@ static fn tiSyncDisplayAndLayout(TextInput *ti, f32 panelW, f32 panelH)
     tiSyncVisualBorders(ti);
 }
 
-static fn tiSyncCurrent(TextInput *ti)
+static fn tiSyncCurrent(TextInput ti)
 {
-    Panel *p = tiBaseMut(ti);
-    if (!p)
+    Panel p = tiBaseMut(ti);
+    if (!p.pointer)
         return;
 
     Rect r = (Panel_resolvedRect)(p);
@@ -1013,14 +1207,14 @@ static fn tiSyncCurrent(TextInput *ti)
     tiSyncDisplayAndLayout(ti, w, h);
 }
 
-static fn tiNotifyState(TextInput *ti)
+static fn tiNotifyState(TextInput ti)
 {
     TextInputStateFn fnState = tiObserverStateFn(ti);
     if (fnState)
         fnState(ti, tiObserverUd(ti));
 }
 
-static fn tiNotifyChanged(TextInput *ti)
+static fn tiNotifyChanged(TextInput ti)
 {
     string txt = TextInput_text(ti);
     TextInputChangeFn obs = tiObserverChangeFn(ti);
@@ -1034,7 +1228,7 @@ static fn tiNotifyChanged(TextInput *ti)
     tiNotifyState(ti);
 }
 
-static fn tiNotifySubmitted(TextInput *ti)
+static fn tiNotifySubmitted(TextInput ti)
 {
     string txt = TextInput_text(ti);
     TextInputSubmitFn obs = tiObserverSubmitFn(ti);
@@ -1046,22 +1240,22 @@ static fn tiNotifySubmitted(TextInput *ti)
         cb(ti, txt, tiOnSubmitUd(ti));
 }
 
-static fn tiResetBlink(TextInput *ti)
+static fn tiResetBlink(TextInput ti)
 {
     tiSetBlinkFields(ti, 0.0f, true);
 }
 
-static fn tiPushHistorySnapshot(TextInput *ti)
+static fn tiPushHistorySnapshot(TextInput ti)
 {
-    History *h = tiHistory(ti);
-    if (h)
+    History h = tiHistory(ti);
+    if (h.pointer)
         (discard) History_push(h, TextInput_text(ti), tiSelStartField(ti), tiSelEndField(ti));
 }
 
-static bool tiApplyReplace(TextInput *ti, u32 rangeStart, u32 rangeEnd,
+static bool tiApplyReplace(TextInput ti, u32 rangeStart, u32 rangeEnd,
                            string ins, u32 insBytes, bool recordHistory, bool fireChange)
 {
-    if (!ti || !tiEnsureTextCap(ti, tiTextLen(ti)))
+    if (!ti.pointer || !tiEnsureTextCap(ti, tiTextLen(ti)))
         return false;
 
     u32 len = tiTextLen(ti);
@@ -1165,7 +1359,7 @@ static u32 tiStepWordRight(string buf, u32 len, u32 pos)
     return p;
 }
 
-static fn tiMoveCaretVertical(TextInput *ti, i32 dir, bool keepAnchor)
+static fn tiMoveCaretVertical(TextInput ti, i32 dir, bool keepAnchor)
 {
     utf8 *buf = tiTextBuf(ti);
     u32 len = tiTextLen(ti);
@@ -1206,9 +1400,9 @@ static fn tiMoveCaretVertical(TextInput *ti, i32 dir, bool keepAnchor)
     tiNotifyState(ti);
 }
 
-static bool tiCopySelectionToClipboard(const TextInput *ti)
+static bool tiCopySelectionToClipboard(TextInput ti)
 {
-    if (!ti || tiMaskedField(ti))
+    if (!ti.pointer || tiMaskedField(ti))
         return false;
 
     u32 s0 = tiSelStartField(ti);
@@ -1235,9 +1429,9 @@ static bool tiCopySelectionToClipboard(const TextInput *ti)
     return ok;
 }
 
-static bool tiHandlePaste(TextInput *ti)
+static bool tiHandlePaste(TextInput ti)
 {
-    if (!ti || tiReadOnlyField(ti))
+    if (!ti.pointer || tiReadOnlyField(ti))
         return false;
 
     utf8 raw[TEXT_INPUT_PASTE_CAP];
@@ -1267,13 +1461,13 @@ static bool tiHandlePaste(TextInput *ti)
     return true;
 }
 
-static bool tiHandleUndoRedo(TextInput *ti, bool redo)
+static bool tiHandleUndoRedo(TextInput ti, bool redo)
 {
-    if (!ti || tiReadOnlyField(ti))
+    if (!ti.pointer || tiReadOnlyField(ti))
         return false;
 
-    History *h = tiHistory(ti);
-    if (!h)
+    History h = tiHistory(ti);
+    if (!h.pointer)
         return true;
 
     u32 c0 = 0u;
@@ -1302,11 +1496,11 @@ static bool tiHandleUndoRedo(TextInput *ti, bool redo)
     return true;
 }
 
-static u32 tiHitByteFromLocal(const TextInput *ti, f32 localX, f32 localY)
+static u32 tiHitByteFromLocal(TextInput ti, f32 localX, f32 localY)
 {
-    Panel *vp = tiViewport(ti);
-    Label *lbl = tiTextLabel(ti);
-    if (!ti || !vp || !lbl)
+    Panel vp = tiViewport(ti);
+    Label lbl = tiTextLabel(ti);
+    if (!ti.pointer || !vp.pointer || !lbl.pointer)
         return 0u;
 
     f32 vpX = (Panel_locationX)(vp);
@@ -1320,10 +1514,12 @@ static u32 tiHitByteFromLocal(const TextInput *ti, f32 localX, f32 localY)
     return tiDispToByteIndex(ti, (u32) dispIdx);
 }
 
-static fn tiOnPress(Panel *panel, f32 localX, f32 localY, any ud)
+static fn tiOnPress(Panel panel, f32 localX, f32 localY, any ud)
 {
-    TextInput *ti = (TextInput*) ud;
-    if (!ti || !panel)
+    TextInput ti = TextInput_zero();
+    ti.id = TYPE_BYTE_ARRAY;
+    ti.pointer = (TextInputData*) ud;
+    if (!ti.pointer || !panel.pointer)
         return;
 
     f32 sx = 0.0f;
@@ -1345,10 +1541,12 @@ static fn tiOnPress(Panel *panel, f32 localX, f32 localY, any ud)
     tiNotifyState(ti);
 }
 
-static fn tiOnDrag(Panel *panel, f32 dx, f32 dy, any ud)
+static fn tiOnDrag(Panel panel, f32 dx, f32 dy, any ud)
 {
-    TextInput *ti = (TextInput*) ud;
-    if (!ti || !panel)
+    TextInput ti = TextInput_zero();
+    ti.id = TYPE_BYTE_ARRAY;
+    ti.pointer = (TextInputData*) ud;
+    if (!ti.pointer || !panel.pointer)
         return;
 
     (Panel_moveBy)(panel, -dx, -dy);
@@ -1370,25 +1568,29 @@ static fn tiOnDrag(Panel *panel, f32 dx, f32 dy, any ud)
     }
 }
 
-static fn tiOnRelease([[maybe_unused]] Panel *panel,
+static fn tiOnRelease([[maybe_unused]] Panel panel,
                       [[maybe_unused]] f32 localX,
                       [[maybe_unused]] f32 localY,
                       any ud)
 {
-    TextInput *ti = (TextInput*) ud;
-    if (ti)
+    TextInput ti = TextInput_zero();
+    ti.id = TYPE_BYTE_ARRAY;
+    ti.pointer = (TextInputData*) ud;
+    if (ti.pointer)
         tiSetDraggingField(ti, false);
 }
 
-static bool tiOnScroll([[maybe_unused]] Panel *panel, f32 dx, f32 dy, any ud)
+static bool tiOnScroll([[maybe_unused]] Panel panel, f32 dx, f32 dy, any ud)
 {
-    TextInput *ti = (TextInput*) ud;
-    if (!ti || tiModeField(ti) != TEXT_INPUT_MULTILINE)
+    TextInput ti = TextInput_zero();
+    ti.id = TYPE_BYTE_ARRAY;
+    ti.pointer = (TextInputData*) ud;
+    if (!ti.pointer || tiModeField(ti) != TEXT_INPUT_MULTILINE)
         return false;
 
-    Label *lbl = tiTextLabel(ti);
-    Panel *vp = tiViewport(ti);
-    if (!lbl || !vp)
+    Label lbl = tiTextLabel(ti);
+    Panel vp = tiViewport(ti);
+    if (!lbl.pointer || !vp.pointer)
         return false;
 
     f32 maxSY = Label_height(lbl) - (Panel_height)(vp);
@@ -1419,11 +1621,13 @@ static bool tiOnScroll([[maybe_unused]] Panel *panel, f32 dx, f32 dy, any ud)
     return true;
 }
 
-static bool tiOnKey([[maybe_unused]] Panel *panel, i32 keyCode, u32 modifiers,
+static bool tiOnKey([[maybe_unused]] Panel panel, i32 keyCode, u32 modifiers,
                     [[maybe_unused]] bool isRepeat, any ud)
 {
-    TextInput *ti = (TextInput*) ud;
-    if (!ti)
+    TextInput ti = TextInput_zero();
+    ti.id = TYPE_BYTE_ARRAY;
+    ti.pointer = (TextInputData*) ud;
+    if (!ti.pointer)
         return false;
 
     bool shift = (modifiers & PANEL_KEY_MOD_SHIFT) != 0u;
@@ -1587,10 +1791,12 @@ static bool tiOnKey([[maybe_unused]] Panel *panel, i32 keyCode, u32 modifiers,
     return false;
 }
 
-static bool tiOnChar([[maybe_unused]] Panel *panel, u32 codepoint, any ud)
+static bool tiOnChar([[maybe_unused]] Panel panel, u32 codepoint, any ud)
 {
-    TextInput *ti = (TextInput*) ud;
-    if (!ti || tiReadOnlyField(ti))
+    TextInput ti = TextInput_zero();
+    ti.id = TYPE_BYTE_ARRAY;
+    ti.pointer = (TextInputData*) ud;
+    if (!ti.pointer || tiReadOnlyField(ti))
         return false;
 
     if (Key_isDown(KEY_LEFT_SUPER) || Key_isDown(KEY_RIGHT_SUPER) ||
@@ -1609,10 +1815,12 @@ static bool tiOnChar([[maybe_unused]] Panel *panel, u32 codepoint, any ud)
                           encoded, n, true, true);
 }
 
-static fn tiOnFocus([[maybe_unused]] Panel *panel, bool focused, any ud)
+static fn tiOnFocus([[maybe_unused]] Panel panel, bool focused, any ud)
 {
-    TextInput *ti = (TextInput*) ud;
-    if (!ti)
+    TextInput ti = TextInput_zero();
+    ti.id = TYPE_BYTE_ARRAY;
+    ti.pointer = (TextInputData*) ud;
+    if (!ti.pointer)
         return;
 
     if (focused) {
@@ -1624,10 +1832,12 @@ static fn tiOnFocus([[maybe_unused]] Panel *panel, bool focused, any ud)
     tiSyncCurrent(ti);
 }
 
-static bool tiOnTick(Panel *panel, f32 dtSeconds, any ud)
+static bool tiOnTick(Panel panel, f32 dtSeconds, any ud)
 {
-    TextInput *ti = (TextInput*) ud;
-    if (!ti || !panel || !Panel_isFocused(panel) || tiReadOnlyField(ti))
+    TextInput ti = TextInput_zero();
+    ti.id = TYPE_BYTE_ARRAY;
+    ti.pointer = (TextInputData*) ud;
+    if (!ti.pointer || !panel.pointer || !Panel_isFocused(panel) || tiReadOnlyField(ti))
         return false;
 
     if (!isfinite(dtSeconds) || dtSeconds <= 0.0f)
@@ -1640,8 +1850,8 @@ static bool tiOnTick(Panel *panel, f32 dtSeconds, any ud)
 
         bool nextOn = !tiCaretBlinkOnField(ti);
         tiSetBlinkFields(ti, timer, nextOn);
-        Panel *caret = tiCaretPanel(ti);
-        if (caret)
+        Panel caret = tiCaretPanel(ti);
+        if (caret.pointer)
             (Panel_setVisible)(caret, nextOn);
 
         return true;
@@ -1650,30 +1860,35 @@ static bool tiOnTick(Panel *panel, f32 dtSeconds, any ud)
     return false;
 }
 
-static fn tiLayoutHook([[maybe_unused]] Panel *panel, Rect resolvedRect, any ud)
+static fn tiLayoutHook([[maybe_unused]] Panel panel, Rect resolvedRect, any ud)
 {
-    TextInput_onResolveLayout((TextInput*) ud, resolvedRect);
+    TextInput _h = TextInput_zero();
+    _h.id = TYPE_BYTE_ARRAY;
+    _h.pointer = (TextInputData*) ud;
+    TextInput_onResolveLayout(_h, resolvedRect);
 }
 
-static fn tiCleanupHook([[maybe_unused]] Panel *panel, any ud)
+static fn tiCleanupHook([[maybe_unused]] Panel panel, any ud)
 {
-    TextInput_cleanup((TextInput*) ud);
+    TextInput _h = TextInput_zero();
+    _h.id = TYPE_BYTE_ARRAY;
+    _h.pointer = (TextInputData*) ud;
+    TextInput_cleanup(_h);
 }
 
 /**
- * Releases TextInput's arena-allocated text, display, placeholder, and History
- * buffers without freeing the embedded Panel storage itself.
+ * Releases TextInput's arena-allocated text, display, placeholder, and History buffers without freeing the embedded Panel storage itself.
  * @param ti target TextInput
  */
-fn TextInput_cleanup(TextInput *ti)
+fn TextInput_cleanup(TextInput ti)
 {
-    if (!ti)
+    if (!ti.pointer)
         return;
 
-    History *h = tiHistory(ti);
-    if (h) {
-        History_destroy(h);
-        tiSetHistory(ti, nullptr);
+    History h = tiHistory(ti);
+    if (h.pointer) {
+        History_destroy(&h);
+        tiSetHistory(ti, History_zero());
     }
 
     utf8 *tb = tiTextBuf(ti);
@@ -1704,9 +1919,9 @@ fn TextInput_cleanup(TextInput *ti)
  * @param handler PanelHandler describing concrete subclass instance
  * @return true on success, false on allocation or attach failure
  */
-bool TextInput_initInPlace(TextInput *ti, TextInputMode mode, f32 width, f32 height, PanelHandler handler)
+bool TextInput_initInPlace(TextInput ti, TextInputMode mode, f32 width, f32 height, PanelHandler handler)
 {
-    if (!ti)
+    if (!ti.pointer)
         return false;
 
     TextInputMode useMode = (mode == TEXT_INPUT_MULTILINE) ? TEXT_INPUT_MULTILINE : TEXT_INPUT_SINGLE;
@@ -1720,24 +1935,24 @@ bool TextInput_initInPlace(TextInput *ti, TextInputMode mode, f32 width, f32 hei
     if (h < TEXT_INPUT_MIN_H)
         h = TEXT_INPUT_MIN_H;
 
-    memset(ti, 0, sizeof(TextInput));
-    Panel *p = tiBaseMut(ti);
-    if (!ContentPanel_initBase((ContentPanel*) p, w, h, handler))
+    memset(ti.pointer, 0, sizeof(TextInputData));
+    Panel p = tiBaseMut(ti);
+    if (!ContentPanel_initBase(ContentPanel_fromPanel(Panel_as(p)), w, h, handler))
         return false;
 
-    (Panel_setOnCleanup)(p, tiCleanupHook, ti);
+    (Panel_setOnCleanup)(p, tiCleanupHook, ti.pointer);
 
     utf8 *tbuf = (utf8*) MemoryArena_alloc(Darling_arena(), 0, TEXT_INPUT_INIT_CAP);
     utf8 *pbuf = (utf8*) MemoryArena_alloc(Darling_arena(), 0, TEXT_INPUT_INIT_CAP);
-    History *hist = History(TEXT_INPUT_HISTORY_CAP);
-    if (!tbuf || !pbuf || !hist) {
+    History hist = History(TEXT_INPUT_HISTORY_CAP);
+    if (!tbuf || !pbuf || !hist.pointer) {
         if (tbuf)
             MemoryArena_free(Darling_arena(), tbuf);
 
         if (pbuf)
             MemoryArena_free(Darling_arena(), pbuf);
 
-        History_destroy(hist);
+        History_destroy(&hist);
         return false;
     }
     tbuf[0] = '\0';
@@ -1750,15 +1965,15 @@ bool TextInput_initInPlace(TextInput *ti, TextInputMode mode, f32 width, f32 hei
     tiSetFontProps(ti, LABEL_DEFAULT_FONT_SIZE, false);
     tiSetBlinkFields(ti, 0.0f, true);
 
-    Panel *vp = Panel(w - TEXT_INPUT_PAD_X * 2.0f, h - 8.0f);
-    Label *txtLbl = Label("", Theme_color(THEME_COLOR_TEXT));
-    Label *phLbl = Label("", Theme_color(THEME_COLOR_TEXT_MUTED));
-    Panel *caret = Panel(TEXT_INPUT_CARET_W, LABEL_DEFAULT_FONT_SIZE * 1.25f);
-    if (!vp || !txtLbl || !phLbl || !caret) {
-        Label_destroy(txtLbl);
-        Label_destroy(phLbl);
-        Panel_destroy(caret);
-        Panel_destroy(vp);
+    Panel vp = Panel(w - TEXT_INPUT_PAD_X * 2.0f, h - 8.0f);
+    Label txtLbl = Label("", Theme_color(THEME_COLOR_TEXT));
+    Label phLbl = Label("", Theme_color(THEME_COLOR_TEXT_MUTED));
+    Panel caret = Panel(TEXT_INPUT_CARET_W, LABEL_DEFAULT_FONT_SIZE * 1.25f);
+    if (!vp.pointer || !txtLbl.pointer || !phLbl.pointer || !caret.pointer) {
+        Label_destroy(&txtLbl);
+        Label_destroy(&phLbl);
+        Panel_destroy(&caret);
+        Panel_destroy(&vp);
         TextInput_cleanup(ti);
         return false;
     }
@@ -1777,28 +1992,28 @@ bool TextInput_initInPlace(TextInput *ti, TextInputMode mode, f32 width, f32 hei
     Label_setWrap(phLbl, LABEL_WRAP_NONE);
 
     if (!(Panel_addLabel)(vp, txtLbl)) {
-        Label_destroy(txtLbl);
-        Label_destroy(phLbl);
-        Panel_destroy(caret);
-        Panel_destroy(vp);
+        Label_destroy(&txtLbl);
+        Label_destroy(&phLbl);
+        Panel_destroy(&caret);
+        Panel_destroy(&vp);
         TextInput_cleanup(ti);
         return false;
     }
     if (!(Panel_addLabel)(vp, phLbl)) {
-        Label_destroy(phLbl);
-        Panel_destroy(caret);
-        Panel_destroy(vp);
+        Label_destroy(&phLbl);
+        Panel_destroy(&caret);
+        Panel_destroy(&vp);
         TextInput_cleanup(ti);
         return false;
     }
     if (!(Panel_add)(vp, caret)) {
-        Panel_destroy(caret);
-        Panel_destroy(vp);
+        Panel_destroy(&caret);
+        Panel_destroy(&vp);
         TextInput_cleanup(ti);
         return false;
     }
     if (!(Panel_add)(p, vp)) {
-        Panel_destroy(vp);
+        Panel_destroy(&vp);
         TextInput_cleanup(ti);
         return false;
     }
@@ -1808,60 +2023,63 @@ bool TextInput_initInPlace(TextInput *ti, TextInputMode mode, f32 width, f32 hei
     tiSetPlaceholderLabel(ti, phLbl);
     tiSetCaretPanel(ti, caret);
 
-    (Panel_setRadius)(p, Theme_radius(nullptr, 1u));
+    (Panel_setRadius)(p, Theme_radius(Theme_zero(), 1u));
     (Panel_setClipsChildren)(p, true);
     (Panel_setFocusable)(p, true);
     (Panel_setDraggable)(p, true);
-    (Panel_onPress)(p, tiOnPress, ti);
-    (Panel_onDrag)(p, tiOnDrag, ti);
-    (Panel_onRelease)(p, tiOnRelease, ti);
-    (Panel_onScroll)(p, tiOnScroll, ti);
-    (Panel_setOnKey)(p, tiOnKey, ti);
-    (Panel_setOnChar)(p, tiOnChar, ti);
-    (Panel_setOnFocus)(p, tiOnFocus, ti);
-    (Panel_onTick)(p, tiOnTick, ti);
-    (Panel_setOnLayout)(p, tiLayoutHook, ti);
+    (Panel_onPress)(p, tiOnPress, ti.pointer);
+    (Panel_onDrag)(p, tiOnDrag, ti.pointer);
+    (Panel_onRelease)(p, tiOnRelease, ti.pointer);
+    (Panel_onScroll)(p, tiOnScroll, ti.pointer);
+    (Panel_setOnKey)(p, tiOnKey, ti.pointer);
+    (Panel_setOnChar)(p, tiOnChar, ti.pointer);
+    (Panel_setOnFocus)(p, tiOnFocus, ti.pointer);
+    (Panel_onTick)(p, tiOnTick, ti.pointer);
+    (Panel_setOnLayout)(p, tiLayoutHook, ti.pointer);
 
     (discard) History_push(hist, "", 0u, 0u);
     tiSyncDisplayAndLayout(ti, w, h);
     return true;
 }
 
-static TextInput *TextInput_init(TextInputMode mode, f32 width, f32 height)
+static TextInput TextInput_init(TextInputMode mode, f32 width, f32 height)
 {
-    TextInput *ti = (TextInput*) MemoryArena_alloc(Darling_arena(), 0, sizeof(TextInput));
-    if (!ti)
-        return nullptr;
+    TextInputData *d = (TextInputData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(TextInputData));
+    if (!d)
+        return TextInput_zero();
 
-    memset(ti, 0, sizeof(TextInput));
-    Panel *p = tiBaseMut(ti);
+    memset(d, 0, sizeof(TextInputData));
+    TextInput ti = TextInput_zero();
+    ti.id = TYPE_BYTE_ARRAY;
+    ti.pointer = d;
+    Panel p = tiBaseMut(ti);
     PanelHandler handler;
     memset(&handler, 0, sizeof(PanelHandler));
     handler.panel = p;
-    handler.instance = ti;
+    handler.instance = ti.pointer;
     handler.kind = PANEL_KIND_PANEL;
 
     if (!TextInput_initInPlace(ti, mode, width, height, handler)) {
-        MemoryArena_free(Darling_arena(), ti);
-        return nullptr;
+        MemoryArena_free(Darling_arena(), ti.pointer);
+        return TextInput_zero();
     }
     return ti;
 }
 
 ;;CONSTRUCTOR
-TextInput *TextInput_0()
+TextInput TextInput_0()
 {
     return TextInput_init(TEXT_INPUT_SINGLE, TEXT_INPUT_DEFAULT_W, TEXT_INPUT_DEFAULT_H);
 }
 
 ;;CONSTRUCTOR
-TextInput *TextInput_2(f32 width, f32 height)
+TextInput TextInput_2(f32 width, f32 height)
 {
     return TextInput_init(TEXT_INPUT_SINGLE, width, height);
 }
 
 ;;CONSTRUCTOR
-TextInput *TextInput_3(TextInputMode mode, f32 width, f32 height)
+TextInput TextInput_3(TextInputMode mode, f32 width, f32 height)
 {
     return TextInput_init(mode, width, height);
 }
@@ -1872,20 +2090,20 @@ fn TextInput_destroy(TextInput *ti)
     if (!ti)
         return;
 
-    Panel *p = TextInput_panel(ti);
-    if (p && !Panel_parent(p) && !Panel_isOwnedByFrame(p))
-        Panel_destroy(p);
+    Panel p = TextInput_panel(*ti);
+    if (p.pointer && !Panel_parent(p).pointer && !Panel_isOwnedByFrame(p))
+        Panel_destroy(&p);
 }
 
 ;;GETTER
-Panel *TextInput_panel(const TextInput *ti)
+Panel TextInput_panel(TextInput ti)
 {
-    return (Panel*) tiBaseConst(ti);
+    return (Panel ) tiBaseConst(ti);
 }
 
-fn TextInput_setText(TextInput *ti, string text)
+fn TextInput_setText(TextInput ti, string text)
 {
-    if (!ti)
+    if (!ti.pointer)
         return;
 
     string src = text ? text : "";
@@ -1911,26 +2129,26 @@ fn TextInput_setText(TextInput *ti, string text)
     }
     tmp[outLen] = '\0';
 
-    History *h = tiHistory(ti);
-    if (h)
+    History h = tiHistory(ti);
+    if (h.pointer)
         History_clear(h);
 
     (discard) tiApplyReplace(ti, 0u, tiTextLen(ti), tmp, outLen, true, false);
     MemoryArena_free(Darling_arena(), tmp);
 }
 
-string TextInput_text(const TextInput *ti)
+string TextInput_text(TextInput ti)
 {
-    if (!ti)
+    if (!ti.pointer)
         return "";
 
     utf8 *buf = tiTextBuf(ti);
     return buf ? (string) buf : "";
 }
 
-fn TextInput_setPlaceholder(TextInput *ti, string placeholder)
+fn TextInput_setPlaceholder(TextInput ti, string placeholder)
 {
-    if (!ti)
+    if (!ti.pointer)
         return;
 
     string src = placeholder ? placeholder : "";
@@ -1956,25 +2174,25 @@ fn TextInput_setPlaceholder(TextInput *ti, string placeholder)
         return;
 
     memcpy(pbuf, src, (bytes) len + 1u);
-    Label *phLbl = tiPlaceholderLabel(ti);
-    if (phLbl)
+    Label phLbl = tiPlaceholderLabel(ti);
+    if (phLbl.pointer)
         Label_setText(phLbl, pbuf);
 
     tiSyncCurrent(ti);
 }
 
-string TextInput_placeholder(const TextInput *ti)
+string TextInput_placeholder(TextInput ti)
 {
-    if (!ti)
+    if (!ti.pointer)
         return "";
 
     utf8 *pbuf = tiPlaceholderBuf(ti);
     return pbuf ? (string) pbuf : "";
 }
 
-fn TextInput_setMode(TextInput *ti, TextInputMode mode)
+fn TextInput_setMode(TextInput ti, TextInputMode mode)
 {
-    if (!ti)
+    if (!ti.pointer)
         return;
 
     TextInputMode useMode = (mode == TEXT_INPUT_MULTILINE) ? TEXT_INPUT_MULTILINE : TEXT_INPUT_SINGLE;
@@ -1992,14 +2210,14 @@ fn TextInput_setMode(TextInput *ti, TextInputMode mode)
     tiSyncCurrent(ti);
 }
 
-TextInputMode TextInput_mode(const TextInput *ti)
+TextInputMode TextInput_mode(TextInput ti)
 {
     return tiModeField(ti);
 }
 
-fn TextInput_setMaxLength(TextInput *ti, u32 maxLen)
+fn TextInput_setMaxLength(TextInput ti, u32 maxLen)
 {
-    if (!ti)
+    if (!ti.pointer)
         return;
 
     tiSetMaxLenField(ti, maxLen);
@@ -2016,56 +2234,56 @@ fn TextInput_setMaxLength(TextInput *ti, u32 maxLen)
     tiSyncCurrent(ti);
 }
 
-u32 TextInput_maxLength(const TextInput *ti)
+u32 TextInput_maxLength(TextInput ti)
 {
     return tiMaxLenField(ti);
 }
 
-fn TextInput_setReadOnly(TextInput *ti, bool ro)
+fn TextInput_setReadOnly(TextInput ti, bool ro)
 {
-    if (!ti)
+    if (!ti.pointer)
         return;
 
     tiSetReadOnlyField(ti, ro);
     tiSyncCurrent(ti);
 }
 
-bool TextInput_isReadOnly(const TextInput *ti)
+bool TextInput_isReadOnly(TextInput ti)
 {
     return tiReadOnlyField(ti);
 }
 
-fn TextInput_setError(TextInput *ti, bool err)
+fn TextInput_setError(TextInput ti, bool err)
 {
-    if (!ti)
+    if (!ti.pointer)
         return;
 
     tiSetHasErrorField(ti, err);
     tiSyncVisualBorders(ti);
 }
 
-bool TextInput_hasError(const TextInput *ti)
+bool TextInput_hasError(TextInput ti)
 {
     return tiHasErrorField(ti);
 }
 
-fn TextInput_setMasked(TextInput *ti, bool masked)
+fn TextInput_setMasked(TextInput ti, bool masked)
 {
-    if (!ti)
+    if (!ti.pointer)
         return;
 
     tiSetMaskedField(ti, masked);
     tiSyncCurrent(ti);
 }
 
-bool TextInput_isMasked(const TextInput *ti)
+bool TextInput_isMasked(TextInput ti)
 {
     return tiMaskedField(ti);
 }
 
-fn TextInput_setFont(TextInput *ti, string family, f32 sizePx, bool bold)
+fn TextInput_setFont(TextInput ti, string family, f32 sizePx, bool bold)
 {
-    if (!ti)
+    if (!ti.pointer)
         return;
 
     f32 sz = (isfinite(sizePx) && sizePx >= 6.0f) ? sizePx : LABEL_DEFAULT_FONT_SIZE;
@@ -2073,37 +2291,37 @@ fn TextInput_setFont(TextInput *ti, string family, f32 sizePx, bool bold)
     tiSetFontProps(ti, sz, bold);
     string fam = tiFontFamilyField(ti);
 
-    Label *txtLbl = tiTextLabel(ti);
-    Label *phLbl = tiPlaceholderLabel(ti);
-    if (txtLbl)
+    Label txtLbl = tiTextLabel(ti);
+    Label phLbl = tiPlaceholderLabel(ti);
+    if (txtLbl.pointer)
         Label_setFont(txtLbl, fam, sz, bold);
 
-    if (phLbl)
+    if (phLbl.pointer)
         Label_setFont(phLbl, fam, sz, bold);
 
     tiSyncCurrent(ti);
     tiNotifyState(ti);
 }
 
-fn TextInput_setLigatures(TextInput *ti, bool enabled)
+fn TextInput_setLigatures(TextInput ti, bool enabled)
 {
-    if (!ti)
+    if (!ti.pointer)
         return;
 
-    Label *txtLbl = tiTextLabel(ti);
-    Label *phLbl = tiPlaceholderLabel(ti);
-    if (txtLbl)
+    Label txtLbl = tiTextLabel(ti);
+    Label phLbl = tiPlaceholderLabel(ti);
+    if (txtLbl.pointer)
         Label_setLigatures(txtLbl, enabled);
 
-    if (phLbl)
+    if (phLbl.pointer)
         Label_setLigatures(phLbl, enabled);
 
     tiSyncCurrent(ti);
 }
 
-fn TextInput_setSelection(TextInput *ti, u32 start, u32 end)
+fn TextInput_setSelection(TextInput ti, u32 start, u32 end)
 {
-    if (!ti)
+    if (!ti.pointer)
         return;
 
     utf8 *buf = tiTextBuf(ti);
@@ -2120,9 +2338,9 @@ fn TextInput_setSelection(TextInput *ti, u32 start, u32 end)
     tiNotifyState(ti);
 }
 
-fn TextInput_selectAll(TextInput *ti)
+fn TextInput_selectAll(TextInput ti)
 {
-    if (!ti)
+    if (!ti.pointer)
         return;
 
     tiSetSelectionFields(ti, 0u, tiTextLen(ti));
@@ -2131,19 +2349,19 @@ fn TextInput_selectAll(TextInput *ti)
     tiNotifyState(ti);
 }
 
-u32 TextInput_selectionStart(const TextInput *ti)
+u32 TextInput_selectionStart(TextInput ti)
 {
     return tiSelStartField(ti);
 }
 
-u32 TextInput_selectionEnd(const TextInput *ti)
+u32 TextInput_selectionEnd(TextInput ti)
 {
     return tiSelEndField(ti);
 }
 
-u32 TextInput_lineCount(const TextInput *ti)
+u32 TextInput_lineCount(TextInput ti)
 {
-    if (!ti)
+    if (!ti.pointer)
         return 0u;
 
     utf8 *buf = tiTextBuf(ti);
@@ -2159,27 +2377,27 @@ u32 TextInput_lineCount(const TextInput *ti)
     return lines;
 }
 
-fn TextInput_onChange(TextInput *ti, TextInputChangeFn cb, any userdata)
+fn TextInput_onChange(TextInput ti, TextInputChangeFn cb, any userdata)
 {
     tiSetOnChangeFields(ti, cb, userdata);
 }
 
-fn TextInput_onSubmit(TextInput *ti, TextInputSubmitFn cb, any userdata)
+fn TextInput_onSubmit(TextInput ti, TextInputSubmitFn cb, any userdata)
 {
     tiSetOnSubmitFields(ti, cb, userdata);
 }
 
-fn TextInput_onResolveLayout(TextInput *ti, Rect resolvedRect)
+fn TextInput_onResolveLayout(TextInput ti, Rect resolvedRect)
 {
-    if (!ti || resolvedRect.width <= 0.0f || resolvedRect.height <= 0.0f)
+    if (!ti.pointer || resolvedRect.width <= 0.0f || resolvedRect.height <= 0.0f)
         return;
 
     tiSyncDisplayAndLayout(ti, resolvedRect.width, resolvedRect.height);
 }
 
-fn TextInput_setContentInsets(TextInput *ti, f32 leftInset, f32 rightInset)
+fn TextInput_setContentInsets(TextInput ti, f32 leftInset, f32 rightInset)
 {
-    if (!ti)
+    if (!ti.pointer)
         return;
 
     f32 li = (isfinite(leftInset) && leftInset > 0.0f) ? leftInset : 0.0f;
@@ -2188,9 +2406,9 @@ fn TextInput_setContentInsets(TextInput *ti, f32 leftInset, f32 rightInset)
     tiSyncCurrent(ti);
 }
 
-fn TextInput_setFrameless(TextInput *ti, bool frameless)
+fn TextInput_setFrameless(TextInput ti, bool frameless)
 {
-    if (!ti)
+    if (!ti.pointer)
         return;
 
     tiSetFramelessField(ti, frameless);
@@ -2198,26 +2416,26 @@ fn TextInput_setFrameless(TextInput *ti, bool frameless)
     tiSyncVisualBorders(ti);
 }
 
-fn TextInput_setObserver(TextInput *ti, TextInputChangeFn onChange,
+fn TextInput_setObserver(TextInput ti, TextInputChangeFn onChange,
                          TextInputSubmitFn onSubmit, TextInputStateFn onState, any ud)
 {
     tiSetObserverFields(ti, onChange, onSubmit, onState, ud);
 }
 
-f32 TextInput_scrollY(const TextInput *ti)
+f32 TextInput_scrollY(TextInput ti)
 {
     return tiScrollYField(ti);
 }
 
-f32 TextInput_lineHeight(const TextInput *ti)
+f32 TextInput_lineHeight(TextInput ti)
 {
     return tiMeasureLineHeight(ti);
 }
 
-f32 TextInput_padY(const TextInput *ti)
+f32 TextInput_padY(TextInput ti)
 {
-    Panel *p = (Panel*) tiBaseConst(ti);
-    if (!p)
+    Panel p = (Panel ) tiBaseConst(ti);
+    if (!p.pointer)
         return TEXT_INPUT_MULTI_PAD_Y;
 
     Rect r = (Panel_resolvedRect)(p);
@@ -2225,9 +2443,9 @@ f32 TextInput_padY(const TextInput *ti)
     return tiComputePadY(ti, h, tiMeasureLineHeight(ti));
 }
 
-u32 TextInput_caretLine(const TextInput *ti)
+u32 TextInput_caretLine(TextInput ti)
 {
-    if (!ti)
+    if (!ti.pointer)
         return 1u;
 
     utf8 *buf = tiTextBuf(ti);
@@ -2244,9 +2462,9 @@ u32 TextInput_caretLine(const TextInput *ti)
     return line;
 }
 
-u32 TextInput_caretCol(const TextInput *ti)
+u32 TextInput_caretCol(TextInput ti)
 {
-    if (!ti)
+    if (!ti.pointer)
         return 1u;
 
     utf8 *buf = tiTextBuf(ti);

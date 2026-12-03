@@ -1,6 +1,7 @@
 /** darling/kit/breadcrumb.c -- hierarchical Breadcrumb trail inheriting Panel. */
 
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "kit/breadcrumb_internal.h"
 #include "theme/theme.h"
 #include "window/window.h"
@@ -15,7 +16,7 @@
 #define BC_ITEM_PAD_X     6.0f
 #define BC_SEP_GAP        4.0f
 
-_Static_assert(offsetof(Breadcrumb, base) == 0, "Breadcrumb must inherit Panel at offset 0");
+_Static_assert(offsetof(BreadcrumbData, base) == 0, "Breadcrumb must inherit Panel at offset 0");
 
 ;;INHERITS(Panel)
 ;;DEFINITION
@@ -57,8 +58,7 @@ _Static_assert(offsetof(Breadcrumb, base) == 0, "Breadcrumb must inherit Panel a
  * public   Breadcrumb(...)     0/2-arity constructors
  *
  * --FUNCTIONS----------------------------
- * public   Breadcrumb_destroy  destroys detached Breadcrumb
- * public   Breadcrumb_pushItem appends an item and rebuilds trail
+ * public   Breadcrumb_destroy  destroys detached Breadcrumb public   Breadcrumb_pushItem appends an item and rebuilds trail
  * public   Breadcrumb_clear    clears all items and child panels
  * public   Breadcrumb_popTo    truncates trail to index + 1
  * private  bcCleanupHook       Panel_setOnCleanup releases owned items array
@@ -75,110 +75,127 @@ _Static_assert(offsetof(Breadcrumb, base) == 0, "Breadcrumb must inherit Panel a
  */
 
 ;;GETTER
-static Panel *Breadcrumb_baseMut(Breadcrumb *bc)
+static Panel Breadcrumb_baseMut(Breadcrumb bc)
 {
-    if (!bc)
-        return nullptr;
+    BreadcrumbData *d = bc.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*bc).base;
+    Panel out = Panel_zero();
+    out.id = bc.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static const Panel *Breadcrumb_baseConst(const Breadcrumb *bc)
+static Panel Breadcrumb_baseConst(Breadcrumb bc)
 {
-    if (!bc)
-        return nullptr;
+    BreadcrumbData *d = bc.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*bc).base;
+    Panel out = Panel_zero();
+    out.id = bc.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static BreadcrumbItem *Breadcrumb_itemsField(const Breadcrumb *bc)
+static BreadcrumbItem *Breadcrumb_itemsField(Breadcrumb bc)
 {
-    if (!bc)
+    BreadcrumbData *d = bc.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*bc).items;
+    return (*d).items;
 }
 
 ;;GETTER
-static u32 Breadcrumb_countField(const Breadcrumb *bc)
+static u32 Breadcrumb_countField(Breadcrumb bc)
 {
-    if (!bc)
+    BreadcrumbData *d = bc.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*bc).count;
+    return (*d).count;
 }
 
 ;;SETTER
-static fn Breadcrumb_setCountField(Breadcrumb *bc, u32 count)
+static fn Breadcrumb_setCountField(Breadcrumb bc, u32 count)
 {
-    if (!bc)
+    BreadcrumbData *d = bc.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*bc).count = count;
+    (*d).count = count;
 }
 
 ;;GETTER
-static u32 Breadcrumb_capField(const Breadcrumb *bc)
+static u32 Breadcrumb_capField(Breadcrumb bc)
 {
-    if (!bc)
+    BreadcrumbData *d = bc.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*bc).capacity;
+    return (*d).capacity;
 }
 
 ;;SETTER
-static fn Breadcrumb_setStorage(Breadcrumb *bc, BreadcrumbItem *items, u32 cap)
+static fn Breadcrumb_setStorage(Breadcrumb bc, BreadcrumbItem *items, u32 cap)
 {
-    if (!bc)
+    BreadcrumbData *d = bc.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*bc).items = items;
-    (*bc).capacity = cap;
+    (*d).items = items;
+    (*d).capacity = cap;
 }
 
 ;;GETTER
-static f32 Breadcrumb_lastHField(const Breadcrumb *bc)
+static f32 Breadcrumb_lastHField(Breadcrumb bc)
 {
-    if (!bc)
+    BreadcrumbData *d = bc.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*bc).lastLayoutH;
+    return (*d).lastLayoutH;
 }
 
 ;;SETTER
-static fn Breadcrumb_setLastHField(Breadcrumb *bc, f32 h)
+static fn Breadcrumb_setLastHField(Breadcrumb bc, f32 h)
 {
-    if (!bc)
+    BreadcrumbData *d = bc.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*bc).lastLayoutH = h;
+    (*d).lastLayoutH = h;
 }
 
 ;;GETTER
-static bool Breadcrumb_dirtyField(const Breadcrumb *bc)
+static bool Breadcrumb_dirtyField(Breadcrumb bc)
 {
-    if (!bc)
+    BreadcrumbData *d = bc.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*bc).dirty;
+    return (*d).dirty;
 }
 
 ;;SETTER
-static fn Breadcrumb_setDirtyField(Breadcrumb *bc, bool v)
+static fn Breadcrumb_setDirtyField(Breadcrumb bc, bool v)
 {
-    if (!bc)
+    BreadcrumbData *d = bc.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*bc).dirty = v;
+    (*d).dirty = v;
 }
 
 ;;GETTER
-static Breadcrumb *BreadcrumbItem_ownerField(const BreadcrumbItem *it)
+static Breadcrumb BreadcrumbItem_ownerField(const BreadcrumbItem *it)
 {
     if (!it)
-        return nullptr;
+        return Breadcrumb_zero();
 
     return (*it).owner;
 }
@@ -229,7 +246,7 @@ static any BreadcrumbItem_udField(const BreadcrumbItem *it)
 }
 
 ;;SETTER
-static fn BreadcrumbItem_initRecord(BreadcrumbItem *it, Breadcrumb *owner, u32 index,
+static fn BreadcrumbItem_initRecord(BreadcrumbItem *it, Breadcrumb owner, u32 index,
                                     string label, BreadcrumbClickFn cb, any ud)
 {
     if (!it)
@@ -254,21 +271,21 @@ static fn BreadcrumbItem_initRecord(BreadcrumbItem *it, Breadcrumb *owner, u32 i
     }
 }
 
-static fn bcOnItemHover(Panel *panel, bool hovered, [[maybe_unused]] any ud)
+static fn bcOnItemHover(Panel panel, bool hovered, [[maybe_unused]] any ud)
 {
-    if (!panel)
+    if (!panel.pointer)
         return;
 
     (Panel_setBackground)(panel, hovered ? Theme_color(THEME_COLOR_SURFACE_ALT) : 0u);
-    Label *l = Panel_label(panel, 0u);
-    if (l)
+    Label l = Panel_label(panel, 0u);
+    if (l.pointer)
         Label_setColor(l, hovered ? Theme_color(THEME_COLOR_ACCENT) : Theme_color(THEME_COLOR_TEXT_MUTED));
 }
 
-static fn bcOnItemRelease(Panel *panel, f32 lx, f32 ly, any ud)
+static fn bcOnItemRelease(Panel panel, f32 lx, f32 ly, any ud)
 {
     BreadcrumbItem *it = (BreadcrumbItem*) ud;
-    if (!it || !panel)
+    if (!it || !panel.pointer)
         return;
 
     f32 w = (Panel_width)(panel);
@@ -281,10 +298,10 @@ static fn bcOnItemRelease(Panel *panel, f32 lx, f32 ly, any ud)
         cb(BreadcrumbItem_ownerField(it), BreadcrumbItem_indexField(it), BreadcrumbItem_udField(it));
 }
 
-static fn bcRebuild(Breadcrumb *bc)
+static fn bcRebuild(Breadcrumb bc)
 {
-    Panel *base = Breadcrumb_baseMut(bc);
-    if (!base)
+    Panel base = Breadcrumb_baseMut(bc);
+    if (!base.pointer)
         return;
 
     Panel_clearChildren(base);
@@ -300,8 +317,8 @@ static fn bcRebuild(Breadcrumb *bc)
         string text = BreadcrumbItem_textPtr(&items[i]);
         u32 fg = isLast ? Theme_color(THEME_COLOR_TEXT) : Theme_color(THEME_COLOR_TEXT_MUTED);
 
-        Label *lbl = Label(text, fg);
-        if (!lbl)
+        Label lbl = Label(text, fg);
+        if (!lbl.pointer)
             continue;
 
         Label_setFont(lbl, "Helvetica", BC_FONT_SIZE, isLast);
@@ -313,9 +330,9 @@ static fn bcRebuild(Breadcrumb *bc)
         if (ih > h)
             ih = h;
 
-        Panel *btn = Panel(iw, ih);
-        if (!btn) {
-            Label_destroy(lbl);
+        Panel btn = Panel(iw, ih);
+        if (!btn.pointer) {
+            Label_destroy(&lbl);
             continue;
         }
 
@@ -324,8 +341,8 @@ static fn bcRebuild(Breadcrumb *bc)
         (Panel_setBackground)(btn, 0u);
         Label_setOffset(lbl, BC_ITEM_PAD_X, (ih - lh) * 0.5f);
         if (!(Panel_addLabel)(btn, lbl)) {
-            Label_destroy(lbl);
-            Panel_destroy(btn);
+            Label_destroy(&lbl);
+            Panel_destroy(&btn);
             continue;
         }
 
@@ -336,21 +353,21 @@ static fn bcRebuild(Breadcrumb *bc)
         }
 
         if (!(Panel_add)(base, btn)) {
-            Panel_destroy(btn);
+            Panel_destroy(&btn);
             continue;
         }
 
         curX += iw + BC_SEP_GAP;
 
         if (!isLast) {
-            Label *sepLbl = Label("/", Theme_color(THEME_COLOR_TEXT_MUTED));
-            if (sepLbl) {
+            Label sepLbl = Label("/", Theme_color(THEME_COLOR_TEXT_MUTED));
+            if (sepLbl.pointer) {
                 Label_setFont(sepLbl, "Helvetica", BC_FONT_SIZE, false);
                 f32 sw = 0.0f;
                 f32 sh = 0.0f;
                 Label_measure(sepLbl, &sw, &sh);
-                Panel *sep = Panel(sw + 4.0f, ih);
-                if (sep) {
+                Panel sep = Panel(sw + 4.0f, ih);
+                if (sep.pointer) {
                     (Panel_setLocation)(sep, curX, (h - ih) * 0.5f);
                     (Panel_setBackground)(sep, 0u);
                     (Panel_setPointerEvents)(sep, PANEL_POINTER_NONE);
@@ -358,11 +375,11 @@ static fn bcRebuild(Breadcrumb *bc)
                     if ((Panel_addLabel)(sep, sepLbl) && (Panel_add)(base, sep)) {
                         curX += sw + 4.0f + BC_SEP_GAP;
                     } else {
-                        if (!Panel_parent(sep))
-                            Panel_destroy(sep);
+                        if (!Panel_parent(sep).pointer)
+                            Panel_destroy(&sep);
                     }
                 } else {
-                    Label_destroy(sepLbl);
+                    Label_destroy(&sepLbl);
                 }
             }
         }
@@ -371,10 +388,12 @@ static fn bcRebuild(Breadcrumb *bc)
     Breadcrumb_setDirtyField(bc, false);
 }
 
-static fn bcLayoutHook([[maybe_unused]] Panel *panel, Rect resolvedRect, any ud)
+static fn bcLayoutHook([[maybe_unused]] Panel panel, Rect resolvedRect, any ud)
 {
-    Breadcrumb *bc = (Breadcrumb*) ud;
-    if (!bc || resolvedRect.height <= 0.0f)
+    Breadcrumb bc = Breadcrumb_zero();
+    bc.id = TYPE_BYTE_ARRAY;
+    bc.pointer = (BreadcrumbData*) ud;
+    if (!bc.pointer || resolvedRect.height <= 0.0f)
         return;
 
     f32 prevH = Breadcrumb_lastHField(bc);
@@ -383,13 +402,15 @@ static fn bcLayoutHook([[maybe_unused]] Panel *panel, Rect resolvedRect, any ud)
         bcRebuild(bc);
 }
 
-static fn bcCleanupHook(Panel *panel, any ud)
+static fn bcCleanupHook(Panel panel, any ud)
 {
-    Breadcrumb *bc = (Breadcrumb*) ud;
-    if (panel)
+    Breadcrumb bc = Breadcrumb_zero();
+    bc.id = TYPE_BYTE_ARRAY;
+    bc.pointer = (BreadcrumbData*) ud;
+    if (panel.pointer)
         Panel_clearChildren(panel);
 
-    if (!bc)
+    if (!bc.pointer)
         return;
 
     BreadcrumbItem *items = Breadcrumb_itemsField(bc);
@@ -401,29 +422,32 @@ static fn bcCleanupHook(Panel *panel, any ud)
 }
 
 ;;CONSTRUCTOR
-Breadcrumb *Breadcrumb_2(f32 width, f32 height)
+Breadcrumb Breadcrumb_2(f32 width, f32 height)
 {
-    Breadcrumb *bc = (Breadcrumb*) MemoryArena_alloc(Darling_arena(), 0, sizeof(Breadcrumb));
-    if (!bc)
-        return nullptr;
+    BreadcrumbData *d = (BreadcrumbData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(BreadcrumbData));
+    if (!d)
+        return Breadcrumb_zero();
 
-    memset(bc, 0, sizeof(Breadcrumb));
+    memset(d, 0, sizeof(BreadcrumbData));
+    Breadcrumb bc = Breadcrumb_zero();
+    bc.id = TYPE_BYTE_ARRAY;
+    bc.pointer = d;
     f32 w = width > 0.0f ? width : BC_DEFAULT_WIDTH;
     f32 h = height > 0.0f ? height : BC_DEFAULT_HEIGHT;
-    Panel *p = Breadcrumb_baseMut(bc);
-    if (!ContentPanel_initBase((ContentPanel*) p, w, h, PanelHandler_fromPanel(p))) {
-        MemoryArena_free(Darling_arena(), bc);
-        return nullptr;
+    Panel p = Breadcrumb_baseMut(bc);
+    if (!ContentPanel_initBase(ContentPanel_fromPanel(Panel_as(p)), w, h, PanelHandler_fromPanel(p))) {
+        MemoryArena_free(Darling_arena(), bc.pointer);
+        return Breadcrumb_zero();
     }
 
     (Panel_setBackground)(p, 0u);
-    (Panel_setOnCleanup)(p, bcCleanupHook, bc);
-    (Panel_setOnLayout)(p, bcLayoutHook, bc);
+    (Panel_setOnCleanup)(p, bcCleanupHook, bc.pointer);
+    (Panel_setOnLayout)(p, bcLayoutHook, bc.pointer);
     return bc;
 }
 
 ;;CONSTRUCTOR
-Breadcrumb *Breadcrumb_0()
+Breadcrumb Breadcrumb_0()
 {
     return Breadcrumb_2(BC_DEFAULT_WIDTH, BC_DEFAULT_HEIGHT);
 }
@@ -434,20 +458,20 @@ fn Breadcrumb_destroy(Breadcrumb *bc)
     if (!bc)
         return;
 
-    Panel *p = Breadcrumb_panel(bc);
-    if (p && !(Panel_parent)(p) && !(Panel_isOwnedByFrame)(p))
-        Panel_destroy(p);
+    Panel p = Breadcrumb_panel(*bc);
+    if (p.pointer && !(Panel_parent)(p).pointer && !(Panel_isOwnedByFrame)(p))
+        Panel_destroy(&p);
 }
 
 ;;GETTER
-Panel *Breadcrumb_panel(const Breadcrumb *bc)
+Panel Breadcrumb_panel(Breadcrumb bc)
 {
-    return (Panel*) Breadcrumb_baseConst(bc);
+    return (Panel ) Breadcrumb_baseConst(bc);
 }
 
-i32 Breadcrumb_pushItem(Breadcrumb *bc, string label, BreadcrumbClickFn cb, any ud)
+i32 Breadcrumb_pushItem(Breadcrumb bc, string label, BreadcrumbClickFn cb, any ud)
 {
-    if (!bc || !label)
+    if (!bc.pointer || !label)
         return -1;
 
     u32 count = Breadcrumb_countField(bc);
@@ -477,18 +501,18 @@ i32 Breadcrumb_pushItem(Breadcrumb *bc, string label, BreadcrumbClickFn cb, any 
     return (i32) count;
 }
 
-fn Breadcrumb_clear(Breadcrumb *bc)
+fn Breadcrumb_clear(Breadcrumb bc)
 {
-    if (!bc)
+    if (!bc.pointer)
         return;
 
     Breadcrumb_setCountField(bc, 0u);
     bcRebuild(bc);
 }
 
-fn Breadcrumb_popTo(Breadcrumb *bc, u32 index)
+fn Breadcrumb_popTo(Breadcrumb bc, u32 index)
 {
-    if (!bc)
+    if (!bc.pointer)
         return;
 
     u32 count = Breadcrumb_countField(bc);
@@ -499,14 +523,14 @@ fn Breadcrumb_popTo(Breadcrumb *bc, u32 index)
     bcRebuild(bc);
 }
 
-u32 Breadcrumb_count(const Breadcrumb *bc)
+u32 Breadcrumb_count(Breadcrumb bc)
 {
     return Breadcrumb_countField(bc);
 }
 
-string Breadcrumb_itemAt(const Breadcrumb *bc, u32 index)
+string Breadcrumb_itemAt(Breadcrumb bc, u32 index)
 {
-    if (!bc || index >= Breadcrumb_countField(bc))
+    if (!bc.pointer || index >= Breadcrumb_countField(bc))
         return "";
 
     BreadcrumbItem *items = Breadcrumb_itemsField(bc);

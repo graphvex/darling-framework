@@ -1,6 +1,7 @@
 /** darling/theme/theme.c -- Dark / Light / High-Contrast design token system. */
 
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "theme/theme_internal.h"
 #include "nio/darling_memory.h"
 
@@ -9,8 +10,7 @@
 ;;DEFINITION
 /**
  * ============================================================================
- * DEFINITION: Theme
- * ============================================================================
+ * DEFINITION: Theme ============================================================================
  * Process-wide and per-instance design token system providing Dark, Light, and
  * High-Contrast RGBA8 color roles (background, surface, border, text, accent,
  * semantic status, focus ring, spoiler redaction), radius scales, and spacing.
@@ -23,12 +23,10 @@
  * CLASS: Theme (theme/theme.c)
  * ============================================================================
  * --CONSTRUCTORS-------------------------
- * public   Theme_0(...)           constructs default dark Theme
- * public   Theme_1(...)           constructs Theme initialized for mode
+ * public   Theme_0(...)           constructs default dark Theme public   Theme_1(...)           constructs Theme initialized for mode
  *
  * --FUNCTIONS----------------------------
- * public   Theme_destroy(...)     releases owned Theme
- * public   Theme_current(...)     returns active global Theme pointer
+ * public   Theme_destroy(...)     releases owned Theme public   Theme_current(...)     returns active global Theme pointer
  * public   Theme_setMode(...)     switches global ThemeMode cleanly
  *
  * --GETTERS------------------------------
@@ -44,59 +42,70 @@
  */
 
 static bool s_themeInit = false;
-static Theme s_globalTheme;
+static ThemeData s_globalTheme;
 
 ;;GETTER
-static ThemeMode themeModeField(const Theme *t)
+static ThemeMode themeModeField(Theme t)
 {
-    return t ? (*t).mode : THEME_DARK;
+    ThemeData *d = t.pointer;
+    if (!d || d == FREED)
+        return THEME_DARK;
+
+    return (*d).mode;
 }
 ;;SETTER
-static fn themeSetModeField(Theme *t, ThemeMode m)
+static fn themeSetModeField(Theme t, ThemeMode m)
 {
-    if (t)
-        (*t).mode = m;
+    ThemeData *d = t.pointer;
+    if (d && d != FREED)
+        (*d).mode = m;
 }
 ;;GETTER
-static u32 themeColorField(const Theme *t, u32 idx)
+static u32 themeColorField(Theme t, u32 idx)
 {
-    return (t && idx < THEME_COLOR_COUNT) ? (*t).colors[idx] : 0u;
+    ThemeData *d = t.pointer;
+    return (t.pointer && idx < THEME_COLOR_COUNT) ? (*d).colors[idx] : 0u;
 }
 ;;SETTER
-static fn themeSetColorField(Theme *t, u32 idx, u32 rgba)
+static fn themeSetColorField(Theme t, u32 idx, u32 rgba)
 {
-    if (t && idx < THEME_COLOR_COUNT)
-        (*t).colors[idx] = rgba;
+    ThemeData *d = t.pointer;
+    if (t.pointer && idx < THEME_COLOR_COUNT)
+        (*d).colors[idx] = rgba;
 }
 ;;GETTER
-static f32 themeRadiusField(const Theme *t, u32 idx)
+static f32 themeRadiusField(Theme t, u32 idx)
 {
-    return (t && idx < 4u) ? (*t).radii[idx] : 8.0f;
+    ThemeData *d = t.pointer;
+    return (t.pointer && idx < 4u) ? (*d).radii[idx] : 8.0f;
 }
 ;;SETTER
-static fn themeSetRadiusField(Theme *t, u32 idx, f32 v)
+static fn themeSetRadiusField(Theme t, u32 idx, f32 v)
 {
-    if (t && idx < 4u)
-        (*t).radii[idx] = v;
+    ThemeData *d = t.pointer;
+    if (t.pointer && idx < 4u)
+        (*d).radii[idx] = v;
 }
 ;;GETTER
-static f32 themeSpacingField(const Theme *t, u32 idx)
+static f32 themeSpacingField(Theme t, u32 idx)
 {
-    return (t && idx < 4u) ? (*t).spacing[idx] : 8.0f;
+    ThemeData *d = t.pointer;
+    return (t.pointer && idx < 4u) ? (*d).spacing[idx] : 8.0f;
 }
 ;;SETTER
-static fn themeSetSpacingField(Theme *t, u32 idx, f32 v)
+static fn themeSetSpacingField(Theme t, u32 idx, f32 v)
 {
-    if (t && idx < 4u)
-        (*t).spacing[idx] = v;
+    ThemeData *d = t.pointer;
+    if (t.pointer && idx < 4u)
+        (*d).spacing[idx] = v;
 }
 
-static fn applyPalette(Theme *t, ThemeMode mode)
+static fn applyPalette(Theme t, ThemeMode mode)
 {
-    if (!t)
+    if (!t.pointer)
         return;
 
-    memset(t, 0, sizeof(Theme));
+    memset(t.pointer, 0, sizeof(ThemeData));
     themeSetModeField(t, mode);
 
     if (mode == THEME_LIGHT) {
@@ -155,17 +164,20 @@ static fn applyPalette(Theme *t, ThemeMode mode)
 }
 
 ;;CONSTRUCTOR
-Theme *Theme_0()
+Theme Theme_0()
 {
     return Theme_1(THEME_DARK);
 }
 
 ;;CONSTRUCTOR
-Theme *Theme_1(ThemeMode mode)
+Theme Theme_1(ThemeMode mode)
 {
-    Theme *t = (Theme*) MemoryArena_alloc(Darling_arena(), 0, sizeof(Theme));
-    if (!t)
-        return nullptr;
+    ThemeData *td = (ThemeData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(ThemeData));
+    Theme t = Theme_zero();
+    t.id = TYPE_BYTE_ARRAY;
+    t.pointer = td;
+    if (!t.pointer)
+        return Theme_zero();
 
     applyPalette(t, mode);
     return t;
@@ -175,32 +187,41 @@ Theme *Theme_1(ThemeMode mode)
 fn Theme_destroy(Theme *theme)
 {
     if (theme)
-        MemoryArena_free(Darling_arena(), theme);
+        (discard) Object_free(*theme);
 }
 
-const Theme *Theme_current()
+Theme Theme_current()
 {
     if (!s_themeInit) {
-        applyPalette(&s_globalTheme, THEME_DARK);
+        Theme g = Theme_zero();
+        g.id = TYPE_BYTE_ARRAY;
+        g.pointer = &s_globalTheme;
+        applyPalette(g, THEME_DARK);
         s_themeInit = true;
     }
-    return &s_globalTheme;
+    Theme out = Theme_zero();
+    out.id = TYPE_BYTE_ARRAY;
+    out.pointer = &s_globalTheme;
+    return out;
 }
 
 fn Theme_setMode(ThemeMode mode)
 {
-    applyPalette(&s_globalTheme, mode);
+    Theme g = Theme_zero();
+    g.id = TYPE_BYTE_ARRAY;
+    g.pointer = &s_globalTheme;
+    applyPalette(g, mode);
     s_themeInit = true;
 }
 
-ThemeMode Theme_mode(const Theme *theme)
+ThemeMode Theme_mode(Theme theme)
 {
-    return theme ? themeModeField(theme) : themeModeField(Theme_current());
+    return theme.pointer ? themeModeField(theme) : themeModeField(Theme_current());
 }
 
-u32 Theme_colorOf(const Theme *theme, ThemeColorRole role)
+u32 Theme_colorOf(Theme theme, ThemeColorRole role)
 {
-    const Theme *src = theme ? theme : Theme_current();
+    Theme src = theme.pointer ? theme : Theme_current();
     u32 idx = (u32) role;
     if (idx >= THEME_COLOR_COUNT)
         return 0u;
@@ -213,22 +234,22 @@ u32 Theme_color(ThemeColorRole role)
     return Theme_colorOf(Theme_current(), role);
 }
 
-fn Theme_setColor(Theme *theme, ThemeColorRole role, u32 rgba)
+fn Theme_setColor(Theme theme, ThemeColorRole role, u32 rgba)
 {
-    Theme *dst = theme ? theme : (Theme*) Theme_current();
+    Theme dst = theme.pointer ? theme : (Theme ) Theme_current();
     u32 idx = (u32) role;
-    if (dst && idx < THEME_COLOR_COUNT)
+    if (dst.pointer && idx < THEME_COLOR_COUNT)
         themeSetColorField(dst, idx, rgba);
 }
 
-f32 Theme_radius(const Theme *theme, u32 tier)
+f32 Theme_radius(Theme theme, u32 tier)
 {
-    const Theme *src = theme ? theme : Theme_current();
+    Theme src = theme.pointer ? theme : Theme_current();
     return themeRadiusField(src, tier < 4u ? tier : 3u);
 }
 
-f32 Theme_spacing(const Theme *theme, u32 tier)
+f32 Theme_spacing(Theme theme, u32 tier)
 {
-    const Theme *src = theme ? theme : Theme_current();
+    Theme src = theme.pointer ? theme : Theme_current();
     return themeSpacingField(src, tier < 4u ? tier : 3u);
 }

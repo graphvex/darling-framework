@@ -15,15 +15,13 @@
 /**
  * Pill storage inheriting Panel at offset 0.
  *
- * Panel base   - embedded capsule Panel
- * Label *label - owned centered caption Label
- * utf8 text[]  - NUL-terminated owned copy of pill text
+ * Panel base   - embedded capsule Panel Label label - owned centered caption Label utf8 text[]  - NUL-terminated owned copy of pill text
  * u32 fillRGBA - packed RGBA8 capsule fill color
  * u32 textRGBA - packed RGBA8 caption text color
  */
-struct Pill {
-    ContentPanel base;
-    Label *label;
+struct PillData {
+    ContentPanelData base;
+    Label label;
     utf8 text[PILL_TEXT_CAP];
     u32 fillRGBA;
     u32 textRGBA;

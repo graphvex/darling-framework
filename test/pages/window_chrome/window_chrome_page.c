@@ -35,26 +35,16 @@
  * public   WindowChromePage_destroy(...) frees page wrapper and unmounted root
  * public   WindowChromePage_bindFrame    binds host Frame and DemoShell
  * public   WindowChromePage_applyMode    transforms live window chrome mode
- * public   WindowChromePage_panel(...)   returns root Panel
- * private  wcMakeFlatBtn(...)            builds a zero-radius zero-border button
+ * public   WindowChromePage_panel(...)   returns root Panel  private  wcMakeFlatBtn(...)            builds a zero-radius zero-border button
  *
  * --GETTERS------------------------------
- * private  wcGetRoot(...)                returns root Panel
- * private  wcGetFrame(...)               returns borrowed host Frame
- * private  wcGetShell(...)               returns borrowed DemoShell pointer
- * private  wcGetStatusLabel(...)         returns status readout Label
- * private  wcGetModeCard(...)            returns mode control card Panel
- * private  wcGetStackCard(...)           returns layer stack card Panel
- * private  wcGetDefaultStage(...)        returns default elements stage Panel
- * private  wcGetModeBtn(...)             returns mode button at index
+ * private  wcGetRoot(...)                returns root Panel  private  wcGetFrame(...)               returns borrowed host Frame  private  wcGetShell(...)               returns borrowed DemoShell pointer
+ * private  wcGetStatusLabel(...)         returns status readout Label  private  wcGetModeCard(...)            returns mode control card Panel  private  wcGetStackCard(...)           returns layer stack card Panel  private  wcGetDefaultStage(...)        returns default elements stage Panel  private  wcGetModeBtn(...)             returns mode button at index
  * private  wcGetStatusBuf(...)           returns status text buffer
  *
  * --SETTERS------------------------------
- * private  wcSetRoot(...)                stores root Panel
- * private  wcSetFlow(...)                stores vertical FlexPanel
- * private  wcSetHost(...)                stores borrowed Frame and DemoShell
- * private  wcSetStatusLabel(...)         stores status readout Label
- * private  wcSetCards(...)               stores mode, stack, and default cards
+ * private  wcSetRoot(...)                stores root Panel  private  wcSetFlow(...)                stores vertical FlexPanel  private  wcSetHost(...)                stores borrowed Frame and DemoShell
+ * private  wcSetStatusLabel(...)         stores status readout Label  private  wcSetCards(...)               stores mode, stack, and default cards
  * private  wcSetModeBtn(...)             stores mode button at index
  * private  wcSetActiveMode(...)          stores active mode index
  * ============================================================================
@@ -72,16 +62,16 @@ enum {
 };
 
 ;;GETTER
-static Panel *wcGetRoot(const WindowChromePage *p)
+static Panel wcGetRoot(const WindowChromePage *p)
 {
     if (!p)
-        return nullptr;
+        return Panel_zero();
 
     return (*p).root;
 }
 
 ;;SETTER
-static fn wcSetRoot(WindowChromePage *p, Panel *root)
+static fn wcSetRoot(WindowChromePage *p, Panel root)
 {
     if (!p)
         return;
@@ -90,7 +80,7 @@ static fn wcSetRoot(WindowChromePage *p, Panel *root)
 }
 
 ;;SETTER
-static fn wcSetFlow(WindowChromePage *p, FlexPanel *flow)
+static fn wcSetFlow(WindowChromePage *p, FlexPanel flow)
 {
     if (!p)
         return;
@@ -99,10 +89,10 @@ static fn wcSetFlow(WindowChromePage *p, FlexPanel *flow)
 }
 
 ;;GETTER
-static Frame *wcGetFrame(const WindowChromePage *p)
+static Frame wcGetFrame(const WindowChromePage *p)
 {
     if (!p)
-        return nullptr;
+        return Frame_zero();
 
     return (*p).hostFrame;
 }
@@ -117,7 +107,7 @@ static any wcGetShell(const WindowChromePage *p)
 }
 
 ;;SETTER
-static fn wcSetHost(WindowChromePage *p, Frame *frame, any shellOwner)
+static fn wcSetHost(WindowChromePage *p, Frame frame, any shellOwner)
 {
     if (!p)
         return;
@@ -127,16 +117,16 @@ static fn wcSetHost(WindowChromePage *p, Frame *frame, any shellOwner)
 }
 
 ;;GETTER
-static Label *wcGetStatusLabel(const WindowChromePage *p)
+static Label wcGetStatusLabel(const WindowChromePage *p)
 {
     if (!p)
-        return nullptr;
+        return Label_zero();
 
     return (*p).statusLabel;
 }
 
 ;;SETTER
-static fn wcSetStatusLabel(WindowChromePage *p, Label *lbl)
+static fn wcSetStatusLabel(WindowChromePage *p, Label lbl)
 {
     if (!p)
         return;
@@ -145,34 +135,34 @@ static fn wcSetStatusLabel(WindowChromePage *p, Label *lbl)
 }
 
 ;;GETTER
-static Panel *wcGetModeCard(const WindowChromePage *p)
+static Panel wcGetModeCard(const WindowChromePage *p)
 {
     if (!p)
-        return nullptr;
+        return Panel_zero();
 
     return (*p).modeCard;
 }
 
 ;;GETTER
-static Panel *wcGetStackCard(const WindowChromePage *p)
+static Panel wcGetStackCard(const WindowChromePage *p)
 {
     if (!p)
-        return nullptr;
+        return Panel_zero();
 
     return (*p).stackCard;
 }
 
 ;;GETTER
-static Panel *wcGetDefaultStage(const WindowChromePage *p)
+static Panel wcGetDefaultStage(const WindowChromePage *p)
 {
     if (!p)
-        return nullptr;
+        return Panel_zero();
 
     return (*p).defaultStage;
 }
 
 ;;SETTER
-static fn wcSetCards(WindowChromePage *p, Panel *modeCard, Panel *stackCard, Panel *defaultStage)
+static fn wcSetCards(WindowChromePage *p, Panel modeCard, Panel stackCard, Panel defaultStage)
 {
     if (!p)
         return;
@@ -183,16 +173,16 @@ static fn wcSetCards(WindowChromePage *p, Panel *modeCard, Panel *stackCard, Pan
 }
 
 ;;GETTER
-static Button *wcGetModeBtn(const WindowChromePage *p, u32 idx)
+static Button wcGetModeBtn(const WindowChromePage *p, u32 idx)
 {
     if (!p || idx >= WC_MODE_COUNT)
-        return nullptr;
+        return Button_zero();
 
     return (*p).modeBtns[idx];
 }
 
 ;;SETTER
-static fn wcSetModeBtn(WindowChromePage *p, u32 idx, Button *btn)
+static fn wcSetModeBtn(WindowChromePage *p, u32 idx, Button btn)
 {
     if (!p || idx >= WC_MODE_COUNT)
         return;
@@ -218,13 +208,13 @@ static utf8 *wcGetStatusBuf(WindowChromePage *p)
     return (*p).statusBuf;
 }
 
-static Button *wcMakeFlatBtn(string text, ButtonClickFn cb, any ud)
+static Button wcMakeFlatBtn(string text, ButtonClickFn cb, any ud)
 {
-    Button *b = Button(text, SIZE_AUTO, 36.0f);
-    if (!b)
-        return nullptr;
+    Button b = Button(text, SIZE_AUTO, 36.0f);
+    if (!b.pointer)
+        return Button_zero();
 
-    Panel *bp = Button_panel(b);
+    Panel bp = Button_panel(b);
     Panel_setRadius(bp, 0.0f);
     Panel_setPressLift(bp, 0.0f);
     Button_setBorderColors(b, 0u, 0u, 0.0f);
@@ -242,27 +232,27 @@ static fn wcApplySurfaceAlpha(WindowChromePage *page, bool translucent)
     if (!page)
         return;
 
-    Panel *root = wcGetRoot(page);
-    Panel *modeCard = wcGetModeCard(page);
-    Panel *stackCard = wcGetStackCard(page);
-    Panel *defStage = wcGetDefaultStage(page);
+    Panel root = wcGetRoot(page);
+    Panel modeCard = wcGetModeCard(page);
+    Panel stackCard = wcGetStackCard(page);
+    Panel defStage = wcGetDefaultStage(page);
     if (translucent) {
-        if (root)
+        if (root.pointer)
             Panel_setBackground(root, ColorRGBA_pack(11u, 15u, 24u, 24u));
-        if (modeCard)
+        if (modeCard.pointer)
             Panel_setBackground(modeCard, ColorRGBA_pack(18u, 24u, 38u, 76u));
-        if (stackCard)
+        if (stackCard.pointer)
             Panel_setBackground(stackCard, ColorRGBA_pack(18u, 24u, 38u, 76u));
-        if (defStage)
+        if (defStage.pointer)
             Panel_setBackground(defStage, ColorRGBA_pack(18u, 24u, 38u, 76u));
     } else {
-        if (root)
+        if (root.pointer)
             Panel_setBackground(root, ColorRGBA_pack(11u, 15u, 24u, 255u));
-        if (modeCard)
+        if (modeCard.pointer)
             Panel_setBackground(modeCard, ColorRGBA_pack(19u, 26u, 42u, 255u));
-        if (stackCard)
+        if (stackCard.pointer)
             Panel_setBackground(stackCard, ColorRGBA_pack(19u, 26u, 42u, 255u));
-        if (defStage)
+        if (defStage.pointer)
             Panel_setBackground(defStage, ColorRGBA_pack(19u, 26u, 42u, 255u));
     }
 }
@@ -286,8 +276,8 @@ fn WindowChromePage_applyMode(WindowChromePage *page, u32 mode)
     if (shell)
         DemoShell_setChromeBackdrop(shell, translucent);
 
-    Frame *frame = wcGetFrame(page);
-    if (frame) {
+    Frame frame = wcGetFrame(page);
+    if (frame.pointer) {
         if (mode == WC_MODE_DEFAULT) {
             Frame_setChrome(frame, FRAME_DECORATED, FRAME_BACKDROP_OPAQUE,
                             0.0f, ColorRGBA_pack(10u, 14u, 22u, 255u));
@@ -321,45 +311,45 @@ fn WindowChromePage_applyMode(WindowChromePage *page, u32 mode)
         "Transparent (Naked + Clear NSWindow, No Blur)",
         "Liquid Glass (Naked + NSGlassEffectView / BehindWindow Glass)"
     };
-    Label *st = wcGetStatusLabel(page);
+    Label st = wcGetStatusLabel(page);
     utf8 *buf = wcGetStatusBuf(page);
-    if (st && buf) {
+    if (st.pointer && buf) {
         snprintf(buf, 192u, "Active: %s", modeLabels[mode]);
         Label_setText(st, buf);
     }
 }
 
-static fn onModeDefault([[maybe_unused]] Button *b, any ud)
+static fn onModeDefault([[maybe_unused]] Button b, any ud)
 {
     WindowChromePage_applyMode((WindowChromePage*) ud, WC_MODE_DEFAULT);
 }
 
-static fn onModeNaked([[maybe_unused]] Button *b, any ud)
+static fn onModeNaked([[maybe_unused]] Button b, any ud)
 {
     WindowChromePage_applyMode((WindowChromePage*) ud, WC_MODE_NAKED);
 }
 
-static fn onModeBlurry([[maybe_unused]] Button *b, any ud)
+static fn onModeBlurry([[maybe_unused]] Button b, any ud)
 {
     WindowChromePage_applyMode((WindowChromePage*) ud, WC_MODE_BLURRY);
 }
 
-static fn onModeBorderless([[maybe_unused]] Button *b, any ud)
+static fn onModeBorderless([[maybe_unused]] Button b, any ud)
 {
     WindowChromePage_applyMode((WindowChromePage*) ud, WC_MODE_BORDERLESS);
 }
 
-static fn onModeBlurryBorderless([[maybe_unused]] Button *b, any ud)
+static fn onModeBlurryBorderless([[maybe_unused]] Button b, any ud)
 {
     WindowChromePage_applyMode((WindowChromePage*) ud, WC_MODE_BLURRY_BORDERLESS);
 }
 
-static fn onModeTransparent([[maybe_unused]] Button *b, any ud)
+static fn onModeTransparent([[maybe_unused]] Button b, any ud)
 {
     WindowChromePage_applyMode((WindowChromePage*) ud, WC_MODE_TRANSPARENT);
 }
 
-static fn onModeLiquidGlass([[maybe_unused]] Button *b, any ud)
+static fn onModeLiquidGlass([[maybe_unused]] Button b, any ud)
 {
     WindowChromePage_applyMode((WindowChromePage*) ud, WC_MODE_LIQUID_GLASS);
 }
@@ -378,11 +368,11 @@ WindowChromePage *WindowChromePage_3(const DemoTheme *theme, f32 width, f32 heig
     memset(page, 0, sizeof(WindowChromePage));
 
     f32 pageH = height > 860.0f ? height : 860.0f;
-    Panel *root = Panel(width, pageH);
-    FlexPanel *flow = FlexPanel(FLEX_COLUMN, width, pageH);
-    if (!root || !flow) {
-        Panel_destroy(root);
-        FlexPanel_destroy(flow);
+    Panel root = Panel(width, pageH);
+    FlexPanel flow = FlexPanel(FLEX_COLUMN, width, pageH);
+    if (!root.pointer || !flow.pointer) {
+        Panel_destroy(&root);
+        FlexPanel_destroy(&flow);
         MemoryArena_free(Darling_arena(), page);
         return nullptr;
     }
@@ -405,20 +395,20 @@ WindowChromePage *WindowChromePage_3(const DemoTheme *theme, f32 width, f32 heig
 
     f32 innerW = width - 48.0f;
 
-    Panel *hdr = Panel(innerW, 68.0f);
-    if (hdr) {
+    Panel hdr = Panel(innerW, 68.0f);
+    if (hdr.pointer) {
         Panel_setRadius(hdr, 0.0f);
         Panel_setBorderWidth(hdr, 0.0f);
         Panel_setBackground(hdr, 0u);
-        Label *t = Label("Window Chrome & Default Elements", ColorRGBA_pack(240u, 246u, 255u, 255u));
-        Label *s = Label("Live NSWindow transforms and flat 0px-radius 0px-border Darling defaults",
+        Label t = Label("Window Chrome & Default Elements", ColorRGBA_pack(240u, 246u, 255u, 255u));
+        Label s = Label("Live NSWindow transforms and flat 0px-radius 0px-border Darling defaults",
                          ColorRGBA_pack(146u, 174u, 214u, 255u));
-        if (t) {
+        if (t.pointer) {
             Label_setFont(t, "Helvetica Neue", 28.0f, true);
             Label_setOffset(t, 0.0f, 0.0f);
             Panel_addLabel(hdr, t);
         }
-        if (s) {
+        if (s.pointer) {
             Label_setFont(s, "Helvetica Neue", 17.0f, false);
             Label_setOffset(s, 0.0f, 40.0f);
             Panel_addLabel(hdr, s);
@@ -426,22 +416,22 @@ WindowChromePage *WindowChromePage_3(const DemoTheme *theme, f32 width, f32 heig
         FlexPanel_add(flow, hdr);
     }
 
-    Panel *modeCard = Panel(innerW, 152.0f);
-    if (modeCard) {
+    Panel modeCard = Panel(innerW, 152.0f);
+    if (modeCard.pointer) {
         Panel_setRadius(modeCard, 0.0f);
         Panel_setBorderWidth(modeCard, 0.0f);
         Panel_setBackground(modeCard, ColorRGBA_pack(19u, 26u, 42u, 255u));
 
-        Label *mt = Label("Transform Live Window (drag edges in any mode to test resize)",
+        Label mt = Label("Transform Live Window (drag edges in any mode to test resize)",
                           ColorRGBA_pack(236u, 243u, 255u, 255u));
-        if (mt) {
+        if (mt.pointer) {
             Label_setFont(mt, "Helvetica Neue", 17.0f, true);
             Label_setOffset(mt, 18.0f, 14.0f);
             Panel_addLabel(modeCard, mt);
         }
 
-        FlexPanel *btnRow = FlexPanel(FLEX_ROW, innerW - 36.0f, 42.0f);
-        if (btnRow) {
+        FlexPanel btnRow = FlexPanel(FLEX_ROW, innerW - 36.0f, 42.0f);
+        if (btnRow.pointer) {
             Panel_setStickiness(btnRow, true, true, false, false);
             Panel_setPaddingEdges(btnRow, 0.0f, 18.0f, 0.0f, 18.0f);
             Panel_setLocation(btnRow, 0.0f, 52.0f);
@@ -451,25 +441,25 @@ WindowChromePage *WindowChromePage_3(const DemoTheme *theme, f32 width, f32 heig
             FlexPanel_setGap(btnRow, 8.0f);
             FlexPanel_setAlign(btnRow, FLEX_CENTER);
 
-            Button *b0 = wcMakeFlatBtn("Default", onModeDefault, page);
-            Button *b1 = wcMakeFlatBtn("Naked", onModeNaked, page);
-            Button *b2 = wcMakeFlatBtn("Blurry", onModeBlurry, page);
-            Button *b3 = wcMakeFlatBtn("Borderless", onModeBorderless, page);
-            Button *b4 = wcMakeFlatBtn("Blurry Borderless", onModeBlurryBorderless, page);
-            Button *b5 = wcMakeFlatBtn("Transparent", onModeTransparent, page);
-            Button *b6 = wcMakeFlatBtn("Liquid Glass", onModeLiquidGlass, page);
-            Button *all[WC_MODE_COUNT] = { b0, b1, b2, b3, b4, b5, b6 };
+            Button b0 = wcMakeFlatBtn("Default", onModeDefault, page);
+            Button b1 = wcMakeFlatBtn("Naked", onModeNaked, page);
+            Button b2 = wcMakeFlatBtn("Blurry", onModeBlurry, page);
+            Button b3 = wcMakeFlatBtn("Borderless", onModeBorderless, page);
+            Button b4 = wcMakeFlatBtn("Blurry Borderless", onModeBlurryBorderless, page);
+            Button b5 = wcMakeFlatBtn("Transparent", onModeTransparent, page);
+            Button b6 = wcMakeFlatBtn("Liquid Glass", onModeLiquidGlass, page);
+            Button all[WC_MODE_COUNT] = { b0, b1, b2, b3, b4, b5, b6 };
             for (u32 i = 0u; i < WC_MODE_COUNT; i++) {
                 wcSetModeBtn(page, i, all[i]);
-                if (all[i])
+                if (all[i].pointer)
                     FlexPanel_add(btnRow, all[i]);
             }
             Panel_add(modeCard, btnRow);
         }
 
-        Label *st = Label("Active: Default (Decorated, Opaque, Blur Off)",
+        Label st = Label("Active: Default (Decorated, Opaque, Blur Off)",
                           ColorRGBA_pack(94u, 234u, 212u, 255u));
-        if (st) {
+        if (st.pointer) {
             Label_setFont(st, "Menlo", 14.0f, false);
             Label_setOffset(st, 18.0f, 110.0f);
             Panel_addLabel(modeCard, st);
@@ -479,15 +469,15 @@ WindowChromePage *WindowChromePage_3(const DemoTheme *theme, f32 width, f32 heig
         FlexPanel_add(flow, modeCard);
     }
 
-    Panel *stackCard = Panel(innerW, 210.0f);
-    if (stackCard) {
+    Panel stackCard = Panel(innerW, 210.0f);
+    if (stackCard.pointer) {
         Panel_setRadius(stackCard, 0.0f);
         Panel_setBorderWidth(stackCard, 0.0f);
         Panel_setBackground(stackCard, ColorRGBA_pack(19u, 26u, 42u, 255u));
 
-        Label *lt = Label("Composition Layer Stack (Bottom to Top)",
+        Label lt = Label("Composition Layer Stack (Bottom to Top)",
                           ColorRGBA_pack(236u, 243u, 255u, 255u));
-        if (lt) {
+        if (lt.pointer) {
             Label_setFont(lt, "Helvetica Neue", 17.0f, true);
             Label_setOffset(lt, 18.0f, 14.0f);
             Panel_addLabel(stackCard, lt);
@@ -506,8 +496,8 @@ WindowChromePage *WindowChromePage_3(const DemoTheme *theme, f32 width, f32 heig
             0x264873FFu
         };
         for (u32 i = 0u; i < 4u; i++) {
-            Panel *bar = Panel(innerW - 36.0f, 32.0f);
-            if (!bar)
+            Panel bar = Panel(innerW - 36.0f, 32.0f);
+            if (!bar.pointer)
                 continue;
 
             Panel_setStickiness(bar, true, true, false, false);
@@ -517,8 +507,8 @@ WindowChromePage *WindowChromePage_3(const DemoTheme *theme, f32 width, f32 heig
             Panel_setBorderWidth(bar, 0.0f);
             Panel_setBackground(bar, layerBgs[i]);
 
-            Label *ll = Label(layers[i], ColorRGBA_pack(232u, 240u, 252u, 255u));
-            if (ll) {
+            Label ll = Label(layers[i], ColorRGBA_pack(232u, 240u, 252u, 255u));
+            if (ll.pointer) {
                 Label_setFont(ll, "Menlo", 13.0f, false);
                 Label_setOffset(ll, 12.0f, 8.0f);
                 Panel_addLabel(bar, ll);
@@ -529,22 +519,22 @@ WindowChromePage *WindowChromePage_3(const DemoTheme *theme, f32 width, f32 heig
         FlexPanel_add(flow, stackCard);
     }
 
-    Panel *defaultStage = Panel(innerW, 250.0f);
-    if (defaultStage) {
+    Panel defaultStage = Panel(innerW, 250.0f);
+    if (defaultStage.pointer) {
         Panel_setRadius(defaultStage, 0.0f);
         Panel_setBorderWidth(defaultStage, 0.0f);
         Panel_setBackground(defaultStage, ColorRGBA_pack(19u, 26u, 42u, 255u));
 
-        Label *dt = Label("Default Darling Primitives (radius = 0, border = 0)",
+        Label dt = Label("Default Darling Primitives (radius = 0, border = 0)",
                           ColorRGBA_pack(236u, 243u, 255u, 255u));
-        if (dt) {
+        if (dt.pointer) {
             Label_setFont(dt, "Helvetica Neue", 17.0f, true);
             Label_setOffset(dt, 18.0f, 14.0f);
             Panel_addLabel(defaultStage, dt);
         }
 
-        GridPanel *row = GridPanel(3u, innerW - 36.0f, 170.0f);
-        if (row) {
+        GridPanel row = GridPanel(3u, innerW - 36.0f, 170.0f);
+        if (row.pointer) {
             Panel_setStickiness(row, true, true, false, false);
             Panel_setPaddingEdges(row, 0.0f, 18.0f, 0.0f, 18.0f);
             Panel_setLocation(row, 0.0f, 54.0f);
@@ -571,29 +561,29 @@ WindowChromePage *WindowChromePage_3(const DemoTheme *theme, f32 width, f32 heig
                 0x243452FFu
             };
             for (u32 i = 0u; i < 3u; i++) {
-                Panel *tile = Panel(250.0f, 160.0f);
-                if (!tile)
+                Panel tile = Panel(250.0f, 160.0f);
+                if (!tile.pointer)
                     continue;
 
                 Panel_setRadius(tile, 0.0f);
                 Panel_setBorderWidth(tile, 0.0f);
                 Panel_setBackground(tile, tileBgs[i]);
 
-                Label *tt = Label(tileTitles[i], ColorRGBA_pack(240u, 246u, 255u, 255u));
-                Label *ts = Label(tileSubs[i], ColorRGBA_pack(148u, 174u, 212u, 255u));
-                if (tt) {
+                Label tt = Label(tileTitles[i], ColorRGBA_pack(240u, 246u, 255u, 255u));
+                Label ts = Label(tileSubs[i], ColorRGBA_pack(148u, 174u, 212u, 255u));
+                if (tt.pointer) {
                     Label_setFont(tt, "Helvetica Neue", 18.0f, true);
                     Label_setOffset(tt, 16.0f, 18.0f);
                     Panel_addLabel(tile, tt);
                 }
-                if (ts) {
+                if (ts.pointer) {
                     Label_setFont(ts, "Menlo", 13.0f, false);
                     Label_setOffset(ts, 16.0f, 52.0f);
                     Panel_addLabel(tile, ts);
                 }
 
-                Button *action = wcMakeFlatBtn("Flat Action", onModeDefault, page);
-                if (action) {
+                Button action = wcMakeFlatBtn("Flat Action", onModeDefault, page);
+                if (action.pointer) {
                     Panel_setLocation(Button_panel(action), 16.0f, 102.0f);
                     Panel_add(tile, Button_panel(action));
                 }
@@ -610,7 +600,7 @@ WindowChromePage *WindowChromePage_3(const DemoTheme *theme, f32 width, f32 heig
     return page;
 }
 
-fn WindowChromePage_bindFrame(WindowChromePage *page, Frame *frame, any shellOwner)
+fn WindowChromePage_bindFrame(WindowChromePage *page, Frame frame, any shellOwner)
 {
     if (!page)
         return;
@@ -624,14 +614,14 @@ fn WindowChromePage_destroy(WindowChromePage *page)
     if (!page)
         return;
 
-    Panel *root = wcGetRoot(page);
-    if (root && !Panel_parent(root) && !Panel_isOwnedByFrame(root))
-        Panel_destroy(root);
+    Panel root = wcGetRoot(page);
+    if (root.pointer && !Panel_parent(root).pointer && !Panel_isOwnedByFrame(root))
+        Panel_destroy(&root);
 
     MemoryArena_free(Darling_arena(), page);
 }
 
-Panel *WindowChromePage_panel(const WindowChromePage *page)
+Panel WindowChromePage_panel(const WindowChromePage *page)
 {
     return wcGetRoot(page);
 }

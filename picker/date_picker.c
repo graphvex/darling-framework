@@ -1,6 +1,7 @@
 /** darling/picker/date_picker.c -- interactive calendar DatePicker inheriting Panel. */
 
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "picker/date_picker_internal.h"
 #include "nio/darling_memory.h"
 
@@ -12,7 +13,7 @@
 #define DATE_PICKER_HEADER_H       28.0f
 #define DATE_PICKER_WEEKDAY_H      22.0f
 
-_Static_assert(offsetof(DatePicker, base) == 0, "DatePicker must inherit Panel at offset 0");
+_Static_assert(offsetof(DatePickerData, base) == 0, "DatePicker must inherit Panel at offset 0");
 
 ;;INHERITS(Panel)
 ;;DEFINITION
@@ -39,10 +40,10 @@ _Static_assert(offsetof(DatePicker, base) == 0, "DatePicker must inherit Panel a
  *
  * --FIELDS-------------------------------
  * public   Panel base                  embedded calendar Panel at offset 0
- * private  Button *prevButton          owns "<" month button, 1:1
- * private  Button *nextButton          owns ">" month button, 1:1
- * private  Label *monthLabel           owns month/year title Label, 1:1
- * private  Label *weekdayLabels[7]     owns weekday header Labels
+ * private  Button prevButton          owns "<" month button, 1:1
+ * private  Button nextButton          owns ">" month button, 1:1
+ * private  Label monthLabel           owns month/year title Label, 1:1
+ * private  Label weekdayLabels[7]     owns weekday header Labels
  * private  DateCellSlot cells[42]      owns 6x7 day grid cell slots
  * private  i32 year/month/day          selected calendar date
  * private  i32 viewYear/viewMonth      currently viewed calendar month
@@ -53,8 +54,7 @@ _Static_assert(offsetof(DatePicker, base) == 0, "DatePicker must inherit Panel a
  * public   DatePicker(...)             0/2-arity constructors
  *
  * --FUNCTIONS----------------------------
- * public   DatePicker_destroy          destroys detached DatePicker
- * public   DatePicker_prevMonth        steps displayed month backward
+ * public   DatePicker_destroy          destroys detached DatePicker public   DatePicker_prevMonth        steps displayed month backward
  * public   DatePicker_nextMonth        steps displayed month forward
  * public   DatePicker_formatIso        formats selected date as YYYY-MM-DD
  * public   DatePicker_isLeapYear       Gregorian leap-year check
@@ -73,111 +73,123 @@ _Static_assert(offsetof(DatePicker, base) == 0, "DatePicker must inherit Panel a
  */
 
 ;;GETTER
-static Panel *DatePicker_baseMut(DatePicker *dp)
+static Panel DatePicker_baseMut(DatePicker dp)
 {
-    if (!dp)
-        return nullptr;
+    DatePickerData *d = dp.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*dp).base;
+    Panel out = Panel_zero();
+    out.id = dp.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static Button *DatePicker_prevBtnField(const DatePicker *dp)
+static Button DatePicker_prevBtnField(DatePicker dp)
 {
-    if (!dp)
-        return nullptr;
+    DatePickerData *d = dp.pointer;
+    if (!d || d == FREED)
+        return Button_zero();
 
-    return (*dp).prevButton;
+    return (*d).prevButton;
 }
 
 ;;GETTER
-static Button *DatePicker_nextBtnField(const DatePicker *dp)
+static Button DatePicker_nextBtnField(DatePicker dp)
 {
-    if (!dp)
-        return nullptr;
+    DatePickerData *d = dp.pointer;
+    if (!d || d == FREED)
+        return Button_zero();
 
-    return (*dp).nextButton;
+    return (*d).nextButton;
 }
 
 ;;GETTER
-static Label *DatePicker_monthLabelField(const DatePicker *dp)
+static Label DatePicker_monthLabelField(DatePicker dp)
 {
-    if (!dp)
-        return nullptr;
+    DatePickerData *d = dp.pointer;
+    if (!d || d == FREED)
+        return Label_zero();
 
-    return (*dp).monthLabel;
+    return (*d).monthLabel;
 }
 
 ;;SETTER
-static fn DatePicker_setHeaderFields(DatePicker *dp, Button *prev, Button *next, Label *monthLbl)
+static fn DatePicker_setHeaderFields(DatePicker dp, Button prev, Button next, Label monthLbl)
 {
-    if (!dp)
+    DatePickerData *d = dp.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*dp).prevButton = prev;
-    (*dp).nextButton = next;
-    (*dp).monthLabel = monthLbl;
+    (*d).prevButton = prev;
+    (*d).nextButton = next;
+    (*d).monthLabel = monthLbl;
 }
 
 ;;GETTER
-static Label *DatePicker_weekdayLabelField(const DatePicker *dp, u32 idx)
+static Label DatePicker_weekdayLabelField(DatePicker dp, u32 idx)
 {
-    if (!dp || idx >= 7u)
-        return nullptr;
+    DatePickerData *d = dp.pointer;
+    if (!d || d == FREED || idx >= 7u)
+        return Label_zero();
 
-    return (*dp).weekdayLabels[idx];
+    return (*d).weekdayLabels[idx];
 }
 
 ;;SETTER
-static fn DatePicker_setWeekdayLabelField(DatePicker *dp, u32 idx, Label *lbl)
+static fn DatePicker_setWeekdayLabelField(DatePicker dp, u32 idx, Label lbl)
 {
-    if (!dp || idx >= 7u)
+    DatePickerData *d = dp.pointer;
+    if (!d || d == FREED || idx >= 7u)
         return;
 
-    (*dp).weekdayLabels[idx] = lbl;
+    (*d).weekdayLabels[idx] = lbl;
 }
 
 ;;GETTER
-static DateCellSlot *DatePicker_cellMut(DatePicker *dp, u32 idx)
+static DateCellSlot *DatePicker_cellMut(DatePicker dp, u32 idx)
 {
-    if (!dp || idx >= DATE_PICKER_CELL_COUNT)
+    DatePickerData *d = dp.pointer;
+    if (!d || d == FREED || idx >= DATE_PICKER_CELL_COUNT)
         return nullptr;
 
-    return &(*dp).cells[idx];
+    return &(*d).cells[idx];
 }
 
 ;;GETTER
-static const DateCellSlot *DatePicker_cellConst(const DatePicker *dp, u32 idx)
+static const DateCellSlot *DatePicker_cellConst(DatePicker dp, u32 idx)
 {
-    if (!dp || idx >= DATE_PICKER_CELL_COUNT)
+    DatePickerData *d = dp.pointer;
+    if (!d || d == FREED || idx >= DATE_PICKER_CELL_COUNT)
         return nullptr;
 
-    return &(*dp).cells[idx];
+    return &(*d).cells[idx];
 }
 
 ;;GETTER
-static DatePicker *DateCell_owner(const DateCellSlot *slot)
+static DatePicker DateCell_owner(const DateCellSlot *slot)
 {
     if (!slot)
-        return nullptr;
+        return DatePicker_zero();
 
     return (*slot).owner;
 }
 
 ;;GETTER
-static Panel *DateCell_panel(const DateCellSlot *slot)
+static Panel DateCell_panel(const DateCellSlot *slot)
 {
     if (!slot)
-        return nullptr;
+        return Panel_zero();
 
     return (*slot).panel;
 }
 
 ;;GETTER
-static Label *DateCell_label(const DateCellSlot *slot)
+static Label DateCell_label(const DateCellSlot *slot)
 {
     if (!slot)
-        return nullptr;
+        return Label_zero();
 
     return (*slot).label;
 }
@@ -210,8 +222,8 @@ static fn DateCell_setDay(DateCellSlot *slot, i32 day)
 }
 
 ;;SETTER
-static fn DateCell_initFields(DateCellSlot *slot, DatePicker *owner,
-                              Panel *panel, Label *label, u32 idx)
+static fn DateCell_initFields(DateCellSlot *slot, DatePicker owner,
+                              Panel panel, Label label, u32 idx)
 {
     if (!slot)
         return;
@@ -226,97 +238,107 @@ static fn DateCell_initFields(DateCellSlot *slot, DatePicker *owner,
 }
 
 ;;GETTER
-static i32 DatePicker_yearField(const DatePicker *dp)
+static i32 DatePicker_yearField(DatePicker dp)
 {
-    if (!dp)
+    DatePickerData *d = dp.pointer;
+    if (!d || d == FREED)
         return 2026;
 
-    return (*dp).year;
+    return (*d).year;
 }
 
 ;;GETTER
-static i32 DatePicker_monthField(const DatePicker *dp)
+static i32 DatePicker_monthField(DatePicker dp)
 {
-    if (!dp)
+    DatePickerData *d = dp.pointer;
+    if (!d || d == FREED)
         return 1;
 
-    return (*dp).month;
+    return (*d).month;
 }
 
 ;;GETTER
-static i32 DatePicker_dayField(const DatePicker *dp)
+static i32 DatePicker_dayField(DatePicker dp)
 {
-    if (!dp)
+    DatePickerData *d = dp.pointer;
+    if (!d || d == FREED)
         return 1;
 
-    return (*dp).day;
+    return (*d).day;
 }
 
 ;;SETTER
-static fn DatePicker_setSelectedFields(DatePicker *dp, i32 year, i32 month, i32 day)
+static fn DatePicker_setSelectedFields(DatePicker dp, i32 year, i32 month, i32 day)
 {
-    if (!dp)
+    DatePickerData *d = dp.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*dp).year = year;
-    (*dp).month = month;
-    (*dp).day = day;
+    (*d).year = year;
+    (*d).month = month;
+    (*d).day = day;
 }
 
 ;;GETTER
-static i32 DatePicker_viewYearField(const DatePicker *dp)
+static i32 DatePicker_viewYearField(DatePicker dp)
 {
-    if (!dp)
+    DatePickerData *d = dp.pointer;
+    if (!d || d == FREED)
         return 2026;
 
-    return (*dp).viewYear;
+    return (*d).viewYear;
 }
 
 ;;GETTER
-static i32 DatePicker_viewMonthField(const DatePicker *dp)
+static i32 DatePicker_viewMonthField(DatePicker dp)
 {
-    if (!dp)
+    DatePickerData *d = dp.pointer;
+    if (!d || d == FREED)
         return 1;
 
-    return (*dp).viewMonth;
+    return (*d).viewMonth;
 }
 
 ;;SETTER
-static fn DatePicker_setViewFields(DatePicker *dp, i32 viewYear, i32 viewMonth)
+static fn DatePicker_setViewFields(DatePicker dp, i32 viewYear, i32 viewMonth)
 {
-    if (!dp)
+    DatePickerData *d = dp.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*dp).viewYear = viewYear;
-    (*dp).viewMonth = viewMonth;
+    (*d).viewYear = viewYear;
+    (*d).viewMonth = viewMonth;
 }
 
 ;;GETTER
-static DatePickerChangeFn DatePicker_onChangeFnField(const DatePicker *dp)
+static DatePickerChangeFn DatePicker_onChangeFnField(DatePicker dp)
 {
-    if (!dp)
+    DatePickerData *d = dp.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*dp).onChangeCb;
+    return (*d).onChangeCb;
 }
 
 ;;GETTER
-static any DatePicker_onChangeUdField(const DatePicker *dp)
+static any DatePicker_onChangeUdField(DatePicker dp)
 {
-    if (!dp)
+    DatePickerData *d = dp.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*dp).onChangeUd;
+    return (*d).onChangeUd;
 }
 
 ;;SETTER
-static fn DatePicker_setOnChangeFields(DatePicker *dp, DatePickerChangeFn cb, any userdata)
+static fn DatePicker_setOnChangeFields(DatePicker dp, DatePickerChangeFn cb, any userdata)
 {
-    if (!dp)
+    DatePickerData *d = dp.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*dp).onChangeCb = cb;
-    (*dp).onChangeUd = userdata;
+    (*d).onChangeCb = cb;
+    (*d).onChangeUd = userdata;
 }
 
 static string dateMonthName(i32 month)
@@ -332,9 +354,9 @@ static string dateMonthName(i32 month)
     return names[month - 1];
 }
 
-static fn dateSyncVisuals(DatePicker *dp)
+static fn dateSyncVisuals(DatePicker dp)
 {
-    if (!dp)
+    if (!dp.pointer)
         return;
 
     i32 vy = DatePicker_viewYearField(dp);
@@ -343,8 +365,8 @@ static fn dateSyncVisuals(DatePicker *dp)
     i32 sm = DatePicker_monthField(dp);
     i32 sd = DatePicker_dayField(dp);
 
-    Label *monthLbl = DatePicker_monthLabelField(dp);
-    if (monthLbl) {
+    Label monthLbl = DatePicker_monthLabelField(dp);
+    if (monthLbl.pointer) {
         utf8 buf[48];
         memset(buf, 0, sizeof(buf));
         snprintf(buf, sizeof(buf), "%s %d", dateMonthName(vm), vy);
@@ -356,9 +378,9 @@ static fn dateSyncVisuals(DatePicker *dp)
 
     for (u32 i = 0u; i < DATE_PICKER_CELL_COUNT; i++) {
         DateCellSlot *slot = DatePicker_cellMut(dp, i);
-        Panel *cellP = DateCell_panel(slot);
-        Label *cellL = DateCell_label(slot);
-        if (!cellP || !cellL)
+        Panel cellP = DateCell_panel(slot);
+        Label cellL = DateCell_label(slot);
+        if (!cellP.pointer || !cellL.pointer)
             continue;
 
         i32 d = (i32) i - startDow + 1;
@@ -409,26 +431,26 @@ static fn dateSyncVisuals(DatePicker *dp)
     }
 }
 
-static fn dateSyncLayout(DatePicker *dp, f32 width, f32 height)
+static fn dateSyncLayout(DatePicker dp, f32 width, f32 height)
 {
-    if (!dp)
+    if (!dp.pointer)
         return;
 
     f32 innerW = width - DATE_PICKER_PAD * 2.0f;
     if (innerW < 140.0f)
         innerW = 140.0f;
 
-    Button *prevBtn = DatePicker_prevBtnField(dp);
-    Button *nextBtn = DatePicker_nextBtnField(dp);
-    Label *monthLbl = DatePicker_monthLabelField(dp);
+    Button prevBtn = DatePicker_prevBtnField(dp);
+    Button nextBtn = DatePicker_nextBtnField(dp);
+    Label monthLbl = DatePicker_monthLabelField(dp);
 
-    if (prevBtn)
+    if (prevBtn.pointer)
         Panel_setLocation(Button_panel(prevBtn), DATE_PICKER_PAD, DATE_PICKER_PAD);
 
-    if (nextBtn)
+    if (nextBtn.pointer)
         Panel_setLocation(Button_panel(nextBtn), width - DATE_PICKER_PAD - 28.0f, DATE_PICKER_PAD);
 
-    if (monthLbl) {
+    if (monthLbl.pointer) {
         f32 lw = Label_width(monthLbl);
         f32 lh = Label_height(monthLbl);
         Label_setOffset(monthLbl, (width - lw) * 0.5f,
@@ -442,8 +464,8 @@ static fn dateSyncLayout(DatePicker *dp, f32 width, f32 height)
 
     f32 weekdayY = DATE_PICKER_PAD + DATE_PICKER_HEADER_H + 6.0f;
     for (u32 c = 0u; c < 7u; c++) {
-        Label *wl = DatePicker_weekdayLabelField(dp, c);
-        if (!wl)
+        Label wl = DatePicker_weekdayLabelField(dp, c);
+        if (!wl.pointer)
             continue;
 
         f32 lw = Label_width(wl);
@@ -459,9 +481,9 @@ static fn dateSyncLayout(DatePicker *dp, f32 width, f32 height)
 
     for (u32 i = 0u; i < DATE_PICKER_CELL_COUNT; i++) {
         const DateCellSlot *slot = DatePicker_cellConst(dp, i);
-        Panel *cellP = DateCell_panel(slot);
-        Label *cellL = DateCell_label(slot);
-        if (!cellP)
+        Panel cellP = DateCell_panel(slot);
+        Label cellL = DateCell_label(slot);
+        if (!cellP.pointer)
             continue;
 
         u32 row = i / 7u;
@@ -471,7 +493,7 @@ static fn dateSyncLayout(DatePicker *dp, f32 width, f32 height)
         Panel_setLocation(cellP, cx, cy);
         Panel_setSize(cellP, cellW, cellH);
 
-        if (cellL) {
+        if (cellL.pointer) {
             f32 lw = Label_width(cellL);
             f32 lh = Label_height(cellL);
             Label_setOffset(cellL, (cellW - lw) * 0.5f, (cellH - lh) * 0.5f);
@@ -481,9 +503,9 @@ static fn dateSyncLayout(DatePicker *dp, f32 width, f32 height)
     dateSyncVisuals(dp);
 }
 
-static fn dateApplySelection(DatePicker *dp, i32 year, i32 month, i32 day, bool fireChange)
+static fn dateApplySelection(DatePicker dp, i32 year, i32 month, i32 day, bool fireChange)
 {
-    if (!dp)
+    if (!dp.pointer)
         return;
 
     i32 y = year < 1 ? 1 : (year > 9999 ? 9999 : year);
@@ -499,7 +521,7 @@ static fn dateApplySelection(DatePicker *dp, i32 year, i32 month, i32 day, bool 
     DatePicker_setViewFields(dp, y, m);
     dateSyncVisuals(dp);
 
-    Panel *p = DatePicker_panel(dp);
+    Panel p = DatePicker_panel(dp);
     Rect r = Panel_resolvedRect(p);
     f32 w = r.width > 0.0f ? r.width : Panel_width(p);
     f32 h = r.height > 0.0f ? r.height : Panel_height(p);
@@ -512,30 +534,36 @@ static fn dateApplySelection(DatePicker *dp, i32 year, i32 month, i32 day, bool 
     }
 }
 
-static fn dateOnPrevClick([[maybe_unused]] Button *btn, any ud)
+static fn dateOnPrevClick([[maybe_unused]] Button btn, any ud)
 {
-    DatePicker_prevMonth((DatePicker*) ud);
+    DatePicker _h = DatePicker_zero();
+    _h.id = TYPE_BYTE_ARRAY;
+    _h.pointer = (DatePickerData*) ud;
+    DatePicker_prevMonth(_h);
 }
 
-static fn dateOnNextClick([[maybe_unused]] Button *btn, any ud)
+static fn dateOnNextClick([[maybe_unused]] Button btn, any ud)
 {
-    DatePicker_nextMonth((DatePicker*) ud);
+    DatePicker _h = DatePicker_zero();
+    _h.id = TYPE_BYTE_ARRAY;
+    _h.pointer = (DatePickerData*) ud;
+    DatePicker_nextMonth(_h);
 }
 
-static fn dateOnCellHover([[maybe_unused]] Panel *panel, [[maybe_unused]] bool hovered, any ud)
+static fn dateOnCellHover([[maybe_unused]] Panel panel, [[maybe_unused]] bool hovered, any ud)
 {
     DateCellSlot *slot = (DateCellSlot*) ud;
-    DatePicker *dp = DateCell_owner(slot);
-    if (dp)
+    DatePicker dp = DateCell_owner(slot);
+    if (dp.pointer)
         dateSyncVisuals(dp);
 }
 
-static fn dateOnCellRelease(Panel *panel, f32 lx, f32 ly, any ud)
+static fn dateOnCellRelease(Panel panel, f32 lx, f32 ly, any ud)
 {
     DateCellSlot *slot = (DateCellSlot*) ud;
-    DatePicker *dp = DateCell_owner(slot);
+    DatePicker dp = DateCell_owner(slot);
     i32 day = DateCell_day(slot);
-    if (!dp || !panel || day <= 0)
+    if (!dp.pointer || !panel.pointer || day <= 0)
         return;
 
     f32 w = Panel_width(panel);
@@ -545,45 +573,50 @@ static fn dateOnCellRelease(Panel *panel, f32 lx, f32 ly, any ud)
         dateApplySelection(dp, DatePicker_viewYearField(dp), DatePicker_viewMonthField(dp), day, true);
 }
 
-static fn dateOnLayout([[maybe_unused]] Panel *panel, Rect resolvedRect, any ud)
+static fn dateOnLayout([[maybe_unused]] Panel panel, Rect resolvedRect, any ud)
 {
-    DatePicker *dp = (DatePicker*) ud;
-    if (!dp || resolvedRect.width <= 0.0f || resolvedRect.height <= 0.0f)
+    DatePicker dp = DatePicker_zero();
+    dp.id = TYPE_BYTE_ARRAY;
+    dp.pointer = (DatePickerData*) ud;
+    if (!dp.pointer || resolvedRect.width <= 0.0f || resolvedRect.height <= 0.0f)
         return;
 
     dateSyncLayout(dp, resolvedRect.width, resolvedRect.height);
 }
 
-static DatePicker *DatePicker_init(f32 width, f32 height)
+static DatePicker DatePicker_init(f32 width, f32 height)
 {
-    DatePicker *dp = (DatePicker*) MemoryArena_alloc(Darling_arena(), 0, sizeof(DatePicker));
-    if (!dp)
-        return nullptr;
+    DatePickerData *d = (DatePickerData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(DatePickerData));
+    if (!d)
+        return DatePicker_zero();
 
-    memset(dp, 0, sizeof(DatePicker));
+    memset(d, 0, sizeof(DatePickerData));
+    DatePicker dp = DatePicker_zero();
+    dp.id = TYPE_BYTE_ARRAY;
+    dp.pointer = d;
     f32 w = width > 0.0f ? width : DATE_PICKER_DEFAULT_WIDTH;
     f32 h = height > 0.0f ? height : DATE_PICKER_DEFAULT_HEIGHT;
-    Panel *p = DatePicker_baseMut(dp);
-    if (!ContentPanel_initBase((ContentPanel*) p, w, h, PanelHandler_fromPanel(p))) {
-        MemoryArena_free(Darling_arena(), dp);
-        return nullptr;
+    Panel p = DatePicker_baseMut(dp);
+    if (!ContentPanel_initBase(ContentPanel_fromPanel(Panel_as(p)), w, h, PanelHandler_fromPanel(p))) {
+        MemoryArena_free(Darling_arena(), dp.pointer);
+        return DatePicker_zero();
     }
 
-    Button *prevBtn = Button("<", 28.0f, DATE_PICKER_HEADER_H);
-    Button *nextBtn = Button(">", 28.0f, DATE_PICKER_HEADER_H);
-    Label *monthLbl = Label("November 2026", ColorRGBA_pack(236u, 244u, 255u, 255u));
-    if (!prevBtn || !nextBtn || !monthLbl) {
-        Label_destroy(monthLbl);
-        Button_destroy(nextBtn);
-        Button_destroy(prevBtn);
-        Panel_destroy(p);
-        return nullptr;
+    Button prevBtn = Button("<", 28.0f, DATE_PICKER_HEADER_H);
+    Button nextBtn = Button(">", 28.0f, DATE_PICKER_HEADER_H);
+    Label monthLbl = Label("November 2026", ColorRGBA_pack(236u, 244u, 255u, 255u));
+    if (!prevBtn.pointer || !nextBtn.pointer || !monthLbl.pointer) {
+        Label_destroy(&monthLbl);
+        Button_destroy(&nextBtn);
+        Button_destroy(&prevBtn);
+        Panel_destroy(&p);
+        return DatePicker_zero();
     }
 
     Label_setFontSize(monthLbl, 13.0f);
     Label_setBold(monthLbl, true);
-    Button_onClick(prevBtn, dateOnPrevClick, dp);
-    Button_onClick(nextBtn, dateOnNextClick, dp);
+    Button_onClick(prevBtn, dateOnPrevClick, dp.pointer);
+    Button_onClick(nextBtn, dateOnNextClick, dp.pointer);
 
     Panel_add(p, Button_panel(prevBtn));
     Panel_add(p, Button_panel(nextBtn));
@@ -595,8 +628,8 @@ static DatePicker *DatePicker_init(f32 width, f32 height)
         u32 wColor = (c == 0u || c == 6u)
             ? ColorRGBA_pack(134u, 168u, 222u, 255u)
             : ColorRGBA_pack(148u, 163u, 184u, 255u);
-        Label *wl = Label(dayNames[c], wColor);
-        if (wl) {
+        Label wl = Label(dayNames[c], wColor);
+        if (wl.pointer) {
             Label_setFontSize(wl, 11.0f);
             Panel_addLabel(p, wl);
         }
@@ -604,10 +637,10 @@ static DatePicker *DatePicker_init(f32 width, f32 height)
     }
 
     for (u32 i = 0u; i < DATE_PICKER_CELL_COUNT; i++) {
-        Panel *cellP = Panel(32.0f, 26.0f);
-        Label *cellL = Label("", ColorRGBA_pack(226u, 236u, 255u, 255u));
+        Panel cellP = Panel(32.0f, 26.0f);
+        Label cellL = Label("", ColorRGBA_pack(226u, 236u, 255u, 255u));
         DateCellSlot *slot = DatePicker_cellMut(dp, i);
-        if (cellP && cellL) {
+        if (cellP.pointer && cellL.pointer) {
             Panel_setRadius(cellP, 6.0f);
             Label_setFontSize(cellL, 12.0f);
             Panel_addLabel(cellP, cellL);
@@ -616,8 +649,8 @@ static DatePicker *DatePicker_init(f32 width, f32 height)
             Panel_onHover(cellP, dateOnCellHover, slot);
             Panel_onRelease(cellP, dateOnCellRelease, slot);
         } else {
-            Label_destroy(cellL);
-            Panel_destroy(cellP);
+            Label_destroy(&cellL);
+            Panel_destroy(&cellP);
         }
     }
 
@@ -625,7 +658,7 @@ static DatePicker *DatePicker_init(f32 width, f32 height)
     Panel_setBorder(p, ColorRGBA_pack(56u, 72u, 104u, 255u), 1.0f);
     Panel_setRadius(p, 10.0f);
     Panel_setClipsChildren(p, true);
-    Panel_setOnLayout(p, dateOnLayout, dp);
+    Panel_setOnLayout(p, dateOnLayout, dp.pointer);
 
     DatePicker_setSelectedFields(dp, 2026, 11, 27);
     DatePicker_setViewFields(dp, 2026, 11);
@@ -634,13 +667,13 @@ static DatePicker *DatePicker_init(f32 width, f32 height)
 }
 
 ;;CONSTRUCTOR
-DatePicker *DatePicker_0()
+DatePicker DatePicker_0()
 {
     return DatePicker_init(DATE_PICKER_DEFAULT_WIDTH, DATE_PICKER_DEFAULT_HEIGHT);
 }
 
 ;;CONSTRUCTOR
-DatePicker *DatePicker_2(f32 width, f32 height)
+DatePicker DatePicker_2(f32 width, f32 height)
 {
     return DatePicker_init(width, height);
 }
@@ -651,18 +684,22 @@ fn DatePicker_destroy(DatePicker *dp)
     if (!dp)
         return;
 
-    Panel *p = DatePicker_panel(dp);
-    if (p && !Panel_parent(p) && !Panel_isOwnedByFrame(p))
-        Panel_destroy(p);
+    Panel p = DatePicker_panel(*dp);
+    if (p.pointer && !Panel_parent(p).pointer && !Panel_isOwnedByFrame(p))
+        Panel_destroy(&p);
 }
 
 ;;GETTER
-Panel *DatePicker_panel(const DatePicker *dp)
+Panel DatePicker_panel(DatePicker dp)
 {
-    if (!dp)
-        return nullptr;
+    DatePickerData *d = dp.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*dp).base;
+    Panel out = Panel_zero();
+    out.id = dp.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 bool DatePicker_isLeapYear(i32 year)
@@ -701,39 +738,39 @@ i32 DatePicker_weekday(i32 year, i32 month, i32 day)
     return dow;
 }
 
-fn DatePicker_setDate(DatePicker *dp, i32 year, i32 month, i32 day)
+fn DatePicker_setDate(DatePicker dp, i32 year, i32 month, i32 day)
 {
     dateApplySelection(dp, year, month, day, false);
 }
 
-i32 DatePicker_year(const DatePicker *dp)
+i32 DatePicker_year(DatePicker dp)
 {
     return DatePicker_yearField(dp);
 }
 
-i32 DatePicker_month(const DatePicker *dp)
+i32 DatePicker_month(DatePicker dp)
 {
     return DatePicker_monthField(dp);
 }
 
-i32 DatePicker_day(const DatePicker *dp)
+i32 DatePicker_day(DatePicker dp)
 {
     return DatePicker_dayField(dp);
 }
 
-i32 DatePicker_viewYear(const DatePicker *dp)
+i32 DatePicker_viewYear(DatePicker dp)
 {
     return DatePicker_viewYearField(dp);
 }
 
-i32 DatePicker_viewMonth(const DatePicker *dp)
+i32 DatePicker_viewMonth(DatePicker dp)
 {
     return DatePicker_viewMonthField(dp);
 }
 
-fn DatePicker_prevMonth(DatePicker *dp)
+fn DatePicker_prevMonth(DatePicker dp)
 {
-    if (!dp)
+    if (!dp.pointer)
         return;
 
     i32 vy = DatePicker_viewYearField(dp);
@@ -748,16 +785,16 @@ fn DatePicker_prevMonth(DatePicker *dp)
     }
 
     DatePicker_setViewFields(dp, vy, vm);
-    Panel *p = DatePicker_panel(dp);
+    Panel p = DatePicker_panel(dp);
     Rect r = Panel_resolvedRect(p);
     f32 w = r.width > 0.0f ? r.width : Panel_width(p);
     f32 h = r.height > 0.0f ? r.height : Panel_height(p);
     dateSyncLayout(dp, w, h);
 }
 
-fn DatePicker_nextMonth(DatePicker *dp)
+fn DatePicker_nextMonth(DatePicker dp)
 {
-    if (!dp)
+    if (!dp.pointer)
         return;
 
     i32 vy = DatePicker_viewYearField(dp);
@@ -772,20 +809,20 @@ fn DatePicker_nextMonth(DatePicker *dp)
     }
 
     DatePicker_setViewFields(dp, vy, vm);
-    Panel *p = DatePicker_panel(dp);
+    Panel p = DatePicker_panel(dp);
     Rect r = Panel_resolvedRect(p);
     f32 w = r.width > 0.0f ? r.width : Panel_width(p);
     f32 h = r.height > 0.0f ? r.height : Panel_height(p);
     dateSyncLayout(dp, w, h);
 }
 
-bool DatePicker_formatIso(const DatePicker *dp, utf8 *buf, bytes cap)
+bool DatePicker_formatIso(DatePicker dp, utf8 *buf, bytes cap)
 {
     if (!buf || cap == 0u)
         return false;
 
     buf[0] = 0;
-    if (!dp || cap < 11u)
+    if (!dp.pointer || cap < 11u)
         return false;
 
     i32 written = snprintf(buf, cap, "%04d-%02d-%02d",
@@ -795,7 +832,7 @@ bool DatePicker_formatIso(const DatePicker *dp, utf8 *buf, bytes cap)
     return written >= 10 && (bytes) written < cap;
 }
 
-fn DatePicker_onChange(DatePicker *dp, DatePickerChangeFn callback, any userdata)
+fn DatePicker_onChange(DatePicker dp, DatePickerChangeFn callback, any userdata)
 {
     DatePicker_setOnChangeFields(dp, callback, userdata);
 }

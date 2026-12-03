@@ -8,13 +8,7 @@
  * Internal storage for AlertBanner embedding Panel at offset 0.
  *
  * Panel base                   - embedded banner Panel at offset 0
- * Panel *accentBar             - owned vertical left accent strip Panel
- * Label *badgeLabel            - owned variant icon/glyph Label
- * Label *titleLabel            - owned headline Label
- * Label *messageLabel          - owned wrapped body message Label
- * Button *actionButton         - owned optional action Button
- * Button *dismissButton        - owned dismiss 'x' Button
- * AlertVariant variant         - active AlertVariant
+ * Panel accentBar             - owned vertical left accent strip Panel Label badgeLabel            - owned variant icon/glyph Label Label titleLabel            - owned headline Label Label messageLabel          - owned wrapped body message Label Button actionButton         - owned optional action Button Button dismissButton        - owned dismiss 'x' Button AlertVariant variant         - active AlertVariant
  * f32 width                    - configured banner width
  * bool dismissible             - true when dismiss Button is shown
  * bool hasAction               - true when action Button is configured
@@ -27,14 +21,14 @@
  * AlertBannerDismissFn onDismissCb - optional dismiss callback
  * any onDismissUd              - caller context for onDismissCb
  */
-struct AlertBanner {
-    ContentPanel base;
-    Panel *accentBar;
-    Label *badgeLabel;
-    Label *titleLabel;
-    Label *messageLabel;
-    Button *actionButton;
-    Button *dismissButton;
+struct AlertBannerData {
+    ContentPanelData base;
+    Panel accentBar;
+    Label badgeLabel;
+    Label titleLabel;
+    Label messageLabel;
+    Button actionButton;
+    Button dismissButton;
     AlertVariant variant;
     f32 width;
     bool dismissible;

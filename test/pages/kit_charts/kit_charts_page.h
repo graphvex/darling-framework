@@ -35,31 +35,31 @@
 /**
  * State container for the UI Kit, Rich Text & Charts exhibit.
  *
- * Panel *root          - scrollable root panel
- * FlexPanel *flow      - vertical page flow
- * Chip *chips[]        - interactive removable filter chips
- * Breadcrumb *bc       - hierarchical navigation breadcrumb bar
- * Pagination *pg       - page navigation bar
- * Accordion *accordion - multi-section disclosure accordion
- * SectionPanel *sec    - collapsible diagnostic section card
- * RichLabel *richLabel - multi-span inline rich text widget
- * Canvas *canvas       - retained 2D vector drawing canvas
- * Plot *plot           - multi-mode line/bar/area/sparkline chart
- * Label *readout       - live interaction readout label
+ * Panel root          - scrollable root panel
+ * FlexPanel flow      - vertical page flow
+ * Chip chips[]        - interactive removable filter chips
+ * Breadcrumb bc       - hierarchical navigation breadcrumb bar
+ * Pagination pg       - page navigation bar
+ * Accordion accordion - multi-section disclosure accordion
+ * SectionPanel sec    - collapsible diagnostic section card
+ * RichLabel richLabel - multi-span inline rich text widget
+ * Canvas canvas       - retained 2D vector drawing canvas
+ * Plot plot           - multi-mode line/bar/area/sparkline chart
+ * Label readout       - live interaction readout label
  * utf8 readoutBuf[]    - formatted readout string buffer
  */
 typedef struct KitChartsPage {
-    Panel *root;
-    FlexPanel *flow;
-    Chip *chips[4];
-    Breadcrumb *bc;
-    Pagination *pg;
-    Accordion *accordion;
-    SectionPanel *sec;
-    RichLabel *richLabel;
-    Canvas *canvas;
-    Plot *plot;
-    Label *readout;
+    Panel root;
+    FlexPanel flow;
+    Chip chips[4];
+    Breadcrumb bc;
+    Pagination pg;
+    Accordion accordion;
+    SectionPanel sec;
+    RichLabel richLabel;
+    Canvas canvas;
+    Plot plot;
+    Label readout;
     utf8 readoutBuf[256];
 } KitChartsPage;
 
@@ -84,20 +84,20 @@ fn KitChartsPage_destroy(KitChartsPage *page);
  * @param page page instance
  * @return root Panel pointer, or nullptr if page is nullptr
  */
-Panel *KitChartsPage_panel(const KitChartsPage *page);
+Panel KitChartsPage_panel(const KitChartsPage *page);
 
 /**
  * Returns the interactive multi-mode Plot widget.
  * @param page page instance
  * @return Plot pointer, or nullptr if page is nullptr
  */
-Plot *KitChartsPage_plot(const KitChartsPage *page);
+Plot KitChartsPage_plot(const KitChartsPage *page);
 
 /**
  * Returns the interactive multi-span RichLabel widget.
  * @param page page instance
  * @return RichLabel pointer, or nullptr if page is nullptr
  */
-RichLabel *KitChartsPage_richLabel(const KitChartsPage *page);
+RichLabel KitChartsPage_richLabel(const KitChartsPage *page);
 
 #endif

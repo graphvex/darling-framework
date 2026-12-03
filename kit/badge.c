@@ -1,6 +1,7 @@
 /** darling/kit/badge.c -- semantic status Badge inheriting Panel at offset 0. */
 
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "kit/badge_internal.h"
 #include "theme/theme.h"
 #include "nio/darling_memory.h"
@@ -13,7 +14,7 @@
 #define BADGE_FONT_SIZE  12.0f
 #define BADGE_MIN_HEIGHT 22.0f
 
-_Static_assert(offsetof(Badge, base) == 0, "Badge must inherit Panel at offset 0");
+_Static_assert(offsetof(BadgeData, base) == 0, "Badge must inherit Panel at offset 0");
 
 ;;INHERITS(Panel)
 ;;DEFINITION
@@ -22,8 +23,7 @@ _Static_assert(offsetof(Badge, base) == 0, "Badge must inherit Panel at offset 0
  * DEFINITION: Badge (graphvex/darling/kit/badge.c)
  * ============================================================================
  * Compact semantic status badge inheriting Panel at offset 0. Renders a
- * rounded label surface colored according to BadgeVariant and active Theme
- * tokens, auto-sizing to its caption and re-centering on external resize.
+ * rounded label surface colored according to BadgeVariant and active Theme tokens, auto-sizing to its caption and re-centering on external resize.
  * ============================================================================
  */
 
@@ -42,19 +42,16 @@ _Static_assert(offsetof(Badge, base) == 0, "Badge must inherit Panel at offset 0
  *
  * --FIELDS-------------------------------
  * public   Panel base          embedded Panel at offset 0
- * private  Label *label        owned caption Label
- * private  utf8 text[]         owned NUL-terminated caption buffer
+ * private  Label label        owned caption Label private  utf8 text[]         owned NUL-terminated caption buffer
  * private  BadgeVariant variant semantic variant
  *
  * --CONSTRUCTORS-------------------------
  * public   Badge(...)          0/1/2-arity constructors
  *
  * --FUNCTIONS----------------------------
- * public   Badge_destroy       destroys detached Badge
- * private  badgeCopyText       copies bounded caption text
+ * public   Badge_destroy       destroys detached Badge private  badgeCopyText       copies bounded caption text
  * private  badgeSyncVisual     applies Theme colors for active variant
- * private  badgeSyncLayout     sizes Panel and centers caption Label
- * private  badgeLayoutHook     Panel_setOnLayout callback
+ * private  badgeSyncLayout     sizes Panel and centers caption Label private  badgeLayoutHook     Panel_setOnLayout callback
  *
  * --GETTERS------------------------------
  * public   Badge_panel         returns base Panel pointer
@@ -69,78 +66,92 @@ _Static_assert(offsetof(Badge, base) == 0, "Badge must inherit Panel at offset 0
  */
 
 ;;GETTER
-static Panel *Badge_baseMut(Badge *b)
+static Panel Badge_baseMut(Badge b)
 {
-    if (!b)
-        return nullptr;
+    BadgeData *d = b.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*b).base;
+    Panel out = Panel_zero();
+    out.id = b.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static const Panel *Badge_baseConst(const Badge *b)
+static Panel Badge_baseConst(Badge b)
 {
-    if (!b)
-        return nullptr;
+    BadgeData *d = b.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*b).base;
+    Panel out = Panel_zero();
+    out.id = b.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static Label *Badge_labelField(const Badge *b)
+static Label Badge_labelField(Badge b)
 {
-    if (!b)
-        return nullptr;
+    BadgeData *d = b.pointer;
+    if (!d || d == FREED)
+        return Label_zero();
 
-    return (*b).label;
+    return (*d).label;
 }
 
 ;;SETTER
-static fn Badge_setLabelField(Badge *b, Label *l)
+static fn Badge_setLabelField(Badge b, Label l)
 {
-    if (!b)
+    BadgeData *d = b.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*b).label = l;
+    (*d).label = l;
 }
 
 ;;GETTER
-static string Badge_textField(const Badge *b)
+static string Badge_textField(Badge b)
 {
-    if (!b)
+    BadgeData *d = b.pointer;
+    if (!d || d == FREED)
         return "";
 
-    return (*b).text;
+    return (*d).text;
 }
 
 ;;GETTER
-static utf8 *Badge_textBuf(Badge *b)
+static utf8 *Badge_textBuf(Badge b)
 {
-    if (!b)
+    BadgeData *d = b.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*b).text;
+    return (*d).text;
 }
 
 ;;GETTER
-static BadgeVariant Badge_variantField(const Badge *b)
+static BadgeVariant Badge_variantField(Badge b)
 {
-    if (!b)
+    BadgeData *d = b.pointer;
+    if (!d || d == FREED)
         return BADGE_DEFAULT;
 
-    return (*b).variant;
+    return (*d).variant;
 }
 
 ;;SETTER
-static fn Badge_setVariantField(Badge *b, BadgeVariant v)
+static fn Badge_setVariantField(Badge b, BadgeVariant v)
 {
-    if (!b)
+    BadgeData *d = b.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*b).variant = v;
+    (*d).variant = v;
 }
 
-static fn badgeCopyText(Badge *b, string text)
+static fn badgeCopyText(Badge b, string text)
 {
     utf8 *dst = Badge_textBuf(b);
     if (!dst)
@@ -161,11 +172,11 @@ static fn badgeCopyText(Badge *b, string text)
     dst[n] = '\0';
 }
 
-static fn badgeSyncVisual(Badge *b)
+static fn badgeSyncVisual(Badge b)
 {
-    Panel *p = Badge_baseMut(b);
-    Label *l = Badge_labelField(b);
-    if (!p || !l)
+    Panel p = Badge_baseMut(b);
+    Label l = Badge_labelField(b);
+    if (!p.pointer || !l.pointer)
         return;
 
     BadgeVariant v = Badge_variantField(b);
@@ -201,10 +212,10 @@ static fn badgeSyncVisual(Badge *b)
     Label_setColor(l, fg);
 }
 
-static fn badgeCenterLabel(Badge *b, f32 w, f32 h)
+static fn badgeCenterLabel(Badge b, f32 w, f32 h)
 {
-    Label *l = Badge_labelField(b);
-    if (!l)
+    Label l = Badge_labelField(b);
+    if (!l.pointer)
         return;
 
     f32 lw = 0.0f;
@@ -215,11 +226,11 @@ static fn badgeCenterLabel(Badge *b, f32 w, f32 h)
     Label_setOffset(l, ox, oy);
 }
 
-static fn badgeSyncLayout(Badge *b)
+static fn badgeSyncLayout(Badge b)
 {
-    Panel *p = Badge_baseMut(b);
-    Label *l = Badge_labelField(b);
-    if (!p || !l)
+    Panel p = Badge_baseMut(b);
+    Label l = Badge_labelField(b);
+    if (!p.pointer || !l.pointer)
         return;
 
     f32 lw = 0.0f;
@@ -237,42 +248,47 @@ static fn badgeSyncLayout(Badge *b)
     badgeCenterLabel(b, w, h);
 }
 
-static fn badgeLayoutHook([[maybe_unused]] Panel *panel, Rect resolvedRect, any ud)
+static fn badgeLayoutHook([[maybe_unused]] Panel panel, Rect resolvedRect, any ud)
 {
-    Badge *b = (Badge*) ud;
-    if (!b || resolvedRect.width <= 0.0f || resolvedRect.height <= 0.0f)
+    Badge b = Badge_zero();
+    b.id = TYPE_BYTE_ARRAY;
+    b.pointer = (BadgeData*) ud;
+    if (!b.pointer || resolvedRect.width <= 0.0f || resolvedRect.height <= 0.0f)
         return;
 
     badgeCenterLabel(b, resolvedRect.width, resolvedRect.height);
 }
 
 ;;CONSTRUCTOR
-Badge *Badge_2(string text, BadgeVariant variant)
+Badge Badge_2(string text, BadgeVariant variant)
 {
-    Badge *b = (Badge*) MemoryArena_alloc(Darling_arena(), 0, sizeof(Badge));
-    if (!b)
-        return nullptr;
+    BadgeData *d = (BadgeData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(BadgeData));
+    if (!d)
+        return Badge_zero();
 
-    memset(b, 0, sizeof(Badge));
-    Panel *p = Badge_baseMut(b);
-    if (!ContentPanel_initBase((ContentPanel*) p, 48.0f, BADGE_MIN_HEIGHT, PanelHandler_fromPanel(p))) {
-        MemoryArena_free(Darling_arena(), b);
-        return nullptr;
+    memset(d, 0, sizeof(BadgeData));
+    Badge b = Badge_zero();
+    b.id = TYPE_BYTE_ARRAY;
+    b.pointer = d;
+    Panel p = Badge_baseMut(b);
+    if (!ContentPanel_initBase(ContentPanel_fromPanel(Panel_as(p)), 48.0f, BADGE_MIN_HEIGHT, PanelHandler_fromPanel(p))) {
+        MemoryArena_free(Darling_arena(), b.pointer);
+        return Badge_zero();
     }
 
     badgeCopyText(b, text);
     Badge_setVariantField(b, variant);
 
-    Label *l = Label(Badge_textField(b), Theme_color(THEME_COLOR_ACCENT_FG));
-    if (!l || !(Panel_addLabel)(p, l)) {
-        Label_destroy(l);
-        Panel_destroy(p);
-        return nullptr;
+    Label l = Label(Badge_textField(b), Theme_color(THEME_COLOR_ACCENT_FG));
+    if (!l.pointer || !(Panel_addLabel)(p, l)) {
+        Label_destroy(&l);
+        Panel_destroy(&p);
+        return Badge_zero();
     }
 
     Label_setFont(l, "Helvetica", BADGE_FONT_SIZE, true);
     Badge_setLabelField(b, l);
-    (Panel_setOnLayout)(p, badgeLayoutHook, b);
+    (Panel_setOnLayout)(p, badgeLayoutHook, b.pointer);
 
     badgeSyncVisual(b);
     badgeSyncLayout(b);
@@ -280,13 +296,13 @@ Badge *Badge_2(string text, BadgeVariant variant)
 }
 
 ;;CONSTRUCTOR
-Badge *Badge_1(string text)
+Badge Badge_1(string text)
 {
     return Badge_2(text, BADGE_DEFAULT);
 }
 
 ;;CONSTRUCTOR
-Badge *Badge_0()
+Badge Badge_0()
 {
     return Badge_2("", BADGE_DEFAULT);
 }
@@ -297,76 +313,76 @@ fn Badge_destroy(Badge *badge)
     if (!badge)
         return;
 
-    Panel *p = Badge_panel(badge);
-    if (p && !(Panel_parent)(p) && !(Panel_isOwnedByFrame)(p))
-        Panel_destroy(p);
+    Panel p = Badge_panel(*badge);
+    if (p.pointer && !(Panel_parent)(p).pointer && !(Panel_isOwnedByFrame)(p))
+        Panel_destroy(&p);
 }
 
 ;;GETTER
-Panel *Badge_panel(const Badge *badge)
+Panel Badge_panel(Badge badge)
 {
-    return (Panel*) Badge_baseConst(badge);
+    return (Panel ) Badge_baseConst(badge);
 }
 
-fn (Badge_setText)(Badge *badge, string text)
+fn (Badge_setText)(Badge badge, string text)
 {
-    if (!badge)
+    if (!badge.pointer)
         return;
 
     badgeCopyText(badge, text);
-    Label *l = Badge_labelField(badge);
-    if (l)
+    Label l = Badge_labelField(badge);
+    if (l.pointer)
         Label_setText(l, Badge_textField(badge));
 
     badgeSyncLayout(badge);
 }
 
-fn Badge_setTextArgs(Badge *badge, const PrintArg *args, bytes count)
+fn Badge_setTextArgs(Badge badge, const PrintArg *args, bytes count)
 {
-    if (!badge)
+    if (!badge.pointer)
         return;
 
-    Label *l = Badge_labelField(badge);
-    if (l) {
+    Label l = Badge_labelField(badge);
+    if (l.pointer) {
         Label_setTextArgs(l, args, count);
         badgeCopyText(badge, Label_text(l));
     }
     badgeSyncLayout(badge);
 }
 
-string Badge_text(const Badge *badge)
+string Badge_text(Badge badge)
 {
-    if (!badge)
+    if (!badge.pointer)
         return "";
 
-    Label *l = Badge_labelField(badge);
-    if (l && Label_hasReactive(l))
+    Label l = Badge_labelField(badge);
+    if (l.pointer && Label_hasReactive(l))
         return Label_text(l);
 
     return Badge_textField(badge);
 }
 
-fn Badge_setVariant(Badge *badge, BadgeVariant variant)
+fn Badge_setVariant(Badge badge, BadgeVariant variant)
 {
-    if (!badge)
+    if (!badge.pointer)
         return;
 
     Badge_setVariantField(badge, variant);
     badgeSyncVisual(badge);
 }
 
-BadgeVariant Badge_variant(const Badge *badge)
+BadgeVariant Badge_variant(Badge badge)
 {
     return Badge_variantField(badge);
 }
 
-fn Badge_setFontSize(Badge *badge, f32 px)
+fn Badge_setFontSize(Badge badge, f32 px)
 {
-    if (!badge || !isfinite(px) || px < 6.0f)
+    if (!badge.pointer || !isfinite(px) || px < 6.0f)
         return;
 
-    Label *l = Badge_labelField(badge);
-    if (l)
+    Label l = Badge_labelField(badge);
+    if (l.pointer)
         Label_setFontSize(l, px);
 
     badgeSyncLayout(badge);

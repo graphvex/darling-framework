@@ -1,5 +1,6 @@
 #define DARLING_PANEL_IMPL
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "overlay/command_palette_internal.h"
 #include "overlay/overlay_root.h"
 #include "input/key.h"
@@ -22,14 +23,13 @@
 #define PALETTE_SCRIM_RGBA     0x00000088u
 #define PALETTE_SHADOW_RGBA    0x000000AAu
 
-_Static_assert(offsetof(CommandPalette, base) == 0, "CommandPalette must embed Panel at offset 0");
+_Static_assert(offsetof(CommandPaletteData, base) == 0, "CommandPalette must embed Panel at offset 0");
 
 ;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * ============================================================================
- * DEFINITION: CommandPalette
- * ============================================================================
+ * DEFINITION: CommandPalette ============================================================================
  * Centered modal Cmd+K command runner embedding Panel at offset 0. Mounts
  * into Frame_overlay(frame) with dimmed scrim, captures keyboard input via
  * Panel_setOnChar and Panel_setOnKey (Backspace, Up/Down, Enter, Esc), filters
@@ -53,12 +53,12 @@ _Static_assert(offsetof(CommandPalette, base) == 0, "CommandPalette must embed P
  *
  * --FIELDS-------------------------------
  * public   Panel base                  embedded palette Panel at offset 0
- * private  Panel *searchBox            owns search header Panel, 1:1
- * private  Label *promptLabel          owns '>' prompt Label, 1:1
- * private  Label *queryLabel           owns query/placeholder Label, 1:1
- * private  Label *hintLabel            owns 'Esc' badge Label, 1:1
- * private  Panel *resultsBox           owns clipped results Panel, 1:1
- * private  Label *emptyLabel           owns empty-state Label, 1:1
+ * private  Panel searchBox            owns search header Panel, 1:1
+ * private  Label promptLabel          owns '>' prompt Label, 1:1
+ * private  Label queryLabel           owns query/placeholder Label, 1:1
+ * private  Label hintLabel            owns 'Esc' badge Label, 1:1
+ * private  Panel resultsBox           owns clipped results Panel, 1:1
+ * private  Label emptyLabel           owns empty-state Label, 1:1
  * private  CommandPaletteSlot commands[] registered command entries
  * private  u32 commandCount            registered command count
  * private  u32 filteredIndices[]       matching command indices
@@ -68,16 +68,11 @@ _Static_assert(offsetof(CommandPalette, base) == 0, "CommandPalette must embed P
  * private  f32 width                   configured width
  * private  f32 height                  configured height
  * private  utf8 query[]                active search query string
- * private  Frame *hostFrame            borrows Frame while open
- * private  Panel *previousFocus        borrows prior focused Panel
- * private  bool open                   true while mounted in OverlayRoot
- * private  bool closing                re-entrancy guard during close
+ * private  Frame hostFrame            borrows Frame while open
+ * private  Panel previousFocus        borrows prior focused Panel private  bool open                   true while mounted in OverlayRoot private  bool closing                re-entrancy guard during close
  *
  * --CONSTRUCTORS-------------------------
- * public   CommandPalette_0()          default 520x360 CommandPalette
- * public   CommandPalette_2(w, h)      explicit-sized CommandPalette
- *
- * --FUNCTIONS----------------------------
+ * public   CommandPalette_0()          default 520x360 CommandPalette public   CommandPalette_2(w, h)      explicit-sized CommandPalette * --FUNCTIONS----------------------------
  * public   CommandPalette_destroy      closes and destroys palette tree
  * public   CommandPalette_addCommand   registers a command entry
  * public   CommandPalette_clearCommands clears registered commands
@@ -109,316 +104,357 @@ _Static_assert(offsetof(CommandPalette, base) == 0, "CommandPalette must embed P
  */
 
 ;;GETTER
-Panel *CommandPalette_panel(const CommandPalette *cp)
+Panel CommandPalette_panel(CommandPalette cp)
 {
-    if (!cp)
-        return nullptr;
+    CommandPaletteData *d = cp.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*cp).base;
+    Panel out = Panel_zero();
+    out.id = cp.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static Panel *CommandPalette_searchBoxField(const CommandPalette *cp)
+static Panel CommandPalette_searchBoxField(CommandPalette cp)
 {
-    if (!cp)
-        return nullptr;
+    CommandPaletteData *d = cp.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (*cp).searchBox;
+    return (*d).searchBox;
 }
 
 ;;SETTER
-static fn CommandPalette_setSearchBoxField(CommandPalette *cp, Panel *box)
+static fn CommandPalette_setSearchBoxField(CommandPalette cp, Panel box)
 {
-    if (cp)
-        (*cp).searchBox = box;
+    CommandPaletteData *d = cp.pointer;
+    if (d && d != FREED)
+        (*d).searchBox = box;
 }
 
 ;;SETTER
-static fn CommandPalette_setPromptLabelField(CommandPalette *cp, Label *lbl)
+static fn CommandPalette_setPromptLabelField(CommandPalette cp, Label lbl)
 {
-    if (cp)
-        (*cp).promptLabel = lbl;
+    CommandPaletteData *d = cp.pointer;
+    if (d && d != FREED)
+        (*d).promptLabel = lbl;
 }
 
 ;;GETTER
-static Label *CommandPalette_queryLabelField(const CommandPalette *cp)
+static Label CommandPalette_queryLabelField(CommandPalette cp)
 {
-    if (!cp)
-        return nullptr;
+    CommandPaletteData *d = cp.pointer;
+    if (!d || d == FREED)
+        return Label_zero();
 
-    return (*cp).queryLabel;
+    return (*d).queryLabel;
 }
 
 ;;SETTER
-static fn CommandPalette_setQueryLabelField(CommandPalette *cp, Label *lbl)
+static fn CommandPalette_setQueryLabelField(CommandPalette cp, Label lbl)
 {
-    if (cp)
-        (*cp).queryLabel = lbl;
+    CommandPaletteData *d = cp.pointer;
+    if (d && d != FREED)
+        (*d).queryLabel = lbl;
 }
 
 ;;GETTER
-static Label *CommandPalette_hintLabelField(const CommandPalette *cp)
+static Label CommandPalette_hintLabelField(CommandPalette cp)
 {
-    if (!cp)
-        return nullptr;
+    CommandPaletteData *d = cp.pointer;
+    if (!d || d == FREED)
+        return Label_zero();
 
-    return (*cp).hintLabel;
+    return (*d).hintLabel;
 }
 
 ;;SETTER
-static fn CommandPalette_setHintLabelField(CommandPalette *cp, Label *lbl)
+static fn CommandPalette_setHintLabelField(CommandPalette cp, Label lbl)
 {
-    if (cp)
-        (*cp).hintLabel = lbl;
+    CommandPaletteData *d = cp.pointer;
+    if (d && d != FREED)
+        (*d).hintLabel = lbl;
 }
 
 ;;GETTER
-static Panel *CommandPalette_resultsBoxField(const CommandPalette *cp)
+static Panel CommandPalette_resultsBoxField(CommandPalette cp)
 {
-    if (!cp)
-        return nullptr;
+    CommandPaletteData *d = cp.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (*cp).resultsBox;
+    return (*d).resultsBox;
 }
 
 ;;SETTER
-static fn CommandPalette_setResultsBoxField(CommandPalette *cp, Panel *box)
+static fn CommandPalette_setResultsBoxField(CommandPalette cp, Panel box)
 {
-    if (cp)
-        (*cp).resultsBox = box;
+    CommandPaletteData *d = cp.pointer;
+    if (d && d != FREED)
+        (*d).resultsBox = box;
 }
 
 ;;GETTER
-static Label *CommandPalette_emptyLabelField(const CommandPalette *cp)
+static Label CommandPalette_emptyLabelField(CommandPalette cp)
 {
-    if (!cp)
-        return nullptr;
+    CommandPaletteData *d = cp.pointer;
+    if (!d || d == FREED)
+        return Label_zero();
 
-    return (*cp).emptyLabel;
+    return (*d).emptyLabel;
 }
 
 ;;SETTER
-static fn CommandPalette_setEmptyLabelField(CommandPalette *cp, Label *lbl)
+static fn CommandPalette_setEmptyLabelField(CommandPalette cp, Label lbl)
 {
-    if (cp)
-        (*cp).emptyLabel = lbl;
+    CommandPaletteData *d = cp.pointer;
+    if (d && d != FREED)
+        (*d).emptyLabel = lbl;
 }
 
 ;;GETTER
-u32 CommandPalette_commandCount(const CommandPalette *cp)
+u32 CommandPalette_commandCount(CommandPalette cp)
 {
-    if (!cp)
+    CommandPaletteData *d = cp.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*cp).commandCount;
+    return (*d).commandCount;
 }
 
 ;;SETTER
-static fn CommandPalette_setCommandCountField(CommandPalette *cp, u32 count)
+static fn CommandPalette_setCommandCountField(CommandPalette cp, u32 count)
 {
-    if (cp)
-        (*cp).commandCount = count;
+    CommandPaletteData *d = cp.pointer;
+    if (d && d != FREED)
+        (*d).commandCount = count;
 }
 
 ;;GETTER
-u32 CommandPalette_filteredCount(const CommandPalette *cp)
+u32 CommandPalette_filteredCount(CommandPalette cp)
 {
-    if (!cp)
+    CommandPaletteData *d = cp.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*cp).filteredCount;
+    return (*d).filteredCount;
 }
 
 ;;SETTER
-static fn CommandPalette_setFilteredCountField(CommandPalette *cp, u32 count)
+static fn CommandPalette_setFilteredCountField(CommandPalette cp, u32 count)
 {
-    if (cp)
-        (*cp).filteredCount = count;
+    CommandPaletteData *d = cp.pointer;
+    if (d && d != FREED)
+        (*d).filteredCount = count;
 }
 
 ;;GETTER
-i32 CommandPalette_selectedIndex(const CommandPalette *cp)
+i32 CommandPalette_selectedIndex(CommandPalette cp)
 {
-    if (!cp)
+    CommandPaletteData *d = cp.pointer;
+    if (!d || d == FREED)
         return -1;
 
-    return (*cp).selectedIndex;
+    return (*d).selectedIndex;
 }
 
 ;;SETTER
-static fn CommandPalette_setSelectedField(CommandPalette *cp, i32 index)
+static fn CommandPalette_setSelectedField(CommandPalette cp, i32 index)
 {
-    if (cp)
-        (*cp).selectedIndex = index;
+    CommandPaletteData *d = cp.pointer;
+    if (d && d != FREED)
+        (*d).selectedIndex = index;
 }
 
 ;;GETTER
-static f32 CommandPalette_scrollYField(const CommandPalette *cp)
+static f32 CommandPalette_scrollYField(CommandPalette cp)
 {
-    if (!cp)
+    CommandPaletteData *d = cp.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*cp).scrollOffsetY;
+    return (*d).scrollOffsetY;
 }
 
 ;;SETTER
-static fn CommandPalette_setScrollYField(CommandPalette *cp, f32 y)
+static fn CommandPalette_setScrollYField(CommandPalette cp, f32 y)
 {
-    if (cp)
-        (*cp).scrollOffsetY = y;
+    CommandPaletteData *d = cp.pointer;
+    if (d && d != FREED)
+        (*d).scrollOffsetY = y;
 }
 
 ;;GETTER
-static f32 CommandPalette_widthField(const CommandPalette *cp)
+static f32 CommandPalette_widthField(CommandPalette cp)
 {
-    if (!cp)
+    CommandPaletteData *d = cp.pointer;
+    if (!d || d == FREED)
         return COMMAND_PALETTE_DEFAULT_WIDTH;
 
-    return (*cp).width;
+    return (*d).width;
 }
 
 ;;GETTER
-static f32 CommandPalette_heightField(const CommandPalette *cp)
+static f32 CommandPalette_heightField(CommandPalette cp)
 {
-    if (!cp)
+    CommandPaletteData *d = cp.pointer;
+    if (!d || d == FREED)
         return COMMAND_PALETTE_DEFAULT_HEIGHT;
 
-    return (*cp).height;
+    return (*d).height;
 }
 
 ;;SETTER
-static fn CommandPalette_setSizeFields(CommandPalette *cp, f32 width, f32 height)
+static fn CommandPalette_setSizeFields(CommandPalette cp, f32 width, f32 height)
 {
-    if (!cp)
+    CommandPaletteData *d = cp.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*cp).width = width;
-    (*cp).height = height;
+    (*d).width = width;
+    (*d).height = height;
 }
 
 ;;GETTER
-string CommandPalette_query(const CommandPalette *cp)
+string CommandPalette_query(CommandPalette cp)
 {
-    if (!cp)
+    CommandPaletteData *d = cp.pointer;
+    if (!d || d == FREED)
         return "";
 
-    return (*cp).query;
+    return (*d).query;
 }
 
 ;;GETTER
-static utf8 *CommandPalette_queryMut(CommandPalette *cp)
+static utf8 *CommandPalette_queryMut(CommandPalette cp)
 {
-    if (!cp)
+    CommandPaletteData *d = cp.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*cp).query;
+    return (*d).query;
 }
 
 ;;GETTER
-static Frame *CommandPalette_hostFrameField(const CommandPalette *cp)
+static Frame CommandPalette_hostFrameField(CommandPalette cp)
 {
-    if (!cp)
-        return nullptr;
+    CommandPaletteData *d = cp.pointer;
+    if (!d || d == FREED)
+        return Frame_zero();
 
-    return (*cp).hostFrame;
+    return (*d).hostFrame;
 }
 
 ;;SETTER
-static fn CommandPalette_setHostFrameField(CommandPalette *cp, Frame *frame)
+static fn CommandPalette_setHostFrameField(CommandPalette cp, Frame frame)
 {
-    if (cp)
-        (*cp).hostFrame = frame;
+    CommandPaletteData *d = cp.pointer;
+    if (d && d != FREED)
+        (*d).hostFrame = frame;
 }
 
 ;;GETTER
-static Panel *CommandPalette_prevFocusField(const CommandPalette *cp)
+static Panel CommandPalette_prevFocusField(CommandPalette cp)
 {
-    if (!cp)
-        return nullptr;
+    CommandPaletteData *d = cp.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (*cp).previousFocus;
+    return (*d).previousFocus;
 }
 
 ;;SETTER
-static fn CommandPalette_setPrevFocusField(CommandPalette *cp, Panel *prev)
+static fn CommandPalette_setPrevFocusField(CommandPalette cp, Panel prev)
 {
-    if (cp)
-        (*cp).previousFocus = prev;
+    CommandPaletteData *d = cp.pointer;
+    if (d && d != FREED)
+        (*d).previousFocus = prev;
 }
 
 ;;GETTER
-bool CommandPalette_isOpen(const CommandPalette *cp)
+bool CommandPalette_isOpen(CommandPalette cp)
 {
-    if (!cp)
+    CommandPaletteData *d = cp.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*cp).open;
+    return (*d).open;
 }
 
 ;;SETTER
-static fn CommandPalette_setOpenField(CommandPalette *cp, bool open)
+static fn CommandPalette_setOpenField(CommandPalette cp, bool open)
 {
-    if (cp)
-        (*cp).open = open;
+    CommandPaletteData *d = cp.pointer;
+    if (d && d != FREED)
+        (*d).open = open;
 }
 
 ;;GETTER
-static bool CommandPalette_isClosingField(const CommandPalette *cp)
+static bool CommandPalette_isClosingField(CommandPalette cp)
 {
-    if (!cp)
+    CommandPaletteData *d = cp.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*cp).closing;
+    return (*d).closing;
 }
 
 ;;SETTER
-static fn CommandPalette_setClosingField(CommandPalette *cp, bool closing)
+static fn CommandPalette_setClosingField(CommandPalette cp, bool closing)
 {
-    if (cp)
-        (*cp).closing = closing;
+    CommandPaletteData *d = cp.pointer;
+    if (d && d != FREED)
+        (*d).closing = closing;
 }
 
 ;;GETTER
-static CommandPaletteSlot CommandPalette_slotAt(const CommandPalette *cp, u32 index)
+static CommandPaletteSlot CommandPalette_slotAt(CommandPalette cp, u32 index)
 {
+    CommandPaletteData *d = cp.pointer;
     CommandPaletteSlot empty;
     memset(&empty, 0, sizeof(CommandPaletteSlot));
-    if (!cp || index >= COMMAND_PALETTE_MAX_COMMANDS)
+    if (!d || d == FREED || index >= COMMAND_PALETTE_MAX_COMMANDS)
         return empty;
 
-    return (*cp).commands[index];
+    return (*d).commands[index];
 }
 
 ;;GETTER
-static CommandPaletteSlot *CommandPalette_slotPtrMut(CommandPalette *cp, u32 index)
+static CommandPaletteSlot *CommandPalette_slotPtrMut(CommandPalette cp, u32 index)
 {
-    if (!cp || index >= COMMAND_PALETTE_MAX_COMMANDS)
+    CommandPaletteData *d = cp.pointer;
+    if (!d || d == FREED || index >= COMMAND_PALETTE_MAX_COMMANDS)
         return nullptr;
 
-    return &(*cp).commands[index];
+    return &(*d).commands[index];
 }
 
 ;;SETTER
-static fn CommandPalette_setSlotAt(CommandPalette *cp, u32 index, CommandPaletteSlot slot)
+static fn CommandPalette_setSlotAt(CommandPalette cp, u32 index, CommandPaletteSlot slot)
 {
-    if (cp && index < COMMAND_PALETTE_MAX_COMMANDS)
-        (*cp).commands[index] = slot;
+    CommandPaletteData *d = cp.pointer;
+    if (cp.pointer && index < COMMAND_PALETTE_MAX_COMMANDS)
+        (*d).commands[index] = slot;
 }
 
 ;;GETTER
-static u32 CommandPalette_filteredIndexAt(const CommandPalette *cp, u32 filteredPos)
+static u32 CommandPalette_filteredIndexAt(CommandPalette cp, u32 filteredPos)
 {
-    if (!cp || filteredPos >= COMMAND_PALETTE_MAX_COMMANDS)
+    CommandPaletteData *d = cp.pointer;
+    if (!d || d == FREED || filteredPos >= COMMAND_PALETTE_MAX_COMMANDS)
         return 0u;
 
-    return (*cp).filteredIndices[filteredPos];
+    return (*d).filteredIndices[filteredPos];
 }
 
 ;;SETTER
-static fn CommandPalette_setFilteredIndexAt(CommandPalette *cp, u32 filteredPos, u32 cmdIndex)
+static fn CommandPalette_setFilteredIndexAt(CommandPalette cp, u32 filteredPos, u32 cmdIndex)
 {
-    if (cp && filteredPos < COMMAND_PALETTE_MAX_COMMANDS)
-        (*cp).filteredIndices[filteredPos] = cmdIndex;
+    CommandPaletteData *d = cp.pointer;
+    if (cp.pointer && filteredPos < COMMAND_PALETTE_MAX_COMMANDS)
+        (*d).filteredIndices[filteredPos] = cmdIndex;
 }
 
 static utf8 paletteLowerAscii(utf8 ch)
@@ -504,10 +540,10 @@ static fn paletteFormatRowLabel(string title, string shortcut, utf8 *outBuf, byt
     outBuf[pos] = 0;
 }
 
-static fn paletteSyncQueryLabel(CommandPalette *cp)
+static fn paletteSyncQueryLabel(CommandPalette cp)
 {
-    Label *ql = CommandPalette_queryLabelField(cp);
-    if (!ql)
+    Label ql = CommandPalette_queryLabelField(cp);
+    if (!ql.pointer)
         return;
 
     string q = CommandPalette_query(cp);
@@ -520,23 +556,23 @@ static fn paletteSyncQueryLabel(CommandPalette *cp)
     }
 }
 
-static fn paletteSyncInnerLayout(CommandPalette *cp, f32 w, f32 h)
+static fn paletteSyncInnerLayout(CommandPalette cp, f32 w, f32 h)
 {
-    if (!cp)
+    if (!cp.pointer)
         return;
 
-    Panel *searchBox = CommandPalette_searchBoxField(cp);
-    if (searchBox) {
+    Panel searchBox = CommandPalette_searchBoxField(cp);
+    if (searchBox.pointer) {
         (Panel_setLocation)(searchBox, 0.0f, 0.0f);
         (Panel_setSize)(searchBox, w, PALETTE_SEARCH_H);
     }
 
-    Label *hint = CommandPalette_hintLabelField(cp);
-    if (hint)
+    Label hint = CommandPalette_hintLabelField(cp);
+    if (hint.pointer)
         Label_setOffset(hint, w > 48.0f ? (w - 42.0f) : 8.0f, 15.0f);
 
-    Panel *resultsBox = CommandPalette_resultsBoxField(cp);
-    if (resultsBox) {
+    Panel resultsBox = CommandPalette_resultsBoxField(cp);
+    if (resultsBox.pointer) {
         f32 rbH = h > (PALETTE_SEARCH_H + PALETTE_PAD) ? (h - PALETTE_SEARCH_H - PALETTE_PAD) : 0.0f;
         f32 rbW = w > PALETTE_PAD * 2.0f ? (w - PALETTE_PAD * 2.0f) : 1.0f;
         (Panel_setLocation)(resultsBox, PALETTE_PAD, PALETTE_SEARCH_H + 4.0f);
@@ -544,21 +580,21 @@ static fn paletteSyncInnerLayout(CommandPalette *cp, f32 w, f32 h)
     }
 }
 
-static fn paletteSyncRows(CommandPalette *cp)
+static fn paletteSyncRows(CommandPalette cp)
 {
-    if (!cp)
+    if (!cp.pointer)
         return;
 
     u32 total = CommandPalette_commandCount(cp);
     for (u32 i = 0u; i < total; i++) {
         CommandPaletteSlot slot = CommandPalette_slotAt(cp, i);
-        if (slot.rowButton)
+        if (slot.rowButton.pointer)
             (Panel_setVisible)(Button_panel(slot.rowButton), false);
     }
 
-    Panel *resultsBox = CommandPalette_resultsBoxField(cp);
-    f32 viewH = resultsBox ? Panel_height(resultsBox) : 240.0f;
-    f32 rowW = resultsBox ? Panel_width(resultsBox) : (CommandPalette_widthField(cp) - PALETTE_PAD * 2.0f);
+    Panel resultsBox = CommandPalette_resultsBoxField(cp);
+    f32 viewH = resultsBox.pointer ? Panel_height(resultsBox) : 240.0f;
+    f32 rowW = resultsBox.pointer ? Panel_width(resultsBox) : (CommandPalette_widthField(cp) - PALETTE_PAD * 2.0f);
     if (rowW < 40.0f)
         rowW = 40.0f;
 
@@ -583,17 +619,17 @@ static fn paletteSyncRows(CommandPalette *cp)
 
     CommandPalette_setScrollYField(cp, scrollY);
 
-    Label *emptyLbl = CommandPalette_emptyLabelField(cp);
-    if (emptyLbl)
+    Label emptyLbl = CommandPalette_emptyLabelField(cp);
+    if (emptyLbl.pointer)
         Label_setVisible(emptyLbl, fCount == 0u);
 
     for (u32 fi = 0u; fi < fCount; fi++) {
         u32 cmdIdx = CommandPalette_filteredIndexAt(cp, fi);
         CommandPaletteSlot slot = CommandPalette_slotAt(cp, cmdIdx);
-        if (!slot.rowButton)
+        if (!slot.rowButton.pointer)
             continue;
 
-        Panel *bp = Button_panel(slot.rowButton);
+        Panel bp = Button_panel(slot.rowButton);
         f32 ry = (f32) fi * step - scrollY;
         (Panel_setLocation)(bp, 0.0f, ry);
         (Panel_setSize)(bp, rowW, PALETTE_ROW_H);
@@ -602,9 +638,9 @@ static fn paletteSyncRows(CommandPalette *cp)
     }
 }
 
-static fn paletteApplyFilter(CommandPalette *cp)
+static fn paletteApplyFilter(CommandPalette cp)
 {
-    if (!cp)
+    if (!cp.pointer)
         return;
 
     string q = CommandPalette_query(cp);
@@ -627,9 +663,9 @@ static fn paletteApplyFilter(CommandPalette *cp)
     paletteSyncRows(cp);
 }
 
-static fn paletteExecuteSlot(CommandPalette *cp, u32 cmdIndex)
+static fn paletteExecuteSlot(CommandPalette cp, u32 cmdIndex)
 {
-    if (!cp || cmdIndex >= CommandPalette_commandCount(cp))
+    if (!cp.pointer || cmdIndex >= CommandPalette_commandCount(cp))
         return;
 
     CommandPaletteSlot slot = CommandPalette_slotAt(cp, cmdIndex);
@@ -638,32 +674,34 @@ static fn paletteExecuteSlot(CommandPalette *cp, u32 cmdIndex)
         slot.cb(cp, slot.id, slot.userdata);
 }
 
-static fn paletteOnRowClick(Button *button, any userdata)
+static fn paletteOnRowClick(Button button, any userdata)
 {
     (discard) button;
     if (!userdata)
         return;
 
     CommandPaletteSlot copy = *(CommandPaletteSlot*) userdata;
-    CommandPalette *cp = copy.owner;
-    if (!cp)
+    CommandPalette cp = copy.owner;
+    if (!cp.pointer)
         return;
 
     u32 count = CommandPalette_commandCount(cp);
     for (u32 i = 0u; i < count; i++) {
         CommandPaletteSlot cur = CommandPalette_slotAt(cp, i);
-        if (cur.rowButton == button) {
+        if (cur.rowButton.pointer == button.pointer) {
             paletteExecuteSlot(cp, i);
             return;
         }
     }
 }
 
-static bool paletteOnChar(Panel *panel, u32 codepoint, any userdata)
+static bool paletteOnChar(Panel panel, u32 codepoint, any userdata)
 {
     (discard) panel;
-    CommandPalette *cp = (CommandPalette*) userdata;
-    if (!cp || codepoint < 32u || codepoint == 127u)
+    CommandPalette cp = CommandPalette_zero();
+    cp.id = TYPE_BYTE_ARRAY;
+    cp.pointer = (CommandPaletteData*) userdata;
+    if (!cp.pointer || codepoint < 32u || codepoint == 127u)
         return false;
 
     utf8 *q = CommandPalette_queryMut(cp);
@@ -702,13 +740,15 @@ static bool paletteOnChar(Panel *panel, u32 codepoint, any userdata)
     return true;
 }
 
-static bool paletteOnKey(Panel *panel, i32 keyCode, u32 modifiers, bool isRepeat, any userdata)
+static bool paletteOnKey(Panel panel, i32 keyCode, u32 modifiers, bool isRepeat, any userdata)
 {
     (discard) panel;
     (discard) modifiers;
     (discard) isRepeat;
-    CommandPalette *cp = (CommandPalette*) userdata;
-    if (!cp)
+    CommandPalette cp = CommandPalette_zero();
+    cp.id = TYPE_BYTE_ARRAY;
+    cp.pointer = (CommandPaletteData*) userdata;
+    if (!cp.pointer)
         return false;
 
     if (keyCode == KEY_ESCAPE) {
@@ -761,36 +801,42 @@ static bool paletteOnKey(Panel *panel, i32 keyCode, u32 modifiers, bool isRepeat
     return false;
 }
 
-static fn paletteOverlayOnDismiss(OverlayRoot *root, Panel *content, any userdata)
+static fn paletteOverlayOnDismiss(OverlayRoot root, Panel content, any userdata)
 {
     (discard) root;
     (discard) content;
-    CommandPalette *cp = (CommandPalette*) userdata;
-    if (cp)
+    CommandPalette cp = CommandPalette_zero();
+    cp.id = TYPE_BYTE_ARRAY;
+    cp.pointer = (CommandPaletteData*) userdata;
+    if (cp.pointer)
         CommandPalette_close(cp);
 }
 
-static fn paletteLayoutHook(Panel *panel, Rect resolvedRect, any userdata)
+static fn paletteLayoutHook(Panel panel, Rect resolvedRect, any userdata)
 {
     (discard) panel;
-    CommandPalette *cp = (CommandPalette*) userdata;
-    if (!cp || resolvedRect.width <= 0.0f || resolvedRect.height <= 0.0f)
+    CommandPalette cp = CommandPalette_zero();
+    cp.id = TYPE_BYTE_ARRAY;
+    cp.pointer = (CommandPaletteData*) userdata;
+    if (!cp.pointer || resolvedRect.width <= 0.0f || resolvedRect.height <= 0.0f)
         return;
 
     paletteSyncInnerLayout(cp, resolvedRect.width, resolvedRect.height);
     paletteSyncRows(cp);
 }
 
-static fn paletteCleanupHook(Panel *panel, any userdata)
+static fn paletteCleanupHook(Panel panel, any userdata)
 {
     (discard) panel;
-    CommandPalette *cp = (CommandPalette*) userdata;
-    if (cp)
+    CommandPalette cp = CommandPalette_zero();
+    cp.id = TYPE_BYTE_ARRAY;
+    cp.pointer = (CommandPaletteData*) userdata;
+    if (cp.pointer)
         CommandPalette_close(cp);
 }
 
 ;;CONSTRUCTOR
-CommandPalette *CommandPalette_2(f32 width, f32 height)
+CommandPalette CommandPalette_2(f32 width, f32 height)
 {
     f32 w = (isfinite(width) && width > 0.0f) ? width : COMMAND_PALETTE_DEFAULT_WIDTH;
     f32 h = (isfinite(height) && height > 0.0f) ? height : COMMAND_PALETTE_DEFAULT_HEIGHT;
@@ -800,42 +846,45 @@ CommandPalette *CommandPalette_2(f32 width, f32 height)
     if (h < 140.0f)
         h = 140.0f;
 
-    CommandPalette *cp = (CommandPalette*) MemoryArena_alloc(Darling_arena(), 0, sizeof(CommandPalette));
-    if (!cp)
-        return nullptr;
+    CommandPaletteData *d = (CommandPaletteData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(CommandPaletteData));
+    if (!d)
+        return CommandPalette_zero();
 
-    memset(cp, 0, sizeof(CommandPalette));
+    memset(d, 0, sizeof(CommandPaletteData));
+    CommandPalette cp = CommandPalette_zero();
+    cp.id = TYPE_BYTE_ARRAY;
+    cp.pointer = d;
     CommandPalette_setSizeFields(cp, w, h);
     CommandPalette_setSelectedField(cp, -1);
 
-    Panel *base = CommandPalette_panel(cp);
+    Panel base = CommandPalette_panel(cp);
     PanelHandler handler;
     memset(&handler, 0, sizeof(PanelHandler));
     handler.panel = base;
-    handler.instance = cp;
+    handler.instance = cp.pointer;
     handler.kind = PANEL_KIND_PANEL;
 
-    if (!ContentPanel_initBase((ContentPanel*) base, w, h, handler)) {
-        MemoryArena_free(Darling_arena(), cp);
-        return nullptr;
+    if (!ContentPanel_initBase(ContentPanel_fromPanel(Panel_as(base)), w, h, handler)) {
+        MemoryArena_free(Darling_arena(), cp.pointer);
+        return CommandPalette_zero();
     }
 
-    Panel *searchBox = Panel(w, PALETTE_SEARCH_H);
-    Label *promptLbl = Label(">", 0x38BDF8FFu);
-    Label *queryLbl = Label("Type a command...", 0x64748BFFu);
-    Label *hintLbl = Label("Esc", 0x64748BFFu);
-    Panel *resultsBox = Panel(w - PALETTE_PAD * 2.0f, h - PALETTE_SEARCH_H - PALETTE_PAD);
-    Label *emptyLbl = Label("No matching commands", 0x64748BFFu);
+    Panel searchBox = Panel(w, PALETTE_SEARCH_H);
+    Label promptLbl = Label(">", 0x38BDF8FFu);
+    Label queryLbl = Label("Type a command...", 0x64748BFFu);
+    Label hintLbl = Label("Esc", 0x64748BFFu);
+    Panel resultsBox = Panel(w - PALETTE_PAD * 2.0f, h - PALETTE_SEARCH_H - PALETTE_PAD);
+    Label emptyLbl = Label("No matching commands", 0x64748BFFu);
 
-    if (!searchBox || !promptLbl || !queryLbl || !hintLbl || !resultsBox || !emptyLbl) {
-        Label_destroy(emptyLbl);
-        Panel_destroy(resultsBox);
-        Label_destroy(hintLbl);
-        Label_destroy(queryLbl);
-        Label_destroy(promptLbl);
-        Panel_destroy(searchBox);
-        Panel_destroy(base);
-        return nullptr;
+    if (!searchBox.pointer || !promptLbl.pointer || !queryLbl.pointer || !hintLbl.pointer || !resultsBox.pointer || !emptyLbl.pointer) {
+        Label_destroy(&emptyLbl);
+        Panel_destroy(&resultsBox);
+        Label_destroy(&hintLbl);
+        Label_destroy(&queryLbl);
+        Label_destroy(&promptLbl);
+        Panel_destroy(&searchBox);
+        Panel_destroy(&base);
+        return CommandPalette_zero();
     }
 
     (Panel_setBackground)(base, PALETTE_BG_RGBA);
@@ -865,14 +914,14 @@ CommandPalette *CommandPalette_2(f32 width, f32 height)
     if (!(Panel_addLabel)(searchBox, promptLbl) || !(Panel_addLabel)(searchBox, queryLbl) ||
         !(Panel_addLabel)(searchBox, hintLbl) || !(Panel_addLabel)(resultsBox, emptyLbl) ||
         !(Panel_add)(base, searchBox) || !(Panel_add)(base, resultsBox)) {
-        Label_destroy(emptyLbl);
-        Panel_destroy(resultsBox);
-        Label_destroy(hintLbl);
-        Label_destroy(queryLbl);
-        Label_destroy(promptLbl);
-        Panel_destroy(searchBox);
-        Panel_destroy(base);
-        return nullptr;
+        Label_destroy(&emptyLbl);
+        Panel_destroy(&resultsBox);
+        Label_destroy(&hintLbl);
+        Label_destroy(&queryLbl);
+        Label_destroy(&promptLbl);
+        Panel_destroy(&searchBox);
+        Panel_destroy(&base);
+        return CommandPalette_zero();
     }
 
     CommandPalette_setSearchBoxField(cp, searchBox);
@@ -882,10 +931,10 @@ CommandPalette *CommandPalette_2(f32 width, f32 height)
     CommandPalette_setResultsBoxField(cp, resultsBox);
     CommandPalette_setEmptyLabelField(cp, emptyLbl);
 
-    Panel_setOnKey(base, paletteOnKey, cp);
-    Panel_setOnChar(base, paletteOnChar, cp);
-    Panel_setOnLayout(base, paletteLayoutHook, cp);
-    Panel_setOnCleanup(base, paletteCleanupHook, cp);
+    Panel_setOnKey(base, paletteOnKey, cp.pointer);
+    Panel_setOnChar(base, paletteOnChar, cp.pointer);
+    Panel_setOnLayout(base, paletteLayoutHook, cp.pointer);
+    Panel_setOnCleanup(base, paletteCleanupHook, cp.pointer);
 
     paletteSyncInnerLayout(cp, w, h);
     paletteApplyFilter(cp);
@@ -893,7 +942,7 @@ CommandPalette *CommandPalette_2(f32 width, f32 height)
 }
 
 ;;CONSTRUCTOR
-CommandPalette *CommandPalette_0()
+CommandPalette CommandPalette_0()
 {
     return CommandPalette_2(COMMAND_PALETTE_DEFAULT_WIDTH, COMMAND_PALETTE_DEFAULT_HEIGHT);
 }
@@ -904,16 +953,16 @@ fn CommandPalette_destroy(CommandPalette *cp)
     if (!cp)
         return;
 
-    CommandPalette_close(cp);
-    Panel *base = CommandPalette_panel(cp);
-    if (base && !(Panel_parent)(base) && !(Panel_isOwnedByFrame)(base))
-        Panel_destroy(base);
+    CommandPalette_close(*cp);
+    Panel base = CommandPalette_panel(*cp);
+    if (base.pointer && !(Panel_parent)(base).pointer && !(Panel_isOwnedByFrame)(base))
+        Panel_destroy(&base);
 }
 
-bool CommandPalette_addCommand(CommandPalette *cp, u32 id, string title,
+bool CommandPalette_addCommand(CommandPalette cp, u32 id, string title,
                                string shortcut, CommandPaletteActionFn cb, any userdata)
 {
-    if (!cp || !title)
+    if (!cp.pointer || !title)
         return false;
 
     u32 count = CommandPalette_commandCount(cp);
@@ -933,8 +982,8 @@ bool CommandPalette_addCommand(CommandPalette *cp, u32 id, string title,
     paletteFormatRowLabel(slot.title, slot.shortcut, labelBuf, sizeof(labelBuf));
 
     f32 rowW = CommandPalette_widthField(cp) - PALETTE_PAD * 2.0f;
-    Button *btn = Button_3(labelBuf, rowW, PALETTE_ROW_H);
-    if (!btn)
+    Button btn = Button_3(labelBuf, rowW, PALETTE_ROW_H);
+    if (!btn.pointer)
         return false;
 
     Button_setFontSize(btn, 13.5f);
@@ -943,9 +992,9 @@ bool CommandPalette_addCommand(CommandPalette *cp, u32 id, string title,
     Button_setTextColor(btn, 0xF1F5F9FFu);
     (Panel_setRadius)(Button_panel(btn), 6.0f);
 
-    Panel *resultsBox = CommandPalette_resultsBoxField(cp);
-    if (!resultsBox || !(Panel_add)(resultsBox, Button_panel(btn))) {
-        Button_destroy(btn);
+    Panel resultsBox = CommandPalette_resultsBoxField(cp);
+    if (!resultsBox.pointer || !(Panel_add)(resultsBox, Button_panel(btn))) {
+        Button_destroy(&btn);
         return false;
     }
 
@@ -960,19 +1009,19 @@ bool CommandPalette_addCommand(CommandPalette *cp, u32 id, string title,
     return true;
 }
 
-fn CommandPalette_clearCommands(CommandPalette *cp)
+fn CommandPalette_clearCommands(CommandPalette cp)
 {
-    if (!cp)
+    if (!cp.pointer)
         return;
 
-    Panel *resultsBox = CommandPalette_resultsBoxField(cp);
+    Panel resultsBox = CommandPalette_resultsBoxField(cp);
     u32 count = CommandPalette_commandCount(cp);
     for (u32 i = 0u; i < count; i++) {
         CommandPaletteSlot slot = CommandPalette_slotAt(cp, i);
-        if (slot.rowButton) {
-            if (resultsBox)
+        if (slot.rowButton.pointer) {
+            if (resultsBox.pointer)
                 (discard) (Panel_remove)(resultsBox, Button_panel(slot.rowButton));
-            Button_destroy(slot.rowButton);
+            Button_destroy(&slot.rowButton);
         }
         CommandPaletteSlot empty;
         memset(&empty, 0, sizeof(CommandPaletteSlot));
@@ -983,9 +1032,9 @@ fn CommandPalette_clearCommands(CommandPalette *cp)
     paletteApplyFilter(cp);
 }
 
-fn CommandPalette_setQuery(CommandPalette *cp, string query)
+fn CommandPalette_setQuery(CommandPalette cp, string query)
 {
-    if (!cp)
+    if (!cp.pointer)
         return;
 
     paletteCopyBounded(CommandPalette_queryMut(cp), COMMAND_PALETTE_QUERY_CAP, query ? query : "");
@@ -993,9 +1042,10 @@ fn CommandPalette_setQuery(CommandPalette *cp, string query)
 }
 
 ;;SETTER
-fn CommandPalette_setSelectedIndex(CommandPalette *cp, i32 index)
+fn CommandPalette_setSelectedIndex(CommandPalette cp, i32 index)
 {
-    if (!cp)
+    CommandPaletteData *d = cp.pointer;
+    if (!d || d == FREED)
         return;
 
     u32 fCount = CommandPalette_filteredCount(cp);
@@ -1015,16 +1065,16 @@ fn CommandPalette_setSelectedIndex(CommandPalette *cp, i32 index)
     paletteSyncRows(cp);
 }
 
-fn CommandPalette_open(CommandPalette *cp, Frame *frame)
+fn CommandPalette_open(CommandPalette cp, Frame frame)
 {
-    if (!cp || !frame)
+    if (!cp.pointer || !frame.pointer)
         return;
 
-    OverlayRoot *ov = Frame_overlay(frame);
-    if (!ov)
+    OverlayRoot ov = Frame_overlay(frame);
+    if (!ov.pointer)
         return;
 
-    Panel *base = CommandPalette_panel(cp);
+    Panel base = CommandPalette_panel(cp);
     f32 w = CommandPalette_widthField(cp);
     f32 h = CommandPalette_heightField(cp);
     Rect root = Frame_root(frame);
@@ -1040,9 +1090,9 @@ fn CommandPalette_open(CommandPalette *cp, Frame *frame)
     CommandPalette_setOpenField(cp, true);
 
     if (!OverlayRoot_pushRaw(ov, base, true, true, PALETTE_SCRIM_RGBA,
-                             paletteOverlayOnDismiss, cp)) {
+                             paletteOverlayOnDismiss, cp.pointer)) {
         CommandPalette_setOpenField(cp, false);
-        CommandPalette_setHostFrameField(cp, nullptr);
+        CommandPalette_setHostFrameField(cp, Frame_zero());
         (Panel_setVisible)(base, false);
         return;
     }
@@ -1053,37 +1103,37 @@ fn CommandPalette_open(CommandPalette *cp, Frame *frame)
     Frame_invalidate(frame);
 }
 
-fn CommandPalette_close(CommandPalette *cp)
+fn CommandPalette_close(CommandPalette cp)
 {
-    if (!cp || !CommandPalette_isOpen(cp) || CommandPalette_isClosingField(cp))
+    if (!cp.pointer || !CommandPalette_isOpen(cp) || CommandPalette_isClosingField(cp))
         return;
 
     CommandPalette_setClosingField(cp, true);
-    Panel *base = CommandPalette_panel(cp);
-    Frame *frame = CommandPalette_hostFrameField(cp);
-    bool wasMounted = base && (Panel_parent)(base) != nullptr;
-    bool frameLive = wasMounted && frame && !Memory_isFreed(frame) && Memory_arenaFor(frame) != nullptr;
+    Panel base = CommandPalette_panel(cp);
+    Frame frame = CommandPalette_hostFrameField(cp);
+    bool wasMounted = base.pointer && (Panel_parent)(base).pointer != nullptr;
+    bool frameLive = wasMounted && frame.pointer && !Memory_isFreed(frame.pointer) && Memory_arenaFor(frame.pointer) != nullptr;
 
     if (frameLive) {
-        OverlayRoot *ov = Frame_overlay(frame);
-        if (ov)
+        OverlayRoot ov = Frame_overlay(frame);
+        if (ov.pointer)
             (discard) OverlayRoot_removeRaw(ov, base);
     }
 
-    if (base)
+    if (base.pointer)
         (Panel_setVisible)(base, false);
 
-    Panel *prevFocus = CommandPalette_prevFocusField(cp);
-    CommandPalette_setPrevFocusField(cp, nullptr);
-    CommandPalette_setHostFrameField(cp, nullptr);
+    Panel prevFocus = CommandPalette_prevFocusField(cp);
+    CommandPalette_setPrevFocusField(cp, Panel_zero());
+    CommandPalette_setHostFrameField(cp, Frame_zero());
     CommandPalette_setOpenField(cp, false);
 
     if (frameLive) {
-        if (prevFocus && prevFocus != base &&
-            !Memory_isFreed(prevFocus) && Memory_arenaFor(prevFocus) != nullptr) {
+        if (prevFocus.pointer && prevFocus.pointer != base.pointer &&
+            !Memory_isFreed(prevFocus.pointer) && Memory_arenaFor(prevFocus.pointer) != nullptr) {
             Frame_setFocus(frame, prevFocus);
-        } else if (Frame_focused(frame) == base) {
-            Frame_setFocus(frame, nullptr);
+        } else if (Frame_focused(frame).pointer == base.pointer) {
+            Frame_setFocus(frame, Panel_zero());
         }
         Frame_invalidate(frame);
     }

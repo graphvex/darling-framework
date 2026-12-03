@@ -2,12 +2,13 @@
 
 #define DARLING_PANEL_IMPL
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "panel/panel_element.h"
 #include "nio/darling_memory.h"
 
 #include <string.h>
 
-_Static_assert(offsetof(FlexPanel, base) == 0, "FlexPanel must inherit Panel at offset 0");
+_Static_assert(offsetof(FlexPanelData, base) == 0, "FlexPanel must inherit Panel at offset 0");
 
 ;;INHERITS(Panel)
 ;;DEFINITION
@@ -29,9 +30,7 @@ _Static_assert(offsetof(FlexPanel, base) == 0, "FlexPanel must inherit Panel at 
  * --FUNCTIONS----------------------------
  * public   FlexPanel_add           mounts child Panel and re-lays out
  * public   FlexPanel_layout        reflows children inside current bounds
- * public   FlexPanel_destroy       destroys detached FlexPanel
- *
- * --GETTERS------------------------------
+ * public   FlexPanel_destroy       destroys detached FlexPanel * --GETTERS------------------------------
  * public   FlexPanel_panel         returns base Panel pointer
  *
  * --SETTERS------------------------------
@@ -49,131 +48,150 @@ _Static_assert(offsetof(FlexPanel, base) == 0, "FlexPanel must inherit Panel at 
  */
 
 ;;GETTER
-static Panel *FlexPanel_baseMut(FlexPanel *f)
+static Panel FlexPanel_baseMut(FlexPanel f)
 {
-    if (!f)
-        return nullptr;
+    FlexPanelData *d = f.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*f).base;
+    Panel out = Panel_zero();
+    out.id = f.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static const Panel *FlexPanel_baseConst(const FlexPanel *f)
+static Panel FlexPanel_baseConst(FlexPanel f)
 {
-    if (!f)
-        return nullptr;
+    FlexPanelData *d = f.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*f).base;
+    Panel out = Panel_zero();
+    out.id = f.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static FlexDirection FlexPanel_dirField(const FlexPanel *f)
+static FlexDirection FlexPanel_dirField(FlexPanel f)
 {
-    if (!f)
+    FlexPanelData *d = f.pointer;
+    if (!d || d == FREED)
         return FLEX_ROW;
 
-    return (*f).direction;
+    return (*d).direction;
 }
 
 ;;SETTER
-static fn FlexPanel_setDirField(FlexPanel *f, FlexDirection d)
+static fn FlexPanel_setDirField(FlexPanel f, FlexDirection d)
 {
-    if (!f)
+    FlexPanelData *_d = f.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*f).direction = d;
+    (*_d).direction = d;
 }
 
 ;;GETTER
-static FlexAlign FlexPanel_alignField(const FlexPanel *f)
+static FlexAlign FlexPanel_alignField(FlexPanel f)
 {
-    if (!f)
+    FlexPanelData *d = f.pointer;
+    if (!d || d == FREED)
         return FLEX_START;
 
-    return (*f).crossAlign;
+    return (*d).crossAlign;
 }
 
 ;;SETTER
-static fn FlexPanel_setAlignField(FlexPanel *f, FlexAlign a)
+static fn FlexPanel_setAlignField(FlexPanel f, FlexAlign a)
 {
-    if (!f)
+    FlexPanelData *d = f.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*f).crossAlign = a;
+    (*d).crossAlign = a;
 }
 
 ;;GETTER
-static f32 FlexPanel_gapField(const FlexPanel *f)
+static f32 FlexPanel_gapField(FlexPanel f)
 {
-    if (!f)
+    FlexPanelData *d = f.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*f).gap;
+    return (*d).gap;
 }
 
 ;;SETTER
-static fn FlexPanel_setGapField(FlexPanel *f, f32 g)
+static fn FlexPanel_setGapField(FlexPanel f, f32 g)
 {
-    if (!f)
+    FlexPanelData *d = f.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*f).gap = g;
+    (*d).gap = g;
 }
 
 ;;GETTER
-static f32 FlexPanel_padXField(const FlexPanel *f)
+static f32 FlexPanel_padXField(FlexPanel f)
 {
-    if (!f)
+    FlexPanelData *d = f.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*f).padX;
+    return (*d).padX;
 }
 
 ;;GETTER
-static f32 FlexPanel_padYField(const FlexPanel *f)
+static f32 FlexPanel_padYField(FlexPanel f)
 {
-    if (!f)
+    FlexPanelData *d = f.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*f).padY;
+    return (*d).padY;
 }
 
 ;;SETTER
-static fn FlexPanel_setPadFields(FlexPanel *f, f32 px, f32 py)
+static fn FlexPanel_setPadFields(FlexPanel f, f32 px, f32 py)
 {
-    if (!f)
+    FlexPanelData *d = f.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*f).padX = px;
-    (*f).padY = py;
+    (*d).padX = px;
+    (*d).padY = py;
 }
 
 /**
  * Internal layout dispatch invoked by Panel_resolveLayout via flat PanelKind switch.
- * @param flex         target FlexPanel
- * @param resolvedRect resolved rectangle of the FlexPanel
+ * @param flex         target FlexPanel @param resolvedRect resolved rectangle of the FlexPanel
  */
-fn FlexPanel_onResolveLayout(FlexPanel *flex, Rect resolvedRect)
+fn FlexPanel_onResolveLayout(FlexPanel flex, Rect resolvedRect)
 {
     (discard) resolvedRect;
-    Panel *base = FlexPanel_baseMut(flex);
-    if (!flex || !base)
+    Panel base = FlexPanel_baseMut(flex);
+    if (!flex.pointer || !base.pointer)
         return;
 
     FlexPanel_layout(flex);
 }
 
-static FlexPanel *FlexPanel_init(FlexDirection direction, f32 width, f32 height)
+static FlexPanel FlexPanel_init(FlexDirection direction, f32 width, f32 height)
 {
-    FlexPanel *f = (FlexPanel*) MemoryArena_alloc(Darling_arena(), 0, sizeof(FlexPanel));
-    if (!f)
-        return nullptr;
+    FlexPanelData *d = (FlexPanelData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(FlexPanelData));
+    if (!d)
+        return FlexPanel_zero();
 
-    memset(f, 0, sizeof(FlexPanel));
-    Panel *base = FlexPanel_baseMut(f);
-    if (!ContentPanel_initBase((ContentPanel*) base, width, height, PanelHandler_fromFlex(f))) {
-        MemoryArena_free(Darling_arena(), f);
-        return nullptr;
+    memset(d, 0, sizeof(FlexPanelData));
+    FlexPanel f = FlexPanel_zero();
+    f.id = TYPE_BYTE_ARRAY;
+    f.pointer = d;
+    Panel base = FlexPanel_baseMut(f);
+    if (!ContentPanel_initBase(ContentPanel_fromPanel(Panel_as(base)), width, height, PanelHandler_fromFlex(f))) {
+        MemoryArena_free(Darling_arena(), f.pointer);
+        return FlexPanel_zero();
     }
 
     FlexPanel_setDirField(f, direction);
@@ -184,13 +202,13 @@ static FlexPanel *FlexPanel_init(FlexDirection direction, f32 width, f32 height)
 }
 
 ;;CONSTRUCTOR
-FlexPanel *FlexPanel_1(FlexDirection direction)
+FlexPanel FlexPanel_1(FlexDirection direction)
 {
     return FlexPanel_init(direction, 0.0f, 0.0f);
 }
 
 ;;CONSTRUCTOR
-FlexPanel *FlexPanel_3(FlexDirection direction, f32 width, f32 height)
+FlexPanel FlexPanel_3(FlexDirection direction, f32 width, f32 height)
 {
     return FlexPanel_init(direction, width, height);
 }
@@ -201,19 +219,19 @@ fn FlexPanel_destroy(FlexPanel *flex)
     if (!flex)
         return;
 
-    Panel *p = FlexPanel_baseMut(flex);
-    if (!Panel_parent(p) && !Panel_isOwnedByFrame(p))
-        Panel_destroy(p);
+    Panel p = FlexPanel_baseMut(*flex);
+    if (!Panel_parent(p).pointer && !Panel_isOwnedByFrame(p))
+        Panel_destroy(&p);
 }
 
-Panel *FlexPanel_panel(const FlexPanel *flex)
+Panel FlexPanel_panel(FlexPanel flex)
 {
-    return (Panel*) FlexPanel_baseConst(flex);
+    return (Panel ) FlexPanel_baseConst(flex);
 }
 
-bool FlexPanel_add(FlexPanel *flex, Panel *child)
+bool FlexPanel_add(FlexPanel flex, Panel child)
 {
-    if (!flex || !child)
+    if (!flex.pointer || !child.pointer)
         return false;
 
     if (!Panel_add(FlexPanel_baseMut(flex), child))
@@ -223,9 +241,9 @@ bool FlexPanel_add(FlexPanel *flex, Panel *child)
     return true;
 }
 
-bool FlexPanel_remove(FlexPanel *flex, Panel *child)
+bool FlexPanel_remove(FlexPanel flex, Panel child)
 {
-    if (!flex || !child)
+    if (!flex.pointer || !child.pointer)
         return false;
 
     if (!Panel_remove(FlexPanel_baseMut(flex), child))
@@ -235,34 +253,34 @@ bool FlexPanel_remove(FlexPanel *flex, Panel *child)
     return true;
 }
 
-fn FlexPanel_setDirection(FlexPanel *flex, FlexDirection direction)
+fn FlexPanel_setDirection(FlexPanel flex, FlexDirection direction)
 {
     FlexPanel_setDirField(flex, direction);
     FlexPanel_layout(flex);
 }
 
-fn FlexPanel_setAlign(FlexPanel *flex, FlexAlign crossAlign)
+fn FlexPanel_setAlign(FlexPanel flex, FlexAlign crossAlign)
 {
     FlexPanel_setAlignField(flex, crossAlign);
     FlexPanel_layout(flex);
 }
 
-fn FlexPanel_setGap(FlexPanel *flex, f32 gap)
+fn FlexPanel_setGap(FlexPanel flex, f32 gap)
 {
     FlexPanel_setGapField(flex, gap);
     FlexPanel_layout(flex);
 }
 
-fn FlexPanel_setPadding(FlexPanel *flex, f32 padX, f32 padY)
+fn FlexPanel_setPadding(FlexPanel flex, f32 padX, f32 padY)
 {
     FlexPanel_setPadFields(flex, padX, padY);
     FlexPanel_layout(flex);
 }
 
-fn FlexPanel_layout(FlexPanel *flex)
+fn FlexPanel_layout(FlexPanel flex)
 {
-    Panel *p = FlexPanel_baseMut(flex);
-    if (!flex || !p)
+    Panel p = FlexPanel_baseMut(flex);
+    if (!flex.pointer || !p.pointer)
         return;
 
     f32 childUis = Panel_effectiveUiScale(p);
@@ -282,8 +300,8 @@ fn FlexPanel_layout(FlexPanel *flex)
     f32 cursor = dir == FLEX_ROW ? padX : padY;
     i32 n = Panel_childCount(p);
     for (i32 i = 0; i < n; i++) {
-        Panel *child = Panel_child(p, i);
-        if (!child || !Panel_isVisible(child) || Panel_overridePlacement(child))
+        Panel child = Panel_child(p, i);
+        if (!child.pointer || !Panel_isVisible(child) || Panel_overridePlacement(child))
             continue;
 
         f32 cw = Panel_initialWidth(child) * childUis;
@@ -327,11 +345,10 @@ fn FlexPanel_layout(FlexPanel *flex)
 /**
  * Computes the intrinsic content width and height spanned by all visible
  * children inside flex, including padding and inter-item gaps.
- * @param flex target FlexPanel
- * @param outW optional output for measured content width
+ * @param flex target FlexPanel @param outW optional output for measured content width
  * @param outH optional output for measured content height
  */
-fn FlexPanel_contentExtent(const FlexPanel *flex, f32 *outW, f32 *outH)
+fn FlexPanel_contentExtent(FlexPanel flex, f32 *outW, f32 *outH)
 {
     if (outW)
         *outW = 0.0f;
@@ -339,8 +356,8 @@ fn FlexPanel_contentExtent(const FlexPanel *flex, f32 *outW, f32 *outH)
     if (outH)
         *outH = 0.0f;
 
-    const Panel *p = FlexPanel_baseConst(flex);
-    if (!flex || !p)
+    Panel p = FlexPanel_baseConst(flex);
+    if (!flex.pointer || !p.pointer)
         return;
 
     f32 childUis = Panel_effectiveUiScale(p);
@@ -353,8 +370,8 @@ fn FlexPanel_contentExtent(const FlexPanel *flex, f32 *outW, f32 *outH)
     u32 visCount = 0u;
     i32 n = Panel_childCount(p);
     for (i32 i = 0; i < n; i++) {
-        Panel *child = Panel_child(p, i);
-        if (!child || !Panel_isVisible(child) || Panel_overridePlacement(child))
+        Panel child = Panel_child(p, i);
+        if (!child.pointer || !Panel_isVisible(child) || Panel_overridePlacement(child))
             continue;
 
         f32 cw = Panel_width(child);
@@ -386,13 +403,12 @@ fn FlexPanel_contentExtent(const FlexPanel *flex, f32 *outW, f32 *outH)
 /**
  * Re-checks child main-axis positions after subtree layout so dynamic-height
  * children (MarkdownPanel, ListPanel, SectionPanel) push siblings immediately.
- * @param flex target FlexPanel
- * @return true if any child offset changed and needs one child re-resolve pass
+ * @param flex target FlexPanel @return true if any child offset changed and needs one child re-resolve pass
  */
-bool FlexPanel_onPostResolveLayout(FlexPanel *flex)
+bool FlexPanel_onPostResolveLayout(FlexPanel flex)
 {
-    Panel *p = FlexPanel_baseMut(flex);
-    if (!flex || !p)
+    Panel p = FlexPanel_baseMut(flex);
+    if (!flex.pointer || !p.pointer)
         return false;
 
     f32 childUis = Panel_effectiveUiScale(p);
@@ -404,8 +420,8 @@ bool FlexPanel_onPostResolveLayout(FlexPanel *flex)
     bool drifted = false;
     i32 n = Panel_childCount(p);
     for (i32 i = 0; i < n; i++) {
-        Panel *child = Panel_child(p, i);
-        if (!child || !Panel_isVisible(child) || Panel_overridePlacement(child))
+        Panel child = Panel_child(p, i);
+        if (!child.pointer || !Panel_isVisible(child) || Panel_overridePlacement(child))
             continue;
 
         f32 expected = cursor;

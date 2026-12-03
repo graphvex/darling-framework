@@ -29,9 +29,7 @@
  *
  * --FUNCTIONS----------------------------
  * public   TransformsPage_destroy(...) frees page wrapper and unmounted root
- * public   TransformsPage_panel(...)   returns root Panel
- * public   TransformsPage_sandboxCard  returns interactive target Panel
- * ============================================================================
+ * public   TransformsPage_panel(...)   returns root Panel  public   TransformsPage_sandboxCard  returns interactive target Panel  ============================================================================
  */
 
 static const PanelAnchor kPivotPresets[3] = {
@@ -47,51 +45,51 @@ static string kPivotNames[3] = {
 };
 
 ;;GETTER
-static Panel *xfGetRoot(const TransformsPage *p)
+static Panel xfGetRoot(const TransformsPage *p)
 {
-    return p ? (*p).root : nullptr;
+    return p ? (*p).root : Panel_zero();
 }
 ;;SETTER
-static fn xfSetRoot(TransformsPage *p, Panel *root)
+static fn xfSetRoot(TransformsPage *p, Panel root)
 {
     if (p)
         (*p).root = root;
 }
 ;;SETTER
-static fn xfSetFlow(TransformsPage *p, FlexPanel *flow)
+static fn xfSetFlow(TransformsPage *p, FlexPanel flow)
 {
     if (p)
         (*p).flow = flow;
 }
 ;;GETTER
-static Panel *xfGetSandbox(const TransformsPage *p)
+static Panel xfGetSandbox(const TransformsPage *p)
 {
-    return p ? (*p).sandboxCard : nullptr;
+    return p ? (*p).sandboxCard : Panel_zero();
 }
 ;;SETTER
-static fn xfSetSandbox(TransformsPage *p, Panel *card)
+static fn xfSetSandbox(TransformsPage *p, Panel card)
 {
     if (p)
         (*p).sandboxCard = card;
 }
 ;;GETTER
-static Label *xfGetReadout(const TransformsPage *p)
+static Label xfGetReadout(const TransformsPage *p)
 {
-    return p ? (*p).readout : nullptr;
+    return p ? (*p).readout : Label_zero();
 }
 ;;SETTER
-static fn xfSetReadout(TransformsPage *p, Label *lbl)
+static fn xfSetReadout(TransformsPage *p, Label lbl)
 {
     if (p)
         (*p).readout = lbl;
 }
 ;;GETTER
-static Button *xfGetLockBtn(const TransformsPage *p)
+static Button xfGetLockBtn(const TransformsPage *p)
 {
-    return p ? (*p).lockBtn : nullptr;
+    return p ? (*p).lockBtn : Button_zero();
 }
 ;;SETTER
-static fn xfSetLockBtn(TransformsPage *p, Button *btn)
+static fn xfSetLockBtn(TransformsPage *p, Button btn)
 {
     if (p)
         (*p).lockBtn = btn;
@@ -191,7 +189,7 @@ static fn xfSyncSandbox(TransformsPage *page)
     if (!page)
         return;
 
-    Panel *card = xfGetSandbox(page);
+    Panel card = xfGetSandbox(page);
     f32 sx = xfGetScaleX(page);
     f32 sy = xfGetScaleY(page);
     f32 us = xfGetUiScale(page);
@@ -201,7 +199,7 @@ static fn xfSyncSandbox(TransformsPage *page)
     u32 pidx = xfGetPivotIdx(page);
     bool locked = xfGetAspectLocked(page);
 
-    if (card) {
+    if (card.pointer) {
         Panel_setPivot(card, kPivotPresets[pidx]);
         Panel_setScaleX(card, sx);
         Panel_setScaleY(card, sy);
@@ -212,9 +210,9 @@ static fn xfSyncSandbox(TransformsPage *page)
     }
     Button_setActive(xfGetLockBtn(page), locked);
 
-    Label *ro = xfGetReadout(page);
+    Label ro = xfGetReadout(page);
     utf8 *buf = xfGetBuf(page);
-    if (ro && buf) {
+    if (ro.pointer && buf) {
         snprintf(buf, 192u,
                  "scale=(%.2f, %.2f) | uiScale=%.2fx | rot=(%.0f, %.0f, %.0f) | pivot=%s | lock=%s",
                  (d64) sx, (d64) sy, (d64) us, (d64) rx, (d64) ry, (d64) rot,
@@ -223,7 +221,7 @@ static fn xfSyncSandbox(TransformsPage *page)
     }
 }
 
-static fn onScaleDown([[maybe_unused]] Button *b, any ud)
+static fn onScaleDown([[maybe_unused]] Button b, any ud)
 {
     TransformsPage *p = (TransformsPage*) ud;
     f32 sx = xfGetScaleX(p) - 0.15f;
@@ -236,7 +234,7 @@ static fn onScaleDown([[maybe_unused]] Button *b, any ud)
     xfSyncSandbox(p);
 }
 
-static fn onScaleUp([[maybe_unused]] Button *b, any ud)
+static fn onScaleUp([[maybe_unused]] Button b, any ud)
 {
     TransformsPage *p = (TransformsPage*) ud;
     f32 sx = xfGetScaleX(p) + 0.15f;
@@ -249,7 +247,7 @@ static fn onScaleUp([[maybe_unused]] Button *b, any ud)
     xfSyncSandbox(p);
 }
 
-static fn onUiScaleDown([[maybe_unused]] Button *b, any ud)
+static fn onUiScaleDown([[maybe_unused]] Button b, any ud)
 {
     TransformsPage *p = (TransformsPage*) ud;
     f32 u = xfGetUiScale(p) - 0.15f;
@@ -259,7 +257,7 @@ static fn onUiScaleDown([[maybe_unused]] Button *b, any ud)
     xfSyncSandbox(p);
 }
 
-static fn onUiScaleUp([[maybe_unused]] Button *b, any ud)
+static fn onUiScaleUp([[maybe_unused]] Button b, any ud)
 {
     TransformsPage *p = (TransformsPage*) ud;
     f32 u = xfGetUiScale(p) + 0.15f;
@@ -269,35 +267,35 @@ static fn onUiScaleUp([[maybe_unused]] Button *b, any ud)
     xfSyncSandbox(p);
 }
 
-static fn onRotLeft([[maybe_unused]] Button *b, any ud)
+static fn onRotLeft([[maybe_unused]] Button b, any ud)
 {
     TransformsPage *p = (TransformsPage*) ud;
     xfSetRot(p, xfGetRot(p) - 10.0f);
     xfSyncSandbox(p);
 }
 
-static fn onRotRight([[maybe_unused]] Button *b, any ud)
+static fn onRotRight([[maybe_unused]] Button b, any ud)
 {
     TransformsPage *p = (TransformsPage*) ud;
     xfSetRot(p, xfGetRot(p) + 10.0f);
     xfSyncSandbox(p);
 }
 
-static fn onCyclePivot([[maybe_unused]] Button *b, any ud)
+static fn onCyclePivot([[maybe_unused]] Button b, any ud)
 {
     TransformsPage *p = (TransformsPage*) ud;
     xfSetPivotIdx(p, xfGetPivotIdx(p) + 1u);
     xfSyncSandbox(p);
 }
 
-static fn onToggleAspect([[maybe_unused]] Button *b, any ud)
+static fn onToggleAspect([[maybe_unused]] Button b, any ud)
 {
     TransformsPage *p = (TransformsPage*) ud;
     xfSetAspectLocked(p, !xfGetAspectLocked(p));
     xfSyncSandbox(p);
 }
 
-static fn onResetTransform([[maybe_unused]] Button *b, any ud)
+static fn onResetTransform([[maybe_unused]] Button b, any ud)
 {
     TransformsPage *p = (TransformsPage*) ud;
     xfSetScale(p, 1.0f, 1.0f);
@@ -310,7 +308,7 @@ static fn onResetTransform([[maybe_unused]] Button *b, any ud)
     xfSyncSandbox(p);
 }
 
-static fn onScaleXDown([[maybe_unused]] Button *b, any ud)
+static fn onScaleXDown([[maybe_unused]] Button b, any ud)
 {
     TransformsPage *p = (TransformsPage*) ud;
     f32 sx = xfGetScaleX(p) - 0.15f;
@@ -320,7 +318,7 @@ static fn onScaleXDown([[maybe_unused]] Button *b, any ud)
     xfSyncSandbox(p);
 }
 
-static fn onScaleXUp([[maybe_unused]] Button *b, any ud)
+static fn onScaleXUp([[maybe_unused]] Button b, any ud)
 {
     TransformsPage *p = (TransformsPage*) ud;
     f32 sx = xfGetScaleX(p) + 0.15f;
@@ -330,7 +328,7 @@ static fn onScaleXUp([[maybe_unused]] Button *b, any ud)
     xfSyncSandbox(p);
 }
 
-static fn onScaleYDown([[maybe_unused]] Button *b, any ud)
+static fn onScaleYDown([[maybe_unused]] Button b, any ud)
 {
     TransformsPage *p = (TransformsPage*) ud;
     f32 sy = xfGetScaleY(p) - 0.15f;
@@ -340,7 +338,7 @@ static fn onScaleYDown([[maybe_unused]] Button *b, any ud)
     xfSyncSandbox(p);
 }
 
-static fn onScaleYUp([[maybe_unused]] Button *b, any ud)
+static fn onScaleYUp([[maybe_unused]] Button b, any ud)
 {
     TransformsPage *p = (TransformsPage*) ud;
     f32 sy = xfGetScaleY(p) + 0.15f;
@@ -350,35 +348,35 @@ static fn onScaleYUp([[maybe_unused]] Button *b, any ud)
     xfSyncSandbox(p);
 }
 
-static fn onRotXDown([[maybe_unused]] Button *b, any ud)
+static fn onRotXDown([[maybe_unused]] Button b, any ud)
 {
     TransformsPage *p = (TransformsPage*) ud;
     xfSetRotX(p, xfGetRotX(p) - 8.0f);
     xfSyncSandbox(p);
 }
 
-static fn onRotXUp([[maybe_unused]] Button *b, any ud)
+static fn onRotXUp([[maybe_unused]] Button b, any ud)
 {
     TransformsPage *p = (TransformsPage*) ud;
     xfSetRotX(p, xfGetRotX(p) + 8.0f);
     xfSyncSandbox(p);
 }
 
-static fn onRotYDown([[maybe_unused]] Button *b, any ud)
+static fn onRotYDown([[maybe_unused]] Button b, any ud)
 {
     TransformsPage *p = (TransformsPage*) ud;
     xfSetRotY(p, xfGetRotY(p) - 8.0f);
     xfSyncSandbox(p);
 }
 
-static fn onRotYUp([[maybe_unused]] Button *b, any ud)
+static fn onRotYUp([[maybe_unused]] Button b, any ud)
 {
     TransformsPage *p = (TransformsPage*) ud;
     xfSetRotY(p, xfGetRotY(p) + 8.0f);
     xfSyncSandbox(p);
 }
 
-static fn onPreset3D([[maybe_unused]] Button *b, any ud)
+static fn onPreset3D([[maybe_unused]] Button b, any ud)
 {
     TransformsPage *p = (TransformsPage*) ud;
     xfSetRotX(p, 18.0f);
@@ -387,11 +385,11 @@ static fn onPreset3D([[maybe_unused]] Button *b, any ud)
     xfSyncSandbox(p);
 }
 
-static Button *makeCtrlBtn(string text, ButtonClickFn cb, any ud)
+static Button makeCtrlBtn(string text, ButtonClickFn cb, any ud)
 {
-    Button *btn = Button(text, SIZE_AUTO, 36.0f);
-    if (!btn)
-        return nullptr;
+    Button btn = Button(text, SIZE_AUTO, 36.0f);
+    if (!btn.pointer)
+        return Button_zero();
 
     Button_setFont(btn, "Helvetica Neue", 16.0f, true);
     Button_onClick(btn, cb, ud);
@@ -415,11 +413,11 @@ TransformsPage *TransformsPage_3(const DemoTheme *theme, f32 width, f32 height)
     xfSetPivotIdx(page, 0u);
 
     f32 pageH = height > 1620.0f ? height : 1620.0f;
-    Panel *root = Panel(width, pageH);
-    FlexPanel *flow = FlexPanel(FLEX_COLUMN, width, pageH);
-    if (!root || !flow) {
-        Panel_destroy(root);
-        FlexPanel_destroy(flow);
+    Panel root = Panel(width, pageH);
+    FlexPanel flow = FlexPanel(FLEX_COLUMN, width, pageH);
+    if (!root.pointer || !flow.pointer) {
+        Panel_destroy(&root);
+        FlexPanel_destroy(&flow);
         MemoryArena_free(Darling_arena(), page);
         return nullptr;
     }
@@ -440,18 +438,18 @@ TransformsPage *TransformsPage_3(const DemoTheme *theme, f32 width, f32 height)
 
     f32 innerW = width - 48.0f;
 
-    Panel *hdrBox = Panel(innerW, 70.0f);
-    if (hdrBox) {
+    Panel hdrBox = Panel(innerW, 70.0f);
+    if (hdrBox.pointer) {
         Panel_setBackground(hdrBox, ColorRGBA_pack(0u, 0u, 0u, 0u));
-        Label *h1 = Label("Transforms -- Scale, uiScale & Rotation", ColorRGBA_pack(240u, 246u, 255u, 255u));
-        Label *sub = Label("Compare geometry scale vs uniform uiScale from tiny (0.45x) to LARGE (1.95x), plus live pivot rotation",
+        Label h1 = Label("Transforms -- Scale, uiScale & Rotation", ColorRGBA_pack(240u, 246u, 255u, 255u));
+        Label sub = Label("Compare geometry scale vs uniform uiScale from tiny (0.45x) to LARGE (1.95x), plus live pivot rotation",
                            ColorRGBA_pack(146u, 174u, 214u, 255u));
-        if (h1) {
+        if (h1.pointer) {
             Label_setFont(h1, "Helvetica Neue", 28.0f, true);
             Label_setOffset(h1, 0.0f, 0.0f);
             Panel_addLabel(hdrBox, h1);
         }
-        if (sub) {
+        if (sub.pointer) {
             Label_setFont(sub, "Helvetica Neue", 17.0f, false);
             Label_setOffset(sub, 0.0f, 40.0f);
             Panel_addLabel(hdrBox, sub);
@@ -459,95 +457,95 @@ TransformsPage *TransformsPage_3(const DemoTheme *theme, f32 width, f32 height)
         FlexPanel_add(flow, hdrBox);
     }
 
-    Panel *sandboxWrap = Panel(innerW, 384.0f);
-    if (sandboxWrap) {
+    Panel sandboxWrap = Panel(innerW, 384.0f);
+    if (sandboxWrap.pointer) {
         Panel_setRadius(sandboxWrap, 6.0f);
         Panel_setBackground(sandboxWrap, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(sandboxWrap, ColorRGBA_pack(56u, 78u, 118u, 255u), 1.5f);
 
-        FlexPanel *ctrlRow = FlexPanel(FLEX_ROW, innerW - 32.0f, 42.0f);
-        if (ctrlRow) {
+        FlexPanel ctrlRow = FlexPanel(FLEX_ROW, innerW - 32.0f, 42.0f);
+        if (ctrlRow.pointer) {
             Panel_setLocation(ctrlRow, 16.0f, 12.0f);
             Panel_setBackground(ctrlRow, ColorRGBA_pack(0u, 0u, 0u, 0u));
             FlexPanel_setGap(ctrlRow, 8.0f);
             FlexPanel_setAlign(ctrlRow, FLEX_CENTER);
-            Button *b1 = makeCtrlBtn("Scale -", onScaleDown, page);
-            Button *b2 = makeCtrlBtn("Scale +", onScaleUp, page);
-            Button *b3 = makeCtrlBtn("uiScale -", onUiScaleDown, page);
-            Button *b4 = makeCtrlBtn("uiScale +", onUiScaleUp, page);
-            Button *b5 = makeCtrlBtn("RotZ -10", onRotLeft, page);
-            Button *b6 = makeCtrlBtn("RotZ +10", onRotRight, page);
-            Button *b7 = makeCtrlBtn("Pivot", onCyclePivot, page);
-            Button *b8 = makeCtrlBtn("Lock Aspect", onToggleAspect, page);
-            Button *b9 = makeCtrlBtn("Reset", onResetTransform, page);
+            Button b1 = makeCtrlBtn("Scale -", onScaleDown, page);
+            Button b2 = makeCtrlBtn("Scale +", onScaleUp, page);
+            Button b3 = makeCtrlBtn("uiScale -", onUiScaleDown, page);
+            Button b4 = makeCtrlBtn("uiScale +", onUiScaleUp, page);
+            Button b5 = makeCtrlBtn("RotZ -10", onRotLeft, page);
+            Button b6 = makeCtrlBtn("RotZ +10", onRotRight, page);
+            Button b7 = makeCtrlBtn("Pivot", onCyclePivot, page);
+            Button b8 = makeCtrlBtn("Lock Aspect", onToggleAspect, page);
+            Button b9 = makeCtrlBtn("Reset", onResetTransform, page);
             xfSetLockBtn(page, b8);
-            if (b1)
+            if (b1.pointer)
                 FlexPanel_add(ctrlRow, b1);
-            if (b2)
+            if (b2.pointer)
                 FlexPanel_add(ctrlRow, b2);
-            if (b3)
+            if (b3.pointer)
                 FlexPanel_add(ctrlRow, b3);
-            if (b4)
+            if (b4.pointer)
                 FlexPanel_add(ctrlRow, b4);
-            if (b5)
+            if (b5.pointer)
                 FlexPanel_add(ctrlRow, b5);
-            if (b6)
+            if (b6.pointer)
                 FlexPanel_add(ctrlRow, b6);
-            if (b7)
+            if (b7.pointer)
                 FlexPanel_add(ctrlRow, b7);
-            if (b8)
+            if (b8.pointer)
                 FlexPanel_add(ctrlRow, b8);
-            if (b9)
+            if (b9.pointer)
                 FlexPanel_add(ctrlRow, b9);
             Panel_add(sandboxWrap, ctrlRow);
         }
 
-        FlexPanel *ctrlRow2 = FlexPanel(FLEX_ROW, innerW - 32.0f, 42.0f);
-        if (ctrlRow2) {
+        FlexPanel ctrlRow2 = FlexPanel(FLEX_ROW, innerW - 32.0f, 42.0f);
+        if (ctrlRow2.pointer) {
             Panel_setLocation(ctrlRow2, 16.0f, 56.0f);
             Panel_setBackground(ctrlRow2, ColorRGBA_pack(0u, 0u, 0u, 0u));
             FlexPanel_setGap(ctrlRow2, 8.0f);
             FlexPanel_setAlign(ctrlRow2, FLEX_CENTER);
-            Button *c1 = makeCtrlBtn("ScaleX -", onScaleXDown, page);
-            Button *c2 = makeCtrlBtn("ScaleX +", onScaleXUp, page);
-            Button *c3 = makeCtrlBtn("ScaleY -", onScaleYDown, page);
-            Button *c4 = makeCtrlBtn("ScaleY +", onScaleYUp, page);
-            Button *c5 = makeCtrlBtn("RotX -8", onRotXDown, page);
-            Button *c6 = makeCtrlBtn("RotX +8", onRotXUp, page);
-            Button *c7 = makeCtrlBtn("RotY -8", onRotYDown, page);
-            Button *c8 = makeCtrlBtn("RotY +8", onRotYUp, page);
-            Button *c9 = makeCtrlBtn("3D Tilt", onPreset3D, page);
-            if (c1)
+            Button c1 = makeCtrlBtn("ScaleX -", onScaleXDown, page);
+            Button c2 = makeCtrlBtn("ScaleX +", onScaleXUp, page);
+            Button c3 = makeCtrlBtn("ScaleY -", onScaleYDown, page);
+            Button c4 = makeCtrlBtn("ScaleY +", onScaleYUp, page);
+            Button c5 = makeCtrlBtn("RotX -8", onRotXDown, page);
+            Button c6 = makeCtrlBtn("RotX +8", onRotXUp, page);
+            Button c7 = makeCtrlBtn("RotY -8", onRotYDown, page);
+            Button c8 = makeCtrlBtn("RotY +8", onRotYUp, page);
+            Button c9 = makeCtrlBtn("3D Tilt", onPreset3D, page);
+            if (c1.pointer)
                 FlexPanel_add(ctrlRow2, c1);
-            if (c2)
+            if (c2.pointer)
                 FlexPanel_add(ctrlRow2, c2);
-            if (c3)
+            if (c3.pointer)
                 FlexPanel_add(ctrlRow2, c3);
-            if (c4)
+            if (c4.pointer)
                 FlexPanel_add(ctrlRow2, c4);
-            if (c5)
+            if (c5.pointer)
                 FlexPanel_add(ctrlRow2, c5);
-            if (c6)
+            if (c6.pointer)
                 FlexPanel_add(ctrlRow2, c6);
-            if (c7)
+            if (c7.pointer)
                 FlexPanel_add(ctrlRow2, c7);
-            if (c8)
+            if (c8.pointer)
                 FlexPanel_add(ctrlRow2, c8);
-            if (c9)
+            if (c9.pointer)
                 FlexPanel_add(ctrlRow2, c9);
             Panel_add(sandboxWrap, ctrlRow2);
         }
 
-        Label *ro = Label("", ColorRGBA_pack(94u, 234u, 212u, 255u));
-        if (ro) {
+        Label ro = Label("", ColorRGBA_pack(94u, 234u, 212u, 255u));
+        if (ro.pointer) {
             Label_setFont(ro, "Menlo", 15.0f, false);
             Label_setOffset(ro, 18.0f, 108.0f);
             Panel_addLabel(sandboxWrap, ro);
             xfSetReadout(page, ro);
         }
 
-        Panel *stage = Panel(innerW - 32.0f, 224.0f);
-        if (stage) {
+        Panel stage = Panel(innerW - 32.0f, 224.0f);
+        if (stage.pointer) {
             Panel_setStickiness(stage, true, true, false, false);
             Panel_setPaddingEdges(stage, 0.0f, 16.0f, 0.0f, 16.0f);
             Panel_setLocation(stage, 0.0f, 140.0f);
@@ -555,8 +553,8 @@ TransformsPage *TransformsPage_3(const DemoTheme *theme, f32 width, f32 height)
             Panel_setBackground(stage, ColorRGBA_pack(11u, 15u, 24u, 255u));
             Panel_setBorder(stage, ColorRGBA_pack(44u, 62u, 96u, 255u), 1.0f);
 
-            Panel *card = Panel(200.0f, 108.0f);
-            if (card) {
+            Panel card = Panel(200.0f, 108.0f);
+            if (card.pointer) {
                 Panel_setAnchor(card, PART_CENTER);
                 Panel_setPivot(card, PART_CENTER);
                 Panel_setRadius(card, 6.0f);
@@ -568,14 +566,14 @@ TransformsPage *TransformsPage_3(const DemoTheme *theme, f32 width, f32 height)
                                ColorRGBA_pack(255u, 255u, 255u, 120u));
                 Panel_setDraggable(card, true);
 
-                Label *ct = Label("Transform Target", ColorRGBA_pack(240u, 246u, 255u, 255u));
-                Label *cs = Label("Drag me or click controls", ColorRGBA_pack(162u, 192u, 232u, 255u));
-                if (ct) {
+                Label ct = Label("Transform Target", ColorRGBA_pack(240u, 246u, 255u, 255u));
+                Label cs = Label("Drag me or click controls", ColorRGBA_pack(162u, 192u, 232u, 255u));
+                if (ct.pointer) {
                     Label_setFont(ct, "Helvetica Neue", 17.0f, true);
                     Label_setOffset(ct, 16.0f, 26.0f);
                     Panel_addLabel(card, ct);
                 }
-                if (cs) {
+                if (cs.pointer) {
                     Label_setFont(cs, "Helvetica Neue", 16.0f, false);
                     Label_setOffset(cs, 16.0f, 56.0f);
                     Panel_addLabel(card, cs);
@@ -588,15 +586,15 @@ TransformsPage *TransformsPage_3(const DemoTheme *theme, f32 width, f32 height)
         FlexPanel_add(flow, sandboxWrap);
     }
 
-    Panel *uiScaleBand = Panel(innerW, 410.0f);
-    if (uiScaleBand) {
+    Panel uiScaleBand = Panel(innerW, 410.0f);
+    if (uiScaleBand.pointer) {
         Panel_setRadius(uiScaleBand, 6.0f);
         Panel_setBackground(uiScaleBand, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(uiScaleBand, ColorRGBA_pack(56u, 78u, 118u, 255u), 1.0f);
 
-        Label *uHdr = Label("uiScale Spectrum (0.45x micro to 1.95x LARGE -- scales geometry, border, radius, AND text together)",
+        Label uHdr = Label("uiScale Spectrum (0.45x micro to 1.95x LARGE -- scales geometry, border, radius, AND text together)",
                             ColorRGBA_pack(250u, 204u, 21u, 255u));
-        if (uHdr) {
+        if (uHdr.pointer) {
             Label_setFont(uHdr, "Menlo", 16.0f, false);
             Label_setOffset(uHdr, 18.0f, 14.0f);
             Panel_addLabel(uiScaleBand, uHdr);
@@ -609,8 +607,8 @@ TransformsPage *TransformsPage_3(const DemoTheme *theme, f32 width, f32 height)
         static const u32 uCols[5] = { 0x38BDF8FFu, 0x34D399FFu, 0x60A5FAFFu, 0xFBBF24FFu, 0xF472B6FFu };
 
         for (u32 i = 0u; i < 5u; i++) {
-            Panel *c = Panel(164.0f, 92.0f);
-            if (!c)
+            Panel c = Panel(164.0f, 92.0f);
+            if (!c.pointer)
                 continue;
             Panel_setLocation(c, uPosX[i], uPosY[i]);
             Panel_setUiScale(c, uVals[i]);
@@ -619,14 +617,14 @@ TransformsPage *TransformsPage_3(const DemoTheme *theme, f32 width, f32 height)
             Panel_setBorder(c, uCols[i], 2.0f);
             Panel_setShadow(c, 0.0f, 6.0f, 14.0f, ColorRGBA_pack(0u, 0u, 0u, 110u));
 
-            Label *lt = Label(uNames[i], ColorRGBA_pack(240u, 246u, 255u, 255u));
-            Label *ls = Label("uiScale uniform", ColorRGBA_pack(162u, 192u, 232u, 255u));
-            if (lt) {
+            Label lt = Label(uNames[i], ColorRGBA_pack(240u, 246u, 255u, 255u));
+            Label ls = Label("uiScale uniform", ColorRGBA_pack(162u, 192u, 232u, 255u));
+            if (lt.pointer) {
                 Label_setFont(lt, "Helvetica Neue", 20.0f, true);
                 Label_setOffset(lt, 14.0f, 16.0f);
                 Panel_addLabel(c, lt);
             }
-            if (ls) {
+            if (ls.pointer) {
                 Label_setFont(ls, "Menlo", 15.0f, false);
                 Label_setOffset(ls, 14.0f, 50.0f);
                 Panel_addLabel(c, ls);
@@ -634,8 +632,8 @@ TransformsPage *TransformsPage_3(const DemoTheme *theme, f32 width, f32 height)
             Panel_add(uiScaleBand, c);
         }
 
-        Panel *giantCard = Panel(220.0f, 100.0f);
-        if (giantCard) {
+        Panel giantCard = Panel(220.0f, 100.0f);
+        if (giantCard.pointer) {
             Panel_setLocation(giantCard, 390.0f, 196.0f);
             Panel_setUiScale(giantCard, 1.85f);
             Panel_setRotation(giantCard, -3.0f);
@@ -644,14 +642,14 @@ TransformsPage *TransformsPage_3(const DemoTheme *theme, f32 width, f32 height)
             Panel_setBackground(giantCard, ColorRGBA_pack(32u, 24u, 58u, 255u));
             Panel_setBorder(giantCard, 0xA78BFAFFu, 2.0f);
             Panel_setShadow(giantCard, 0.0f, 10.0f, 20.0f, ColorRGBA_pack(0u, 0u, 0u, 140u));
-            Label *gt = Label("LARGE 1.85x", ColorRGBA_pack(244u, 240u, 255u, 255u));
-            Label *gs = Label("Crisp retina glyph scaling", ColorRGBA_pack(196u, 181u, 253u, 255u));
-            if (gt) {
+            Label gt = Label("LARGE 1.85x", ColorRGBA_pack(244u, 240u, 255u, 255u));
+            Label gs = Label("Crisp retina glyph scaling", ColorRGBA_pack(196u, 181u, 253u, 255u));
+            if (gt.pointer) {
                 Label_setFont(gt, "Helvetica Neue", 22.0f, true);
                 Label_setOffset(gt, 18.0f, 20.0f);
                 Panel_addLabel(giantCard, gt);
             }
-            if (gs) {
+            if (gs.pointer) {
                 Label_setFont(gs, "Helvetica Neue", 16.0f, false);
                 Label_setOffset(gs, 18.0f, 56.0f);
                 Panel_addLabel(giantCard, gs);
@@ -661,15 +659,15 @@ TransformsPage *TransformsPage_3(const DemoTheme *theme, f32 width, f32 height)
         FlexPanel_add(flow, uiScaleBand);
     }
 
-    Panel *scaleBand = Panel(innerW, 380.0f);
-    if (scaleBand) {
+    Panel scaleBand = Panel(innerW, 380.0f);
+    if (scaleBand.pointer) {
         Panel_setRadius(scaleBand, 6.0f);
         Panel_setBackground(scaleBand, ColorRGBA_pack(19u, 26u, 42u, 255u));
         Panel_setBorder(scaleBand, ColorRGBA_pack(56u, 78u, 118u, 255u), 1.0f);
 
-        Label *sHdr = Label("Geometry Scale (scaleX, scaleY) -- stretches layout box while keeping border/text at 1.0x",
+        Label sHdr = Label("Geometry Scale (scaleX, scaleY) -- stretches layout box while keeping border/text at 1.0x",
                             ColorRGBA_pack(52u, 211u, 153u, 255u));
-        if (sHdr) {
+        if (sHdr.pointer) {
             Label_setFont(sHdr, "Menlo", 16.0f, false);
             Label_setOffset(sHdr, 18.0f, 14.0f);
             Panel_addLabel(scaleBand, sHdr);
@@ -683,8 +681,8 @@ TransformsPage *TransformsPage_3(const DemoTheme *theme, f32 width, f32 height)
         static const u32 sCols[4] = { 0x38BDF8FFu, 0x34D399FFu, 0xFB923CFFu, 0xF472B6FFu };
 
         for (u32 i = 0u; i < 4u; i++) {
-            Panel *c = Panel(176.0f, 100.0f);
-            if (!c)
+            Panel c = Panel(176.0f, 100.0f);
+            if (!c.pointer)
                 continue;
             Panel_setLocation(c, sPosX[i], sPosY[i]);
             Panel_setScale(c, sxVals[i], syVals[i]);
@@ -692,14 +690,14 @@ TransformsPage *TransformsPage_3(const DemoTheme *theme, f32 width, f32 height)
             Panel_setBackground(c, ColorRGBA_pack(26u, 36u, 58u, 255u));
             Panel_setBorder(c, sCols[i], 2.0f);
 
-            Label *lt = Label(sLabels[i], ColorRGBA_pack(240u, 246u, 255u, 255u));
-            Label *ls = Label("Text stays 14px", ColorRGBA_pack(148u, 174u, 214u, 255u));
-            if (lt) {
+            Label lt = Label(sLabels[i], ColorRGBA_pack(240u, 246u, 255u, 255u));
+            Label ls = Label("Text stays 14px", ColorRGBA_pack(148u, 174u, 214u, 255u));
+            if (lt.pointer) {
                 Label_setFont(lt, "Menlo", 16.0f, true);
                 Label_setOffset(lt, 12.0f, 14.0f);
                 Panel_addLabel(c, lt);
             }
-            if (ls) {
+            if (ls.pointer) {
                 Label_setFont(ls, "Helvetica Neue", 16.0f, false);
                 Label_setOffset(ls, 12.0f, 40.0f);
                 Panel_addLabel(c, ls);
@@ -707,8 +705,8 @@ TransformsPage *TransformsPage_3(const DemoTheme *theme, f32 width, f32 height)
             Panel_add(scaleBand, c);
         }
 
-        Panel *rotFan = Panel(410.0f, 160.0f);
-        if (rotFan) {
+        Panel rotFan = Panel(410.0f, 160.0f);
+        if (rotFan.pointer) {
             Panel_setLocation(rotFan, 444.0f, 184.0f);
             Panel_setRadius(rotFan, 6.0f);
             Panel_setBackground(rotFan, ColorRGBA_pack(12u, 16u, 26u, 255u));
@@ -716,8 +714,8 @@ TransformsPage *TransformsPage_3(const DemoTheme *theme, f32 width, f32 height)
             static const f32 degs[3] = { -18.0f, 0.0f, 18.0f };
             static const u32 cols[3] = { 0x60A5FAFFu, 0x34D399FFu, 0xFBBF24FFu };
             for (u32 i = 0u; i < 3u; i++) {
-                Panel *leaf = Panel(110.0f, 70.0f);
-                if (!leaf)
+                Panel leaf = Panel(110.0f, 70.0f);
+                if (!leaf.pointer)
                     continue;
                 Panel_setAnchor(leaf, PART_CENTER);
                 Panel_setPivot(leaf, PART_CENTER);
@@ -726,9 +724,9 @@ TransformsPage *TransformsPage_3(const DemoTheme *theme, f32 width, f32 height)
                 Panel_setRadius(leaf, 5.0f);
                 Panel_setBackground(leaf, ColorRGBA_pack(28u, 40u, 66u, 255u));
                 Panel_setBorder(leaf, cols[i], 2.0f);
-                Label *rl = Label(i == 0u ? "-18 deg" : (i == 1u ? "0 deg" : "+18 deg"),
+                Label rl = Label(i == 0u ? "-18 deg" : (i == 1u ? "0 deg" : "+18 deg"),
                                   ColorRGBA_pack(240u, 246u, 255u, 255u));
-                if (rl) {
+                if (rl.pointer) {
                     Label_setFont(rl, "Menlo", 16.0f, true);
                     Label_setOffset(rl, 16.0f, 24.0f);
                     Panel_addLabel(leaf, rl);
@@ -740,14 +738,14 @@ TransformsPage *TransformsPage_3(const DemoTheme *theme, f32 width, f32 height)
         FlexPanel_add(flow, scaleBand);
     }
 
-    Panel *perspBand = Panel(innerW, 240.0f);
-    if (perspBand) {
+    Panel perspBand = Panel(innerW, 240.0f);
+    if (perspBand.pointer) {
         Panel_setRadius(perspBand, 6.0f);
         Panel_setBackground(perspBand, ColorRGBA_pack(16u, 22u, 36u, 255u));
         Panel_setBorder(perspBand, ColorRGBA_pack(48u, 68u, 108u, 255u), 1.5f);
-        Label *pTitle = Label("3D Perspective Warp Gallery (Panel_setRotation(p, rx, ry, rz) + perspective=900)",
+        Label pTitle = Label("3D Perspective Warp Gallery (Panel_setRotation(p, rx, ry, rz) + perspective=900)",
                               ColorRGBA_pack(147u, 197u, 253u, 255u));
-        if (pTitle) {
+        if (pTitle.pointer) {
             Label_setFont(pTitle, "Helvetica Neue", 16.0f, true);
             Label_setOffset(pTitle, 18.0f, 14.0f);
             Panel_addLabel(perspBand, pTitle);
@@ -764,8 +762,8 @@ TransformsPage *TransformsPage_3(const DemoTheme *theme, f32 width, f32 height)
         static const u32 pCols[4] = { 0x60A5FAFFu, 0x34D399FFu, 0xF472B6FFu, 0xFBBF24FFu };
         f32 cardW = (innerW - 96.0f) * 0.25f;
         for (u32 i = 0u; i < 4u; i++) {
-            Panel *pc = Panel(cardW, 134.0f);
-            if (!pc)
+            Panel pc = Panel(cardW, 134.0f);
+            if (!pc.pointer)
                 continue;
             Panel_setLocation(pc, 20.0f + (f32) i * (cardW + 18.0f), 60.0f);
             Panel_setPivot(pc, PART_CENTER);
@@ -775,8 +773,8 @@ TransformsPage *TransformsPage_3(const DemoTheme *theme, f32 width, f32 height)
             Panel_setBackground(pc, ColorRGBA_pack(26u, 38u, 64u, 255u));
             Panel_setBorder(pc, pCols[i], 2.0f);
             Panel_setShadow(pc, 0.0f, 8.0f, 18.0f, ColorRGBA_pack(0u, 0u, 0u, 140u));
-            Label *pl = Label(pLabels[i], ColorRGBA_pack(241u, 245u, 249u, 255u));
-            if (pl) {
+            Label pl = Label(pLabels[i], ColorRGBA_pack(241u, 245u, 249u, 255u));
+            if (pl.pointer) {
                 Label_setFont(pl, "Menlo", 14.0f, true);
                 Label_setOffset(pl, 14.0f, 52.0f);
                 Panel_addLabel(pc, pl);
@@ -796,19 +794,19 @@ fn TransformsPage_destroy(TransformsPage *page)
     if (!page)
         return;
 
-    Panel *root = xfGetRoot(page);
-    if (root && !Panel_parent(root) && !Panel_isOwnedByFrame(root))
-        Panel_destroy(root);
+    Panel root = xfGetRoot(page);
+    if (root.pointer && !Panel_parent(root).pointer && !Panel_isOwnedByFrame(root))
+        Panel_destroy(&root);
 
     MemoryArena_free(Darling_arena(), page);
 }
 
-Panel *TransformsPage_panel(const TransformsPage *page)
+Panel TransformsPage_panel(const TransformsPage *page)
 {
     return xfGetRoot(page);
 }
 
-Panel *TransformsPage_sandboxCard(const TransformsPage *page)
+Panel TransformsPage_sandboxCard(const TransformsPage *page)
 {
     return xfGetSandbox(page);
 }

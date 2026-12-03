@@ -2,12 +2,13 @@
 
 #define DARLING_PANEL_IMPL
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "panel/panel_element.h"
 #include "nio/darling_memory.h"
 
 #include <string.h>
 
-_Static_assert(offsetof(TabPanel, base) == 0, "TabPanel must inherit Panel at offset 0");
+_Static_assert(offsetof(TabPanelData, base) == 0, "TabPanel must inherit Panel at offset 0");
 
 ;;INHERITS(Panel)
 ;;DEFINITION
@@ -32,9 +33,7 @@ _Static_assert(offsetof(TabPanel, base) == 0, "TabPanel must inherit Panel at of
  * public   TabPanel_addTab         adds a tab button and page panel
  * public   TabPanel_select         activates a tab by index
  * public   TabPanel_layout         resizes tab bar and all tab pages to fit
- * public   TabPanel_destroy        destroys detached TabPanel
- *
- * --GETTERS------------------------------
+ * public   TabPanel_destroy        destroys detached TabPanel * --GETTERS------------------------------
  * public   TabPanel_panel          returns base Panel pointer
  * public   TabPanel_bar            returns top FlexPanel tab bar
  * public   TabPanel_activeIndex    returns active tab index
@@ -54,144 +53,171 @@ _Static_assert(offsetof(TabPanel, base) == 0, "TabPanel must inherit Panel at of
  */
 
 ;;GETTER
-static Panel *TabPanel_baseMut(TabPanel *t)
+static Panel TabPanel_baseMut(TabPanel t)
 {
-    if (!t)
-        return nullptr;
+    TabPanelData *d = t.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*t).base;
+    Panel out = Panel_zero();
+    out.id = t.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static const Panel *TabPanel_baseConst(const TabPanel *t)
+static Panel TabPanel_baseConst(TabPanel t)
 {
-    if (!t)
-        return nullptr;
+    TabPanelData *d = t.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*t).base;
+    Panel out = Panel_zero();
+    out.id = t.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static FlexPanel *TabPanel_barField(const TabPanel *t)
+static FlexPanel TabPanel_barField(TabPanel t)
 {
-    if (!t)
-        return nullptr;
+    TabPanelData *d = t.pointer;
+    if (!d || d == FREED)
+        return FlexPanel_zero();
 
-    return (*t).bar;
+    return (*d).bar;
 }
 
 ;;SETTER
-static fn TabPanel_setBarField(TabPanel *t, FlexPanel *b)
+static fn TabPanel_setBarField(TabPanel t, FlexPanel b)
 {
-    if (!t)
+    TabPanelData *d = t.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*t).bar = b;
+    (*d).bar = b;
 }
 
 ;;GETTER
-static const TextAtlas *TabPanel_atlasField(const TabPanel *t)
+static TextAtlas TabPanel_atlasField(TabPanel t)
 {
-    if (!t)
-        return nullptr;
+    TabPanelData *d = t.pointer;
+    if (!d || d == FREED)
+    {
+        TextAtlas emptyAtlas;
+        emptyAtlas.id = 0;
+        emptyAtlas.pointer = nullptr;
+        return emptyAtlas;
+    }
 
-    return (*t).tabAtlas;
+    return (*d).tabAtlas;
 }
 
 ;;SETTER
-static fn TabPanel_setAtlasField(TabPanel *t, const TextAtlas *a)
+static fn TabPanel_setAtlasField(TabPanel t, TextAtlas a)
 {
-    if (!t)
+    TabPanelData *d = t.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*t).tabAtlas = a;
+    (*d).tabAtlas = a;
 }
 
 ;;GETTER
-static f32 TabPanel_barHeightField(const TabPanel *t)
+static f32 TabPanel_barHeightField(TabPanel t)
 {
-    if (!t)
+    TabPanelData *d = t.pointer;
+    if (!d || d == FREED)
         return 36.0f;
 
-    return (*t).tabBarHeight;
+    return (*d).tabBarHeight;
 }
 
 ;;SETTER
-static fn TabPanel_setBarHeightField(TabPanel *t, f32 h)
+static fn TabPanel_setBarHeightField(TabPanel t, f32 h)
 {
-    if (!t)
+    TabPanelData *d = t.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*t).tabBarHeight = h;
+    (*d).tabBarHeight = h;
 }
 
 ;;GETTER
-static u32 TabPanel_countField(const TabPanel *t)
+static u32 TabPanel_countField(TabPanel t)
 {
-    if (!t)
+    TabPanelData *d = t.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*t).count;
+    return (*d).count;
 }
 
 ;;SETTER
-static fn TabPanel_setCountField(TabPanel *t, u32 n)
+static fn TabPanel_setCountField(TabPanel t, u32 n)
 {
-    if (!t)
+    TabPanelData *d = t.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*t).count = n;
+    (*d).count = n;
 }
 
 ;;GETTER
-static u32 TabPanel_activeField(const TabPanel *t)
+static u32 TabPanel_activeField(TabPanel t)
 {
-    if (!t)
+    TabPanelData *d = t.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*t).activeIndex;
+    return (*d).activeIndex;
 }
 
 ;;SETTER
-static fn TabPanel_setActiveField(TabPanel *t, u32 idx)
+static fn TabPanel_setActiveField(TabPanel t, u32 idx)
 {
-    if (!t)
+    TabPanelData *d = t.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*t).activeIndex = idx;
+    (*d).activeIndex = idx;
 }
 
 ;;GETTER
-static TabSlot *TabPanel_slotMut(TabPanel *t, u32 idx)
+static TabSlot *TabPanel_slotMut(TabPanel t, u32 idx)
 {
-    if (!t || idx >= TAB_PANEL_MAX_TABS)
+    TabPanelData *d = t.pointer;
+    if (!d || d == FREED || idx >= TAB_PANEL_MAX_TABS)
         return nullptr;
 
-    return &(*t).slots[idx];
+    return &(*d).slots[idx];
 }
 
 ;;GETTER
-static Button *TabPanel_slotButton(const TabPanel *t, u32 idx)
+static Button TabPanel_slotButton(TabPanel t, u32 idx)
 {
-    if (!t || idx >= (*t).count)
-        return nullptr;
+    TabPanelData *d = t.pointer;
+    if (!d || d == FREED || idx >= (*d).count)
+        return Button_zero();
 
-    return (*t).slots[idx].button;
+    return (*d).slots[idx].button;
 }
 
 ;;GETTER
-static Panel *TabPanel_slotPage(const TabPanel *t, u32 idx)
+static Panel TabPanel_slotPage(TabPanel t, u32 idx)
 {
-    if (!t || idx >= (*t).count)
-        return nullptr;
+    TabPanelData *d = t.pointer;
+    if (!d || d == FREED || idx >= (*d).count)
+        return Panel_zero();
 
-    return (*t).slots[idx].page;
+    return (*d).slots[idx].page;
 }
 
 ;;SETTER
-static fn TabPanel_setSlot(TabPanel *t, u32 idx, Button *b, Panel *page)
+static fn TabPanel_setSlot(TabPanel t, u32 idx, Button b, Panel page)
 {
-    if (!t || idx >= TAB_PANEL_MAX_TABS)
+    TabPanelData *d = t.pointer;
+    if (!d || d == FREED || idx >= TAB_PANEL_MAX_TABS)
         return;
 
     TabSlot s;
@@ -200,42 +226,45 @@ static fn TabPanel_setSlot(TabPanel *t, u32 idx, Button *b, Panel *page)
     s.button = b;
     s.page = page;
     s.index = idx;
-    (*t).slots[idx] = s;
+    (*d).slots[idx] = s;
 }
 
 ;;GETTER
-static TabChangeFn TabPanel_onChangeFn(const TabPanel *t)
+static TabChangeFn TabPanel_onChangeFn(TabPanel t)
 {
-    if (!t)
+    TabPanelData *d = t.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*t).onChangeCb;
+    return (*d).onChangeCb;
 }
 
 ;;GETTER
-static any TabPanel_onChangeData(const TabPanel *t)
+static any TabPanel_onChangeData(TabPanel t)
 {
-    if (!t)
+    TabPanelData *d = t.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*t).onChangeUd;
+    return (*d).onChangeUd;
 }
 
 ;;SETTER
-static fn TabPanel_setOnChangeFields(TabPanel *t, TabChangeFn cb, any ud)
+static fn TabPanel_setOnChangeFields(TabPanel t, TabChangeFn cb, any ud)
 {
-    if (!t)
+    TabPanelData *d = t.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*t).onChangeCb = cb;
-    (*t).onChangeUd = ud;
+    (*d).onChangeCb = cb;
+    (*d).onChangeUd = ud;
 }
 
 ;;GETTER
-static TabPanel *TabSlot_owner(const TabSlot *s)
+static TabPanel TabSlot_owner(const TabSlot *s)
 {
     if (!s)
-        return nullptr;
+        return TabPanel_zero();
 
     return (*s).owner;
 }
@@ -249,7 +278,7 @@ static u32 TabSlot_index(const TabSlot *s)
     return (*s).index;
 }
 
-static fn tabOnButtonClick([[maybe_unused]] Button *btn, any ud)
+static fn tabOnButtonClick([[maybe_unused]] Button btn, any ud)
 {
     TabSlot *slot = (TabSlot*) ud;
     if (!slot)
@@ -263,12 +292,12 @@ static fn tabOnButtonClick([[maybe_unused]] Button *btn, any ud)
  * the remaining client area below the tab bar.
  * @param tabs target TabPanel
  */
-fn TabPanel_layout(TabPanel *tabs)
+fn TabPanel_layout(TabPanel tabs)
 {
-    if (!tabs)
+    if (!tabs.pointer)
         return;
 
-    Panel *root = TabPanel_baseMut(tabs);
+    Panel root = TabPanel_baseMut(tabs);
     f32 w = Panel_width(root);
     f32 h = Panel_height(root);
     f32 childUis = Panel_effectiveUiScale(root);
@@ -276,9 +305,9 @@ fn TabPanel_layout(TabPanel *tabs)
         childUis = 1.0f;
 
     f32 barH = TabPanel_barHeightField(tabs) * childUis;
-    FlexPanel *bar = TabPanel_barField(tabs);
-    if (bar && w > 0.0f) {
-        Panel *barP = FlexPanel_panel(bar);
+    FlexPanel bar = TabPanel_barField(tabs);
+    if (bar.pointer && w > 0.0f) {
+        Panel barP = FlexPanel_panel(bar);
         Panel_setFillParent(barP, false);
         Panel_setSticky(barP, 0u);
         Panel_setAnchor(barP, PART_TOP_LEFT);
@@ -291,8 +320,8 @@ fn TabPanel_layout(TabPanel *tabs)
     f32 pageH = h > pageY ? (h - pageY) : 0.0f;
     u32 n = TabPanel_countField(tabs);
     for (u32 i = 0u; i < n; i++) {
-        Panel *page = TabPanel_slotPage(tabs, i);
-        if (!page)
+        Panel page = TabPanel_slotPage(tabs, i);
+        if (!page.pointer)
             continue;
 
         Panel_setFillParent(page, false);
@@ -307,36 +336,38 @@ fn TabPanel_layout(TabPanel *tabs)
 
 /**
  * Internal layout dispatch invoked by Panel_resolveLayout via flat PanelKind switch.
- * @param tabs         target TabPanel
- * @param resolvedRect resolved rectangle of the TabPanel
+ * @param tabs         target TabPanel @param resolvedRect resolved rectangle of the TabPanel
  */
-fn TabPanel_onResolveLayout(TabPanel *tabs, [[maybe_unused]] Rect resolvedRect)
+fn TabPanel_onResolveLayout(TabPanel tabs, [[maybe_unused]] Rect resolvedRect)
 {
-    if (!tabs)
+    if (!tabs.pointer)
         return;
 
     TabPanel_layout(tabs);
 }
 
 ;;CONSTRUCTOR
-TabPanel *TabPanel_4(const TextAtlas *tabAtlas, f32 width, f32 height, f32 tabBarHeight)
+TabPanel TabPanel_4(TextAtlas tabAtlas, f32 width, f32 height, f32 tabBarHeight)
 {
-    TabPanel *t = (TabPanel*) MemoryArena_alloc(Darling_arena(), 0, sizeof(TabPanel));
-    if (!t)
-        return nullptr;
+    TabPanelData *d = (TabPanelData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(TabPanelData));
+    if (!d)
+        return TabPanel_zero();
 
-    memset(t, 0, sizeof(TabPanel));
-    Panel *root = TabPanel_baseMut(t);
-    if (!ContentPanel_initBase((ContentPanel*) root, width, height, PanelHandler_fromTab(t))) {
-        MemoryArena_free(Darling_arena(), t);
-        return nullptr;
+    memset(d, 0, sizeof(TabPanelData));
+    TabPanel t = TabPanel_zero();
+    t.id = TYPE_BYTE_ARRAY;
+    t.pointer = d;
+    Panel root = TabPanel_baseMut(t);
+    if (!ContentPanel_initBase(ContentPanel_fromPanel(Panel_as(root)), width, height, PanelHandler_fromTab(t))) {
+        MemoryArena_free(Darling_arena(), t.pointer);
+        return TabPanel_zero();
     }
 
     f32 barH = tabBarHeight > 24.0f ? tabBarHeight : 40.0f;
-    FlexPanel *bar = FlexPanel(FLEX_ROW, width, barH);
-    if (!bar) {
-        Panel_destroy(root);
-        return nullptr;
+    FlexPanel bar = FlexPanel(FLEX_ROW, width, barH);
+    if (!bar.pointer) {
+        Panel_destroy(&root);
+        return TabPanel_zero();
     }
 
     FlexPanel_setGap(bar, 8.0f);
@@ -346,9 +377,9 @@ TabPanel *TabPanel_4(const TextAtlas *tabAtlas, f32 width, f32 height, f32 tabBa
     Panel_setPivot(FlexPanel_panel(bar), PART_TOP_LEFT);
     Panel_setLocation(FlexPanel_panel(bar), 0.0f, 0.0f);
     if (!Panel_add(root, FlexPanel_panel(bar))) {
-        FlexPanel_destroy(bar);
-        Panel_destroy(root);
-        return nullptr;
+        FlexPanel_destroy(&bar);
+        Panel_destroy(&root);
+        return TabPanel_zero();
     }
 
     TabPanel_setBarField(t, bar);
@@ -358,9 +389,12 @@ TabPanel *TabPanel_4(const TextAtlas *tabAtlas, f32 width, f32 height, f32 tabBa
 }
 
 ;;CONSTRUCTOR
-TabPanel *TabPanel_3(f32 width, f32 height, f32 tabBarHeight)
+TabPanel TabPanel_3(f32 width, f32 height, f32 tabBarHeight)
 {
-    return TabPanel_4(nullptr, width, height, tabBarHeight);
+    TextAtlas emptyAtlas;
+    emptyAtlas.id = 0;
+    emptyAtlas.pointer = nullptr;
+    return TabPanel_4(emptyAtlas, width, height, tabBarHeight);
 }
 
 ;;DECONSTRUCT
@@ -369,24 +403,24 @@ fn TabPanel_destroy(TabPanel *tabs)
     if (!tabs)
         return;
 
-    Panel *root = TabPanel_baseMut(tabs);
-    if (!Panel_parent(root) && !Panel_isOwnedByFrame(root))
-        Panel_destroy(root);
+    Panel root = TabPanel_baseMut(*tabs);
+    if (!Panel_parent(root).pointer && !Panel_isOwnedByFrame(root))
+        Panel_destroy(&root);
 }
 
-Panel *TabPanel_panel(const TabPanel *tabs)
+Panel TabPanel_panel(TabPanel tabs)
 {
-    return (Panel*) TabPanel_baseConst(tabs);
+    return (Panel ) TabPanel_baseConst(tabs);
 }
 
-FlexPanel *TabPanel_bar(const TabPanel *tabs)
+FlexPanel TabPanel_bar(TabPanel tabs)
 {
     return TabPanel_barField(tabs);
 }
 
-bool TabPanel_addTab(TabPanel *tabs, string title, f32 tabWidth, Panel *page)
+bool TabPanel_addTab(TabPanel tabs, string title, f32 tabWidth, Panel page)
 {
-    if (!tabs || !page)
+    if (!tabs.pointer || !page.pointer)
         return false;
 
     u32 idx = TabPanel_countField(tabs);
@@ -395,12 +429,12 @@ bool TabPanel_addTab(TabPanel *tabs, string title, f32 tabWidth, Panel *page)
 
     f32 btnH = TabPanel_barHeightField(tabs) - 8.0f;
     f32 reqW = tabWidth > 0.0f ? tabWidth : SIZE_AUTO;
-    const TextAtlas *tabAtlas = TabPanel_atlasField(tabs);
-    Button *btn = tabAtlas ? Button(tabAtlas, title, reqW, btnH) : Button(title, reqW, btnH);
-    if (!btn)
+    TextAtlas tabAtlas = TabPanel_atlasField(tabs);
+    Button btn = tabAtlas.pointer ? Button(tabAtlas, title, reqW, btnH) : Button(title, reqW, btnH);
+    if (!btn.pointer)
         return false;
 
-    if (!tabAtlas)
+    if (!tabAtlas.pointer)
         Button_setFont(btn, "Helvetica Neue", 14.0f, false);
 
     Panel_setAnchor(page, PART_TOP_LEFT);
@@ -409,7 +443,7 @@ bool TabPanel_addTab(TabPanel *tabs, string title, f32 tabWidth, Panel *page)
 
     if (!FlexPanel_add(TabPanel_barField(tabs), Button_panel(btn)) ||
         !Panel_add(TabPanel_baseMut(tabs), page)) {
-        Button_destroy(btn);
+        Button_destroy(&btn);
         return false;
     }
 
@@ -427,9 +461,9 @@ bool TabPanel_addTab(TabPanel *tabs, string title, f32 tabWidth, Panel *page)
     return true;
 }
 
-fn TabPanel_select(TabPanel *tabs, u32 index)
+fn TabPanel_select(TabPanel tabs, u32 index)
 {
-    if (!tabs)
+    if (!tabs.pointer)
         return;
 
     u32 n = TabPanel_countField(tabs);
@@ -447,17 +481,17 @@ fn TabPanel_select(TabPanel *tabs, u32 index)
         TabPanel_onChangeFn(tabs)(tabs, index, TabPanel_onChangeData(tabs));
 }
 
-u32 TabPanel_activeIndex(const TabPanel *tabs)
+u32 TabPanel_activeIndex(TabPanel tabs)
 {
     return TabPanel_activeField(tabs);
 }
 
-u32 TabPanel_count(const TabPanel *tabs)
+u32 TabPanel_count(TabPanel tabs)
 {
     return TabPanel_countField(tabs);
 }
 
-fn TabPanel_onChange(TabPanel *tabs, TabChangeFn cb, any userdata)
+fn TabPanel_onChange(TabPanel tabs, TabChangeFn cb, any userdata)
 {
     TabPanel_setOnChangeFields(tabs, cb, userdata);
 }

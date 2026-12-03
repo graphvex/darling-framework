@@ -36,10 +36,10 @@ typedef enum AlertVariant {
 
 ;;CLASSNAME("AlertBanner")
 
-typedef struct AlertBanner AlertBanner;
 
-typedef fn (*AlertBannerActionFn)(AlertBanner *banner, any userdata);
-typedef fn (*AlertBannerDismissFn)(AlertBanner *banner, any userdata);
+
+typedef fn (*AlertBannerActionFn)(AlertBanner banner, any userdata);
+typedef fn (*AlertBannerDismissFn)(AlertBanner banner, any userdata);
 
 /**
  * Allocates an AlertBanner with default width (420.0f).
@@ -48,7 +48,7 @@ typedef fn (*AlertBannerDismissFn)(AlertBanner *banner, any userdata);
  * @param message body text
  * @return newly allocated AlertBanner, or nullptr on allocation failure
  */
-AlertBanner *AlertBanner_3(AlertVariant variant, string title, string message);
+AlertBanner AlertBanner_3(AlertVariant variant, string title, string message);
 
 /**
  * Allocates an AlertBanner with explicit width.
@@ -58,7 +58,7 @@ AlertBanner *AlertBanner_3(AlertVariant variant, string title, string message);
  * @param width   banner width in Frame units
  * @return newly allocated AlertBanner, or nullptr on allocation failure
  */
-AlertBanner *AlertBanner_4(AlertVariant variant, string title, string message, f32 width);
+AlertBanner AlertBanner_4(AlertVariant variant, string title, string message, f32 width);
 
 #define AlertBanner(...) CONSTRUCTOR_DISPATCH(AlertBanner, __VA_ARGS__)
 
@@ -74,29 +74,29 @@ fn AlertBanner_destroy(AlertBanner *ab);
  * @return base Panel pointer, or nullptr if ab is nullptr
  */
 ;;GETTER
-Panel *AlertBanner_panel(const AlertBanner *ab);
+Panel AlertBanner_panel(AlertBanner ab);
 
 /**
  * Updates the AlertVariant and refreshes banner colors and badge glyph.
  * @param ab      alert banner instance
  * @param variant new AlertVariant
  */
-fn AlertBanner_setVariant(AlertBanner *ab, AlertVariant variant);
+fn AlertBanner_setVariant(AlertBanner ab, AlertVariant variant);
 
 /**
  * Returns the active AlertVariant.
  * @param ab alert banner instance
  * @return active AlertVariant
  */
-AlertVariant AlertBanner_variant(const AlertBanner *ab);
+AlertVariant AlertBanner_variant(AlertBanner ab);
 
 /**
  * Updates the banner headline text and recomputes layout.
  * @param ab    alert banner instance
  * @param title new headline string
  */
-fn AlertBanner_setTitle(AlertBanner *ab, string title);
-fn AlertBanner_setTitleArgs(AlertBanner *ab, const PrintArg *args, bytes count);
+fn AlertBanner_setTitle(AlertBanner ab, string title);
+fn AlertBanner_setTitleArgs(AlertBanner ab, const PrintArg *args, bytes count);
 #define AlertBanner_setTitle(ab, ...) \
     AlertBanner_setTitleArgs((ab), PRINT_ARGS(__VA_ARGS__), (bytes) PRINT_COUNT(__VA_ARGS__))
 
@@ -105,15 +105,15 @@ fn AlertBanner_setTitleArgs(AlertBanner *ab, const PrintArg *args, bytes count);
  * @param ab alert banner instance
  * @return NUL-terminated title text
  */
-string AlertBanner_title(const AlertBanner *ab);
+string AlertBanner_title(AlertBanner ab);
 
 /**
  * Updates the banner message text and recomputes layout.
  * @param ab      alert banner instance
  * @param message new message string
  */
-fn AlertBanner_setMessage(AlertBanner *ab, string message);
-fn AlertBanner_setMessageArgs(AlertBanner *ab, const PrintArg *args, bytes count);
+fn AlertBanner_setMessage(AlertBanner ab, string message);
+fn AlertBanner_setMessageArgs(AlertBanner ab, const PrintArg *args, bytes count);
 #define AlertBanner_setMessage(ab, ...) \
     AlertBanner_setMessageArgs((ab), PRINT_ARGS(__VA_ARGS__), (bytes) PRINT_COUNT(__VA_ARGS__))
 
@@ -122,28 +122,28 @@ fn AlertBanner_setMessageArgs(AlertBanner *ab, const PrintArg *args, bytes count
  * @param ab alert banner instance
  * @return NUL-terminated message text
  */
-string AlertBanner_message(const AlertBanner *ab);
+string AlertBanner_message(AlertBanner ab);
 
 /**
  * Shows or hides the dismiss 'x' Button.
  * @param ab          alert banner instance
  * @param dismissible true to allow dismissal, false to hide button
  */
-fn AlertBanner_setDismissible(AlertBanner *ab, bool dismissible);
+fn AlertBanner_setDismissible(AlertBanner ab, bool dismissible);
 
 /**
  * Queries whether the dismiss 'x' Button is visible.
  * @param ab alert banner instance
  * @return true if dismissible
  */
-bool AlertBanner_isDismissible(const AlertBanner *ab);
+bool AlertBanner_isDismissible(AlertBanner ab);
 
 /**
  * Queries whether the AlertBanner has been dismissed.
  * @param ab alert banner instance
  * @return true if dismissed
  */
-bool AlertBanner_isDismissed(const AlertBanner *ab);
+bool AlertBanner_isDismissed(AlertBanner ab);
 
 /**
  * Configures and displays an optional right-side action Button.
@@ -152,14 +152,14 @@ bool AlertBanner_isDismissed(const AlertBanner *ab);
  * @param cb       click callback invoked when clicked
  * @param userdata caller context pointer passed to cb
  */
-fn AlertBanner_setAction(AlertBanner *ab, string label,
+fn AlertBanner_setAction(AlertBanner ab, string label,
                          AlertBannerActionFn cb, any userdata);
 
 /**
  * Hides and clears the optional action Button.
  * @param ab alert banner instance
  */
-fn AlertBanner_clearAction(AlertBanner *ab);
+fn AlertBanner_clearAction(AlertBanner ab);
 
 /**
  * Registers a callback invoked when the AlertBanner is dismissed.
@@ -167,19 +167,19 @@ fn AlertBanner_clearAction(AlertBanner *ab);
  * @param cb       dismiss callback
  * @param userdata caller context pointer
  */
-fn AlertBanner_onDismiss(AlertBanner *ab, AlertBannerDismissFn cb, any userdata);
+fn AlertBanner_onDismiss(AlertBanner ab, AlertBannerDismissFn cb, any userdata);
 
 /**
  * Dismisses the AlertBanner (hides base Panel and fires onDismiss callback).
  * @param ab alert banner instance
  */
-fn AlertBanner_dismiss(AlertBanner *ab);
+fn AlertBanner_dismiss(AlertBanner ab);
 
 /**
  * Recomputes child layout inside resolvedRect.
  * @param ab           alert banner instance
  * @param resolvedRect resolved bounds in Frame space
  */
-fn AlertBanner_onResolveLayout(AlertBanner *ab, Rect resolvedRect);
+fn AlertBanner_onResolveLayout(AlertBanner ab, Rect resolvedRect);
 
 #endif

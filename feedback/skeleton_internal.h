@@ -8,7 +8,7 @@
  * Internal storage for Skeleton embedding Panel at offset 0.
  *
  * Panel base       - embedded clipped placeholder track Panel at offset 0
- * Panel *shimmer   - owned gradient highlight bar Panel swept left-to-right
+ * Panel shimmer   - owned gradient highlight bar Panel swept left-to-right
  * u32 baseRGBA     - track background RGBA8 color
  * u32 highlightRGBA - shimmer gradient peak RGBA8 color
  * f32 phase        - normalized sweep phase in [0.0, 1.0)
@@ -16,9 +16,9 @@
  * bool circle      - true for circular/pill corner radius
  * bool animated    - true while shimmer animation runs
  */
-struct Skeleton {
-    ContentPanel base;
-    Panel *shimmer;
+struct SkeletonData {
+    ContentPanelData base;
+    Panel shimmer;
     u32 baseRGBA;
     u32 highlightRGBA;
     f32 phase;

@@ -1,6 +1,7 @@
 /** darling/dialog/file_dialog.c -- native OS FileDialog bridge with headless fallback. */
 
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "dialog/file_dialog_internal.h"
 #include "lifetime/dialog/file_dialog.h"
 #include "nio/darling_memory.h"
@@ -10,8 +11,7 @@
 ;;DEFINITION
 /**
  * ============================================================================
- * DEFINITION: FileDialog
- * ============================================================================
+ * DEFINITION: FileDialog ============================================================================
  * Native file open/save dialog wrapper delegating platform modal panels to
  * lifetime/window OsFileDialog_open and OsFileDialog_save. Safely returns
  * false in headless environments unless a deterministic override path is set
@@ -82,179 +82,195 @@ static fn fileDialogCopyBounded(utf8 *dst, bytes cap, string src)
 }
 
 ;;GETTER
-FileDialogMode FileDialog_mode(const FileDialog *fd)
+FileDialogMode FileDialog_mode(FileDialog fd)
 {
-    if (!fd)
+    FileDialogData *d = fd.pointer;
+    if (!d || d == FREED)
         return FILE_DIALOG_OPEN;
 
-    return (*fd).mode;
+    return (*d).mode;
 }
 
 ;;SETTER
-fn FileDialog_setMode(FileDialog *fd, FileDialogMode mode)
+fn FileDialog_setMode(FileDialog fd, FileDialogMode mode)
 {
-    if (!fd)
+    FileDialogData *d = fd.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*fd).mode = (mode == FILE_DIALOG_SAVE) ? FILE_DIALOG_SAVE : FILE_DIALOG_OPEN;
+    (*d).mode = (mode == FILE_DIALOG_SAVE) ? FILE_DIALOG_SAVE : FILE_DIALOG_OPEN;
 }
 
 ;;GETTER
-string FileDialog_title(const FileDialog *fd)
+string FileDialog_title(FileDialog fd)
 {
-    if (!fd)
+    FileDialogData *d = fd.pointer;
+    if (!d || d == FREED)
         return "";
 
-    return (*fd).title;
+    return (*d).title;
 }
 
 ;;SETTER
-fn FileDialog_setTitle(FileDialog *fd, string title)
+fn FileDialog_setTitle(FileDialog fd, string title)
 {
-    if (!fd)
+    FileDialogData *d = fd.pointer;
+    if (!d || d == FREED)
         return;
 
     bytes i = 0u;
     if (title) {
         while (i + 1u < FILE_DIALOG_TITLE_CAP && title[i] != '\0') {
-            (*fd).title[i] = title[i];
+            (*d).title[i] = title[i];
             i++;
         }
     }
     while (i < FILE_DIALOG_TITLE_CAP) {
-        (*fd).title[i] = '\0';
+        (*d).title[i] = '\0';
         i++;
     }
 }
 
 ;;GETTER
-string FileDialog_defaultName(const FileDialog *fd)
+string FileDialog_defaultName(FileDialog fd)
 {
-    if (!fd)
+    FileDialogData *d = fd.pointer;
+    if (!d || d == FREED)
         return "";
 
-    return (*fd).defaultName;
+    return (*d).defaultName;
 }
 
 ;;SETTER
-fn FileDialog_setDefaultName(FileDialog *fd, string defaultName)
+fn FileDialog_setDefaultName(FileDialog fd, string defaultName)
 {
-    if (!fd)
+    FileDialogData *d = fd.pointer;
+    if (!d || d == FREED)
         return;
 
     bytes i = 0u;
     if (defaultName) {
         while (i + 1u < FILE_DIALOG_NAME_CAP && defaultName[i] != '\0') {
-            (*fd).defaultName[i] = defaultName[i];
+            (*d).defaultName[i] = defaultName[i];
             i++;
         }
     }
     while (i < FILE_DIALOG_NAME_CAP) {
-        (*fd).defaultName[i] = '\0';
+        (*d).defaultName[i] = '\0';
         i++;
     }
 }
 
 ;;GETTER
-string FileDialog_filterExt(const FileDialog *fd)
+string FileDialog_filterExt(FileDialog fd)
 {
-    if (!fd)
+    FileDialogData *d = fd.pointer;
+    if (!d || d == FREED)
         return "";
 
-    return (*fd).filterExt;
+    return (*d).filterExt;
 }
 
 ;;SETTER
-fn FileDialog_setFilterExt(FileDialog *fd, string filterExt)
+fn FileDialog_setFilterExt(FileDialog fd, string filterExt)
 {
-    if (!fd)
+    FileDialogData *d = fd.pointer;
+    if (!d || d == FREED)
         return;
 
     bytes i = 0u;
     if (filterExt) {
         while (i + 1u < FILE_DIALOG_FILTER_CAP && filterExt[i] != '\0') {
-            (*fd).filterExt[i] = filterExt[i];
+            (*d).filterExt[i] = filterExt[i];
             i++;
         }
     }
     while (i < FILE_DIALOG_FILTER_CAP) {
-        (*fd).filterExt[i] = '\0';
+        (*d).filterExt[i] = '\0';
         i++;
     }
 }
 
 ;;GETTER
-string FileDialog_path(const FileDialog *fd)
+string FileDialog_path(FileDialog fd)
 {
-    if (!fd)
+    FileDialogData *d = fd.pointer;
+    if (!d || d == FREED)
         return "";
 
-    return (*fd).selectedPath;
+    return (*d).selectedPath;
 }
 
 ;;GETTER
-static utf8 *FileDialog_pathMut(FileDialog *fd)
+static utf8 *FileDialog_pathMut(FileDialog fd)
 {
-    if (!fd)
+    FileDialogData *d = fd.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*fd).selectedPath;
+    return (*d).selectedPath;
 }
 
 ;;GETTER
-static FileDialogSelectFn FileDialog_onSelectFnField(const FileDialog *fd)
+static FileDialogSelectFn FileDialog_onSelectFnField(FileDialog fd)
 {
-    if (!fd)
+    FileDialogData *d = fd.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*fd).onSelectCb;
+    return (*d).onSelectCb;
 }
 
 ;;GETTER
-static any FileDialog_onSelectUdField(const FileDialog *fd)
+static any FileDialog_onSelectUdField(FileDialog fd)
 {
-    if (!fd)
+    FileDialogData *d = fd.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*fd).onSelectUd;
+    return (*d).onSelectUd;
 }
 
 ;;SETTER
-fn FileDialog_onSelect(FileDialog *fd, FileDialogSelectFn callback, any userdata)
+fn FileDialog_onSelect(FileDialog fd, FileDialogSelectFn callback, any userdata)
 {
-    if (!fd)
+    FileDialogData *d = fd.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*fd).onSelectCb = callback;
-    (*fd).onSelectUd = userdata;
+    (*d).onSelectCb = callback;
+    (*d).onSelectUd = userdata;
 }
 
-static FileDialog *FileDialog_init(FileDialogMode mode, string title)
+static FileDialog FileDialog_init(FileDialogMode mode, string title)
 {
-    FileDialog *fd = (FileDialog*) MemoryArena_alloc(Darling_arena(), 0, sizeof(FileDialog));
-    if (!fd)
-        return nullptr;
+    FileDialogData *d = (FileDialogData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(FileDialogData));
+    if (!d)
+        return FileDialog_zero();
 
-    memset(fd, 0, sizeof(FileDialog));
+    memset(d, 0, sizeof(FileDialogData));
+    FileDialog fd = FileDialog_zero();
+    fd.id = TYPE_BYTE_ARRAY;
+    fd.pointer = d;
     FileDialog_setMode(fd, mode);
     FileDialog_setTitle(fd, title ? title : (mode == FILE_DIALOG_SAVE ? "Save File" : "Open File"));
     return fd;
 }
 
 ;;CONSTRUCTOR
-FileDialog *FileDialog_0()
+FileDialog FileDialog_0()
 {
     return FileDialog_init(FILE_DIALOG_OPEN, "Open File");
 }
 
 ;;CONSTRUCTOR
-FileDialog *FileDialog_1(FileDialogMode mode)
+FileDialog FileDialog_1(FileDialogMode mode)
 {
     return FileDialog_init(mode, nullptr);
 }
 
 ;;CONSTRUCTOR
-FileDialog *FileDialog_2(FileDialogMode mode, string title)
+FileDialog FileDialog_2(FileDialogMode mode, string title)
 {
     return FileDialog_init(mode, title);
 }
@@ -263,12 +279,12 @@ FileDialog *FileDialog_2(FileDialogMode mode, string title)
 fn FileDialog_destroy(FileDialog *fd)
 {
     if (fd)
-        MemoryArena_free(Darling_arena(), fd);
+        (discard) Object_free(*fd);
 }
 
-bool FileDialog_show(FileDialog *fd)
+bool FileDialog_show(FileDialog fd)
 {
-    if (!fd)
+    if (!fd.pointer)
         return false;
 
     utf8 *out = FileDialog_pathMut(fd);

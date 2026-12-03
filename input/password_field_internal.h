@@ -15,15 +15,14 @@
  * PasswordField storage inheriting TextInput at offset 0.
  *
  * TextInput base                   - embedded masked TextInput at offset 0
- * Button *revealBtn                - owned Show/Hide toggle child Button
- * PasswordFieldChangeFn onChangeCb - change notification callback
+ * Button revealBtn                - owned Show/Hide toggle child Button PasswordFieldChangeFn onChangeCb - change notification callback
  * any onChangeUd                   - change callback userdata
  * PasswordFieldSubmitFn onSubmitCb - Enter submit callback
  * any onSubmitUd                   - submit callback userdata
  */
-struct PasswordField {
-    TextInput base;
-    Button *revealBtn;
+struct PasswordFieldData {
+    TextInputData base;
+    Button revealBtn;
     PasswordFieldChangeFn onChangeCb;
     any onChangeUd;
     PasswordFieldSubmitFn onSubmitCb;

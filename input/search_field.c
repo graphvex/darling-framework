@@ -1,6 +1,7 @@
 /** darling/input/search_field.c -- SearchField inheriting TextInput. */
 
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "input/search_field_internal.h"
 #include "theme/theme.h"
 #include "nio/darling_memory.h"
@@ -15,14 +16,13 @@
 #define SF_CLEAR_SIZE  24.0f
 #define SF_CLEAR_PAD_R 6.0f
 
-_Static_assert(offsetof(SearchField, base) == 0, "SearchField must inherit TextInput at offset 0");
+_Static_assert(offsetof(SearchFieldData, base) == 0, "SearchField must inherit TextInput at offset 0");
 
 ;;INHERITS(TextInput)
 ;;DEFINITION
 /**
  * ============================================================================
- * DEFINITION: SearchField
- * ============================================================================
+ * DEFINITION: SearchField ============================================================================
  * Compound search input inheriting TextInput at offset 0 with a leading
  * "Search" indicator Label, an auto-hiding trailing clear ("x") Button, and
  * SearchField_onSearch notifications triggered on Enter submit or text change.
@@ -44,8 +44,8 @@ _Static_assert(offsetof(SearchField, base) == 0, "SearchField must inherit TextI
  *
  * --FIELDS-------------------------------
  * public   TextInput base         embedded TextInput at offset 0
- * private  Label *iconLbl         owns leading "Search" Label, 1:1
- * private  Button *clearBtn       owns trailing "x" clear Button, 1:1
+ * private  Label iconLbl         owns leading "Search" Label, 1:1
+ * private  Button clearBtn       owns trailing "x" clear Button, 1:1
  * private  SearchFieldSearchFn onSearchCb  search callback
  * private  any onSearchUd         search callback userdata
  * private  SearchFieldChangeFn onChangeCb  change callback
@@ -55,8 +55,7 @@ _Static_assert(offsetof(SearchField, base) == 0, "SearchField must inherit TextI
  * public   SearchField(...)       0/2-arity constructors
  *
  * --FUNCTIONS----------------------------
- * public   SearchField_destroy    destroys detached SearchField
- * public   SearchField_clear      clears query text and notifies observers
+ * public   SearchField_destroy    destroys detached SearchField public   SearchField_clear      clears query text and notifies observers
  *
  * --GETTERS------------------------------
  * public   SearchField_panel      returns base Panel pointer
@@ -71,97 +70,133 @@ _Static_assert(offsetof(SearchField, base) == 0, "SearchField must inherit TextI
  */
 
 ;;GETTER
-static TextInput *sfBaseMut(SearchField *sf)
+static TextInput sfBaseMut(SearchField sf)
 {
-    if (!sf)
+    SearchFieldData *d = sf.pointer;
+    if (!d || d == FREED)
+        return TextInput_zero();
+
+    TextInput out = TextInput_zero();
+    out.id = TYPE_BYTE_ARRAY;
+    out.pointer = &(*d).base;
+    return out;
+}
+
+;;GETTER
+static TextInput sfBaseConst(SearchField sf)
+{
+    SearchFieldData *d = sf.pointer;
+    if (!d || d == FREED)
+        return TextInput_zero();
+
+    TextInput out = TextInput_zero();
+    out.id = TYPE_BYTE_ARRAY;
+    out.pointer = &(*d).base;
+    return out;
+}
+
+;;GETTER
+static Label sfIconField(SearchField sf)
+{
+    SearchFieldData *d = sf.pointer;
+    if (!d || d == FREED)
+        return Label_zero();
+
+    return (*d).iconLbl;
+}
+
+;;SETTER
+static fn sfSetIconField(SearchField sf, Label lbl)
+{
+    SearchFieldData *d = sf.pointer;
+    if (d && d != FREED)
+        (*d).iconLbl = lbl;
+}
+
+;;GETTER
+static Button sfClearBtnField(SearchField sf)
+{
+    SearchFieldData *d = sf.pointer;
+    if (!d || d == FREED)
+        return Button_zero();
+
+    return (*d).clearBtn;
+}
+
+;;SETTER
+static fn sfSetClearBtnField(SearchField sf, Button btn)
+{
+    SearchFieldData *d = sf.pointer;
+    if (d && d != FREED)
+        (*d).clearBtn = btn;
+}
+
+;;GETTER
+static SearchFieldSearchFn sfOnSearchFn(SearchField sf)
+{
+    SearchFieldData *d = sf.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return &(*sf).base;
+    return (*d).onSearchCb;
 }
 
 ;;GETTER
-static const TextInput *sfBaseConst(const SearchField *sf)
+static any sfOnSearchUd(SearchField sf)
 {
-    if (!sf)
+    SearchFieldData *d = sf.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return &(*sf).base;
-}
-
-;;GETTER
-static Label *sfIconField(const SearchField *sf)
-{
-    return sf ? (*sf).iconLbl : nullptr;
+    return (*d).onSearchUd;
 }
 
 ;;SETTER
-static fn sfSetIconField(SearchField *sf, Label *lbl)
+static fn sfSetOnSearchFields(SearchField sf, SearchFieldSearchFn cb, any ud)
 {
-    if (sf)
-        (*sf).iconLbl = lbl;
-}
-
-;;GETTER
-static Button *sfClearBtnField(const SearchField *sf)
-{
-    return sf ? (*sf).clearBtn : nullptr;
-}
-
-;;SETTER
-static fn sfSetClearBtnField(SearchField *sf, Button *btn)
-{
-    if (sf)
-        (*sf).clearBtn = btn;
-}
-
-;;GETTER
-static SearchFieldSearchFn sfOnSearchFn(const SearchField *sf)
-{
-    return sf ? (*sf).onSearchCb : nullptr;
-}
-
-;;GETTER
-static any sfOnSearchUd(const SearchField *sf)
-{
-    return sf ? (*sf).onSearchUd : nullptr;
-}
-
-;;SETTER
-static fn sfSetOnSearchFields(SearchField *sf, SearchFieldSearchFn cb, any ud)
-{
-    if (!sf)
+    SearchFieldData *d = sf.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*sf).onSearchCb = cb;
-    (*sf).onSearchUd = ud;
+    (*d).onSearchCb = cb;
+    (*d).onSearchUd = ud;
 }
 
 ;;GETTER
-static SearchFieldChangeFn sfOnChangeFn(const SearchField *sf)
+static SearchFieldChangeFn sfOnChangeFn(SearchField sf)
 {
-    return sf ? (*sf).onChangeCb : nullptr;
+    SearchFieldData *d = sf.pointer;
+    if (!d || d == FREED)
+        return nullptr;
+
+    return (*d).onChangeCb;
 }
 
 ;;GETTER
-static any sfOnChangeUd(const SearchField *sf)
+static any sfOnChangeUd(SearchField sf)
 {
-    return sf ? (*sf).onChangeUd : nullptr;
+    SearchFieldData *d = sf.pointer;
+    if (!d || d == FREED)
+        return nullptr;
+
+    return (*d).onChangeUd;
 }
 
 ;;SETTER
-static fn sfSetOnChangeFields(SearchField *sf, SearchFieldChangeFn cb, any ud)
+static fn sfSetOnChangeFields(SearchField sf, SearchFieldChangeFn cb, any ud)
 {
-    if (!sf)
+    SearchFieldData *d = sf.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*sf).onChangeCb = cb;
-    (*sf).onChangeUd = ud;
+    (*d).onChangeCb = cb;
+    (*d).onChangeUd = ud;
 }
 
-static fn sfSyncClearVisible(SearchField *sf)
+static fn sfSyncClearVisible(SearchField sf)
 {
-    Button *btn = sfClearBtnField(sf);
-    if (!btn)
+    Button btn = sfClearBtnField(sf);
+    if (!btn.pointer)
         return;
 
     string txt = TextInput_text(sfBaseConst(sf));
@@ -169,17 +204,17 @@ static fn sfSyncClearVisible(SearchField *sf)
     (Panel_setVisible)(Button_panel(btn), hasText);
 }
 
-static fn sfSyncChromeLayout(SearchField *sf, f32 width, f32 height)
+static fn sfSyncChromeLayout(SearchField sf, f32 width, f32 height)
 {
-    if (!sf)
+    if (!sf.pointer)
         return;
 
     f32 w = width > 0.0f ? width : SF_DEFAULT_W;
     f32 h = height > 0.0f ? height : SF_DEFAULT_H;
 
     f32 leftInset = 0.0f;
-    Label *icon = sfIconField(sf);
-    if (icon) {
+    Label icon = sfIconField(sf);
+    if (icon.pointer) {
         f32 iw = Label_width(icon);
         f32 ih = Label_height(icon);
         Label_setOffset(icon, SF_ICON_PAD_L, (h - ih) * 0.5f);
@@ -187,8 +222,8 @@ static fn sfSyncChromeLayout(SearchField *sf, f32 width, f32 height)
     }
 
     f32 rightInset = 0.0f;
-    Button *btn = sfClearBtnField(sf);
-    if (btn) {
+    Button btn = sfClearBtnField(sf);
+    if (btn.pointer) {
         f32 sz = SF_CLEAR_SIZE;
         if (sz > h - 10.0f)
             sz = h - 10.0f;
@@ -197,7 +232,7 @@ static fn sfSyncChromeLayout(SearchField *sf, f32 width, f32 height)
             sz = 16.0f;
 
         Button_setSize(btn, sz, sz);
-        Panel *bp = Button_panel(btn);
+        Panel bp = Button_panel(btn);
         f32 bx = w - sz - SF_CLEAR_PAD_R;
         if (bx < 2.0f)
             bx = 2.0f;
@@ -209,10 +244,12 @@ static fn sfSyncChromeLayout(SearchField *sf, f32 width, f32 height)
     TextInput_setContentInsets(sfBaseMut(sf), leftInset, rightInset);
 }
 
-static fn sfObservedChange([[maybe_unused]] TextInput *ti, string text, any ud)
+static fn sfObservedChange([[maybe_unused]] TextInput ti, string text, any ud)
 {
-    SearchField *sf = (SearchField*) ud;
-    if (!sf)
+    SearchField sf = SearchField_zero();
+    sf.id = TYPE_BYTE_ARRAY;
+    sf.pointer = (SearchFieldData*) ud;
+    if (!sf.pointer)
         return;
 
     sfSyncClearVisible(sf);
@@ -226,10 +263,12 @@ static fn sfObservedChange([[maybe_unused]] TextInput *ti, string text, any ud)
         scb(sf, text, sfOnSearchUd(sf));
 }
 
-static fn sfObservedSubmit([[maybe_unused]] TextInput *ti, string text, any ud)
+static fn sfObservedSubmit([[maybe_unused]] TextInput ti, string text, any ud)
 {
-    SearchField *sf = (SearchField*) ud;
-    if (!sf)
+    SearchField sf = SearchField_zero();
+    sf.id = TYPE_BYTE_ARRAY;
+    sf.pointer = (SearchFieldData*) ud;
+    if (!sf.pointer)
         return;
 
     SearchFieldSearchFn scb = sfOnSearchFn(sf);
@@ -237,18 +276,23 @@ static fn sfObservedSubmit([[maybe_unused]] TextInput *ti, string text, any ud)
         scb(sf, text, sfOnSearchUd(sf));
 }
 
-static fn sfOnClearClick([[maybe_unused]] Button *btn, any ud)
+static fn sfOnClearClick([[maybe_unused]] Button btn, any ud)
 {
-    SearchField_clear((SearchField*) ud);
+    SearchField _h = SearchField_zero();
+    _h.id = TYPE_BYTE_ARRAY;
+    _h.pointer = (SearchFieldData*) ud;
+    SearchField_clear(_h);
 }
 
-static fn sfLayoutHook(Panel *panel, Rect resolvedRect, any ud)
+static fn sfLayoutHook(Panel panel, Rect resolvedRect, any ud)
 {
-    SearchField *sf = (SearchField*) ud;
-    if (!sf)
+    SearchField sf = SearchField_zero();
+    sf.id = TYPE_BYTE_ARRAY;
+    sf.pointer = (SearchFieldData*) ud;
+    if (!sf.pointer)
         return;
 
-    f32 childUis = panel ? Panel_effectiveUiScale(panel) : 1.0f;
+    f32 childUis = panel.pointer ? Panel_effectiveUiScale(panel) : 1.0f;
     if (childUis < 0.05f)
         childUis = 1.0f;
 
@@ -256,57 +300,62 @@ static fn sfLayoutHook(Panel *panel, Rect resolvedRect, any ud)
     TextInput_onResolveLayout(sfBaseMut(sf), resolvedRect);
 }
 
-static fn sfCleanupHook([[maybe_unused]] Panel *panel, any ud)
+static fn sfCleanupHook([[maybe_unused]] Panel panel, any ud)
 {
-    SearchField *sf = (SearchField*) ud;
-    if (sf)
+    SearchField sf = SearchField_zero();
+    sf.id = TYPE_BYTE_ARRAY;
+    sf.pointer = (SearchFieldData*) ud;
+    if (sf.pointer)
         TextInput_cleanup(sfBaseMut(sf));
 }
 
-static SearchField *SearchField_init(f32 width, f32 height)
+static SearchField SearchField_init(f32 width, f32 height)
 {
     f32 w = (isfinite(width) && width > 0.0f) ? width : SF_DEFAULT_W;
     f32 h = (isfinite(height) && height > 0.0f) ? height : SF_DEFAULT_H;
 
-    SearchField *sf = (SearchField*) MemoryArena_alloc(Darling_arena(), 0, sizeof(SearchField));
-    if (!sf)
-        return nullptr;
+    SearchFieldData *d = (SearchFieldData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(SearchFieldData));
+    if (!d)
+        return SearchField_zero();
 
-    memset(sf, 0, sizeof(SearchField));
-    TextInput *ti = sfBaseMut(sf);
-    Panel *p = TextInput_panel(ti);
+    memset(d, 0, sizeof(SearchFieldData));
+    SearchField sf = SearchField_zero();
+    sf.id = TYPE_BYTE_ARRAY;
+    sf.pointer = d;
+    TextInput ti = sfBaseMut(sf);
+    Panel p = TextInput_panel(ti);
 
     PanelHandler handler;
     memset(&handler, 0, sizeof(PanelHandler));
     handler.panel = p;
-    handler.instance = sf;
+    handler.instance = sf.pointer;
     handler.kind = PANEL_KIND_PANEL;
 
     if (!TextInput_initInPlace(ti, TEXT_INPUT_SINGLE, w, h, handler)) {
-        MemoryArena_free(Darling_arena(), sf);
-        return nullptr;
+        MemoryArena_free(Darling_arena(), sf.pointer);
+        return SearchField_zero();
     }
 
-    (Panel_setOnCleanup)(p, sfCleanupHook, sf);
+    (Panel_setOnCleanup)(p, sfCleanupHook, sf.pointer);
 
-    Label *icon = Label("Search", Theme_color(THEME_COLOR_TEXT_MUTED));
-    Button *clr = Button("x", SF_CLEAR_SIZE, SF_CLEAR_SIZE);
-    if (!icon || !clr) {
-        Button_destroy(clr);
-        Label_destroy(icon);
-        Panel_destroy(p);
-        return nullptr;
+    Label icon = Label("Search", Theme_color(THEME_COLOR_TEXT_MUTED));
+    Button clr = Button("x", SF_CLEAR_SIZE, SF_CLEAR_SIZE);
+    if (!icon.pointer || !clr.pointer) {
+        Button_destroy(&clr);
+        Label_destroy(&icon);
+        Panel_destroy(&p);
+        return SearchField_zero();
     }
     if (!(Panel_addLabel)(p, icon)) {
-        Button_destroy(clr);
-        Label_destroy(icon);
-        Panel_destroy(p);
-        return nullptr;
+        Button_destroy(&clr);
+        Label_destroy(&icon);
+        Panel_destroy(&p);
+        return SearchField_zero();
     }
     if (!(Panel_add)(p, Button_panel(clr))) {
-        Button_destroy(clr);
-        Panel_destroy(p);
-        return nullptr;
+        Button_destroy(&clr);
+        Panel_destroy(&p);
+        return SearchField_zero();
     }
 
     Label_setFont(icon, "Helvetica Neue", 12.0f, true);
@@ -319,26 +368,26 @@ static SearchField *SearchField_init(f32 width, f32 height)
     Button_setTextColor(clr, Theme_color(THEME_COLOR_TEXT_MUTED));
     (Panel_setRadius)(Button_panel(clr), SF_CLEAR_SIZE * 0.5f);
     (Panel_setVisible)(Button_panel(clr), false);
-    Button_onClick(clr, sfOnClearClick, sf);
+    Button_onClick(clr, sfOnClearClick, sf.pointer);
 
     sfSetIconField(sf, icon);
     sfSetClearBtnField(sf, clr);
     TextInput_setPlaceholder(ti, "Search...");
-    TextInput_setObserver(ti, sfObservedChange, sfObservedSubmit, nullptr, sf);
-    (Panel_setOnLayout)(p, sfLayoutHook, sf);
+    TextInput_setObserver(ti, sfObservedChange, sfObservedSubmit, nullptr, sf.pointer);
+    (Panel_setOnLayout)(p, sfLayoutHook, sf.pointer);
 
     sfSyncChromeLayout(sf, w, h);
     return sf;
 }
 
 ;;CONSTRUCTOR
-SearchField *SearchField_0()
+SearchField SearchField_0()
 {
     return SearchField_init(SF_DEFAULT_W, SF_DEFAULT_H);
 }
 
 ;;CONSTRUCTOR
-SearchField *SearchField_2(f32 width, f32 height)
+SearchField SearchField_2(f32 width, f32 height)
 {
     return SearchField_init(width, height);
 }
@@ -349,38 +398,38 @@ fn SearchField_destroy(SearchField *sf)
     if (!sf)
         return;
 
-    Panel *p = SearchField_panel(sf);
-    if (p && !Panel_parent(p) && !Panel_isOwnedByFrame(p))
-        Panel_destroy(p);
+    Panel p = SearchField_panel(*sf);
+    if (p.pointer && !Panel_parent(p).pointer && !Panel_isOwnedByFrame(p))
+        Panel_destroy(&p);
 }
 
-Panel *SearchField_panel(const SearchField *sf)
+Panel SearchField_panel(SearchField sf)
 {
     return TextInput_panel(sfBaseConst(sf));
 }
 
-fn SearchField_setText(SearchField *sf, string text)
+fn SearchField_setText(SearchField sf, string text)
 {
-    if (!sf)
+    if (!sf.pointer)
         return;
 
     TextInput_setText(sfBaseMut(sf), text);
     sfSyncClearVisible(sf);
 }
 
-string SearchField_text(const SearchField *sf)
+string SearchField_text(SearchField sf)
 {
     return TextInput_text(sfBaseConst(sf));
 }
 
-fn SearchField_setPlaceholder(SearchField *sf, string placeholder)
+fn SearchField_setPlaceholder(SearchField sf, string placeholder)
 {
     TextInput_setPlaceholder(sfBaseMut(sf), placeholder);
 }
 
-fn SearchField_clear(SearchField *sf)
+fn SearchField_clear(SearchField sf)
 {
-    if (!sf)
+    if (!sf.pointer)
         return;
 
     TextInput_setText(sfBaseMut(sf), "");
@@ -395,12 +444,12 @@ fn SearchField_clear(SearchField *sf)
         scb(sf, "", sfOnSearchUd(sf));
 }
 
-fn SearchField_onSearch(SearchField *sf, SearchFieldSearchFn cb, any userdata)
+fn SearchField_onSearch(SearchField sf, SearchFieldSearchFn cb, any userdata)
 {
     sfSetOnSearchFields(sf, cb, userdata);
 }
 
-fn SearchField_onChange(SearchField *sf, SearchFieldChangeFn cb, any userdata)
+fn SearchField_onChange(SearchField sf, SearchFieldChangeFn cb, any userdata)
 {
     sfSetOnChangeFields(sf, cb, userdata);
 }

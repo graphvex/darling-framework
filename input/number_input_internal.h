@@ -17,10 +17,7 @@
  * NumberInput storage inheriting Panel at offset 0.
  *
  * Panel base                      - embedded host Panel at offset 0
- * Button *decBtn                  - owned '-' decrement Button
- * Button *incBtn                  - owned '+' increment Button
- * Label *valueLabel               - owned centered formatted numeric Label
- * f32 minVal                      - sanitized minimum range bound
+ * Button decBtn                  - owned '-' decrement Button Button incBtn                  - owned '+' increment Button Label valueLabel               - owned centered formatted numeric Label f32 minVal                      - sanitized minimum range bound
  * f32 maxVal                      - sanitized maximum range bound
  * f32 step                        - sanitized step increment (> 0)
  * f32 currentVal                  - clamped finite numeric value
@@ -29,11 +26,11 @@
  * NumberInputChangeFn onChangeCb  - value change callback
  * any onChangeUd                  - change callback userdata
  */
-struct NumberInput {
-    ContentPanel base;
-    Button *decBtn;
-    Button *incBtn;
-    Label *valueLabel;
+struct NumberInputData {
+    ContentPanelData base;
+    Button decBtn;
+    Button incBtn;
+    Label valueLabel;
     f32 minVal;
     f32 maxVal;
     f32 step;

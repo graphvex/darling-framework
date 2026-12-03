@@ -1,6 +1,7 @@
 /** darling/kit/pill.c -- rounded capsule Pill inheriting Panel at offset 0. */
 
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "kit/pill_internal.h"
 #include "theme/theme.h"
 #include "nio/darling_memory.h"
@@ -12,7 +13,7 @@
 #define PILL_FONT_SIZE  12.0f
 #define PILL_MIN_HEIGHT 22.0f
 
-_Static_assert(offsetof(Pill, base) == 0, "Pill must inherit Panel at offset 0");
+_Static_assert(offsetof(PillData, base) == 0, "Pill must inherit Panel at offset 0");
 
 ;;INHERITS(Panel)
 ;;DEFINITION
@@ -41,8 +42,7 @@ _Static_assert(offsetof(Pill, base) == 0, "Pill must inherit Panel at offset 0")
  *
  * --FIELDS-------------------------------
  * public   Panel base          embedded Panel at offset 0
- * private  Label *label        owned caption Label
- * private  utf8 text[]         owned NUL-terminated caption buffer
+ * private  Label label        owned caption Label private  utf8 text[]         owned NUL-terminated caption buffer
  * private  u32 fillRGBA        capsule fill color
  * private  u32 textRGBA        caption color
  *
@@ -50,8 +50,7 @@ _Static_assert(offsetof(Pill, base) == 0, "Pill must inherit Panel at offset 0")
  * public   Pill(...)           0/1/3-arity constructors
  *
  * --FUNCTIONS----------------------------
- * public   Pill_destroy        destroys detached Pill
- * private  pillCopyText        copies bounded caption text
+ * public   Pill_destroy        destroys detached Pill private  pillCopyText        copies bounded caption text
  * private  pillSyncLayout      updates size, capsule radius, and label offset
  * private  pillLayoutHook      Panel_setOnLayout callback
  *
@@ -66,70 +65,83 @@ _Static_assert(offsetof(Pill, base) == 0, "Pill must inherit Panel at offset 0")
  */
 
 ;;GETTER
-static Panel *Pill_baseMut(Pill *p)
+static Panel Pill_baseMut(Pill p)
 {
-    if (!p)
-        return nullptr;
+    PillData *d = p.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*p).base;
+    Panel out = Panel_zero();
+    out.id = p.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static const Panel *Pill_baseConst(const Pill *p)
+static Panel Pill_baseConst(Pill p)
 {
-    if (!p)
-        return nullptr;
+    PillData *d = p.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*p).base;
+    Panel out = Panel_zero();
+    out.id = p.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static Label *Pill_labelField(const Pill *p)
+static Label Pill_labelField(Pill p)
 {
-    if (!p)
-        return nullptr;
+    PillData *d = p.pointer;
+    if (!d || d == FREED)
+        return Label_zero();
 
-    return (*p).label;
+    return (*d).label;
 }
 
 ;;SETTER
-static fn Pill_setLabelField(Pill *p, Label *l)
+static fn Pill_setLabelField(Pill p, Label l)
 {
-    if (!p)
+    PillData *d = p.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*p).label = l;
+    (*d).label = l;
 }
 
 ;;GETTER
-static string Pill_textField(const Pill *p)
+static string Pill_textField(Pill p)
 {
-    if (!p)
+    PillData *d = p.pointer;
+    if (!d || d == FREED)
         return "";
 
-    return (*p).text;
+    return (*d).text;
 }
 
 ;;GETTER
-static utf8 *Pill_textBuf(Pill *p)
+static utf8 *Pill_textBuf(Pill p)
 {
-    if (!p)
+    PillData *d = p.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*p).text;
+    return (*d).text;
 }
 
 ;;SETTER
-static fn Pill_setColorFields(Pill *p, u32 fillRGBA, u32 textRGBA)
+static fn Pill_setColorFields(Pill p, u32 fillRGBA, u32 textRGBA)
 {
-    if (!p)
+    PillData *d = p.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*p).fillRGBA = fillRGBA;
-    (*p).textRGBA = textRGBA;
+    (*d).fillRGBA = fillRGBA;
+    (*d).textRGBA = textRGBA;
 }
 
-static fn pillCopyText(Pill *p, string text)
+static fn pillCopyText(Pill p, string text)
 {
     utf8 *dst = Pill_textBuf(p);
     if (!dst)
@@ -150,10 +162,10 @@ static fn pillCopyText(Pill *p, string text)
     dst[n] = '\0';
 }
 
-static fn pillCenterLabel(Pill *p, f32 w, f32 h)
+static fn pillCenterLabel(Pill p, f32 w, f32 h)
 {
-    Label *l = Pill_labelField(p);
-    if (!l)
+    Label l = Pill_labelField(p);
+    if (!l.pointer)
         return;
 
     f32 lw = 0.0f;
@@ -164,11 +176,11 @@ static fn pillCenterLabel(Pill *p, f32 w, f32 h)
     Label_setOffset(l, ox, oy);
 }
 
-static fn pillSyncLayout(Pill *p)
+static fn pillSyncLayout(Pill p)
 {
-    Panel *base = Pill_baseMut(p);
-    Label *l = Pill_labelField(p);
-    if (!base || !l)
+    Panel base = Pill_baseMut(p);
+    Label l = Pill_labelField(p);
+    if (!base.pointer || !l.pointer)
         return;
 
     f32 lw = 0.0f;
@@ -187,10 +199,12 @@ static fn pillSyncLayout(Pill *p)
     pillCenterLabel(p, w, h);
 }
 
-static fn pillLayoutHook([[maybe_unused]] Panel *panel, Rect resolvedRect, any ud)
+static fn pillLayoutHook([[maybe_unused]] Panel panel, Rect resolvedRect, any ud)
 {
-    Pill *p = (Pill*) ud;
-    if (!p || resolvedRect.width <= 0.0f || resolvedRect.height <= 0.0f)
+    Pill p = Pill_zero();
+    p.id = TYPE_BYTE_ARRAY;
+    p.pointer = (PillData*) ud;
+    if (!p.pointer || resolvedRect.width <= 0.0f || resolvedRect.height <= 0.0f)
         return;
 
     (Panel_setRadius)(panel, resolvedRect.height * 0.5f);
@@ -198,46 +212,49 @@ static fn pillLayoutHook([[maybe_unused]] Panel *panel, Rect resolvedRect, any u
 }
 
 ;;CONSTRUCTOR
-Pill *Pill_3(string text, u32 fillRGBA, u32 textRGBA)
+Pill Pill_3(string text, u32 fillRGBA, u32 textRGBA)
 {
-    Pill *pill = (Pill*) MemoryArena_alloc(Darling_arena(), 0, sizeof(Pill));
-    if (!pill)
-        return nullptr;
+    PillData *d = (PillData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(PillData));
+    if (!d)
+        return Pill_zero();
 
-    memset(pill, 0, sizeof(Pill));
-    Panel *base = Pill_baseMut(pill);
-    if (!ContentPanel_initBase((ContentPanel*) base, 48.0f, PILL_MIN_HEIGHT, PanelHandler_fromPanel(base))) {
-        MemoryArena_free(Darling_arena(), pill);
-        return nullptr;
+    memset(d, 0, sizeof(PillData));
+    Pill pill = Pill_zero();
+    pill.id = TYPE_BYTE_ARRAY;
+    pill.pointer = d;
+    Panel base = Pill_baseMut(pill);
+    if (!ContentPanel_initBase(ContentPanel_fromPanel(Panel_as(base)), 48.0f, PILL_MIN_HEIGHT, PanelHandler_fromPanel(base))) {
+        MemoryArena_free(Darling_arena(), pill.pointer);
+        return Pill_zero();
     }
 
     pillCopyText(pill, text);
     Pill_setColorFields(pill, fillRGBA, textRGBA);
 
-    Label *l = Label(Pill_textField(pill), textRGBA);
-    if (!l || !(Panel_addLabel)(base, l)) {
-        Label_destroy(l);
-        Panel_destroy(base);
-        return nullptr;
+    Label l = Label(Pill_textField(pill), textRGBA);
+    if (!l.pointer || !(Panel_addLabel)(base, l)) {
+        Label_destroy(&l);
+        Panel_destroy(&base);
+        return Pill_zero();
     }
 
     Label_setFont(l, "Helvetica", PILL_FONT_SIZE, true);
     Pill_setLabelField(pill, l);
     (Panel_setBackground)(base, fillRGBA);
-    (Panel_setOnLayout)(base, pillLayoutHook, pill);
+    (Panel_setOnLayout)(base, pillLayoutHook, pill.pointer);
 
     pillSyncLayout(pill);
     return pill;
 }
 
 ;;CONSTRUCTOR
-Pill *Pill_1(string text)
+Pill Pill_1(string text)
 {
     return Pill_3(text, Theme_color(THEME_COLOR_SURFACE_ALT), Theme_color(THEME_COLOR_TEXT));
 }
 
 ;;CONSTRUCTOR
-Pill *Pill_0()
+Pill Pill_0()
 {
     return Pill_1("");
 }
@@ -248,66 +265,66 @@ fn Pill_destroy(Pill *pill)
     if (!pill)
         return;
 
-    Panel *p = Pill_panel(pill);
-    if (p && !(Panel_parent)(p) && !(Panel_isOwnedByFrame)(p))
-        Panel_destroy(p);
+    Panel p = Pill_panel(*pill);
+    if (p.pointer && !(Panel_parent)(p).pointer && !(Panel_isOwnedByFrame)(p))
+        Panel_destroy(&p);
 }
 
 ;;GETTER
-Panel *Pill_panel(const Pill *pill)
+Panel Pill_panel(Pill pill)
 {
-    return (Panel*) Pill_baseConst(pill);
+    return (Panel ) Pill_baseConst(pill);
 }
 
-fn (Pill_setText)(Pill *pill, string text)
+fn (Pill_setText)(Pill pill, string text)
 {
-    if (!pill)
+    if (!pill.pointer)
         return;
 
     pillCopyText(pill, text);
-    Label *l = Pill_labelField(pill);
-    if (l)
+    Label l = Pill_labelField(pill);
+    if (l.pointer)
         Label_setText(l, Pill_textField(pill));
 
     pillSyncLayout(pill);
 }
 
-fn Pill_setTextArgs(Pill *pill, const PrintArg *args, bytes count)
+fn Pill_setTextArgs(Pill pill, const PrintArg *args, bytes count)
 {
-    if (!pill)
+    if (!pill.pointer)
         return;
 
-    Label *l = Pill_labelField(pill);
-    if (l) {
+    Label l = Pill_labelField(pill);
+    if (l.pointer) {
         Label_setTextArgs(l, args, count);
         pillCopyText(pill, Label_text(l));
     }
     pillSyncLayout(pill);
 }
 
-string Pill_text(const Pill *pill)
+string Pill_text(Pill pill)
 {
-    if (!pill)
+    if (!pill.pointer)
         return "";
 
-    Label *l = Pill_labelField(pill);
-    if (l && Label_hasReactive(l))
+    Label l = Pill_labelField(pill);
+    if (l.pointer && Label_hasReactive(l))
         return Label_text(l);
 
     return Pill_textField(pill);
 }
 
-fn Pill_setColors(Pill *pill, u32 fillRGBA, u32 textRGBA)
+fn Pill_setColors(Pill pill, u32 fillRGBA, u32 textRGBA)
 {
-    if (!pill)
+    if (!pill.pointer)
         return;
 
     Pill_setColorFields(pill, fillRGBA, textRGBA);
-    Panel *base = Pill_baseMut(pill);
-    if (base)
+    Panel base = Pill_baseMut(pill);
+    if (base.pointer)
         (Panel_setBackground)(base, fillRGBA);
 
-    Label *l = Pill_labelField(pill);
-    if (l)
+    Label l = Pill_labelField(pill);
+    if (l.pointer)
         Label_setColor(l, textRGBA);
 }

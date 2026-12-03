@@ -24,11 +24,8 @@
  * bool isFolder         - true when node can expand/collapse children
  * bool expanded         - current expansion state
  * any userdata          - caller-supplied node context
- * Panel *rowPanel       - mounted child Panel representing this row
- * Label *chevronLabel   - folder chevron / leaf spacer Label
- * Label *titleLabel     - primary title Label
- * Label *badgeLabel     - optional right-aligned badge Label
- */
+ * Panel rowPanel       - mounted child Panel representing this row
+ * Label chevronLabel   - folder chevron / leaf spacer Label Label titleLabel     - primary title Label Label badgeLabel     - optional right-aligned badge Label */
 typedef struct CollapseNode {
     u32 id;
     u32 parentId;
@@ -38,17 +35,16 @@ typedef struct CollapseNode {
     bool isFolder;
     bool expanded;
     any userdata;
-    Panel *rowPanel;
-    Label *chevronLabel;
-    Label *titleLabel;
-    Label *badgeLabel;
+    Panel rowPanel;
+    Label chevronLabel;
+    Label titleLabel;
+    Label badgeLabel;
 } CollapseNode;
 
 /**
  * CollapseListPanel storage inheriting Panel at offset 0.
  *
- * ContentPanel base           - embedded host Panel
- * CollapseNode *nodes         - growable arena-allocated node array
+ * ContentPanel base           - embedded host Panel CollapseNode *nodes         - growable arena-allocated node array
  * u32 nodeCount               - active node count
  * u32 nodeCap                 - allocated capacity of nodes array
  * u32 selectedId              - active selected nodeId (0 = none)
@@ -66,8 +62,8 @@ typedef struct CollapseNode {
  * CollapseSelectFn onSelectCb - optional selection callback
  * any onSelectUd              - caller context forwarded to onSelectCb
  */
-struct CollapseListPanel {
-    ContentPanel base;
+struct CollapseListPanelData {
+    ContentPanelData base;
     CollapseNode *nodes;
     u32 nodeCount;
     u32 nodeCap;

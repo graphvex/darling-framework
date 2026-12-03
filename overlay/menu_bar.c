@@ -1,11 +1,12 @@
 #define DARLING_PANEL_IMPL
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "overlay/menu_bar_internal.h"
 #include "nio/darling_memory.h"
 
 #include <string.h>
 
-_Static_assert(offsetof(MenuBar, base) == 0, "MenuBar must embed Panel at offset 0");
+_Static_assert(offsetof(MenuBarData, base) == 0, "MenuBar must embed Panel at offset 0");
 
 #define MENU_BAR_DEFAULT_WIDTH  800.0f
 #define MENU_BAR_DEFAULT_HEIGHT 32.0f
@@ -25,8 +26,7 @@ _Static_assert(offsetof(MenuBar, base) == 0, "MenuBar must embed Panel at offset
 ;;DEFINITION
 /**
  * ============================================================================
- * DEFINITION: MenuBar
- * ============================================================================
+ * DEFINITION: MenuBar ============================================================================
  * Cross-platform in-window horizontal menu bar inheriting Panel at offset 0
  * (PANEL_KIND_MENU_BAR). Hosts top-level trigger Buttons that open anchored
  * Menu overlays in Frame_overlay, and optionally synchronizes its menu
@@ -50,23 +50,17 @@ _Static_assert(offsetof(MenuBar, base) == 0, "MenuBar must embed Panel at offset
  * private  Panel base              embedded host Panel (offset 0)
  * private  MenuBarSlot menus[]     top-level menu slots
  * private  u32 menuCount           active menu count
- * private  Frame *hostFrame        borrowed Frame for dropdown overlays
- * private  OsMenuBar *nativeBar    owned native OsMenuBar handle
+ * private  Frame hostFrame        borrowed Frame for dropdown overlays
+ * private  OsMenuBar nativeBar    owned native OsMenuBar handle
  *
  * --CONSTRUCTORS-------------------------
- * public   MenuBar_0()             default-sized MenuBar
- * public   MenuBar_2(w, h)         explicit-sized MenuBar
- *
- * --FUNCTIONS----------------------------
- * public   MenuBar_destroy         cleans up and frees MenuBar
- * public   MenuBar_bindFrame       binds host Frame for dropdowns
+ * public   MenuBar_0()             default-sized MenuBar public   MenuBar_2(w, h)         explicit-sized MenuBar * --FUNCTIONS----------------------------
+ * public   MenuBar_destroy         cleans up and frees MenuBar public   MenuBar_bindFrame       binds host Frame for dropdowns
  * public   MenuBar_addMenu         appends top-level menu and dropdown
  * public   MenuBar_addItem         appends item to menu dropdown
  * public   MenuBar_addSeparator    appends separator to menu dropdown
- * public   MenuBar_syncNative      builds and installs native OsMenuBar
- * public   MenuBar_onResolveLayout positions trigger buttons horizontally
- * public   MenuBar_onCleanup       destroys dropdowns and native OsMenuBar
- * private  copyBoundedText         copies string into fixed utf8 buffer
+ * public   MenuBar_syncNative      builds and installs native OsMenuBar public   MenuBar_onResolveLayout positions trigger buttons horizontally
+ * public   MenuBar_onCleanup       destroys dropdowns and native OsMenuBar private  copyBoundedText         copies string into fixed utf8 buffer
  * private  measureTriggerWidth     computes trigger button width from title
  * private  menuBarTriggerOnClick   ButtonClickFn opening anchored dropdown
  * private  menuBarNativeTrampoline OsMenuActionFn forwarding to MenuActionFn
@@ -79,87 +73,105 @@ _Static_assert(offsetof(MenuBar, base) == 0, "MenuBar must embed Panel at offset
  */
 
 ;;GETTER
-Panel *MenuBar_panel(const MenuBar *bar)
+Panel MenuBar_panel(MenuBar bar)
 {
-    if (!bar)
-        return nullptr;
+    MenuBarData *d = bar.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*bar).base;
+    Panel out = Panel_zero();
+    out.id = bar.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-u32 MenuBar_menuCount(const MenuBar *bar)
+u32 MenuBar_menuCount(MenuBar bar)
 {
-    if (!bar)
+    MenuBarData *d = bar.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*bar).menuCount;
+    return (*d).menuCount;
 }
 
 ;;SETTER
-static fn MenuBar_setMenuCountField(MenuBar *bar, u32 count)
+static fn MenuBar_setMenuCountField(MenuBar bar, u32 count)
 {
-    if (bar)
-        (*bar).menuCount = count;
+    MenuBarData *d = bar.pointer;
+    if (d && d != FREED)
+        (*d).menuCount = count;
 }
 
 ;;GETTER
-static Frame *MenuBar_hostFrameField(const MenuBar *bar)
+static Frame MenuBar_hostFrameField(MenuBar bar)
 {
-    if (!bar)
-        return nullptr;
+    MenuBarData *d = bar.pointer;
+    if (!d || d == FREED)
+        return Frame_zero();
 
-    return (*bar).hostFrame;
+    return (*d).hostFrame;
 }
 
 ;;SETTER
-static fn MenuBar_setHostFrameField(MenuBar *bar, Frame *frame)
+static fn MenuBar_setHostFrameField(MenuBar bar, Frame frame)
 {
-    if (bar)
-        (*bar).hostFrame = frame;
+    MenuBarData *d = bar.pointer;
+    if (d && d != FREED)
+        (*d).hostFrame = frame;
 }
 
 ;;GETTER
-static OsMenuBar *MenuBar_nativeBarField(const MenuBar *bar)
+static OsMenuBar MenuBar_nativeBarField(MenuBar bar)
 {
-    if (!bar)
-        return nullptr;
+    MenuBarData *d = bar.pointer;
+    if (!d || d == FREED)
+    {
+        OsMenuBar emptyM;
+        emptyM.id = 0;
+        emptyM.pointer = nullptr;
+        return emptyM;
+    }
 
-    return (*bar).nativeBar;
+    return (*d).nativeBar;
 }
 
 ;;SETTER
-static fn MenuBar_setNativeBarField(MenuBar *bar, OsMenuBar *nativeBar)
+static fn MenuBar_setNativeBarField(MenuBar bar, OsMenuBar nativeBar)
 {
-    if (bar)
-        (*bar).nativeBar = nativeBar;
+    MenuBarData *d = bar.pointer;
+    if (d && d != FREED)
+        (*d).nativeBar = nativeBar;
 }
 
 ;;GETTER
-static MenuBarSlot MenuBar_slotAt(const MenuBar *bar, u32 index)
+static MenuBarSlot MenuBar_slotAt(MenuBar bar, u32 index)
 {
+    MenuBarData *d = bar.pointer;
     MenuBarSlot empty;
     memset(&empty, 0, sizeof(MenuBarSlot));
-    if (!bar || index >= MENU_BAR_MAX_MENUS)
+    if (!d || d == FREED || index >= MENU_BAR_MAX_MENUS)
         return empty;
 
-    return (*bar).menus[index];
+    return (*d).menus[index];
 }
 
 ;;GETTER
-static MenuBarSlot *MenuBar_slotPtrMut(MenuBar *bar, u32 index)
+static MenuBarSlot *MenuBar_slotPtrMut(MenuBar bar, u32 index)
 {
-    if (!bar || index >= MENU_BAR_MAX_MENUS)
+    MenuBarData *d = bar.pointer;
+    if (!d || d == FREED || index >= MENU_BAR_MAX_MENUS)
         return nullptr;
 
-    return &(*bar).menus[index];
+    return &(*d).menus[index];
 }
 
 ;;SETTER
-static fn MenuBar_setSlotAt(MenuBar *bar, u32 index, MenuBarSlot slot)
+static fn MenuBar_setSlotAt(MenuBar bar, u32 index, MenuBarSlot slot)
 {
-    if (bar && index < MENU_BAR_MAX_MENUS)
-        (*bar).menus[index] = slot;
+    MenuBarData *d = bar.pointer;
+    if (bar.pointer && index < MENU_BAR_MAX_MENUS)
+        (*d).menus[index] = slot;
 }
 
 /**
@@ -204,28 +216,27 @@ static f32 measureTriggerWidth(string title)
 
 /**
  * Button click callback opening the associated dropdown Menu below trigger.
- * @param button   clicked trigger Button
- * @param userdata borrowed MenuBarSlot pointer
+ * @param button   clicked trigger Button @param userdata borrowed MenuBarSlot pointer
  */
-static fn menuBarTriggerOnClick(Button *button, any userdata)
+static fn menuBarTriggerOnClick(Button button, any userdata)
 {
     if (!userdata)
         return;
 
     MenuBarSlot copy = *(MenuBarSlot*) userdata;
-    MenuBar *bar = copy.owner;
-    if (!bar || !copy.dropdown)
+    MenuBar bar = copy.owner;
+    if (!bar.pointer || !copy.dropdown.pointer)
         return;
 
-    Frame *frame = MenuBar_hostFrameField(bar);
-    if (!frame)
+    Frame frame = MenuBar_hostFrameField(bar);
+    if (!frame.pointer)
         return;
 
     bool wasOpen = Menu_isOpen(copy.dropdown);
     u32 count = MenuBar_menuCount(bar);
     for (u32 i = 0u; i < count; i++) {
         MenuBarSlot other = MenuBar_slotAt(bar, i);
-        if (other.dropdown && Menu_isOpen(other.dropdown))
+        if (other.dropdown.pointer && Menu_isOpen(other.dropdown))
             Menu_close(other.dropdown);
     }
 
@@ -253,20 +264,21 @@ static fn menuBarNativeTrampoline(u32 itemId, any userdata)
 
 /**
  * Panel layout hook forwarding layout resolution to MenuBar_onResolveLayout.
- * @param panel        MenuBar base Panel
- * @param resolvedRect resolved rectangle in Frame space
+ * @param panel        MenuBar base Panel @param resolvedRect resolved rectangle in Frame space
  * @param userdata     borrowed MenuBar pointer
  */
-static fn menuBarLayoutHook(Panel *panel, Rect resolvedRect, any userdata)
+static fn menuBarLayoutHook(Panel panel, Rect resolvedRect, any userdata)
 {
     (discard) panel;
-    MenuBar *bar = (MenuBar*) userdata;
-    if (bar)
+    MenuBar bar = MenuBar_zero();
+    bar.id = TYPE_BYTE_ARRAY;
+    bar.pointer = (MenuBarData*) userdata;
+    if (bar.pointer)
         MenuBar_onResolveLayout(bar, resolvedRect);
 }
 
 ;;CONSTRUCTOR
-MenuBar *MenuBar_2(f32 width, f32 height)
+MenuBar MenuBar_2(f32 width, f32 height)
 {
     if (width <= 0.0f)
         width = MENU_BAR_DEFAULT_WIDTH;
@@ -274,33 +286,36 @@ MenuBar *MenuBar_2(f32 width, f32 height)
     if (height <= 0.0f)
         height = MENU_BAR_DEFAULT_HEIGHT;
 
-    MenuBar *bar = (MenuBar*) MemoryArena_alloc(Darling_arena(), 0, sizeof(MenuBar));
-    if (!bar)
-        return nullptr;
+    MenuBarData *d = (MenuBarData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(MenuBarData));
+    if (!d)
+        return MenuBar_zero();
 
-    memset(bar, 0, sizeof(MenuBar));
+    memset(d, 0, sizeof(MenuBarData));
+    MenuBar bar = MenuBar_zero();
+    bar.id = TYPE_BYTE_ARRAY;
+    bar.pointer = d;
 
-    Panel *base = MenuBar_panel(bar);
+    Panel base = MenuBar_panel(bar);
     PanelHandler handler;
     memset(&handler, 0, sizeof(PanelHandler));
     handler.panel = base;
-    handler.instance = bar;
+    handler.instance = bar.pointer;
     handler.kind = PANEL_KIND_MENU_BAR;
 
-    if (!ContentPanel_initBase((ContentPanel*) base, width, height, handler)) {
-        MemoryArena_free(Darling_arena(), bar);
-        return nullptr;
+    if (!ContentPanel_initBase(ContentPanel_fromPanel(Panel_as(base)), width, height, handler)) {
+        MemoryArena_free(Darling_arena(), bar.pointer);
+        return MenuBar_zero();
     }
 
     (Panel_setBackground)(base, MENU_BAR_BG_RGBA);
     (Panel_setBorderWidths)(base, 0.0f, 0.0f, 1.0f, 0.0f);
     (Panel_setBorderColor)(base, 0x2Eu, 0x34u, 0x40u, 0xFFu);
-    Panel_setOnLayout(base, menuBarLayoutHook, bar);
+    Panel_setOnLayout(base, menuBarLayoutHook, bar.pointer);
     return bar;
 }
 
 ;;CONSTRUCTOR
-MenuBar *MenuBar_0()
+MenuBar MenuBar_0()
 {
     return MenuBar_2(MENU_BAR_DEFAULT_WIDTH, MENU_BAR_DEFAULT_HEIGHT);
 }
@@ -311,21 +326,22 @@ fn MenuBar_destroy(MenuBar *bar)
     if (!bar)
         return;
 
-    MenuBar_onCleanup(bar);
-    Panel_destroy(MenuBar_panel(bar));
+    MenuBar_onCleanup(*bar);
+    Panel _dp = MenuBar_panel(*bar);
+    Panel_destroy(&_dp);
 }
 
-fn MenuBar_bindFrame(MenuBar *bar, Frame *frame)
+fn MenuBar_bindFrame(MenuBar bar, Frame frame)
 {
-    if (!bar)
+    if (!bar.pointer)
         return;
 
     MenuBar_setHostFrameField(bar, frame);
 }
 
-i32 MenuBar_addMenu(MenuBar *bar, string title)
+i32 MenuBar_addMenu(MenuBar bar, string title)
 {
-    if (!bar || !title)
+    if (!bar.pointer || !title)
         return -1;
 
     u32 count = MenuBar_menuCount(bar);
@@ -341,8 +357,8 @@ i32 MenuBar_addMenu(MenuBar *bar, string title)
     if (btnH < 18.0f)
         btnH = 18.0f;
 
-    Button *btn = Button_3(title, btnW, btnH);
-    if (!btn)
+    Button btn = Button_3(title, btnW, btnH);
+    if (!btn.pointer)
         return -1;
 
     Button_setFontSize(btn, 13.0f);
@@ -350,9 +366,9 @@ i32 MenuBar_addMenu(MenuBar *bar, string title)
     Button_setTextColor(btn, MENU_BAR_TEXT_RGBA);
     (Panel_setRadius)(Button_panel(btn), 4.0f);
 
-    Menu *dropdown = Menu_0();
-    if (!dropdown) {
-        Button_destroy(btn);
+    Menu dropdown = Menu_0();
+    if (!dropdown.pointer) {
+        Button_destroy(&btn);
         return -1;
     }
 
@@ -375,51 +391,54 @@ i32 MenuBar_addMenu(MenuBar *bar, string title)
     return (i32) count;
 }
 
-bool MenuBar_addItem(MenuBar *bar, i32 menuIndex, u32 itemId, string title,
+bool MenuBar_addItem(MenuBar bar, i32 menuIndex, u32 itemId, string title,
                      string shortcut, MenuActionFn cb, any userdata)
 {
-    if (!bar || menuIndex < 0 || (u32) menuIndex >= MenuBar_menuCount(bar))
+    if (!bar.pointer || menuIndex < 0 || (u32) menuIndex >= MenuBar_menuCount(bar))
         return false;
 
     MenuBarSlot slot = MenuBar_slotAt(bar, (u32) menuIndex);
-    if (!slot.dropdown)
+    if (!slot.dropdown.pointer)
         return false;
 
     return Menu_addItem(slot.dropdown, itemId, title, shortcut, cb, userdata);
 }
 
-bool MenuBar_addSeparator(MenuBar *bar, i32 menuIndex)
+bool MenuBar_addSeparator(MenuBar bar, i32 menuIndex)
 {
-    if (!bar || menuIndex < 0 || (u32) menuIndex >= MenuBar_menuCount(bar))
+    if (!bar.pointer || menuIndex < 0 || (u32) menuIndex >= MenuBar_menuCount(bar))
         return false;
 
     MenuBarSlot slot = MenuBar_slotAt(bar, (u32) menuIndex);
-    if (!slot.dropdown)
+    if (!slot.dropdown.pointer)
         return false;
 
     return Menu_addSeparator(slot.dropdown);
 }
 
-bool MenuBar_syncNative(MenuBar *bar)
+bool MenuBar_syncNative(MenuBar bar)
 {
-    if (!bar)
+    if (!bar.pointer)
         return false;
 
-    OsMenuBar *prev = MenuBar_nativeBarField(bar);
-    if (prev) {
-        OsMenuBar_destroy(prev);
-        MenuBar_setNativeBarField(bar, nullptr);
+    OsMenuBar prev = MenuBar_nativeBarField(bar);
+    if (prev.pointer) {
+        OsMenuBar_destroy(&prev);
+        OsMenuBar emptyBar;
+        emptyBar.id = 0;
+        emptyBar.pointer = nullptr;
+        MenuBar_setNativeBarField(bar, emptyBar);
     }
 
-    OsMenuBar *osBar = OsMenuBar_0();
-    if (!osBar)
+    OsMenuBar osBar = OsMenuBar_0();
+    if (!osBar.pointer)
         return false;
 
     u32 mCount = MenuBar_menuCount(bar);
     for (u32 i = 0u; i < mCount; i++) {
         MenuBarSlot mSlot = MenuBar_slotAt(bar, i);
         i32 osMenuId = OsMenuBar_addMenu(osBar, mSlot.title);
-        if (osMenuId < 0 || !mSlot.dropdown)
+        if (osMenuId < 0 || !mSlot.dropdown.pointer)
             continue;
 
         u32 iCount = Menu_itemCount(mSlot.dropdown);
@@ -445,9 +464,9 @@ bool MenuBar_syncNative(MenuBar *bar)
     return OsMenuBar_install(osBar);
 }
 
-fn MenuBar_onResolveLayout(MenuBar *bar, Rect resolvedRect)
+fn MenuBar_onResolveLayout(MenuBar bar, Rect resolvedRect)
 {
-    if (!bar)
+    if (!bar.pointer)
         return;
 
     f32 barH = resolvedRect.height > 0.0f ? resolvedRect.height : MENU_BAR_DEFAULT_HEIGHT;
@@ -459,9 +478,9 @@ fn MenuBar_onResolveLayout(MenuBar *bar, Rect resolvedRect)
     u32 count = MenuBar_menuCount(bar);
     for (u32 i = 0u; i < count; i++) {
         MenuBarSlot slot = MenuBar_slotAt(bar, i);
-        if (slot.triggerButton) {
+        if (slot.triggerButton.pointer) {
             f32 btnW = measureTriggerWidth(slot.title);
-            Panel *bp = Button_panel(slot.triggerButton);
+            Panel bp = Button_panel(slot.triggerButton);
             (Panel_setLocation)(bp, curX, MENU_BAR_PAD_Y);
             (Panel_setSize)(bp, btnW, btnH);
             curX += btnW + MENU_BAR_GAP;
@@ -469,23 +488,26 @@ fn MenuBar_onResolveLayout(MenuBar *bar, Rect resolvedRect)
     }
 }
 
-fn MenuBar_onCleanup(MenuBar *bar)
+fn MenuBar_onCleanup(MenuBar bar)
 {
-    if (!bar)
+    if (!bar.pointer)
         return;
 
-    OsMenuBar *nativeBar = MenuBar_nativeBarField(bar);
-    if (nativeBar) {
-        OsMenuBar_destroy(nativeBar);
-        MenuBar_setNativeBarField(bar, nullptr);
+    OsMenuBar nativeBar = MenuBar_nativeBarField(bar);
+    if (nativeBar.pointer) {
+        OsMenuBar_destroy(&nativeBar);
+        OsMenuBar emptyBar;
+        emptyBar.id = 0;
+        emptyBar.pointer = nullptr;
+        MenuBar_setNativeBarField(bar, emptyBar);
     }
 
     u32 count = MenuBar_menuCount(bar);
     for (u32 i = 0u; i < count; i++) {
         MenuBarSlot slot = MenuBar_slotAt(bar, i);
-        if (slot.dropdown) {
-            Menu_destroy(slot.dropdown);
-            slot.dropdown = nullptr;
+        if (slot.dropdown.pointer) {
+            Menu_destroy(&slot.dropdown);
+            slot.dropdown = Menu_zero();
             MenuBar_setSlotAt(bar, i, slot);
         }
     }

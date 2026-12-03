@@ -29,13 +29,13 @@
  * f32 width              - requested dialog width in logical pixels
  * f32 height             - requested dialog height in logical pixels
  * utf8 title[]           - NUL-terminated native window title text
- * Panel *content         - borrowed user content Panel (detached on close)
- * Frame *parentFrame     - borrowed parent Frame while open
+ * Panel content         - borrowed user content Panel (detached on close)
+ * Frame parentFrame     - borrowed parent Frame while open
  * DialogCloseFn onClose  - optional close callback
  * any userdata           - caller context passed to onClose
  */
-struct Dialog {
-    INHERITS(Frame) Frame base;
+struct DialogData {
+    INHERITS(FrameData) FrameData base;
     DialogMode mode;
     bool modal;
     bool open;
@@ -43,37 +43,33 @@ struct Dialog {
     f32 width;
     f32 height;
     utf8 title[DIALOG_TITLE_CAP];
-    Panel *content;
-    Frame *parentFrame;
+    Panel content;
+    Frame parentFrame;
     DialogCloseFn onClose;
     any userdata;
 };
 
-_Static_assert(offsetof(Dialog, base) == 0, "Dialog must inherit Frame at offset 0");
+_Static_assert(offsetof(DialogData, base) == 0, "Dialog must inherit Frame at offset 0");
 
 /**
  * Internal storage for AlertDialog.
  *
- * Dialog *dialog               - owned base Dialog
- * FlexPanel *root              - owned vertical layout container
- * Label *messageLabel          - owned message Label
- * FlexPanel *buttonRow         - owned horizontal action row
- * Button *cancelButton         - owned cancel Button
- * Button *confirmButton        - owned confirm Button
- * utf8 message[]               - NUL-terminated message body
+ * Dialog dialog               - owned base Dialog FlexPanel root              - owned vertical layout container
+ * Label messageLabel          - owned message Label FlexPanel buttonRow         - owned horizontal action row
+ * Button cancelButton         - owned cancel Button Button confirmButton        - owned confirm Button utf8 message[]               - NUL-terminated message body
  * utf8 confirmLabel[]          - NUL-terminated confirm button text
  * AlertDialogActionFn onConfirm - optional confirm callback
  * any confirmUserdata          - caller context for onConfirm
  * AlertDialogActionFn onCancel - optional cancel callback
  * any cancelUserdata           - caller context for onCancel
  */
-struct AlertDialog {
-    Dialog *dialog;
-    FlexPanel *root;
-    Label *messageLabel;
-    FlexPanel *buttonRow;
-    Button *cancelButton;
-    Button *confirmButton;
+struct AlertDialogData {
+    Dialog dialog;
+    FlexPanel root;
+    Label messageLabel;
+    FlexPanel buttonRow;
+    Button cancelButton;
+    Button confirmButton;
     utf8 message[DIALOG_MESSAGE_CAP];
     utf8 confirmLabel[DIALOG_BTN_LABEL_CAP];
     AlertDialogActionFn onConfirm;
@@ -85,14 +81,12 @@ struct AlertDialog {
 /**
  * Internal storage for a single OptionDialog choice slot.
  *
- * OptionDialog *owner          - borrowed parent OptionDialog
- * Button *button               - owned choice Button
- * i32 index                    - zero-based choice index
+ * OptionDialog owner          - borrowed parent OptionDialog Button button               - owned choice Button i32 index                    - zero-based choice index
  * utf8 label[]                 - NUL-terminated option label
  */
 typedef struct OptionDialogSlot {
-    OptionDialog *owner;
-    Button *button;
+    OptionDialog owner;
+    Button button;
     i32 index;
     utf8 label[DIALOG_BTN_LABEL_CAP];
 } OptionDialogSlot;
@@ -100,10 +94,8 @@ typedef struct OptionDialogSlot {
 /**
  * Internal storage for OptionDialog.
  *
- * Dialog *dialog               - owned base Dialog
- * FlexPanel *root              - owned vertical layout container
- * Label *messageLabel          - owned prompt message Label
- * FlexPanel *optionsCol        - owned vertical list of option buttons
+ * Dialog dialog               - owned base Dialog FlexPanel root              - owned vertical layout container
+ * Label messageLabel          - owned prompt message Label FlexPanel optionsCol        - owned vertical list of option buttons
  * OptionDialogSlot slots[]     - fixed array of up to OPTION_DIALOG_MAX_OPTIONS choices
  * u32 optionCount              - active option count
  * i32 selectedIndex            - last selected index (-1 if none)
@@ -111,11 +103,11 @@ typedef struct OptionDialogSlot {
  * OptionDialogSelectFn onSelect - optional selection callback
  * any selectUserdata           - caller context for onSelect
  */
-struct OptionDialog {
-    Dialog *dialog;
-    FlexPanel *root;
-    Label *messageLabel;
-    FlexPanel *optionsCol;
+struct OptionDialogData {
+    Dialog dialog;
+    FlexPanel root;
+    Label messageLabel;
+    FlexPanel optionsCol;
     OptionDialogSlot slots[OPTION_DIALOG_MAX_OPTIONS];
     u32 optionCount;
     i32 selectedIndex;
@@ -127,47 +119,41 @@ struct OptionDialog {
 /**
  * Internal storage for a single InputDialog quick-fill preset chip.
  *
- * InputDialog *owner           - borrowed parent InputDialog
- * Button *button               - owned chip Button
- * utf8 text[]                  - NUL-terminated preset text
+ * InputDialog owner           - borrowed parent InputDialog Button button               - owned chip Button utf8 text[]                  - NUL-terminated preset text
  */
 typedef struct InputDialogPreset {
-    InputDialog *owner;
-    Button *button;
+    InputDialog owner;
+    Button button;
     utf8 text[DIALOG_INPUT_CAP];
 } InputDialogPreset;
 
 /**
  * Internal storage for InputDialog.
  *
- * Dialog *dialog               - owned base Dialog
- * FlexPanel *root              - owned vertical layout container
- * Label *promptLabel           - owned prompt Label
- * Panel *valueBox              - owned input value display box
- * Label *valueLabel            - owned value text Label inside valueBox
- * FlexPanel *presetRow         - owned quick-fill preset chip row
+ * Dialog dialog               - owned base Dialog FlexPanel root              - owned vertical layout container
+ * Label promptLabel           - owned prompt Label Panel valueBox              - owned input value display box
+ * Label valueLabel            - owned value text Label inside valueBox
+ * FlexPanel presetRow         - owned quick-fill preset chip row
  * InputDialogPreset presets[]  - quick-fill preset buttons
- * FlexPanel *buttonRow         - owned submit/cancel row
- * Button *cancelButton         - owned cancel Button
- * Button *submitButton         - owned submit Button
- * utf8 prompt[]                - NUL-terminated prompt text
+ * FlexPanel buttonRow         - owned submit/cancel row
+ * Button cancelButton         - owned cancel Button Button submitButton         - owned submit Button utf8 prompt[]                - NUL-terminated prompt text
  * utf8 value[]                 - NUL-terminated current input value
  * InputDialogSubmitFn onSubmit - optional submit callback
  * any submitUserdata           - caller context for onSubmit
  * InputDialogCancelFn onCancel - optional cancel callback
  * any cancelUserdata           - caller context for onCancel
  */
-struct InputDialog {
-    Dialog *dialog;
-    FlexPanel *root;
-    Label *promptLabel;
-    Panel *valueBox;
-    Label *valueLabel;
-    FlexPanel *presetRow;
+struct InputDialogData {
+    Dialog dialog;
+    FlexPanel root;
+    Label promptLabel;
+    Panel valueBox;
+    Label valueLabel;
+    FlexPanel presetRow;
     InputDialogPreset presets[3];
-    FlexPanel *buttonRow;
-    Button *cancelButton;
-    Button *submitButton;
+    FlexPanel buttonRow;
+    Button cancelButton;
+    Button submitButton;
     utf8 prompt[DIALOG_MESSAGE_CAP];
     utf8 value[DIALOG_INPUT_CAP];
     InputDialogSubmitFn onSubmit;

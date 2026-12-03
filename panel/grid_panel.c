@@ -2,12 +2,13 @@
 
 #define DARLING_PANEL_IMPL
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "panel/panel_element.h"
 #include "nio/darling_memory.h"
 
 #include <string.h>
 
-_Static_assert(offsetof(GridPanel, base) == 0, "GridPanel must inherit Panel at offset 0");
+_Static_assert(offsetof(GridPanelData, base) == 0, "GridPanel must inherit Panel at offset 0");
 
 ;;INHERITS(Panel)
 ;;DEFINITION
@@ -31,9 +32,7 @@ _Static_assert(offsetof(GridPanel, base) == 0, "GridPanel must inherit Panel at 
  * --FUNCTIONS----------------------------
  * public   GridPanel_add                  mounts a child Panel and re-lays out
  * public   GridPanel_layout               solves cell rects for all children
- * public   GridPanel_destroy              destroys detached GridPanel
- *
- * --GETTERS------------------------------
+ * public   GridPanel_destroy              destroys detached GridPanel * --GETTERS------------------------------
  * public   GridPanel_panel                returns base Panel pointer
  * public   GridPanel_columns              column count getter
  * public   GridPanel_rowHeight            fixed row height getter (0 = auto)
@@ -53,141 +52,161 @@ _Static_assert(offsetof(GridPanel, base) == 0, "GridPanel must inherit Panel at 
  */
 
 ;;GETTER
-static Panel *GridPanel_baseMut(GridPanel *g)
+static Panel GridPanel_baseMut(GridPanel g)
 {
-    if (!g)
-        return nullptr;
+    GridPanelData *d = g.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*g).base;
+    Panel out = Panel_zero();
+    out.id = g.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static const Panel *GridPanel_baseConst(const GridPanel *g)
+static Panel GridPanel_baseConst(GridPanel g)
 {
-    if (!g)
-        return nullptr;
+    GridPanelData *d = g.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*g).base;
+    Panel out = Panel_zero();
+    out.id = g.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static u32 GridPanel_columnsField(const GridPanel *g)
+static u32 GridPanel_columnsField(GridPanel g)
 {
-    if (!g)
+    GridPanelData *d = g.pointer;
+    if (!d || d == FREED)
         return 1u;
 
-    return (*g).columns;
+    return (*d).columns;
 }
 
 ;;SETTER
-static fn GridPanel_setColumnsField(GridPanel *g, u32 cols)
+static fn GridPanel_setColumnsField(GridPanel g, u32 cols)
 {
-    if (!g)
+    GridPanelData *d = g.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*g).columns = cols > 0u ? cols : 1u;
+    (*d).columns = cols > 0u ? cols : 1u;
 }
 
 ;;GETTER
-static f32 GridPanel_gapXField(const GridPanel *g)
+static f32 GridPanel_gapXField(GridPanel g)
 {
-    if (!g)
+    GridPanelData *d = g.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*g).gapX;
+    return (*d).gapX;
 }
 
 ;;GETTER
-static f32 GridPanel_gapYField(const GridPanel *g)
+static f32 GridPanel_gapYField(GridPanel g)
 {
-    if (!g)
+    GridPanelData *d = g.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*g).gapY;
+    return (*d).gapY;
 }
 
 ;;SETTER
-static fn GridPanel_setGapFields(GridPanel *g, f32 gx, f32 gy)
+static fn GridPanel_setGapFields(GridPanel g, f32 gx, f32 gy)
 {
-    if (!g)
+    GridPanelData *d = g.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*g).gapX = gx > 0.0f ? gx : 0.0f;
-    (*g).gapY = gy > 0.0f ? gy : 0.0f;
+    (*d).gapX = gx > 0.0f ? gx : 0.0f;
+    (*d).gapY = gy > 0.0f ? gy : 0.0f;
 }
 
 ;;GETTER
-static f32 GridPanel_padXField(const GridPanel *g)
+static f32 GridPanel_padXField(GridPanel g)
 {
-    if (!g)
+    GridPanelData *d = g.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*g).padX;
+    return (*d).padX;
 }
 
 ;;GETTER
-static f32 GridPanel_padYField(const GridPanel *g)
+static f32 GridPanel_padYField(GridPanel g)
 {
-    if (!g)
+    GridPanelData *d = g.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*g).padY;
+    return (*d).padY;
 }
 
 ;;SETTER
-static fn GridPanel_setPadFields(GridPanel *g, f32 px, f32 py)
+static fn GridPanel_setPadFields(GridPanel g, f32 px, f32 py)
 {
-    if (!g)
+    GridPanelData *d = g.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*g).padX = px > 0.0f ? px : 0.0f;
-    (*g).padY = py > 0.0f ? py : 0.0f;
+    (*d).padX = px > 0.0f ? px : 0.0f;
+    (*d).padY = py > 0.0f ? py : 0.0f;
 }
 
 ;;GETTER
-static f32 GridPanel_rowHeightField(const GridPanel *g)
+static f32 GridPanel_rowHeightField(GridPanel g)
 {
-    if (!g)
+    GridPanelData *d = g.pointer;
+    if (!d || d == FREED)
         return 0.0f;
 
-    return (*g).rowHeight;
+    return (*d).rowHeight;
 }
 
 ;;SETTER
-static fn GridPanel_setRowHeightField(GridPanel *g, f32 rh)
+static fn GridPanel_setRowHeightField(GridPanel g, f32 rh)
 {
-    if (!g)
+    GridPanelData *d = g.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*g).rowHeight = rh > 0.0f ? rh : 0.0f;
+    (*d).rowHeight = rh > 0.0f ? rh : 0.0f;
 }
 
 /**
  * Internal layout dispatch invoked by Panel_resolveLayout via flat PanelKind switch.
- * @param grid         target GridPanel
- * @param resolvedRect resolved rectangle of the GridPanel
+ * @param grid         target GridPanel @param resolvedRect resolved rectangle of the GridPanel
  */
-fn GridPanel_onResolveLayout(GridPanel *grid, Rect resolvedRect)
+fn GridPanel_onResolveLayout(GridPanel grid, Rect resolvedRect)
 {
     (discard) resolvedRect;
-    Panel *base = GridPanel_baseMut(grid);
-    if (!grid || !base)
+    Panel base = GridPanel_baseMut(grid);
+    if (!grid.pointer || !base.pointer)
         return;
 
     GridPanel_layout(grid);
 }
 
-static GridPanel *GridPanel_init(u32 columns, f32 width, f32 height)
+static GridPanel GridPanel_init(u32 columns, f32 width, f32 height)
 {
-    GridPanel *g = (GridPanel*) MemoryArena_alloc(Darling_arena(), 0, sizeof(GridPanel));
-    if (!g)
-        return nullptr;
+    GridPanelData *d = (GridPanelData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(GridPanelData));
+    if (!d)
+        return GridPanel_zero();
 
-    memset(g, 0, sizeof(GridPanel));
-    Panel *base = GridPanel_baseMut(g);
-    if (!ContentPanel_initBase((ContentPanel*) base, width, height, PanelHandler_fromGrid(g))) {
-        MemoryArena_free(Darling_arena(), g);
-        return nullptr;
+    memset(d, 0, sizeof(GridPanelData));
+    GridPanel g = GridPanel_zero();
+    g.id = TYPE_BYTE_ARRAY;
+    g.pointer = d;
+    Panel base = GridPanel_baseMut(g);
+    if (!ContentPanel_initBase(ContentPanel_fromPanel(Panel_as(base)), width, height, PanelHandler_fromGrid(g))) {
+        MemoryArena_free(Darling_arena(), g.pointer);
+        return GridPanel_zero();
     }
 
     Panel_setBackground(base, ColorRGBA_pack(0u, 0u, 0u, 0u));
@@ -199,19 +218,19 @@ static GridPanel *GridPanel_init(u32 columns, f32 width, f32 height)
 }
 
 ;;CONSTRUCTOR
-GridPanel *GridPanel_0()
+GridPanel GridPanel_0()
 {
     return GridPanel_init(2u, 400.0f, 300.0f);
 }
 
 ;;CONSTRUCTOR
-GridPanel *GridPanel_1(u32 columns)
+GridPanel GridPanel_1(u32 columns)
 {
     return GridPanel_init(columns, 400.0f, 300.0f);
 }
 
 ;;CONSTRUCTOR
-GridPanel *GridPanel_3(u32 columns, f32 width, f32 height)
+GridPanel GridPanel_3(u32 columns, f32 width, f32 height)
 {
     return GridPanel_init(columns, width, height);
 }
@@ -222,19 +241,19 @@ fn GridPanel_destroy(GridPanel *grid)
     if (!grid)
         return;
 
-    Panel *p = GridPanel_baseMut(grid);
-    if (!Panel_parent(p) && !Panel_isOwnedByFrame(p))
-        Panel_destroy(p);
+    Panel p = GridPanel_baseMut(*grid);
+    if (!Panel_parent(p).pointer && !Panel_isOwnedByFrame(p))
+        Panel_destroy(&p);
 }
 
-Panel *GridPanel_panel(const GridPanel *grid)
+Panel GridPanel_panel(GridPanel grid)
 {
-    return (Panel*) GridPanel_baseConst(grid);
+    return (Panel ) GridPanel_baseConst(grid);
 }
 
-bool GridPanel_add(GridPanel *grid, Panel *child)
+bool GridPanel_add(GridPanel grid, Panel child)
 {
-    if (!grid || !child)
+    if (!grid.pointer || !child.pointer)
         return false;
 
     if (!Panel_add(GridPanel_baseMut(grid), child))
@@ -244,9 +263,9 @@ bool GridPanel_add(GridPanel *grid, Panel *child)
     return true;
 }
 
-bool GridPanel_remove(GridPanel *grid, Panel *child)
+bool GridPanel_remove(GridPanel grid, Panel child)
 {
-    if (!grid || !child)
+    if (!grid.pointer || !child.pointer)
         return false;
 
     if (!Panel_remove(GridPanel_baseMut(grid), child))
@@ -256,58 +275,58 @@ bool GridPanel_remove(GridPanel *grid, Panel *child)
     return true;
 }
 
-fn GridPanel_setColumns(GridPanel *grid, u32 columns)
+fn GridPanel_setColumns(GridPanel grid, u32 columns)
 {
-    if (!grid)
+    if (!grid.pointer)
         return;
 
     GridPanel_setColumnsField(grid, columns);
     GridPanel_layout(grid);
 }
 
-u32 GridPanel_columns(const GridPanel *grid)
+u32 GridPanel_columns(GridPanel grid)
 {
     return GridPanel_columnsField(grid);
 }
 
-fn GridPanel_setGap(GridPanel *grid, f32 gapX, f32 gapY)
+fn GridPanel_setGap(GridPanel grid, f32 gapX, f32 gapY)
 {
-    if (!grid)
+    if (!grid.pointer)
         return;
 
     GridPanel_setGapFields(grid, gapX, gapY);
     GridPanel_layout(grid);
 }
 
-fn GridPanel_setPadding(GridPanel *grid, f32 padX, f32 padY)
+fn GridPanel_setPadding(GridPanel grid, f32 padX, f32 padY)
 {
-    if (!grid)
+    if (!grid.pointer)
         return;
 
     GridPanel_setPadFields(grid, padX, padY);
     GridPanel_layout(grid);
 }
 
-fn GridPanel_setRowHeight(GridPanel *grid, f32 rowHeight)
+fn GridPanel_setRowHeight(GridPanel grid, f32 rowHeight)
 {
-    if (!grid)
+    if (!grid.pointer)
         return;
 
     GridPanel_setRowHeightField(grid, rowHeight);
     GridPanel_layout(grid);
 }
 
-f32 GridPanel_rowHeight(const GridPanel *grid)
+f32 GridPanel_rowHeight(GridPanel grid)
 {
     return GridPanel_rowHeightField(grid);
 }
 
-fn GridPanel_layout(GridPanel *grid)
+fn GridPanel_layout(GridPanel grid)
 {
-    if (!grid)
+    if (!grid.pointer)
         return;
 
-    Panel *host = GridPanel_baseMut(grid);
+    Panel host = GridPanel_baseMut(grid);
     i32 count = Panel_childCount(host);
     if (count <= 0)
         return;
@@ -339,7 +358,7 @@ fn GridPanel_layout(GridPanel *grid)
     for (i32 i = 0; i < count; i++) {
         u32 col = (u32) i % cols;
         u32 row = (u32) i / cols;
-        Panel *child = Panel_child(host, i);
+        Panel child = Panel_child(host, i);
         Panel_setFillParent(child, false);
         Panel_setSticky(child, 0u);
         Panel_setAnchor(child, PART_TOP_LEFT);

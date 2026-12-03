@@ -28,12 +28,12 @@ fn DarlingClipboard_clear();
  * Collects selected text across highlightable Labels in scope (and its
  * descendants) and copies it to the system clipboard.
  */
-bool DarlingClipboard_copyPanelSelection(const Panel *scope);
+bool DarlingClipboard_copyPanelSelection(Panel scope);
 
 /**
  * Selects all text in every highlightable Label inside scope (and its
  * descendants).
  */
-bool DarlingClipboard_selectAllInPanel(Panel *scope);
+bool DarlingClipboard_selectAllInPanel(Panel scope);
 
 #endif /** DARLING_BRIDGE_CLIPBOARD_H */

@@ -177,7 +177,7 @@ typedef enum PanelBlurMode {
  * PanelBlurMode blurMode - blur algorithm (default BLUR_DUAL_KAWASE)
  * u32 _pad[7]           - alignment padding to 64 bytes
  */
-typedef struct ElementFilter {
+CLASS(ElementFilter) {
     f32 blurRadius;
     f32 brightness;
     f32 contrast;
@@ -188,23 +188,31 @@ typedef struct ElementFilter {
     f32 sepia;
     PanelBlurMode blurMode;
     u32 _pad[7];
-} ElementFilter;
+};
+static inline ElementFilter ElementFilter_zero()
+{
+    ElementFilter out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
 
-_Static_assert(sizeof(ElementFilter) == 64, "ElementFilter obeys 32-byte multiple (64B)");
 
-ElementFilter *ElementFilter_0();
+_Static_assert(sizeof(ElementFilterData) == 64, "ElementFilter obeys 32-byte multiple (64B)");
+
+ElementFilter ElementFilter_0();
 #define ElementFilter(...) CONSTRUCTOR_DISPATCH(ElementFilter, __VA_ARGS__)
 fn ElementFilter_destroy(ElementFilter *filter);
-fn ElementFilter_setBlur(ElementFilter *filter, f32 radius);
-fn ElementFilter_setBlurMode(ElementFilter *filter, PanelBlurMode mode);
-PanelBlurMode ElementFilter_blurMode(const ElementFilter *filter);
-fn ElementFilter_setBrightness(ElementFilter *filter, f32 value);
-fn ElementFilter_setContrast(ElementFilter *filter, f32 value);
-fn ElementFilter_setSaturation(ElementFilter *filter, f32 value);
-fn ElementFilter_setGrayscale(ElementFilter *filter, f32 amount);
-fn ElementFilter_setHueRotate(ElementFilter *filter, f32 degrees);
-fn ElementFilter_setInvert(ElementFilter *filter, f32 amount);
-fn ElementFilter_setSepia(ElementFilter *filter, f32 amount);
+fn ElementFilter_setBlur(ElementFilter filter, f32 radius);
+fn ElementFilter_setBlurMode(ElementFilter filter, PanelBlurMode mode);
+PanelBlurMode ElementFilter_blurMode(ElementFilter filter);
+fn ElementFilter_setBrightness(ElementFilter filter, f32 value);
+fn ElementFilter_setContrast(ElementFilter filter, f32 value);
+fn ElementFilter_setSaturation(ElementFilter filter, f32 value);
+fn ElementFilter_setGrayscale(ElementFilter filter, f32 amount);
+fn ElementFilter_setHueRotate(ElementFilter filter, f32 degrees);
+fn ElementFilter_setInvert(ElementFilter filter, f32 amount);
+fn ElementFilter_setSepia(ElementFilter filter, f32 amount);
 
 ;;CLASSNAME("ImageFitMode")
 
@@ -245,7 +253,7 @@ typedef enum ImageFitMode {
  *
  * GraphicsImage image  - value-copied GraphicsImage handle (when imageRef is nullptr)
  * const Image *imageRef - borrowed universal Image pointer (GraphicsImage or GraphicsBackingImage)
- * AnimatedImage *anim  - optional multi-frame AnimatedImage sequence (borrowed)
+ * AnimatedImage anim  - optional multi-frame AnimatedImage sequence (borrowed)
  * u32 animFrame        - active animated frame index
  * f32 animElapsedMs    - accumulated time on active animated frame
  * i32 offsetX          - horizontal offset in logical pixels
@@ -259,7 +267,7 @@ typedef enum ImageFitMode {
 typedef struct PanelImageSlot {
     GraphicsImage image;
     const Image *imageRef;
-    AnimatedImage *anim;
+    AnimatedImage anim;
     u32 animFrame;
     f32 animElapsedMs;
     i32 offsetX;
@@ -285,131 +293,641 @@ typedef enum PanelClass {
     PANEL_CLASS_LEAF    = 1
 } PanelClass;
 
-typedef struct Panel Panel;
-typedef struct LeafPanel LeafPanel;
-typedef struct ContentPanel ContentPanel;
+CLASS(Panel);
+static inline Panel Panel_zero()
+{
+    Panel out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
 
-typedef struct Accordion Accordion;
-typedef struct AlertBanner AlertBanner;
-typedef struct Avatar Avatar;
-typedef struct Badge Badge;
-typedef struct Breadcrumb Breadcrumb;
-typedef struct Canvas Canvas;
-typedef struct CardPanel CardPanel;
-typedef struct Checkbox Checkbox;
-typedef struct Chip Chip;
-typedef struct CodeField CodeField;
-typedef struct CollapseListPanel CollapseListPanel;
-typedef struct ColorPicker ColorPicker;
-typedef struct ColorSwatch ColorSwatch;
-typedef struct ComboBox ComboBox;
-typedef struct CommandPalette CommandPalette;
-typedef struct DatePicker DatePicker;
-typedef struct FlexPanel FlexPanel;
-typedef struct GridPanel GridPanel;
-typedef struct InputOTP InputOTP;
-typedef struct Kbd Kbd;
-typedef struct Knob Knob;
-typedef struct LayeredPanel LayeredPanel;
-typedef struct ListPanel ListPanel;
-typedef struct MarkdownPanel MarkdownPanel;
-typedef struct Menu Menu;
-typedef struct MenuBar MenuBar;
-typedef struct NumberInput NumberInput;
-typedef struct OverlayRoot OverlayRoot;
-typedef struct Pagination Pagination;
-typedef struct PasswordField PasswordField;
-typedef struct Pill Pill;
-typedef struct Plot Plot;
-typedef struct Popover Popover;
-typedef struct ProgressBar ProgressBar;
-typedef struct RadioGroup RadioGroup;
-typedef struct RangeSlider RangeSlider;
-typedef struct RichLabel RichLabel;
-typedef struct ScrollBar ScrollBar;
-typedef struct ScrollPanel ScrollPanel;
-typedef struct SearchField SearchField;
-typedef struct SectionPanel SectionPanel;
-typedef struct Separator Separator;
-typedef struct Sheet Sheet;
-typedef struct Skeleton Skeleton;
-typedef struct Slider Slider;
-typedef struct Spinner Spinner;
-typedef struct SplitPanel SplitPanel;
-typedef struct StatCard StatCard;
-typedef struct Switch Switch;
-typedef struct TabPanel TabPanel;
-typedef struct TablePanel TablePanel;
-typedef struct TextInput TextInput;
-typedef struct Toast Toast;
-typedef struct ToastStack ToastStack;
-typedef struct ToggleGroup ToggleGroup;
-typedef struct VideoPanel VideoPanel;
-typedef struct Button Button;
-typedef struct ScenePanel ScenePanel;
-typedef struct SvgPanel SvgPanel;
+CLASS(LeafPanel);
+static inline LeafPanel LeafPanel_zero()
+{
+    LeafPanel out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
 
-Panel *LeafPanel_panel(const LeafPanel *leaf);
-Panel *ContentPanel_panel(const ContentPanel *content);
-Panel *Accordion_panel(const Accordion *target);
-Panel *AlertBanner_panel(const AlertBanner *target);
-Panel *Avatar_panel(const Avatar *target);
-Panel *Badge_panel(const Badge *target);
-Panel *Breadcrumb_panel(const Breadcrumb *target);
-Panel *Canvas_panel(const Canvas *target);
-Panel *CardPanel_panel(const CardPanel *target);
-Panel *Checkbox_panel(const Checkbox *target);
-Panel *Chip_panel(const Chip *target);
-Panel *CodeField_panel(const CodeField *target);
-Panel *CollapseListPanel_panel(const CollapseListPanel *target);
-Panel *ColorPicker_panel(const ColorPicker *target);
-Panel *ColorSwatch_panel(const ColorSwatch *target);
-Panel *ComboBox_panel(const ComboBox *target);
-Panel *CommandPalette_panel(const CommandPalette *target);
-Panel *DatePicker_panel(const DatePicker *target);
-Panel *FlexPanel_panel(const FlexPanel *target);
-Panel *GridPanel_panel(const GridPanel *target);
-Panel *InputOTP_panel(const InputOTP *target);
-Panel *Kbd_panel(const Kbd *target);
-Panel *Knob_panel(const Knob *target);
-Panel *LayeredPanel_panel(const LayeredPanel *target);
-Panel *ListPanel_panel(const ListPanel *target);
-Panel *MarkdownPanel_panel(const MarkdownPanel *target);
-Panel *Menu_panel(const Menu *target);
-Panel *MenuBar_panel(const MenuBar *target);
-Panel *NumberInput_panel(const NumberInput *target);
-Panel *OverlayRoot_panel(const OverlayRoot *target);
-Panel *Pagination_panel(const Pagination *target);
-Panel *PasswordField_panel(const PasswordField *target);
-Panel *Pill_panel(const Pill *target);
-Panel *Plot_panel(const Plot *target);
-Panel *Popover_panel(const Popover *target);
-Panel *ProgressBar_panel(const ProgressBar *target);
-Panel *RadioGroup_panel(const RadioGroup *target);
-Panel *RangeSlider_panel(const RangeSlider *target);
-Panel *RichLabel_panel(const RichLabel *target);
-Panel *ScrollBar_panel(const ScrollBar *target);
-Panel *ScrollPanel_panel(const ScrollPanel *target);
-Panel *SearchField_panel(const SearchField *target);
-Panel *SectionPanel_panel(const SectionPanel *target);
-Panel *Separator_panel(const Separator *target);
-Panel *Sheet_panel(const Sheet *target);
-Panel *Skeleton_panel(const Skeleton *target);
-Panel *Slider_panel(const Slider *target);
-Panel *Spinner_panel(const Spinner *target);
-Panel *SplitPanel_panel(const SplitPanel *target);
-Panel *StatCard_panel(const StatCard *target);
-Panel *Switch_panel(const Switch *target);
-Panel *TabPanel_panel(const TabPanel *target);
-Panel *TablePanel_panel(const TablePanel *target);
-Panel *TextInput_panel(const TextInput *target);
-Panel *Toast_panel(const Toast *target);
-Panel *ToastStack_panel(const ToastStack *target);
-Panel *ToggleGroup_panel(const ToggleGroup *target);
-Panel *VideoPanel_panel(const VideoPanel *target);
-Panel *Button_panel(const Button *target);
-Panel *ScenePanel_panel(const ScenePanel *target);
-Panel *SvgPanel_panel(const SvgPanel *target);
+CLASS(ContentPanel);
+static inline ContentPanel ContentPanel_zero()
+{
+    ContentPanel out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+static inline LeafPanel LeafPanel_fromPanel(Panel p)
+{
+    LeafPanel out;
+    out.id = p.id;
+    out.pointer = (LeafPanelData*) p.pointer;
+    return out;
+}
+static inline ContentPanel ContentPanel_fromPanel(Panel p)
+{
+    ContentPanel out;
+    out.id = p.id;
+    out.pointer = (ContentPanelData*) p.pointer;
+    return out;
+}
+
+
+CLASS(Accordion);
+static inline Accordion Accordion_zero()
+{
+    Accordion out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(AlertBanner);
+static inline AlertBanner AlertBanner_zero()
+{
+    AlertBanner out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(Avatar);
+static inline Avatar Avatar_zero()
+{
+    Avatar out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(Badge);
+static inline Badge Badge_zero()
+{
+    Badge out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(Breadcrumb);
+static inline Breadcrumb Breadcrumb_zero()
+{
+    Breadcrumb out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(Canvas);
+static inline Canvas Canvas_zero()
+{
+    Canvas out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(CardPanel);
+static inline CardPanel CardPanel_zero()
+{
+    CardPanel out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(Checkbox);
+static inline Checkbox Checkbox_zero()
+{
+    Checkbox out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(Chip);
+static inline Chip Chip_zero()
+{
+    Chip out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(CodeField);
+static inline CodeField CodeField_zero()
+{
+    CodeField out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(CollapseListPanel);
+static inline CollapseListPanel CollapseListPanel_zero()
+{
+    CollapseListPanel out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(ColorPicker);
+static inline ColorPicker ColorPicker_zero()
+{
+    ColorPicker out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(ColorSwatch);
+static inline ColorSwatch ColorSwatch_zero()
+{
+    ColorSwatch out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(ComboBox);
+static inline ComboBox ComboBox_zero()
+{
+    ComboBox out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(CommandPalette);
+static inline CommandPalette CommandPalette_zero()
+{
+    CommandPalette out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(DatePicker);
+static inline DatePicker DatePicker_zero()
+{
+    DatePicker out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(FlexPanel);
+static inline FlexPanel FlexPanel_zero()
+{
+    FlexPanel out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(GridPanel);
+static inline GridPanel GridPanel_zero()
+{
+    GridPanel out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(InputOTP);
+static inline InputOTP InputOTP_zero()
+{
+    InputOTP out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(Kbd);
+static inline Kbd Kbd_zero()
+{
+    Kbd out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(Knob);
+static inline Knob Knob_zero()
+{
+    Knob out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(LayeredPanel);
+static inline LayeredPanel LayeredPanel_zero()
+{
+    LayeredPanel out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(ListPanel);
+static inline ListPanel ListPanel_zero()
+{
+    ListPanel out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(MarkdownPanel);
+static inline MarkdownPanel MarkdownPanel_zero()
+{
+    MarkdownPanel out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(Menu);
+static inline Menu Menu_zero()
+{
+    Menu out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(MenuBar);
+static inline MenuBar MenuBar_zero()
+{
+    MenuBar out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(NumberInput);
+static inline NumberInput NumberInput_zero()
+{
+    NumberInput out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(OverlayRoot);
+static inline OverlayRoot OverlayRoot_zero()
+{
+    OverlayRoot out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(Pagination);
+static inline Pagination Pagination_zero()
+{
+    Pagination out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(PasswordField);
+static inline PasswordField PasswordField_zero()
+{
+    PasswordField out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(Pill);
+static inline Pill Pill_zero()
+{
+    Pill out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(Plot);
+static inline Plot Plot_zero()
+{
+    Plot out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(Popover);
+static inline Popover Popover_zero()
+{
+    Popover out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(ProgressBar);
+static inline ProgressBar ProgressBar_zero()
+{
+    ProgressBar out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(RadioGroup);
+static inline RadioGroup RadioGroup_zero()
+{
+    RadioGroup out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(RangeSlider);
+static inline RangeSlider RangeSlider_zero()
+{
+    RangeSlider out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(RichLabel);
+static inline RichLabel RichLabel_zero()
+{
+    RichLabel out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(ScrollBar);
+static inline ScrollBar ScrollBar_zero()
+{
+    ScrollBar out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(ScrollPanel);
+static inline ScrollPanel ScrollPanel_zero()
+{
+    ScrollPanel out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(SearchField);
+static inline SearchField SearchField_zero()
+{
+    SearchField out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(SectionPanel);
+static inline SectionPanel SectionPanel_zero()
+{
+    SectionPanel out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(Separator);
+static inline Separator Separator_zero()
+{
+    Separator out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(Sheet);
+static inline Sheet Sheet_zero()
+{
+    Sheet out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(Skeleton);
+static inline Skeleton Skeleton_zero()
+{
+    Skeleton out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(Slider);
+static inline Slider Slider_zero()
+{
+    Slider out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(Spinner);
+static inline Spinner Spinner_zero()
+{
+    Spinner out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(SplitPanel);
+static inline SplitPanel SplitPanel_zero()
+{
+    SplitPanel out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(StatCard);
+static inline StatCard StatCard_zero()
+{
+    StatCard out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(Switch);
+static inline Switch Switch_zero()
+{
+    Switch out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(TabPanel);
+static inline TabPanel TabPanel_zero()
+{
+    TabPanel out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(TablePanel);
+static inline TablePanel TablePanel_zero()
+{
+    TablePanel out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(TextInput);
+static inline TextInput TextInput_zero()
+{
+    TextInput out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(Toast);
+static inline Toast Toast_zero()
+{
+    Toast out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(ToastStack);
+static inline ToastStack ToastStack_zero()
+{
+    ToastStack out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(ToggleGroup);
+static inline ToggleGroup ToggleGroup_zero()
+{
+    ToggleGroup out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(VideoPanel);
+static inline VideoPanel VideoPanel_zero()
+{
+    VideoPanel out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(Button);
+static inline Button Button_zero()
+{
+    Button out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(ScenePanel);
+static inline ScenePanel ScenePanel_zero()
+{
+    ScenePanel out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+CLASS(SvgPanel);
+static inline SvgPanel SvgPanel_zero()
+{
+    SvgPanel out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+
+Panel LeafPanel_panel(LeafPanel leaf);
+Panel ContentPanel_panel(ContentPanel content);
+Panel Accordion_panel(Accordion target);
+Panel AlertBanner_panel(AlertBanner target);
+Panel Avatar_panel(Avatar target);
+Panel Badge_panel(Badge target);
+Panel Breadcrumb_panel(Breadcrumb target);
+Panel Canvas_panel(Canvas target);
+Panel CardPanel_panel(CardPanel target);
+Panel Checkbox_panel(Checkbox target);
+Panel Chip_panel(Chip target);
+Panel CodeField_panel(CodeField target);
+Panel CollapseListPanel_panel(CollapseListPanel target);
+Panel ColorPicker_panel(ColorPicker target);
+Panel ColorSwatch_panel(ColorSwatch target);
+Panel ComboBox_panel(ComboBox target);
+Panel CommandPalette_panel(CommandPalette target);
+Panel DatePicker_panel(DatePicker target);
+Panel FlexPanel_panel(FlexPanel target);
+Panel GridPanel_panel(GridPanel target);
+Panel InputOTP_panel(InputOTP target);
+Panel Kbd_panel(Kbd target);
+Panel Knob_panel(Knob target);
+Panel LayeredPanel_panel(LayeredPanel target);
+Panel ListPanel_panel(ListPanel target);
+Panel MarkdownPanel_panel(MarkdownPanel target);
+Panel Menu_panel(Menu target);
+Panel MenuBar_panel(MenuBar target);
+Panel NumberInput_panel(NumberInput target);
+Panel OverlayRoot_panel(OverlayRoot target);
+Panel Pagination_panel(Pagination target);
+Panel PasswordField_panel(PasswordField target);
+Panel Pill_panel(Pill target);
+Panel Plot_panel(Plot target);
+Panel Popover_panel(Popover target);
+Panel ProgressBar_panel(ProgressBar target);
+Panel RadioGroup_panel(RadioGroup target);
+Panel RangeSlider_panel(RangeSlider target);
+Panel RichLabel_panel(RichLabel target);
+Panel ScrollBar_panel(ScrollBar target);
+Panel ScrollPanel_panel(ScrollPanel target);
+Panel SearchField_panel(SearchField target);
+Panel SectionPanel_panel(SectionPanel target);
+Panel Separator_panel(Separator target);
+Panel Sheet_panel(Sheet target);
+Panel Skeleton_panel(Skeleton target);
+Panel Slider_panel(Slider target);
+Panel Spinner_panel(Spinner target);
+Panel SplitPanel_panel(SplitPanel target);
+Panel StatCard_panel(StatCard target);
+Panel Switch_panel(Switch target);
+Panel TabPanel_panel(TabPanel target);
+Panel TablePanel_panel(TablePanel target);
+Panel TextInput_panel(TextInput target);
+Panel Toast_panel(Toast target);
+Panel ToastStack_panel(ToastStack target);
+Panel ToggleGroup_panel(ToggleGroup target);
+Panel VideoPanel_panel(VideoPanel target);
+Panel Button_panel(Button target);
+Panel ScenePanel_panel(ScenePanel target);
+Panel SvgPanel_panel(SvgPanel target);
 
 ;;CLASSNAME("PanelKind")
 
@@ -448,12 +966,12 @@ typedef enum PanelKind {
  * Carries the underlying Panel pointer, the concrete typed container pointer,
  * and its runtime PanelKind identifier.
  *
- * Panel *panel   - underlying darling Panel node
- * any instance   - concrete panel pointer (e.g. ScrollPanel *, FlexPanel *)
+ * Panel panel   - underlying darling Panel node
+ * any instance   - concrete panel pointer (e.g. ScrollPanel , FlexPanel )
  * PanelKind kind - runtime discriminant identifying the concrete panel type
  */
 typedef struct PanelHandler {
-    Panel *panel;
+    Panel panel;
     any instance;
     PanelKind kind;
 } PanelHandler;
@@ -461,512 +979,322 @@ typedef struct PanelHandler {
 static inline PanelHandler PanelHandler_fromSelf(PanelHandler h) {
     return h;
 }
-static inline PanelHandler PanelHandler_fromPanel(Panel *p) {
-    PanelHandler h = { p, p, p ? PANEL_KIND_PANEL : PANEL_KIND_NONE };
+static inline PanelHandler PanelHandler_fromPanel(Panel p) {
+    PanelHandler h;
+    h.panel = p;
+    h.instance = p.pointer;
+    h.kind = p.pointer ? PANEL_KIND_PANEL : PANEL_KIND_NONE;
     return h;
 }
-static inline PanelHandler PanelHandler_fromConstPanel(const Panel *p) {
-    Panel *mp = (Panel*) p;
-    PanelHandler h = { mp, mp, mp ? PANEL_KIND_PANEL : PANEL_KIND_NONE };
+static inline PanelHandler PanelHandler_fromScroll(ScrollPanel p) {
+    PanelHandler h;
+    h.panel = ScrollPanel_panel(p);
+    h.instance = p.pointer;
+    h.kind = p.pointer ? PANEL_KIND_SCROLL : PANEL_KIND_NONE;
     return h;
 }
-static inline PanelHandler PanelHandler_fromScroll(ScrollPanel *p) {
-    PanelHandler h = { ScrollPanel_panel(p), p, p ? PANEL_KIND_SCROLL : PANEL_KIND_NONE };
+static inline PanelHandler PanelHandler_fromFlex(FlexPanel p) {
+    PanelHandler h;
+    h.panel = FlexPanel_panel(p);
+    h.instance = p.pointer;
+    h.kind = p.pointer ? PANEL_KIND_FLEX : PANEL_KIND_NONE;
     return h;
 }
-static inline PanelHandler PanelHandler_fromConstScroll(const ScrollPanel *p) {
-    Panel *mp = ScrollPanel_panel(p);
-    PanelHandler h = { mp, (any) p, p ? PANEL_KIND_SCROLL : PANEL_KIND_NONE };
+static inline PanelHandler PanelHandler_fromLeaf(LeafPanel p) {
+    PanelHandler h;
+    h.panel = LeafPanel_panel(p);
+    h.instance = p.pointer;
+    h.kind = p.pointer ? PANEL_KIND_PANEL : PANEL_KIND_NONE;
     return h;
 }
-static inline PanelHandler PanelHandler_fromFlex(FlexPanel *p) {
-    PanelHandler h = { FlexPanel_panel(p), p, p ? PANEL_KIND_FLEX : PANEL_KIND_NONE };
+static inline PanelHandler PanelHandler_fromContent(ContentPanel p) {
+    PanelHandler h;
+    h.panel = ContentPanel_panel(p);
+    h.instance = p.pointer;
+    h.kind = p.pointer ? PANEL_KIND_PANEL : PANEL_KIND_NONE;
     return h;
 }
-static inline PanelHandler PanelHandler_fromConstFlex(const FlexPanel *p) {
-    Panel *mp = FlexPanel_panel(p);
-    PanelHandler h = { mp, (any) p, p ? PANEL_KIND_FLEX : PANEL_KIND_NONE };
+static inline PanelHandler PanelHandler_fromSplit(SplitPanel p) {
+    PanelHandler h;
+    h.panel = SplitPanel_panel(p);
+    h.instance = p.pointer;
+    h.kind = p.pointer ? PANEL_KIND_SPLIT : PANEL_KIND_NONE;
     return h;
 }
-static inline PanelHandler PanelHandler_fromLeaf(LeafPanel *p) {
-    PanelHandler h = { LeafPanel_panel(p), p, p ? PANEL_KIND_PANEL : PANEL_KIND_NONE };
+static inline PanelHandler PanelHandler_fromGrid(GridPanel p) {
+    PanelHandler h;
+    h.panel = GridPanel_panel(p);
+    h.instance = p.pointer;
+    h.kind = p.pointer ? PANEL_KIND_GRID : PANEL_KIND_NONE;
     return h;
 }
-static inline PanelHandler PanelHandler_fromConstLeaf(const LeafPanel *p) {
-    Panel *mp = LeafPanel_panel(p);
-    PanelHandler h = { mp, (any) p, p ? PANEL_KIND_PANEL : PANEL_KIND_NONE };
+static inline PanelHandler PanelHandler_fromLayered(LayeredPanel p) {
+    PanelHandler h;
+    h.panel = LayeredPanel_panel(p);
+    h.instance = p.pointer;
+    h.kind = p.pointer ? PANEL_KIND_LAYERED : PANEL_KIND_NONE;
     return h;
 }
-static inline PanelHandler PanelHandler_fromContent(ContentPanel *p) {
-    PanelHandler h = { ContentPanel_panel(p), p, p ? PANEL_KIND_PANEL : PANEL_KIND_NONE };
+static inline PanelHandler PanelHandler_fromCard(CardPanel p) {
+    PanelHandler h;
+    h.panel = CardPanel_panel(p);
+    h.instance = p.pointer;
+    h.kind = p.pointer ? PANEL_KIND_CARD : PANEL_KIND_NONE;
     return h;
 }
-static inline PanelHandler PanelHandler_fromConstContent(const ContentPanel *p) {
-    Panel *mp = ContentPanel_panel(p);
-    PanelHandler h = { mp, (any) p, p ? PANEL_KIND_PANEL : PANEL_KIND_NONE };
+static inline PanelHandler PanelHandler_fromTab(TabPanel p) {
+    PanelHandler h;
+    h.panel = TabPanel_panel(p);
+    h.instance = p.pointer;
+    h.kind = p.pointer ? PANEL_KIND_TAB : PANEL_KIND_NONE;
     return h;
 }
-static inline PanelHandler PanelHandler_fromSplit(SplitPanel *p) {
-    PanelHandler h = { SplitPanel_panel(p), p, p ? PANEL_KIND_SPLIT : PANEL_KIND_NONE };
+static inline PanelHandler PanelHandler_fromButton(Button p) {
+    PanelHandler h;
+    h.panel = Button_panel(p);
+    h.instance = p.pointer;
+    h.kind = p.pointer ? PANEL_KIND_BUTTON : PANEL_KIND_NONE;
     return h;
 }
-static inline PanelHandler PanelHandler_fromConstSplit(const SplitPanel *p) {
-    Panel *mp = SplitPanel_panel(p);
-    PanelHandler h = { mp, (any) p, p ? PANEL_KIND_SPLIT : PANEL_KIND_NONE };
+static inline PanelHandler PanelHandler_fromOverlay(OverlayRoot p) {
+    PanelHandler h;
+    h.panel = OverlayRoot_panel(p);
+    h.instance = p.pointer;
+    h.kind = p.pointer ? PANEL_KIND_OVERLAY : PANEL_KIND_NONE;
     return h;
 }
-static inline PanelHandler PanelHandler_fromGrid(GridPanel *p) {
-    PanelHandler h = { GridPanel_panel(p), p, p ? PANEL_KIND_GRID : PANEL_KIND_NONE };
+static inline PanelHandler PanelHandler_fromProgressBar(ProgressBar p) {
+    PanelHandler h;
+    h.panel = ProgressBar_panel(p);
+    h.instance = p.pointer;
+    h.kind = p.pointer ? PANEL_KIND_PROGRESS_BAR : PANEL_KIND_NONE;
     return h;
 }
-static inline PanelHandler PanelHandler_fromConstGrid(const GridPanel *p) {
-    Panel *mp = GridPanel_panel(p);
-    PanelHandler h = { mp, (any) p, p ? PANEL_KIND_GRID : PANEL_KIND_NONE };
+static inline PanelHandler PanelHandler_fromSlider(Slider p) {
+    PanelHandler h;
+    h.panel = Slider_panel(p);
+    h.instance = p.pointer;
+    h.kind = p.pointer ? PANEL_KIND_SLIDER : PANEL_KIND_NONE;
     return h;
 }
-static inline PanelHandler PanelHandler_fromLayered(LayeredPanel *p) {
-    PanelHandler h = { LayeredPanel_panel(p), p, p ? PANEL_KIND_LAYERED : PANEL_KIND_NONE };
+static inline PanelHandler PanelHandler_fromComboBox(ComboBox p) {
+    PanelHandler h;
+    h.panel = ComboBox_panel(p);
+    h.instance = p.pointer;
+    h.kind = p.pointer ? PANEL_KIND_COMBO_BOX : PANEL_KIND_NONE;
     return h;
 }
-static inline PanelHandler PanelHandler_fromConstLayered(const LayeredPanel *p) {
-    Panel *mp = LayeredPanel_panel(p);
-    PanelHandler h = { mp, (any) p, p ? PANEL_KIND_LAYERED : PANEL_KIND_NONE };
+static inline PanelHandler PanelHandler_fromList(ListPanel p) {
+    PanelHandler h;
+    h.panel = ListPanel_panel(p);
+    h.instance = p.pointer;
+    h.kind = p.pointer ? PANEL_KIND_LIST : PANEL_KIND_NONE;
     return h;
 }
-static inline PanelHandler PanelHandler_fromCard(CardPanel *p) {
-    PanelHandler h = { CardPanel_panel(p), p, p ? PANEL_KIND_CARD : PANEL_KIND_NONE };
+static inline PanelHandler PanelHandler_fromCollapseList(CollapseListPanel p) {
+    PanelHandler h;
+    h.panel = CollapseListPanel_panel(p);
+    h.instance = p.pointer;
+    h.kind = p.pointer ? PANEL_KIND_COLLAPSE_LIST : PANEL_KIND_NONE;
     return h;
 }
-static inline PanelHandler PanelHandler_fromConstCard(const CardPanel *p) {
-    Panel *mp = CardPanel_panel(p);
-    PanelHandler h = { mp, (any) p, p ? PANEL_KIND_CARD : PANEL_KIND_NONE };
+static inline PanelHandler PanelHandler_fromTable(TablePanel p) {
+    PanelHandler h;
+    h.panel = TablePanel_panel(p);
+    h.instance = p.pointer;
+    h.kind = p.pointer ? PANEL_KIND_TABLE : PANEL_KIND_NONE;
     return h;
 }
-static inline PanelHandler PanelHandler_fromTab(TabPanel *p) {
-    PanelHandler h = { TabPanel_panel(p), p, p ? PANEL_KIND_TAB : PANEL_KIND_NONE };
+static inline PanelHandler PanelHandler_fromMarkdown(MarkdownPanel p) {
+    PanelHandler h;
+    h.panel = MarkdownPanel_panel(p);
+    h.instance = p.pointer;
+    h.kind = p.pointer ? PANEL_KIND_MARKDOWN : PANEL_KIND_NONE;
     return h;
 }
-static inline PanelHandler PanelHandler_fromConstTab(const TabPanel *p) {
-    Panel *mp = TabPanel_panel(p);
-    PanelHandler h = { mp, (any) p, p ? PANEL_KIND_TAB : PANEL_KIND_NONE };
+static inline PanelHandler PanelHandler_fromSvg(SvgPanel p) {
+    PanelHandler h;
+    h.panel = SvgPanel_panel(p);
+    h.instance = p.pointer;
+    h.kind = p.pointer ? PANEL_KIND_SVG : PANEL_KIND_NONE;
     return h;
 }
-static inline PanelHandler PanelHandler_fromButton(Button *p) {
-    PanelHandler h = { Button_panel(p), p, p ? PANEL_KIND_BUTTON : PANEL_KIND_NONE };
+static inline PanelHandler PanelHandler_fromMenu(Menu p) {
+    PanelHandler h;
+    h.panel = Menu_panel(p);
+    h.instance = p.pointer;
+    h.kind = p.pointer ? PANEL_KIND_MENU : PANEL_KIND_NONE;
     return h;
 }
-static inline PanelHandler PanelHandler_fromConstButton(const Button *p) {
-    Panel *mp = Button_panel(p);
-    PanelHandler h = { mp, (any) p, p ? PANEL_KIND_BUTTON : PANEL_KIND_NONE };
-    return h;
-}
-static inline PanelHandler PanelHandler_fromOverlay(OverlayRoot *p) {
-    PanelHandler h = { OverlayRoot_panel(p), p, p ? PANEL_KIND_OVERLAY : PANEL_KIND_NONE };
-    return h;
-}
-static inline PanelHandler PanelHandler_fromConstOverlay(const OverlayRoot *p) {
-    Panel *mp = OverlayRoot_panel(p);
-    PanelHandler h = { mp, (any) p, p ? PANEL_KIND_OVERLAY : PANEL_KIND_NONE };
-    return h;
-}
-static inline PanelHandler PanelHandler_fromProgressBar(ProgressBar *p) {
-    PanelHandler h = { ProgressBar_panel(p), p, p ? PANEL_KIND_PROGRESS_BAR : PANEL_KIND_NONE };
-    return h;
-}
-static inline PanelHandler PanelHandler_fromConstProgressBar(const ProgressBar *p) {
-    Panel *mp = ProgressBar_panel(p);
-    PanelHandler h = { mp, (any) p, p ? PANEL_KIND_PROGRESS_BAR : PANEL_KIND_NONE };
-    return h;
-}
-static inline PanelHandler PanelHandler_fromSlider(Slider *p) {
-    PanelHandler h = { Slider_panel(p), p, p ? PANEL_KIND_SLIDER : PANEL_KIND_NONE };
-    return h;
-}
-static inline PanelHandler PanelHandler_fromConstSlider(const Slider *p) {
-    Panel *mp = Slider_panel(p);
-    PanelHandler h = { mp, (any) p, p ? PANEL_KIND_SLIDER : PANEL_KIND_NONE };
-    return h;
-}
-static inline PanelHandler PanelHandler_fromComboBox(ComboBox *p) {
-    PanelHandler h = { ComboBox_panel(p), p, p ? PANEL_KIND_COMBO_BOX : PANEL_KIND_NONE };
-    return h;
-}
-static inline PanelHandler PanelHandler_fromConstComboBox(const ComboBox *p) {
-    Panel *mp = ComboBox_panel(p);
-    PanelHandler h = { mp, (any) p, p ? PANEL_KIND_COMBO_BOX : PANEL_KIND_NONE };
-    return h;
-}
-static inline PanelHandler PanelHandler_fromList(ListPanel *p) {
-    PanelHandler h = { ListPanel_panel(p), p, p ? PANEL_KIND_LIST : PANEL_KIND_NONE };
-    return h;
-}
-static inline PanelHandler PanelHandler_fromConstList(const ListPanel *p) {
-    Panel *mp = ListPanel_panel(p);
-    PanelHandler h = { mp, (any) p, p ? PANEL_KIND_LIST : PANEL_KIND_NONE };
-    return h;
-}
-static inline PanelHandler PanelHandler_fromCollapseList(CollapseListPanel *p) {
-    PanelHandler h = { CollapseListPanel_panel(p), p, p ? PANEL_KIND_COLLAPSE_LIST : PANEL_KIND_NONE };
-    return h;
-}
-static inline PanelHandler PanelHandler_fromConstCollapseList(const CollapseListPanel *p) {
-    Panel *mp = CollapseListPanel_panel(p);
-    PanelHandler h = { mp, (any) p, p ? PANEL_KIND_COLLAPSE_LIST : PANEL_KIND_NONE };
-    return h;
-}
-static inline PanelHandler PanelHandler_fromTable(TablePanel *p) {
-    PanelHandler h = { TablePanel_panel(p), p, p ? PANEL_KIND_TABLE : PANEL_KIND_NONE };
-    return h;
-}
-static inline PanelHandler PanelHandler_fromConstTable(const TablePanel *p) {
-    Panel *mp = TablePanel_panel(p);
-    PanelHandler h = { mp, (any) p, p ? PANEL_KIND_TABLE : PANEL_KIND_NONE };
-    return h;
-}
-static inline PanelHandler PanelHandler_fromMarkdown(MarkdownPanel *p) {
-    PanelHandler h = { MarkdownPanel_panel(p), p, p ? PANEL_KIND_MARKDOWN : PANEL_KIND_NONE };
-    return h;
-}
-static inline PanelHandler PanelHandler_fromConstMarkdown(const MarkdownPanel *p) {
-    Panel *mp = MarkdownPanel_panel(p);
-    PanelHandler h = { mp, (any) p, p ? PANEL_KIND_MARKDOWN : PANEL_KIND_NONE };
-    return h;
-}
-static inline PanelHandler PanelHandler_fromSvg(SvgPanel *p) {
-    PanelHandler h = { SvgPanel_panel(p), p, p ? PANEL_KIND_SVG : PANEL_KIND_NONE };
-    return h;
-}
-static inline PanelHandler PanelHandler_fromConstSvg(const SvgPanel *p) {
-    Panel *mp = SvgPanel_panel(p);
-    PanelHandler h = { mp, (any) p, p ? PANEL_KIND_SVG : PANEL_KIND_NONE };
-    return h;
-}
-static inline PanelHandler PanelHandler_fromMenu(Menu *p) {
-    PanelHandler h = { Menu_panel(p), p, p ? PANEL_KIND_MENU : PANEL_KIND_NONE };
-    return h;
-}
-static inline PanelHandler PanelHandler_fromConstMenu(const Menu *p) {
-    Panel *mp = Menu_panel(p);
-    PanelHandler h = { mp, (any) p, p ? PANEL_KIND_MENU : PANEL_KIND_NONE };
-    return h;
-}
-static inline PanelHandler PanelHandler_fromMenuBar(MenuBar *p) {
-    PanelHandler h = { MenuBar_panel(p), p, p ? PANEL_KIND_MENU_BAR : PANEL_KIND_NONE };
-    return h;
-}
-static inline PanelHandler PanelHandler_fromConstMenuBar(const MenuBar *p) {
-    Panel *mp = MenuBar_panel(p);
-    PanelHandler h = { mp, (any) p, p ? PANEL_KIND_MENU_BAR : PANEL_KIND_NONE };
+static inline PanelHandler PanelHandler_fromMenuBar(MenuBar p) {
+    PanelHandler h;
+    h.panel = MenuBar_panel(p);
+    h.instance = p.pointer;
+    h.kind = p.pointer ? PANEL_KIND_MENU_BAR : PANEL_KIND_NONE;
     return h;
 }
 
 #define PanelHandler_of(target) _Generic((target), \
     PanelHandler: PanelHandler_fromSelf, \
-    Panel *: PanelHandler_fromPanel, \
-    const Panel *: PanelHandler_fromConstPanel, \
-    ScrollPanel *: PanelHandler_fromScroll, \
-    const ScrollPanel *: PanelHandler_fromConstScroll, \
-    FlexPanel *: PanelHandler_fromFlex, \
-    const FlexPanel *: PanelHandler_fromConstFlex, \
-    LeafPanel *: PanelHandler_fromLeaf, \
-    const LeafPanel *: PanelHandler_fromConstLeaf, \
-    ContentPanel *: PanelHandler_fromContent, \
-    const ContentPanel *: PanelHandler_fromConstContent, \
-    SplitPanel *: PanelHandler_fromSplit, \
-    const SplitPanel *: PanelHandler_fromConstSplit, \
-    GridPanel *: PanelHandler_fromGrid, \
-    const GridPanel *: PanelHandler_fromConstGrid, \
-    LayeredPanel *: PanelHandler_fromLayered, \
-    const LayeredPanel *: PanelHandler_fromConstLayered, \
-    CardPanel *: PanelHandler_fromCard, \
-    const CardPanel *: PanelHandler_fromConstCard, \
-    TabPanel *: PanelHandler_fromTab, \
-    const TabPanel *: PanelHandler_fromConstTab, \
-    Button *: PanelHandler_fromButton, \
-    const Button *: PanelHandler_fromConstButton, \
-    OverlayRoot *: PanelHandler_fromOverlay, \
-    const OverlayRoot *: PanelHandler_fromConstOverlay, \
-    ProgressBar *: PanelHandler_fromProgressBar, \
-    const ProgressBar *: PanelHandler_fromConstProgressBar, \
-    Slider *: PanelHandler_fromSlider, \
-    const Slider *: PanelHandler_fromConstSlider, \
-    ComboBox *: PanelHandler_fromComboBox, \
-    const ComboBox *: PanelHandler_fromConstComboBox, \
-    ListPanel *: PanelHandler_fromList, \
-    const ListPanel *: PanelHandler_fromConstList, \
-    CollapseListPanel *: PanelHandler_fromCollapseList, \
-    const CollapseListPanel *: PanelHandler_fromConstCollapseList, \
-    TablePanel *: PanelHandler_fromTable, \
-    const TablePanel *: PanelHandler_fromConstTable, \
-    MarkdownPanel *: PanelHandler_fromMarkdown, \
-    const MarkdownPanel *: PanelHandler_fromConstMarkdown, \
-    SvgPanel *: PanelHandler_fromSvg, \
-    const SvgPanel *: PanelHandler_fromConstSvg, \
-    Menu *: PanelHandler_fromMenu, \
-    const Menu *: PanelHandler_fromConstMenu, \
-    MenuBar *: PanelHandler_fromMenuBar, \
-    const MenuBar *: PanelHandler_fromConstMenuBar \
+    Panel : PanelHandler_fromPanel, \
+    ScrollPanel : PanelHandler_fromScroll, \
+    FlexPanel : PanelHandler_fromFlex, \
+    LeafPanel : PanelHandler_fromLeaf, \
+    ContentPanel : PanelHandler_fromContent, \
+    SplitPanel : PanelHandler_fromSplit, \
+    GridPanel : PanelHandler_fromGrid, \
+    LayeredPanel : PanelHandler_fromLayered, \
+    CardPanel : PanelHandler_fromCard, \
+    TabPanel : PanelHandler_fromTab, \
+    Button : PanelHandler_fromButton, \
+    OverlayRoot : PanelHandler_fromOverlay, \
+    ProgressBar : PanelHandler_fromProgressBar, \
+    Slider : PanelHandler_fromSlider, \
+    ComboBox : PanelHandler_fromComboBox, \
+    ListPanel : PanelHandler_fromList, \
+    CollapseListPanel : PanelHandler_fromCollapseList, \
+    TablePanel : PanelHandler_fromTable, \
+    MarkdownPanel : PanelHandler_fromMarkdown, \
+    SvgPanel : PanelHandler_fromSvg, \
+    Menu : PanelHandler_fromMenu, \
+    MenuBar : PanelHandler_fromMenuBar \
 )(target)
 
-static inline Panel *Panel_selfMut(Panel *p)
+static inline Panel Panel_selfMut(Panel p)
 {
     return p;
 }
-static inline Panel *Panel_selfConst(const Panel *p)
-{
-    return (Panel*) p;
-}
-static inline Panel *Panel_fromHandler(PanelHandler h)
+static inline Panel Panel_fromHandler(PanelHandler h)
 {
     return h.panel;
 }
 
 #define ContentPanel_as(target) _Generic((target), \
     PanelHandler: Panel_fromHandler, \
-    Panel *: Panel_selfMut, \
-    const Panel *: Panel_selfConst, \
-    ContentPanel *: ContentPanel_panel, \
-    const ContentPanel *: ContentPanel_panel, \
-    Accordion *: Accordion_panel, \
-    const Accordion *: Accordion_panel, \
-    AlertBanner *: AlertBanner_panel, \
-    const AlertBanner *: AlertBanner_panel, \
-    Avatar *: Avatar_panel, \
-    const Avatar *: Avatar_panel, \
-    Badge *: Badge_panel, \
-    const Badge *: Badge_panel, \
-    Breadcrumb *: Breadcrumb_panel, \
-    const Breadcrumb *: Breadcrumb_panel, \
-    Canvas *: Canvas_panel, \
-    const Canvas *: Canvas_panel, \
-    CardPanel *: CardPanel_panel, \
-    const CardPanel *: CardPanel_panel, \
-    Checkbox *: Checkbox_panel, \
-    const Checkbox *: Checkbox_panel, \
-    Chip *: Chip_panel, \
-    const Chip *: Chip_panel, \
-    CodeField *: CodeField_panel, \
-    const CodeField *: CodeField_panel, \
-    CollapseListPanel *: CollapseListPanel_panel, \
-    const CollapseListPanel *: CollapseListPanel_panel, \
-    ColorPicker *: ColorPicker_panel, \
-    const ColorPicker *: ColorPicker_panel, \
-    ColorSwatch *: ColorSwatch_panel, \
-    const ColorSwatch *: ColorSwatch_panel, \
-    ComboBox *: ComboBox_panel, \
-    const ComboBox *: ComboBox_panel, \
-    CommandPalette *: CommandPalette_panel, \
-    const CommandPalette *: CommandPalette_panel, \
-    DatePicker *: DatePicker_panel, \
-    const DatePicker *: DatePicker_panel, \
-    FlexPanel *: FlexPanel_panel, \
-    const FlexPanel *: FlexPanel_panel, \
-    GridPanel *: GridPanel_panel, \
-    const GridPanel *: GridPanel_panel, \
-    InputOTP *: InputOTP_panel, \
-    const InputOTP *: InputOTP_panel, \
-    Kbd *: Kbd_panel, \
-    const Kbd *: Kbd_panel, \
-    Knob *: Knob_panel, \
-    const Knob *: Knob_panel, \
-    LayeredPanel *: LayeredPanel_panel, \
-    const LayeredPanel *: LayeredPanel_panel, \
-    ListPanel *: ListPanel_panel, \
-    const ListPanel *: ListPanel_panel, \
-    MarkdownPanel *: MarkdownPanel_panel, \
-    const MarkdownPanel *: MarkdownPanel_panel, \
-    Menu *: Menu_panel, \
-    const Menu *: Menu_panel, \
-    MenuBar *: MenuBar_panel, \
-    const MenuBar *: MenuBar_panel, \
-    NumberInput *: NumberInput_panel, \
-    const NumberInput *: NumberInput_panel, \
-    OverlayRoot *: OverlayRoot_panel, \
-    const OverlayRoot *: OverlayRoot_panel, \
-    Pagination *: Pagination_panel, \
-    const Pagination *: Pagination_panel, \
-    PasswordField *: PasswordField_panel, \
-    const PasswordField *: PasswordField_panel, \
-    Pill *: Pill_panel, \
-    const Pill *: Pill_panel, \
-    Plot *: Plot_panel, \
-    const Plot *: Plot_panel, \
-    Popover *: Popover_panel, \
-    const Popover *: Popover_panel, \
-    ProgressBar *: ProgressBar_panel, \
-    const ProgressBar *: ProgressBar_panel, \
-    RadioGroup *: RadioGroup_panel, \
-    const RadioGroup *: RadioGroup_panel, \
-    RangeSlider *: RangeSlider_panel, \
-    const RangeSlider *: RangeSlider_panel, \
-    RichLabel *: RichLabel_panel, \
-    const RichLabel *: RichLabel_panel, \
-    ScrollBar *: ScrollBar_panel, \
-    const ScrollBar *: ScrollBar_panel, \
-    ScrollPanel *: ScrollPanel_panel, \
-    const ScrollPanel *: ScrollPanel_panel, \
-    SearchField *: SearchField_panel, \
-    const SearchField *: SearchField_panel, \
-    SectionPanel *: SectionPanel_panel, \
-    const SectionPanel *: SectionPanel_panel, \
-    Separator *: Separator_panel, \
-    const Separator *: Separator_panel, \
-    Sheet *: Sheet_panel, \
-    const Sheet *: Sheet_panel, \
-    Skeleton *: Skeleton_panel, \
-    const Skeleton *: Skeleton_panel, \
-    Slider *: Slider_panel, \
-    const Slider *: Slider_panel, \
-    Spinner *: Spinner_panel, \
-    const Spinner *: Spinner_panel, \
-    SplitPanel *: SplitPanel_panel, \
-    const SplitPanel *: SplitPanel_panel, \
-    StatCard *: StatCard_panel, \
-    const StatCard *: StatCard_panel, \
-    Switch *: Switch_panel, \
-    const Switch *: Switch_panel, \
-    TabPanel *: TabPanel_panel, \
-    const TabPanel *: TabPanel_panel, \
-    TablePanel *: TablePanel_panel, \
-    const TablePanel *: TablePanel_panel, \
-    TextInput *: TextInput_panel, \
-    const TextInput *: TextInput_panel, \
-    Toast *: Toast_panel, \
-    const Toast *: Toast_panel, \
-    ToastStack *: ToastStack_panel, \
-    const ToastStack *: ToastStack_panel, \
-    ToggleGroup *: ToggleGroup_panel, \
-    const ToggleGroup *: ToggleGroup_panel, \
-    VideoPanel *: VideoPanel_panel, \
-    const VideoPanel *: VideoPanel_panel \
+    Panel : Panel_selfMut, \
+    ContentPanel : ContentPanel_panel, \
+    Accordion : Accordion_panel, \
+    AlertBanner : AlertBanner_panel, \
+    Avatar : Avatar_panel, \
+    Badge : Badge_panel, \
+    Breadcrumb : Breadcrumb_panel, \
+    Canvas : Canvas_panel, \
+    CardPanel : CardPanel_panel, \
+    Checkbox : Checkbox_panel, \
+    Chip : Chip_panel, \
+    CodeField : CodeField_panel, \
+    CollapseListPanel : CollapseListPanel_panel, \
+    ColorPicker : ColorPicker_panel, \
+    ColorSwatch : ColorSwatch_panel, \
+    ComboBox : ComboBox_panel, \
+    CommandPalette : CommandPalette_panel, \
+    DatePicker : DatePicker_panel, \
+    FlexPanel : FlexPanel_panel, \
+    GridPanel : GridPanel_panel, \
+    InputOTP : InputOTP_panel, \
+    Kbd : Kbd_panel, \
+    Knob : Knob_panel, \
+    LayeredPanel : LayeredPanel_panel, \
+    ListPanel : ListPanel_panel, \
+    MarkdownPanel : MarkdownPanel_panel, \
+    Menu : Menu_panel, \
+    MenuBar : MenuBar_panel, \
+    NumberInput : NumberInput_panel, \
+    OverlayRoot : OverlayRoot_panel, \
+    Pagination : Pagination_panel, \
+    PasswordField : PasswordField_panel, \
+    Pill : Pill_panel, \
+    Plot : Plot_panel, \
+    Popover : Popover_panel, \
+    ProgressBar : ProgressBar_panel, \
+    RadioGroup : RadioGroup_panel, \
+    RangeSlider : RangeSlider_panel, \
+    RichLabel : RichLabel_panel, \
+    ScrollBar : ScrollBar_panel, \
+    ScrollPanel : ScrollPanel_panel, \
+    SearchField : SearchField_panel, \
+    SectionPanel : SectionPanel_panel, \
+    Separator : Separator_panel, \
+    Sheet : Sheet_panel, \
+    Skeleton : Skeleton_panel, \
+    Slider : Slider_panel, \
+    Spinner : Spinner_panel, \
+    SplitPanel : SplitPanel_panel, \
+    StatCard : StatCard_panel, \
+    Switch : Switch_panel, \
+    TabPanel : TabPanel_panel, \
+    TablePanel : TablePanel_panel, \
+    TextInput : TextInput_panel, \
+    Toast : Toast_panel, \
+    ToastStack : ToastStack_panel, \
+    ToggleGroup : ToggleGroup_panel, \
+    VideoPanel : VideoPanel_panel \
 )(target)
 
 #define Panel_as(target) _Generic((target), \
     PanelHandler: Panel_fromHandler, \
-    Panel *: Panel_selfMut, \
-    const Panel *: Panel_selfConst, \
-    ContentPanel *: ContentPanel_panel, \
-    const ContentPanel *: ContentPanel_panel, \
-    Accordion *: Accordion_panel, \
-    const Accordion *: Accordion_panel, \
-    AlertBanner *: AlertBanner_panel, \
-    const AlertBanner *: AlertBanner_panel, \
-    Avatar *: Avatar_panel, \
-    const Avatar *: Avatar_panel, \
-    Badge *: Badge_panel, \
-    const Badge *: Badge_panel, \
-    Breadcrumb *: Breadcrumb_panel, \
-    const Breadcrumb *: Breadcrumb_panel, \
-    Canvas *: Canvas_panel, \
-    const Canvas *: Canvas_panel, \
-    CardPanel *: CardPanel_panel, \
-    const CardPanel *: CardPanel_panel, \
-    Checkbox *: Checkbox_panel, \
-    const Checkbox *: Checkbox_panel, \
-    Chip *: Chip_panel, \
-    const Chip *: Chip_panel, \
-    CodeField *: CodeField_panel, \
-    const CodeField *: CodeField_panel, \
-    CollapseListPanel *: CollapseListPanel_panel, \
-    const CollapseListPanel *: CollapseListPanel_panel, \
-    ColorPicker *: ColorPicker_panel, \
-    const ColorPicker *: ColorPicker_panel, \
-    ColorSwatch *: ColorSwatch_panel, \
-    const ColorSwatch *: ColorSwatch_panel, \
-    ComboBox *: ComboBox_panel, \
-    const ComboBox *: ComboBox_panel, \
-    CommandPalette *: CommandPalette_panel, \
-    const CommandPalette *: CommandPalette_panel, \
-    DatePicker *: DatePicker_panel, \
-    const DatePicker *: DatePicker_panel, \
-    FlexPanel *: FlexPanel_panel, \
-    const FlexPanel *: FlexPanel_panel, \
-    GridPanel *: GridPanel_panel, \
-    const GridPanel *: GridPanel_panel, \
-    InputOTP *: InputOTP_panel, \
-    const InputOTP *: InputOTP_panel, \
-    Kbd *: Kbd_panel, \
-    const Kbd *: Kbd_panel, \
-    Knob *: Knob_panel, \
-    const Knob *: Knob_panel, \
-    LayeredPanel *: LayeredPanel_panel, \
-    const LayeredPanel *: LayeredPanel_panel, \
-    ListPanel *: ListPanel_panel, \
-    const ListPanel *: ListPanel_panel, \
-    MarkdownPanel *: MarkdownPanel_panel, \
-    const MarkdownPanel *: MarkdownPanel_panel, \
-    Menu *: Menu_panel, \
-    const Menu *: Menu_panel, \
-    MenuBar *: MenuBar_panel, \
-    const MenuBar *: MenuBar_panel, \
-    NumberInput *: NumberInput_panel, \
-    const NumberInput *: NumberInput_panel, \
-    OverlayRoot *: OverlayRoot_panel, \
-    const OverlayRoot *: OverlayRoot_panel, \
-    Pagination *: Pagination_panel, \
-    const Pagination *: Pagination_panel, \
-    PasswordField *: PasswordField_panel, \
-    const PasswordField *: PasswordField_panel, \
-    Pill *: Pill_panel, \
-    const Pill *: Pill_panel, \
-    Plot *: Plot_panel, \
-    const Plot *: Plot_panel, \
-    Popover *: Popover_panel, \
-    const Popover *: Popover_panel, \
-    ProgressBar *: ProgressBar_panel, \
-    const ProgressBar *: ProgressBar_panel, \
-    RadioGroup *: RadioGroup_panel, \
-    const RadioGroup *: RadioGroup_panel, \
-    RangeSlider *: RangeSlider_panel, \
-    const RangeSlider *: RangeSlider_panel, \
-    RichLabel *: RichLabel_panel, \
-    const RichLabel *: RichLabel_panel, \
-    ScrollBar *: ScrollBar_panel, \
-    const ScrollBar *: ScrollBar_panel, \
-    ScrollPanel *: ScrollPanel_panel, \
-    const ScrollPanel *: ScrollPanel_panel, \
-    SearchField *: SearchField_panel, \
-    const SearchField *: SearchField_panel, \
-    SectionPanel *: SectionPanel_panel, \
-    const SectionPanel *: SectionPanel_panel, \
-    Separator *: Separator_panel, \
-    const Separator *: Separator_panel, \
-    Sheet *: Sheet_panel, \
-    const Sheet *: Sheet_panel, \
-    Skeleton *: Skeleton_panel, \
-    const Skeleton *: Skeleton_panel, \
-    Slider *: Slider_panel, \
-    const Slider *: Slider_panel, \
-    Spinner *: Spinner_panel, \
-    const Spinner *: Spinner_panel, \
-    SplitPanel *: SplitPanel_panel, \
-    const SplitPanel *: SplitPanel_panel, \
-    StatCard *: StatCard_panel, \
-    const StatCard *: StatCard_panel, \
-    Switch *: Switch_panel, \
-    const Switch *: Switch_panel, \
-    TabPanel *: TabPanel_panel, \
-    const TabPanel *: TabPanel_panel, \
-    TablePanel *: TablePanel_panel, \
-    const TablePanel *: TablePanel_panel, \
-    TextInput *: TextInput_panel, \
-    const TextInput *: TextInput_panel, \
-    Toast *: Toast_panel, \
-    const Toast *: Toast_panel, \
-    ToastStack *: ToastStack_panel, \
-    const ToastStack *: ToastStack_panel, \
-    ToggleGroup *: ToggleGroup_panel, \
-    const ToggleGroup *: ToggleGroup_panel, \
-    VideoPanel *: VideoPanel_panel, \
-    const VideoPanel *: VideoPanel_panel, \
-    LeafPanel *: LeafPanel_panel, \
-    const LeafPanel *: LeafPanel_panel, \
-    Button *: Button_panel, \
-    const Button *: Button_panel, \
-    ScenePanel *: ScenePanel_panel, \
-    const ScenePanel *: ScenePanel_panel, \
-    SvgPanel *: SvgPanel_panel, \
-    const SvgPanel *: SvgPanel_panel \
+    Panel : Panel_selfMut, \
+    ContentPanel : ContentPanel_panel, \
+    Accordion : Accordion_panel, \
+    AlertBanner : AlertBanner_panel, \
+    Avatar : Avatar_panel, \
+    Badge : Badge_panel, \
+    Breadcrumb : Breadcrumb_panel, \
+    Canvas : Canvas_panel, \
+    CardPanel : CardPanel_panel, \
+    Checkbox : Checkbox_panel, \
+    Chip : Chip_panel, \
+    CodeField : CodeField_panel, \
+    CollapseListPanel : CollapseListPanel_panel, \
+    ColorPicker : ColorPicker_panel, \
+    ColorSwatch : ColorSwatch_panel, \
+    ComboBox : ComboBox_panel, \
+    CommandPalette : CommandPalette_panel, \
+    DatePicker : DatePicker_panel, \
+    FlexPanel : FlexPanel_panel, \
+    GridPanel : GridPanel_panel, \
+    InputOTP : InputOTP_panel, \
+    Kbd : Kbd_panel, \
+    Knob : Knob_panel, \
+    LayeredPanel : LayeredPanel_panel, \
+    ListPanel : ListPanel_panel, \
+    MarkdownPanel : MarkdownPanel_panel, \
+    Menu : Menu_panel, \
+    MenuBar : MenuBar_panel, \
+    NumberInput : NumberInput_panel, \
+    OverlayRoot : OverlayRoot_panel, \
+    Pagination : Pagination_panel, \
+    PasswordField : PasswordField_panel, \
+    Pill : Pill_panel, \
+    Plot : Plot_panel, \
+    Popover : Popover_panel, \
+    ProgressBar : ProgressBar_panel, \
+    RadioGroup : RadioGroup_panel, \
+    RangeSlider : RangeSlider_panel, \
+    RichLabel : RichLabel_panel, \
+    ScrollBar : ScrollBar_panel, \
+    ScrollPanel : ScrollPanel_panel, \
+    SearchField : SearchField_panel, \
+    SectionPanel : SectionPanel_panel, \
+    Separator : Separator_panel, \
+    Sheet : Sheet_panel, \
+    Skeleton : Skeleton_panel, \
+    Slider : Slider_panel, \
+    Spinner : Spinner_panel, \
+    SplitPanel : SplitPanel_panel, \
+    StatCard : StatCard_panel, \
+    Switch : Switch_panel, \
+    TabPanel : TabPanel_panel, \
+    TablePanel : TablePanel_panel, \
+    TextInput : TextInput_panel, \
+    Toast : Toast_panel, \
+    ToastStack : ToastStack_panel, \
+    ToggleGroup : ToggleGroup_panel, \
+    VideoPanel : VideoPanel_panel, \
+    LeafPanel : LeafPanel_panel, \
+    Button : Button_panel, \
+    ScenePanel : ScenePanel_panel, \
+    SvgPanel : SvgPanel_panel \
 )(target)
 
 ;;CLASSNAME("TextDragEvent")
@@ -976,9 +1304,9 @@ static inline Panel *Panel_fromHandler(PanelHandler h)
  * whenever the user drags or multi-clicks across highlightable Labels inside a
  * Panel scope.
  *
- * Panel *scope        - owning scope Panel whose highlightable Labels participate
- * Label *anchorLabel  - first selected Label in document order (or nullptr)
- * Label *focusLabel   - last selected Label in document order (or nullptr)
+ * Panel scope        - owning scope Panel whose highlightable Labels participate
+ * Label anchorLabel  - first selected Label in document order (or nullptr)
+ * Label focusLabel   - last selected Label in document order (or nullptr)
  * i32 anchorIndex     - anchor character offset in anchorLabel
  * i32 focusIndex      - focus character offset in focusLabel
  * f32 startX          - drag start X in Frame units
@@ -989,9 +1317,9 @@ static inline Panel *Panel_fromHandler(PanelHandler h)
  * bool dragging       - true while mouse button is held, false on release
  */
 typedef struct TextDragEvent {
-    Panel *scope;
-    Label *anchorLabel;
-    Label *focusLabel;
+    Panel scope;
+    Label anchorLabel;
+    Label focusLabel;
     i32 anchorIndex;
     i32 focusIndex;
     f32 startX;
@@ -1007,18 +1335,18 @@ typedef struct TextDragEvent {
 #define PANEL_KEY_MOD_ALT   (1u << 2)
 #define PANEL_KEY_MOD_CMD   (1u << 3)
 
-typedef fn (*PanelHoverFn)(Panel *panel, bool hovered, any userdata);
-typedef fn (*PanelPointerFn)(Panel *panel, f32 localX, f32 localY, any userdata);
-typedef fn (*PanelDragFn)(Panel *panel, f32 dx, f32 dy, any userdata);
-typedef bool (*PanelScrollFn)(Panel *panel, f32 dx, f32 dy, any userdata);
-typedef bool (*PanelTickFn)(Panel *panel, f32 dtSeconds, any userdata);
-typedef fn (*PanelLayoutFn)(Panel *panel, Rect resolvedRect, any userdata);
-typedef fn (*PanelTextDragFn)(Panel *panel, const TextDragEvent *event, any userdata);
-typedef bool (*PanelKeyFn)(Panel *panel, i32 keyCode, u32 modifiers, bool isRepeat, any userdata);
-typedef bool (*PanelCharFn)(Panel *panel, u32 codepoint, any userdata);
-typedef fn (*PanelFocusFn)(Panel *panel, bool focused, any userdata);
-typedef fn (*PanelCleanupFn)(Panel *panel, any userdata);
-typedef fn (*PanelContextMenuFn)(Panel *panel, f32 x, f32 y, any userdata);
+typedef fn (*PanelHoverFn)(Panel panel, bool hovered, any userdata);
+typedef fn (*PanelPointerFn)(Panel panel, f32 localX, f32 localY, any userdata);
+typedef fn (*PanelDragFn)(Panel panel, f32 dx, f32 dy, any userdata);
+typedef bool (*PanelScrollFn)(Panel panel, f32 dx, f32 dy, any userdata);
+typedef bool (*PanelTickFn)(Panel panel, f32 dtSeconds, any userdata);
+typedef fn (*PanelLayoutFn)(Panel panel, Rect resolvedRect, any userdata);
+typedef fn (*PanelTextDragFn)(Panel panel, const TextDragEvent *event, any userdata);
+typedef bool (*PanelKeyFn)(Panel panel, i32 keyCode, u32 modifiers, bool isRepeat, any userdata);
+typedef bool (*PanelCharFn)(Panel panel, u32 codepoint, any userdata);
+typedef fn (*PanelFocusFn)(Panel panel, bool focused, any userdata);
+typedef fn (*PanelCleanupFn)(Panel panel, any userdata);
+typedef fn (*PanelContextMenuFn)(Panel panel, f32 x, f32 y, any userdata);
 
 ;;CLASSNAME("MouseAdapter")
 
@@ -1057,339 +1385,339 @@ fn MouseAdapter_setMouseScrolled(MouseAdapter *adapter, PanelScrollFn cb);
 fn MouseAdapter_setUserdata(MouseAdapter *adapter, any userdata);
 
 /** Decoupled MouseEvent binding API (separates event handling from Panel rendering). */
-fn MouseEvent_bindAdapter(Panel *panel, MouseAdapter adapter);
-fn MouseEvent_clearPanel(Panel *panel);
+fn MouseEvent_bindAdapter(Panel panel, MouseAdapter adapter);
+fn MouseEvent_clearPanel(Panel panel);
 #define MouseEvent_setMouseAdapter(container, adapter) \
     MouseEvent_bindAdapter(Panel_as(container), (adapter))
 
-Panel *Panel_0();
-Panel *Panel_2(f32 width, f32 height);
+Panel Panel_0();
+Panel Panel_2(f32 width, f32 height);
 #define Panel(...) CONSTRUCTOR_DISPATCH(Panel, __VA_ARGS__)
 fn Panel_destroy(Panel *panel);
 
-LeafPanel *LeafPanel_0();
-LeafPanel *LeafPanel_2(f32 width, f32 height);
+LeafPanel LeafPanel_0();
+LeafPanel LeafPanel_2(f32 width, f32 height);
 #define LeafPanel(...) CONSTRUCTOR_DISPATCH(LeafPanel, __VA_ARGS__)
 fn LeafPanel_destroy(LeafPanel *leaf);
-u32 LeafPanel_leafId(const LeafPanel *leaf);
-fn LeafPanel_setLeafId(LeafPanel *leaf, u32 leafId);
+u32 LeafPanel_leafId(LeafPanel leaf);
+fn LeafPanel_setLeafId(LeafPanel leaf, u32 leafId);
 
-ContentPanel *ContentPanel_0();
-ContentPanel *ContentPanel_2(f32 width, f32 height);
+ContentPanel ContentPanel_0();
+ContentPanel ContentPanel_2(f32 width, f32 height);
 #define ContentPanel(...) CONSTRUCTOR_DISPATCH(ContentPanel, __VA_ARGS__)
 fn ContentPanel_destroy(ContentPanel *content);
-bool ContentPanel_addPanel(ContentPanel *parent, Panel *child);
-bool ContentPanel_removePanel(ContentPanel *parent, Panel *child);
+bool ContentPanel_addPanel(ContentPanel parent, Panel child);
+bool ContentPanel_removePanel(ContentPanel parent, Panel child);
 #define ContentPanel_add(parent, child) \
-    ContentPanel_addPanel((ContentPanel*) ContentPanel_as(parent), Panel_as(child))
+    ContentPanel_addPanel(ContentPanel_fromPanel(ContentPanel_as(parent)), Panel_as(child))
 #define ContentPanel_remove(parent, child) \
-    ContentPanel_removePanel((ContentPanel*) ContentPanel_as(parent), Panel_as(child))
-fn ContentPanel_clearChildren(ContentPanel *parent);
-bool ContentPanel_reorderChild(ContentPanel *parent, Panel *child, i32 newIndex);
-i32 ContentPanel_childCount(const ContentPanel *parent);
-Panel *ContentPanel_child(const ContentPanel *parent, i32 index);
+    ContentPanel_removePanel(ContentPanel_fromPanel(ContentPanel_as(parent)), Panel_as(child))
+fn ContentPanel_clearChildren(ContentPanel parent);
+bool ContentPanel_reorderChild(ContentPanel parent, Panel child, i32 newIndex);
+i32 ContentPanel_childCount(ContentPanel parent);
+Panel ContentPanel_child(ContentPanel parent, i32 index);
 
-PanelClass Panel_class(const Panel *panel);
-bool Panel_isContent(const Panel *panel);
-bool Panel_isLeaf(const Panel *panel);
+PanelClass Panel_class(Panel panel);
+bool Panel_isContent(Panel panel);
+bool Panel_isLeaf(Panel panel);
 
 /** Identity, Handler & Tree hierarchy */
-fn Panel_setHandler(Panel *panel, PanelHandler handler);
-PanelHandler Panel_handler(const Panel *panel);
-PanelKind Panel_kind(const Panel *panel);
-fn Panel_setId(Panel *panel, u32 id);
-u32 Panel_id(const Panel *panel);
-fn Panel_setTag(Panel *panel, string tag);
-string Panel_tag(const Panel *panel);
-bool Panel_add(Panel *parent, Panel *child);
-bool Panel_remove(Panel *parent, Panel *child);
-fn Panel_clearChildren(Panel *parent);
-bool Panel_reorderChild(Panel *parent, Panel *child, i32 newIndex);
-i32 Panel_childCount(const Panel *panel);
-Panel *Panel_child(const Panel *panel, i32 index);
-Panel *Panel_parent(const Panel *panel);
-bool Panel_isOwnedByFrame(const Panel *panel);
-fn Panel_setOwnedByFrame(Panel *panel, bool owned);
+fn Panel_setHandler(Panel panel, PanelHandler handler);
+PanelHandler Panel_handler(Panel panel);
+PanelKind Panel_kind(Panel panel);
+fn Panel_setId(Panel panel, u32 id);
+u32 Panel_id(Panel panel);
+fn Panel_setTag(Panel panel, string tag);
+string Panel_tag(Panel panel);
+bool Panel_add(Panel parent, Panel child);
+bool Panel_remove(Panel parent, Panel child);
+fn Panel_clearChildren(Panel parent);
+bool Panel_reorderChild(Panel parent, Panel child, i32 newIndex);
+i32 Panel_childCount(Panel panel);
+Panel Panel_child(Panel panel, i32 index);
+Panel Panel_parent(Panel panel);
+bool Panel_isOwnedByFrame(Panel panel);
+fn Panel_setOwnedByFrame(Panel panel, bool owned);
 
 /** Location, Size, Min/Max bounds & Aspect Ratio Lock */
-fn Panel_setLocation(Panel *panel, f32 x, f32 y);
-fn Panel_setLocationX(Panel *panel, f32 x);
-fn Panel_setLocationY(Panel *panel, f32 y);
-fn Panel_moveBy(Panel *panel, f32 dx, f32 dy);
-fn Panel_setMinLocation(Panel *panel, f32 minX, f32 minY);
-fn Panel_setMaxLocation(Panel *panel, f32 maxX, f32 maxY);
-fn Panel_clearLocationBounds(Panel *panel);
-fn Panel_setSize(Panel *panel, f32 width, f32 height);
-fn Panel_setWidth(Panel *panel, f32 width);
-fn Panel_setHeight(Panel *panel, f32 height);
-fn Panel_setMinSize(Panel *panel, f32 minWidth, f32 minHeight);
-fn Panel_setMaxSize(Panel *panel, f32 maxWidth, f32 maxHeight);
-fn Panel_setMinWidth(Panel *panel, f32 minWidth);
-fn Panel_setMaxWidth(Panel *panel, f32 maxWidth);
-fn Panel_setMinHeight(Panel *panel, f32 minHeight);
-fn Panel_setMaxHeight(Panel *panel, f32 maxHeight);
+fn Panel_setLocation(Panel panel, f32 x, f32 y);
+fn Panel_setLocationX(Panel panel, f32 x);
+fn Panel_setLocationY(Panel panel, f32 y);
+fn Panel_moveBy(Panel panel, f32 dx, f32 dy);
+fn Panel_setMinLocation(Panel panel, f32 minX, f32 minY);
+fn Panel_setMaxLocation(Panel panel, f32 maxX, f32 maxY);
+fn Panel_clearLocationBounds(Panel panel);
+fn Panel_setSize(Panel panel, f32 width, f32 height);
+fn Panel_setWidth(Panel panel, f32 width);
+fn Panel_setHeight(Panel panel, f32 height);
+fn Panel_setMinSize(Panel panel, f32 minWidth, f32 minHeight);
+fn Panel_setMaxSize(Panel panel, f32 maxWidth, f32 maxHeight);
+fn Panel_setMinWidth(Panel panel, f32 minWidth);
+fn Panel_setMaxWidth(Panel panel, f32 maxWidth);
+fn Panel_setMinHeight(Panel panel, f32 minHeight);
+fn Panel_setMaxHeight(Panel panel, f32 maxHeight);
 
 /** Origin, Anchor, Pivot, 4-Edge Stickiness, Margin (children), Padding (self) & Z */
-fn Panel_setOrigin(Panel *panel, PanelOrigin origin);
-fn Panel_setAnchor(Panel *panel, PanelAnchor anchor);
-fn Panel_setPivot(Panel *panel, PanelAnchor pivot);
-fn Panel_setStickiness(Panel *panel, bool left, bool right, bool up, bool down);
-fn Panel_setSticky(Panel *panel, u32 stickyEdges);
-fn Panel_setMargin(Panel *panel, PanelInsets margin);
-fn Panel_setMarginEdges(Panel *panel, f32 top, f32 right, f32 bottom, f32 left);
-fn Panel_setPadding(Panel *panel, PanelInsets padding);
-fn Panel_setPaddingEdges(Panel *panel, f32 top, f32 right, f32 bottom, f32 left);
-fn Panel_setLayer(Panel *panel, PanelLayer layer);
-fn Panel_setZ(Panel *panel, i32 zIndex);
-fn Panel_setZIndex(Panel *panel, i32 zIndex);
-fn Panel_setFillParent(Panel *panel, bool fill);
-fn Panel_setOverridePlacement(Panel *panel, bool overridePlacement);
-fn Panel_setOnLayout(Panel *panel, PanelLayoutFn cb, any userdata);
+fn Panel_setOrigin(Panel panel, PanelOrigin origin);
+fn Panel_setAnchor(Panel panel, PanelAnchor anchor);
+fn Panel_setPivot(Panel panel, PanelAnchor pivot);
+fn Panel_setStickiness(Panel panel, bool left, bool right, bool up, bool down);
+fn Panel_setSticky(Panel panel, u32 stickyEdges);
+fn Panel_setMargin(Panel panel, PanelInsets margin);
+fn Panel_setMarginEdges(Panel panel, f32 top, f32 right, f32 bottom, f32 left);
+fn Panel_setPadding(Panel panel, PanelInsets padding);
+fn Panel_setPaddingEdges(Panel panel, f32 top, f32 right, f32 bottom, f32 left);
+fn Panel_setLayer(Panel panel, PanelLayer layer);
+fn Panel_setZ(Panel panel, i32 zIndex);
+fn Panel_setZIndex(Panel panel, i32 zIndex);
+fn Panel_setFillParent(Panel panel, bool fill);
+fn Panel_setOverridePlacement(Panel panel, bool overridePlacement);
+fn Panel_setOnLayout(Panel panel, PanelLayoutFn cb, any userdata);
 
 /** Transforms (Scale, UI Scale, Rotation) & Min/Max clamps */
-fn Panel_setScale(Panel *panel, f32 scaleX, f32 scaleY);
-fn Panel_setScaleX(Panel *panel, f32 scaleX);
-fn Panel_setScaleY(Panel *panel, f32 scaleY);
-fn Panel_setMinScale(Panel *panel, f32 minScaleX, f32 minScaleY);
-fn Panel_setMaxScale(Panel *panel, f32 maxScaleX, f32 maxScaleY);
-fn Panel_setUiScale(Panel *panel, f32 uiScale);
-fn Panel_setMinUiScale(Panel *panel, f32 minUiScale);
-fn Panel_setMaxUiScale(Panel *panel, f32 maxUiScale);
-fn Panel_setRotation(Panel *panel, f32 degrees);
-fn Panel_setRotation_2(Panel *panel, f32 zDegrees);
-fn Panel_setRotation_4(Panel *panel, f32 xDegrees, f32 yDegrees, f32 zDegrees);
-fn Panel_setRotationX(Panel *panel, f32 degrees);
-fn Panel_setRotationY(Panel *panel, f32 degrees);
-fn Panel_setRotationZ(Panel *panel, f32 degrees);
-fn Panel_setPerspective(Panel *panel, f32 distance);
-fn Panel_setMinRotation(Panel *panel, f32 minDegrees);
-fn Panel_setMaxRotation(Panel *panel, f32 maxDegrees);
+fn Panel_setScale(Panel panel, f32 scaleX, f32 scaleY);
+fn Panel_setScaleX(Panel panel, f32 scaleX);
+fn Panel_setScaleY(Panel panel, f32 scaleY);
+fn Panel_setMinScale(Panel panel, f32 minScaleX, f32 minScaleY);
+fn Panel_setMaxScale(Panel panel, f32 maxScaleX, f32 maxScaleY);
+fn Panel_setUiScale(Panel panel, f32 uiScale);
+fn Panel_setMinUiScale(Panel panel, f32 minUiScale);
+fn Panel_setMaxUiScale(Panel panel, f32 maxUiScale);
+fn Panel_setRotation(Panel panel, f32 degrees);
+fn Panel_setRotation_2(Panel panel, f32 zDegrees);
+fn Panel_setRotation_4(Panel panel, f32 xDegrees, f32 yDegrees, f32 zDegrees);
+fn Panel_setRotationX(Panel panel, f32 degrees);
+fn Panel_setRotationY(Panel panel, f32 degrees);
+fn Panel_setRotationZ(Panel panel, f32 degrees);
+fn Panel_setPerspective(Panel panel, f32 distance);
+fn Panel_setMinRotation(Panel panel, f32 minDegrees);
+fn Panel_setMaxRotation(Panel panel, f32 maxDegrees);
 
 /** Colors (u8 0..255), Borders, Radius, Shadow, Opacity, BlendMode & ElementFilter slots */
-fn Panel_setBackgroundColor(Panel *panel, u8 r, u8 g, u8 b, u8 a);
-fn Panel_setBackground(Panel *panel, u32 rgba);
-fn Panel_setBackgroundGradient(Panel *panel, Gradient grad);
-fn Panel_clearBackgroundGradient(Panel *panel);
-fn Panel_setForegroundColor(Panel *panel, u8 r, u8 g, u8 b, u8 a);
-fn Panel_setBorderColor(Panel *panel, u8 r, u8 g, u8 b, u8 a);
-fn Panel_setBorderWidth(Panel *panel, f32 width);
-fn Panel_setBorderWidths(Panel *panel, f32 top, f32 right, f32 bottom, f32 left);
-fn Panel_setMinBorderWidth(Panel *panel, f32 minW);
-fn Panel_setMaxBorderWidth(Panel *panel, f32 maxW);
-fn Panel_setBorder(Panel *panel, u32 rgba, f32 width);
-fn Panel_setRadius(Panel *panel, f32 radius);
-fn Panel_setCornerRadius(Panel *panel, CornerRadius radius);
-fn Panel_setCornerRadii(Panel *panel, f32 tl, f32 tr, f32 br, f32 bl);
-fn Panel_setMinRadius(Panel *panel, f32 minRadius);
-fn Panel_setMaxRadius(Panel *panel, f32 maxRadius);
-fn Panel_setShadow(Panel *panel, f32 offsetX, f32 offsetY, f32 blur, u32 rgba);
-fn Panel_setShadowColor(Panel *panel, u8 r, u8 g, u8 b, u8 a);
-fn Panel_clearShadow(Panel *panel);
-fn Panel_setBadge(Panel *panel, f32 offsetX, f32 offsetY, f32 radius, u32 fillRGBA, u32 borderRGBA);
-fn Panel_setOpacity(Panel *panel, f32 opacity);
-fn Panel_setMinOpacity(Panel *panel, f32 minOpacity);
-fn Panel_setMaxOpacity(Panel *panel, f32 maxOpacity);
-fn Panel_setBlendMode(Panel *panel, PanelBlendMode mode);
-fn Panel_setElementFilter(Panel *panel, ElementFilter *filter);
-fn Panel_setBackdropFilter(Panel *panel, ElementFilter *filter);
-fn Panel_setChildFilter(Panel *panel, ElementFilter *filter);
-fn Panel_clearFilters(Panel *panel);
+fn Panel_setBackgroundColor(Panel panel, u8 r, u8 g, u8 b, u8 a);
+fn Panel_setBackground(Panel panel, u32 rgba);
+fn Panel_setBackgroundGradient(Panel panel, Gradient grad);
+fn Panel_clearBackgroundGradient(Panel panel);
+fn Panel_setForegroundColor(Panel panel, u8 r, u8 g, u8 b, u8 a);
+fn Panel_setBorderColor(Panel panel, u8 r, u8 g, u8 b, u8 a);
+fn Panel_setBorderWidth(Panel panel, f32 width);
+fn Panel_setBorderWidths(Panel panel, f32 top, f32 right, f32 bottom, f32 left);
+fn Panel_setMinBorderWidth(Panel panel, f32 minW);
+fn Panel_setMaxBorderWidth(Panel panel, f32 maxW);
+fn Panel_setBorder(Panel panel, u32 rgba, f32 width);
+fn Panel_setRadius(Panel panel, f32 radius);
+fn Panel_setCornerRadius(Panel panel, CornerRadius radius);
+fn Panel_setCornerRadii(Panel panel, f32 tl, f32 tr, f32 br, f32 bl);
+fn Panel_setMinRadius(Panel panel, f32 minRadius);
+fn Panel_setMaxRadius(Panel panel, f32 maxRadius);
+fn Panel_setShadow(Panel panel, f32 offsetX, f32 offsetY, f32 blur, u32 rgba);
+fn Panel_setShadowColor(Panel panel, u8 r, u8 g, u8 b, u8 a);
+fn Panel_clearShadow(Panel panel);
+fn Panel_setBadge(Panel panel, f32 offsetX, f32 offsetY, f32 radius, u32 fillRGBA, u32 borderRGBA);
+fn Panel_setOpacity(Panel panel, f32 opacity);
+fn Panel_setMinOpacity(Panel panel, f32 minOpacity);
+fn Panel_setMaxOpacity(Panel panel, f32 maxOpacity);
+fn Panel_setBlendMode(Panel panel, PanelBlendMode mode);
+fn Panel_setElementFilter(Panel panel, ElementFilter filter);
+fn Panel_setBackdropFilter(Panel panel, ElementFilter filter);
+fn Panel_setChildFilter(Panel panel, ElementFilter filter);
+fn Panel_clearFilters(Panel panel);
 
 /** Visibility, Per-Edge Clipping, Figma Locks, Resizable, HitSlop & State */
-fn Panel_setVisibility(Panel *panel, PanelVisibility visibility);
-fn Panel_setVisible(Panel *panel, bool visible);
-fn Panel_setClipChildren(Panel *panel, bool left, bool right, bool up, bool down);
-fn Panel_setClipsChildren(Panel *panel, bool clips);
-fn Panel_setPointerEvents(Panel *panel, PanelPointerEvents mode);
-fn Panel_setCursor(Panel *panel, i32 cursorType);
-fn Panel_setEnabled(Panel *panel, bool enabled);
-fn Panel_setFocusable(Panel *panel, bool focusable);
-fn Panel_setFocused(Panel *panel, bool focused);
-fn Panel_setFocusRingVisible(Panel *panel, bool visible);
-fn Panel_setResizable(Panel *panel, bool resizable);
-fn Panel_setResizeAs(Panel *panel, ElementResizeMode mode);
-fn Panel_setHitSlop(Panel *panel, f32 top, f32 right, f32 bottom, f32 left);
-fn Panel_setLocked(Panel *panel, bool locked);
-fn Panel_setLockLocation(Panel *panel, bool locked);
-fn Panel_setLockSize(Panel *panel, bool locked);
-fn Panel_setLockRotation(Panel *panel, bool locked);
-fn Panel_setLockScale(Panel *panel, bool locked);
-fn Panel_setLockAspectRatio(Panel *panel, bool locked);
+fn Panel_setVisibility(Panel panel, PanelVisibility visibility);
+fn Panel_setVisible(Panel panel, bool visible);
+fn Panel_setClipChildren(Panel panel, bool left, bool right, bool up, bool down);
+fn Panel_setClipsChildren(Panel panel, bool clips);
+fn Panel_setPointerEvents(Panel panel, PanelPointerEvents mode);
+fn Panel_setCursor(Panel panel, i32 cursorType);
+fn Panel_setEnabled(Panel panel, bool enabled);
+fn Panel_setFocusable(Panel panel, bool focusable);
+fn Panel_setFocused(Panel panel, bool focused);
+fn Panel_setFocusRingVisible(Panel panel, bool visible);
+fn Panel_setResizable(Panel panel, bool resizable);
+fn Panel_setResizeAs(Panel panel, ElementResizeMode mode);
+fn Panel_setHitSlop(Panel panel, f32 top, f32 right, f32 bottom, f32 left);
+fn Panel_setLocked(Panel panel, bool locked);
+fn Panel_setLockLocation(Panel panel, bool locked);
+fn Panel_setLockSize(Panel panel, bool locked);
+fn Panel_setLockRotation(Panel panel, bool locked);
+fn Panel_setLockScale(Panel panel, bool locked);
+fn Panel_setLockAspectRatio(Panel panel, bool locked);
 
 /** Attached Media & Labels */
-bool Panel_addImage(Panel *panel, GraphicsImage image, i32 offsetX, i32 offsetY);
-bool Panel_addImageFitted(Panel *panel, GraphicsImage image, f32 x, f32 y,
+bool Panel_addImage(Panel panel, GraphicsImage image, i32 offsetX, i32 offsetY);
+bool Panel_addImageFitted(Panel panel, GraphicsImage image, f32 x, f32 y,
                           f32 width, f32 height, ImageFitMode fit,
                           f32 opacity, bool clipRadius);
-bool Panel_addImageRef(Panel *panel, const Image *image, i32 offsetX, i32 offsetY);
-bool Panel_addImageRefFitted(Panel *panel, const Image *image, f32 x, f32 y,
+bool Panel_addImageRef(Panel panel, const Image *image, i32 offsetX, i32 offsetY);
+bool Panel_addImageRefFitted(Panel panel, const Image *image, f32 x, f32 y,
                              f32 width, f32 height, ImageFitMode fit,
                              f32 opacity, bool clipRadius);
-bool Panel_addAnimatedImage(Panel *panel, AnimatedImage *anim, f32 x, f32 y,
+bool Panel_addAnimatedImage(Panel panel, AnimatedImage anim, f32 x, f32 y,
                             f32 width, f32 height, ImageFitMode fit,
                             f32 opacity, bool clipRadius);
-fn Panel_clearImages(Panel *panel);
-bool Panel_addLabel(Panel *panel, Label *label);
-u32 Panel_labelCount(const Panel *panel);
-Label *Panel_label(const Panel *panel, u32 index);
-bool Panel_subtreeNeedsOffscreen(const Panel *panel);
+fn Panel_clearImages(Panel panel);
+bool Panel_addLabel(Panel panel, Label label);
+u32 Panel_labelCount(Panel panel);
+Label Panel_label(Panel panel, u32 index);
+bool Panel_subtreeNeedsOffscreen(Panel panel);
 
 /** Interactive state & event bindings (routed through decoupled MouseEvent registry) */
-fn Panel_setHoverStyle(Panel *panel, u32 borderRGBA, f32 borderWidth, f32 liftY);
-fn Panel_setPressLift(Panel *panel, f32 liftY);
-fn Panel_setDraggable(Panel *panel, bool draggable);
-fn Panel_setHovered(Panel *panel, bool hovered);
-fn Panel_setPressed(Panel *panel, bool pressed);
-fn Panel_setMouseEvent(Panel *panel, MouseAdapter adapter);
-fn Panel_onHover(Panel *panel, PanelHoverFn cb, any userdata);
-fn Panel_onPress(Panel *panel, PanelPointerFn cb, any userdata);
-fn Panel_onRelease(Panel *panel, PanelPointerFn cb, any userdata);
-fn Panel_onDrag(Panel *panel, PanelDragFn cb, any userdata);
-fn Panel_onScroll(Panel *panel, PanelScrollFn cb, any userdata);
-fn Panel_onTick(Panel *panel, PanelTickFn cb, any userdata);
-fn Panel_onTextDrag(Panel *panel, PanelTextDragFn cb, any userdata);
-fn Panel_setOnKey(Panel *panel, PanelKeyFn cb, any userdata);
-fn Panel_setOnChar(Panel *panel, PanelCharFn cb, any userdata);
-fn Panel_setOnFocus(Panel *panel, PanelFocusFn cb, any userdata);
-fn Panel_setOnCleanup(Panel *panel, PanelCleanupFn cb, any userdata);
-fn Panel_setOnContextMenu(Panel *panel, PanelContextMenuFn cb, any userdata);
-bool Panel_dispatchKey(Panel *panel, i32 keyCode, u32 modifiers, bool isRepeat);
-bool Panel_dispatchChar(Panel *panel, u32 codepoint);
-fn Panel_dispatchFocus(Panel *panel, bool focused);
-bool Panel_dispatchContextMenu(Panel *panel, f32 x, f32 y);
+fn Panel_setHoverStyle(Panel panel, u32 borderRGBA, f32 borderWidth, f32 liftY);
+fn Panel_setPressLift(Panel panel, f32 liftY);
+fn Panel_setDraggable(Panel panel, bool draggable);
+fn Panel_setHovered(Panel panel, bool hovered);
+fn Panel_setPressed(Panel panel, bool pressed);
+fn Panel_setMouseEvent(Panel panel, MouseAdapter adapter);
+fn Panel_onHover(Panel panel, PanelHoverFn cb, any userdata);
+fn Panel_onPress(Panel panel, PanelPointerFn cb, any userdata);
+fn Panel_onRelease(Panel panel, PanelPointerFn cb, any userdata);
+fn Panel_onDrag(Panel panel, PanelDragFn cb, any userdata);
+fn Panel_onScroll(Panel panel, PanelScrollFn cb, any userdata);
+fn Panel_onTick(Panel panel, PanelTickFn cb, any userdata);
+fn Panel_onTextDrag(Panel panel, PanelTextDragFn cb, any userdata);
+fn Panel_setOnKey(Panel panel, PanelKeyFn cb, any userdata);
+fn Panel_setOnChar(Panel panel, PanelCharFn cb, any userdata);
+fn Panel_setOnFocus(Panel panel, PanelFocusFn cb, any userdata);
+fn Panel_setOnCleanup(Panel panel, PanelCleanupFn cb, any userdata);
+fn Panel_setOnContextMenu(Panel panel, PanelContextMenuFn cb, any userdata);
+bool Panel_dispatchKey(Panel panel, i32 keyCode, u32 modifiers, bool isRepeat);
+bool Panel_dispatchChar(Panel panel, u32 codepoint);
+fn Panel_dispatchFocus(Panel panel, bool focused);
+bool Panel_dispatchContextMenu(Panel panel, f32 x, f32 y);
 
 /** Queries (null-safe) */
-f32 Panel_width(const Panel *panel);
-f32 Panel_height(const Panel *panel);
-f32 Panel_initialWidth(const Panel *panel);
-f32 Panel_initialHeight(const Panel *panel);
-f32 Panel_minWidth(const Panel *panel);
-f32 Panel_minHeight(const Panel *panel);
-f32 Panel_maxWidth(const Panel *panel);
-f32 Panel_maxHeight(const Panel *panel);
-f32 Panel_locationX(const Panel *panel);
-f32 Panel_locationY(const Panel *panel);
-f32 Panel_initialLocationX(const Panel *panel);
-f32 Panel_initialLocationY(const Panel *panel);
-f32 Panel_minLocationX(const Panel *panel);
-f32 Panel_minLocationY(const Panel *panel);
-f32 Panel_maxLocationX(const Panel *panel);
-f32 Panel_maxLocationY(const Panel *panel);
-f32 Panel_scaleX(const Panel *panel);
-f32 Panel_scaleY(const Panel *panel);
-f32 Panel_minScaleX(const Panel *panel);
-f32 Panel_minScaleY(const Panel *panel);
-f32 Panel_maxScaleX(const Panel *panel);
-f32 Panel_maxScaleY(const Panel *panel);
-f32 Panel_uiScale(const Panel *panel);
-f32 Panel_minUiScale(const Panel *panel);
-f32 Panel_maxUiScale(const Panel *panel);
-f32 Panel_rotation(const Panel *panel);
-f32 Panel_rotationX(const Panel *panel);
-f32 Panel_rotationY(const Panel *panel);
-f32 Panel_rotationZ(const Panel *panel);
-f32 Panel_perspective(const Panel *panel);
-f32 Panel_minRotation(const Panel *panel);
-f32 Panel_maxRotation(const Panel *panel);
-f32 Panel_radius(const Panel *panel);
-CornerRadius Panel_cornerRadius(const Panel *panel);
-f32 Panel_minRadius(const Panel *panel);
-f32 Panel_maxRadius(const Panel *panel);
-u32 Panel_backgroundColor(const Panel *panel);
-u32 Panel_foregroundColor(const Panel *panel);
-u32 Panel_borderColor(const Panel *panel);
-f32 Panel_borderWidth(const Panel *panel);
-PanelInsets Panel_borderWidths(const Panel *panel);
-PanelInsets Panel_margin(const Panel *panel);
-PanelInsets Panel_padding(const Panel *panel);
-PanelInsets Panel_hitSlop(const Panel *panel);
-PanelOrigin Panel_origin(const Panel *panel);
-PanelAnchor Panel_anchor(const Panel *panel);
-PanelAnchor Panel_pivot(const Panel *panel);
-u32 Panel_sticky(const Panel *panel);
-bool Panel_isStickyLeft(const Panel *panel);
-bool Panel_isStickyRight(const Panel *panel);
-bool Panel_isStickyUp(const Panel *panel);
-bool Panel_isStickyDown(const Panel *panel);
-PanelLayer Panel_layer(const Panel *panel);
-i32 Panel_z(const Panel *panel);
-i32 Panel_zIndex(const Panel *panel);
-bool Panel_overridePlacement(const Panel *panel);
-f32 Panel_opacity(const Panel *panel);
-f32 Panel_minOpacity(const Panel *panel);
-f32 Panel_maxOpacity(const Panel *panel);
-PanelBlendMode Panel_blendMode(const Panel *panel);
-ElementFilter *Panel_elementFilter(const Panel *panel);
-ElementFilter *Panel_backdropFilter(const Panel *panel);
-ElementFilter *Panel_childFilter(const Panel *panel);
-PanelVisibility Panel_visibility(const Panel *panel);
-PanelPointerEvents Panel_pointerEvents(const Panel *panel);
-i32 Panel_cursor(const Panel *panel);
-bool Panel_isVisible(const Panel *panel);
-bool Panel_clipsChildren(const Panel *panel);
-bool Panel_isClipLeft(const Panel *panel);
-bool Panel_isClipRight(const Panel *panel);
-bool Panel_isClipUp(const Panel *panel);
-bool Panel_isClipDown(const Panel *panel);
-bool Panel_isEnabled(const Panel *panel);
-bool Panel_isFocusable(const Panel *panel);
-bool Panel_isFocused(const Panel *panel);
-bool Panel_focusRingVisible(const Panel *panel);
-bool Panel_isResizable(const Panel *panel);
-ElementResizeMode Panel_resizeAs(const Panel *panel);
-bool Panel_isLocked(const Panel *panel);
-bool Panel_isLocationLocked(const Panel *panel);
-bool Panel_isSizeLocked(const Panel *panel);
-bool Panel_isRotationLocked(const Panel *panel);
-bool Panel_isScaleLocked(const Panel *panel);
-bool Panel_isAspectRatioLocked(const Panel *panel);
-bool Panel_isHovered(const Panel *panel);
-bool Panel_isPressed(const Panel *panel);
-bool Panel_isDraggable(const Panel *panel);
-bool Panel_fillsParent(const Panel *panel);
-Rect Panel_resolvedRect(const Panel *panel);
-f32 Panel_inheritedUiScale(const Panel *panel);
-f32 Panel_effectiveUiScale(const Panel *panel);
-Rect Panel_screenBounds(const Panel *panel);
-Rect Panel_renderBounds(const Panel *panel);
-Rect Panel_hitRect(const Panel *panel);
-mat4f Panel_worldMatrix(const Panel *panel);
-bool Panel_projectPoint(const Panel *panel, f32 localX, f32 localY, f32 *outX, f32 *outY);
-bool Panel_unprojectPoint(const Panel *panel, f32 screenX, f32 screenY, f32 *outLocalX, f32 *outLocalY);
-bool Panel_hasTransform(const Panel *panel);
-bool Panel_homographyInvertible(const Panel *panel);
-bool Panel_copyInvHomography(const Panel *panel, f32 outInvH[9]);
+f32 Panel_width(Panel panel);
+f32 Panel_height(Panel panel);
+f32 Panel_initialWidth(Panel panel);
+f32 Panel_initialHeight(Panel panel);
+f32 Panel_minWidth(Panel panel);
+f32 Panel_minHeight(Panel panel);
+f32 Panel_maxWidth(Panel panel);
+f32 Panel_maxHeight(Panel panel);
+f32 Panel_locationX(Panel panel);
+f32 Panel_locationY(Panel panel);
+f32 Panel_initialLocationX(Panel panel);
+f32 Panel_initialLocationY(Panel panel);
+f32 Panel_minLocationX(Panel panel);
+f32 Panel_minLocationY(Panel panel);
+f32 Panel_maxLocationX(Panel panel);
+f32 Panel_maxLocationY(Panel panel);
+f32 Panel_scaleX(Panel panel);
+f32 Panel_scaleY(Panel panel);
+f32 Panel_minScaleX(Panel panel);
+f32 Panel_minScaleY(Panel panel);
+f32 Panel_maxScaleX(Panel panel);
+f32 Panel_maxScaleY(Panel panel);
+f32 Panel_uiScale(Panel panel);
+f32 Panel_minUiScale(Panel panel);
+f32 Panel_maxUiScale(Panel panel);
+f32 Panel_rotation(Panel panel);
+f32 Panel_rotationX(Panel panel);
+f32 Panel_rotationY(Panel panel);
+f32 Panel_rotationZ(Panel panel);
+f32 Panel_perspective(Panel panel);
+f32 Panel_minRotation(Panel panel);
+f32 Panel_maxRotation(Panel panel);
+f32 Panel_radius(Panel panel);
+CornerRadius Panel_cornerRadius(Panel panel);
+f32 Panel_minRadius(Panel panel);
+f32 Panel_maxRadius(Panel panel);
+u32 Panel_backgroundColor(Panel panel);
+u32 Panel_foregroundColor(Panel panel);
+u32 Panel_borderColor(Panel panel);
+f32 Panel_borderWidth(Panel panel);
+PanelInsets Panel_borderWidths(Panel panel);
+PanelInsets Panel_margin(Panel panel);
+PanelInsets Panel_padding(Panel panel);
+PanelInsets Panel_hitSlop(Panel panel);
+PanelOrigin Panel_origin(Panel panel);
+PanelAnchor Panel_anchor(Panel panel);
+PanelAnchor Panel_pivot(Panel panel);
+u32 Panel_sticky(Panel panel);
+bool Panel_isStickyLeft(Panel panel);
+bool Panel_isStickyRight(Panel panel);
+bool Panel_isStickyUp(Panel panel);
+bool Panel_isStickyDown(Panel panel);
+PanelLayer Panel_layer(Panel panel);
+i32 Panel_z(Panel panel);
+i32 Panel_zIndex(Panel panel);
+bool Panel_overridePlacement(Panel panel);
+f32 Panel_opacity(Panel panel);
+f32 Panel_minOpacity(Panel panel);
+f32 Panel_maxOpacity(Panel panel);
+PanelBlendMode Panel_blendMode(Panel panel);
+ElementFilter Panel_elementFilter(Panel panel);
+ElementFilter Panel_backdropFilter(Panel panel);
+ElementFilter Panel_childFilter(Panel panel);
+PanelVisibility Panel_visibility(Panel panel);
+PanelPointerEvents Panel_pointerEvents(Panel panel);
+i32 Panel_cursor(Panel panel);
+bool Panel_isVisible(Panel panel);
+bool Panel_clipsChildren(Panel panel);
+bool Panel_isClipLeft(Panel panel);
+bool Panel_isClipRight(Panel panel);
+bool Panel_isClipUp(Panel panel);
+bool Panel_isClipDown(Panel panel);
+bool Panel_isEnabled(Panel panel);
+bool Panel_isFocusable(Panel panel);
+bool Panel_isFocused(Panel panel);
+bool Panel_focusRingVisible(Panel panel);
+bool Panel_isResizable(Panel panel);
+ElementResizeMode Panel_resizeAs(Panel panel);
+bool Panel_isLocked(Panel panel);
+bool Panel_isLocationLocked(Panel panel);
+bool Panel_isSizeLocked(Panel panel);
+bool Panel_isRotationLocked(Panel panel);
+bool Panel_isScaleLocked(Panel panel);
+bool Panel_isAspectRatioLocked(Panel panel);
+bool Panel_isHovered(Panel panel);
+bool Panel_isPressed(Panel panel);
+bool Panel_isDraggable(Panel panel);
+bool Panel_fillsParent(Panel panel);
+Rect Panel_resolvedRect(Panel panel);
+f32 Panel_inheritedUiScale(Panel panel);
+f32 Panel_effectiveUiScale(Panel panel);
+Rect Panel_screenBounds(Panel panel);
+Rect Panel_renderBounds(Panel panel);
+Rect Panel_hitRect(Panel panel);
+mat4f Panel_worldMatrix(Panel panel);
+bool Panel_projectPoint(Panel panel, f32 localX, f32 localY, f32 *outX, f32 *outY);
+bool Panel_unprojectPoint(Panel panel, f32 screenX, f32 screenY, f32 *outLocalX, f32 *outLocalY);
+bool Panel_hasTransform(Panel panel);
+bool Panel_homographyInvertible(Panel panel);
+bool Panel_copyInvHomography(Panel panel, f32 outInvH[9]);
 
 /**
  * Layout resolution (single source of truth for both Hit_resolve and rendering)
  * and collage rendering handoff.
  */
-fn Panel_resolveLayout(Panel *panel, Rect parentRect);
-bool Panel_renderScaled(const Panel *panel, RectBatch *batch, TextBatch *textBatch,
-                        Graphics *g, ImageArena *assetArena, ImageArena *frameArena,
+fn Panel_resolveLayout(Panel panel, Rect parentRect);
+bool Panel_renderScaled(Panel panel, RectBatch batch, TextBatch textBatch,
+                        Graphics g, ImageArena assetArena, ImageArena frameArena,
                         Image *target, Rect clip, f32 scale);
-bool Panel_render(const Panel *panel, RectBatch *batch, TextBatch *textBatch,
-                  Graphics *g, ImageArena *arena, Image *target, Rect clip);
-bool Panel_renderWireframeScaled(const Panel *panel, RectBatch *batch, Graphics *g,
-                                 ImageArena *assetArena, ImageArena *frameArena,
+bool Panel_render(Panel panel, RectBatch batch, TextBatch textBatch,
+                  Graphics g, ImageArena arena, Image *target, Rect clip);
+bool Panel_renderWireframeScaled(Panel panel, RectBatch batch, Graphics g,
+                                 ImageArena assetArena, ImageArena frameArena,
                                  Image *target, Rect clip, f32 scale);
 
 /** Event firing hooks called by darling/frame pointer dispatcher. */
-fn Panel_fireHover(Panel *panel, bool hovered);
-fn Panel_firePress(Panel *panel, f32 localX, f32 localY);
-fn Panel_fireRelease(Panel *panel, f32 localX, f32 localY);
-fn Panel_fireDrag(Panel *panel, f32 dx, f32 dy);
-bool Panel_fireScroll(Panel *panel, f32 dx, f32 dy);
-bool Panel_fireScrollAt(Panel *panel, f32 dx, f32 dy, u64 nowMs);
-fn Panel_resetScrollLatches(Panel *panel);
-fn Panel_fireTextDrag(Panel *panel, const TextDragEvent *event);
-bool Panel_tickTree(Panel *panel, f32 dtSeconds);
-bool Panel_syncReactiveTree(Panel *panel);
+fn Panel_fireHover(Panel panel, bool hovered);
+fn Panel_firePress(Panel panel, f32 localX, f32 localY);
+fn Panel_fireRelease(Panel panel, f32 localX, f32 localY);
+fn Panel_fireDrag(Panel panel, f32 dx, f32 dy);
+bool Panel_fireScroll(Panel panel, f32 dx, f32 dy);
+bool Panel_fireScrollAt(Panel panel, f32 dx, f32 dy, u64 nowMs);
+fn Panel_resetScrollLatches(Panel panel);
+fn Panel_fireTextDrag(Panel panel, const TextDragEvent *event);
+bool Panel_tickTree(Panel panel, f32 dtSeconds);
+bool Panel_syncReactiveTree(Panel panel);
 
 /**
  * Polymorphic extends-Panel C23 _Generic dispatch: every Panel_* setter and
- * core operation works directly on Panel *, ScrollPanel *, FlexPanel *,
- * SplitPanel *, GridPanel *, LayeredPanel *, CardPanel *, TabPanel *, or
+ * core operation works directly on Panel , ScrollPanel , FlexPanel ,
+ * SplitPanel , GridPanel , LayeredPanel , CardPanel , TabPanel , or
  * PanelHandler without manual *_panel(...) unwrapping.
  */
 #ifndef DARLING_PANEL_IMPL

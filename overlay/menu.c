@@ -1,12 +1,13 @@
 #define DARLING_PANEL_IMPL
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "overlay/menu_internal.h"
 #include "overlay/overlay_root.h"
 #include "nio/darling_memory.h"
 
 #include <string.h>
 
-_Static_assert(offsetof(Menu, base) == 0, "Menu must embed Panel at offset 0");
+_Static_assert(offsetof(MenuData, base) == 0, "Menu must embed Panel at offset 0");
 
 #define MENU_DEFAULT_WIDTH    220.0f
 #define MENU_ITEM_HEIGHT      28.0f
@@ -26,8 +27,7 @@ _Static_assert(offsetof(Menu, base) == 0, "Menu must embed Panel at offset 0");
 ;;DEFINITION
 /**
  * ============================================================================
- * DEFINITION: Menu
- * ============================================================================
+ * DEFINITION: Menu ============================================================================
  * Cross-platform in-window action menu overlay inheriting Panel at offset 0
  * (PANEL_KIND_MENU). Renders item rows as child Buttons and dividers as child
  * Panels, mounts into Frame_overlay with outside-click dismissal, and routes
@@ -52,16 +52,10 @@ _Static_assert(offsetof(Menu, base) == 0, "Menu must embed Panel at offset 0");
  * private  MenuItemSlot items[]   registered item and separator slots
  * private  u32 itemCount          active item count
  * private  f32 menuWidth          configured width
- * private  Frame *hostFrame       borrowed Frame while open
- * private  bool open              true while mounted in OverlayRoot
- *
- * --CONSTRUCTORS-------------------------
- * public   Menu_0()               default-width Menu
- * public   Menu_1(width)          explicit-width Menu
- *
- * --FUNCTIONS----------------------------
- * public   Menu_destroy           closes and frees Menu
- * public   Menu_addItem           appends actionable item row
+ * private  Frame hostFrame       borrowed Frame while open
+ * private  bool open              true while mounted in OverlayRoot * --CONSTRUCTORS-------------------------
+ * public   Menu_0()               default-width Menu public   Menu_1(width)          explicit-width Menu * --FUNCTIONS----------------------------
+ * public   Menu_destroy           closes and frees Menu public   Menu_addItem           appends actionable item row
  * public   Menu_addSeparator      appends separator divider
  * public   Menu_openAt            mounts onto Frame_overlay at (x, y)
  * public   Menu_close             unmounts from Frame_overlay
@@ -86,103 +80,118 @@ _Static_assert(offsetof(Menu, base) == 0, "Menu must embed Panel at offset 0");
  */
 
 ;;GETTER
-Panel *Menu_panel(const Menu *m)
+Panel Menu_panel(Menu m)
 {
-    if (!m)
-        return nullptr;
+    MenuData *d = m.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*m).base;
+    Panel out = Panel_zero();
+    out.id = m.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-bool Menu_isOpen(const Menu *m)
+bool Menu_isOpen(Menu m)
 {
-    if (!m)
+    MenuData *d = m.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*m).open;
+    return (*d).open;
 }
 
 ;;SETTER
-static fn Menu_setOpenField(Menu *m, bool open)
+static fn Menu_setOpenField(Menu m, bool open)
 {
-    if (m)
-        (*m).open = open;
+    MenuData *d = m.pointer;
+    if (d && d != FREED)
+        (*d).open = open;
 }
 
 ;;GETTER
-u32 Menu_itemCount(const Menu *m)
+u32 Menu_itemCount(Menu m)
 {
-    if (!m)
+    MenuData *d = m.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*m).itemCount;
+    return (*d).itemCount;
 }
 
 ;;SETTER
-static fn Menu_setItemCountField(Menu *m, u32 count)
+static fn Menu_setItemCountField(Menu m, u32 count)
 {
-    if (m)
-        (*m).itemCount = count;
+    MenuData *d = m.pointer;
+    if (d && d != FREED)
+        (*d).itemCount = count;
 }
 
 ;;GETTER
-static f32 Menu_widthField(const Menu *m)
+static f32 Menu_widthField(Menu m)
 {
-    if (!m)
+    MenuData *d = m.pointer;
+    if (!d || d == FREED)
         return MENU_DEFAULT_WIDTH;
 
-    return (*m).menuWidth;
+    return (*d).menuWidth;
 }
 
 ;;SETTER
-static fn Menu_setWidthField(Menu *m, f32 width)
+static fn Menu_setWidthField(Menu m, f32 width)
 {
-    if (m)
-        (*m).menuWidth = width;
+    MenuData *d = m.pointer;
+    if (d && d != FREED)
+        (*d).menuWidth = width;
 }
 
 ;;GETTER
-static Frame *Menu_hostFrameField(const Menu *m)
+static Frame Menu_hostFrameField(Menu m)
 {
-    if (!m)
-        return nullptr;
+    MenuData *d = m.pointer;
+    if (!d || d == FREED)
+        return Frame_zero();
 
-    return (*m).hostFrame;
+    return (*d).hostFrame;
 }
 
 ;;SETTER
-static fn Menu_setHostFrameField(Menu *m, Frame *frame)
+static fn Menu_setHostFrameField(Menu m, Frame frame)
 {
-    if (m)
-        (*m).hostFrame = frame;
+    MenuData *d = m.pointer;
+    if (d && d != FREED)
+        (*d).hostFrame = frame;
 }
 
 ;;GETTER
-static MenuItemSlot Menu_itemAt(const Menu *m, u32 index)
+static MenuItemSlot Menu_itemAt(Menu m, u32 index)
 {
+    MenuData *d = m.pointer;
     MenuItemSlot empty;
     memset(&empty, 0, sizeof(MenuItemSlot));
-    if (!m || index >= MENU_MAX_ITEMS)
+    if (!d || d == FREED || index >= MENU_MAX_ITEMS)
         return empty;
 
-    return (*m).items[index];
+    return (*d).items[index];
 }
 
 ;;GETTER
-MenuItemSlot *Menu_itemPtrMut(Menu *m, u32 index)
+MenuItemSlot *Menu_itemPtrMut(Menu m, u32 index)
 {
-    if (!m || index >= MENU_MAX_ITEMS)
+    MenuData *d = m.pointer;
+    if (!d || d == FREED || index >= MENU_MAX_ITEMS)
         return nullptr;
 
-    return &(*m).items[index];
+    return &(*d).items[index];
 }
 
 ;;SETTER
-static fn Menu_setItemAt(Menu *m, u32 index, MenuItemSlot slot)
+static fn Menu_setItemAt(Menu m, u32 index, MenuItemSlot slot)
 {
-    if (m && index < MENU_MAX_ITEMS)
-        (*m).items[index] = slot;
+    MenuData *d = m.pointer;
+    if (m.pointer && index < MENU_MAX_ITEMS)
+        (*d).items[index] = slot;
 }
 
 /**
@@ -258,9 +267,9 @@ static fn formatItemLabel(const MenuItemSlot *slot, utf8 *outBuf, bytes cap)
  * @param m menu instance
  * @return total height in Frame units
  */
-static f32 computeMenuHeight(const Menu *m)
+static f32 computeMenuHeight(Menu m)
 {
-    if (!m)
+    if (!m.pointer)
         return MENU_PAD_Y * 2.0f;
 
     f32 h = MENU_PAD_Y * 2.0f;
@@ -275,10 +284,9 @@ static f32 computeMenuHeight(const Menu *m)
 
 /**
  * Button click trampoline dispatching to the item callback and closing menu.
- * @param button   clicked row Button
- * @param userdata borrowed MenuItemSlot pointer
+ * @param button   clicked row Button @param userdata borrowed MenuItemSlot pointer
  */
-static fn menuItemOnClick(Button *button, any userdata)
+static fn menuItemOnClick(Button button, any userdata)
 {
     (discard) button;
     if (!userdata)
@@ -295,61 +303,65 @@ static fn menuItemOnClick(Button *button, any userdata)
 
 /**
  * OverlayRoot light-dismiss hook syncing Menu open state when dismissed.
- * @param root     owning OverlayRoot
- * @param content  dismissed Panel
- * @param userdata borrowed Menu pointer
+ * @param root     owning OverlayRoot @param content  dismissed Panel @param userdata borrowed Menu pointer
  */
-static fn menuOverlayOnDismiss(OverlayRoot *root, Panel *content, any userdata)
+static fn menuOverlayOnDismiss(OverlayRoot root, Panel content, any userdata)
 {
     (discard) root;
     (discard) content;
-    Menu *m = (Menu*) userdata;
-    if (!m)
+    Menu m = Menu_zero();
+    m.id = TYPE_BYTE_ARRAY;
+    m.pointer = (MenuData*) userdata;
+    if (!m.pointer)
         return;
 
     Menu_setOpenField(m, false);
-    Menu_setHostFrameField(m, nullptr);
+    Menu_setHostFrameField(m, Frame_zero());
     (Panel_setVisible)(Menu_panel(m), false);
 }
 
 /**
  * Panel layout hook forwarding layout resolution to Menu_onResolveLayout.
- * @param panel        Menu base Panel
- * @param resolvedRect resolved rectangle in Frame space
+ * @param panel        Menu base Panel @param resolvedRect resolved rectangle in Frame space
  * @param userdata     borrowed Menu pointer
  */
-static fn menuLayoutHook(Panel *panel, Rect resolvedRect, any userdata)
+static fn menuLayoutHook(Panel panel, Rect resolvedRect, any userdata)
 {
     (discard) panel;
-    Menu *m = (Menu*) userdata;
-    if (m)
+    Menu m = Menu_zero();
+    m.id = TYPE_BYTE_ARRAY;
+    m.pointer = (MenuData*) userdata;
+    if (m.pointer)
         Menu_onResolveLayout(m, resolvedRect);
 }
 
 ;;CONSTRUCTOR
-Menu *Menu_1(f32 width)
+Menu Menu_1(f32 width)
 {
     if (width <= 0.0f)
         width = MENU_DEFAULT_WIDTH;
 
-    Menu *m = (Menu*) MemoryArena_alloc(Darling_arena(), 0, sizeof(Menu));
-    if (!m)
-        return nullptr;
+    MenuData *d = (MenuData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(MenuData));
+    if (!d)
+        return Menu_zero();
 
-    memset(m, 0, sizeof(Menu));
+    memset(d, 0, sizeof(MenuData));
+    Menu m = Menu_zero();
+    m.id = TYPE_BYTE_ARRAY;
+    m.pointer = d;
     Menu_setWidthField(m, width);
 
-    Panel *base = Menu_panel(m);
+    Panel base = Menu_panel(m);
     PanelHandler handler;
     memset(&handler, 0, sizeof(PanelHandler));
     handler.panel = base;
-    handler.instance = m;
+    handler.instance = m.pointer;
     handler.kind = PANEL_KIND_MENU;
 
     f32 initH = MENU_PAD_Y * 2.0f;
-    if (!ContentPanel_initBase((ContentPanel*) base, width, initH, handler)) {
-        MemoryArena_free(Darling_arena(), m);
-        return nullptr;
+    if (!ContentPanel_initBase(ContentPanel_fromPanel(Panel_as(base)), width, initH, handler)) {
+        MemoryArena_free(Darling_arena(), m.pointer);
+        return Menu_zero();
     }
 
     (Panel_setBackground)(base, MENU_BG_RGBA);
@@ -357,12 +369,12 @@ Menu *Menu_1(f32 width)
     (Panel_setRadius)(base, 6.0f);
     (Panel_setShadow)(base, 0.0f, 6.0f, 16.0f, 0x00000066u);
     (Panel_setVisible)(base, false);
-    Panel_setOnLayout(base, menuLayoutHook, m);
+    Panel_setOnLayout(base, menuLayoutHook, m.pointer);
     return m;
 }
 
 ;;CONSTRUCTOR
-Menu *Menu_0()
+Menu Menu_0()
 {
     return Menu_1(MENU_DEFAULT_WIDTH);
 }
@@ -373,14 +385,15 @@ fn Menu_destroy(Menu *m)
     if (!m)
         return;
 
-    Menu_onCleanup(m);
-    Panel_destroy(Menu_panel(m));
+    Menu_onCleanup(*m);
+    Panel _dp = Menu_panel(*m);
+    Panel_destroy(&_dp);
 }
 
-bool Menu_addItem(Menu *m, u32 itemId, string title, string shortcut,
+bool Menu_addItem(Menu m, u32 itemId, string title, string shortcut,
                   MenuActionFn cb, any userdata)
 {
-    if (!m || !title)
+    if (!m.pointer || !title)
         return false;
 
     u32 count = Menu_itemCount(m);
@@ -403,8 +416,8 @@ bool Menu_addItem(Menu *m, u32 itemId, string title, string shortcut,
     formatItemLabel(&slot, labelBuf, sizeof(labelBuf));
 
     f32 rowW = Menu_widthField(m) - MENU_PAD_X * 2.0f;
-    Button *btn = Button_3(labelBuf, rowW, MENU_ITEM_HEIGHT);
-    if (!btn)
+    Button btn = Button_3(labelBuf, rowW, MENU_ITEM_HEIGHT);
+    if (!btn.pointer)
         return false;
 
     Button_setFontSize(btn, 13.0f);
@@ -419,15 +432,15 @@ bool Menu_addItem(Menu *m, u32 itemId, string title, string shortcut,
     MenuItemSlot *liveSlot = Menu_itemPtrMut(m, count);
     Button_onClick(btn, menuItemOnClick, liveSlot);
 
-    Panel *base = Menu_panel(m);
+    Panel base = Menu_panel(m);
     (Panel_add)(base, Button_panel(btn));
     (Panel_setSize)(base, Menu_widthField(m), computeMenuHeight(m));
     return true;
 }
 
-bool Menu_addSeparator(Menu *m)
+bool Menu_addSeparator(Menu m)
 {
-    if (!m)
+    if (!m.pointer)
         return false;
 
     u32 count = Menu_itemCount(m);
@@ -435,8 +448,8 @@ bool Menu_addSeparator(Menu *m)
         return false;
 
     f32 sepW = Menu_widthField(m) - MENU_PAD_X * 2.0f;
-    Panel *sep = Panel_2(sepW, 1.0f);
-    if (!sep)
+    Panel sep = Panel_2(sepW, 1.0f);
+    if (!sep.pointer)
         return false;
 
     (Panel_setBackground)(sep, MENU_SEP_RGBA);
@@ -452,16 +465,17 @@ bool Menu_addSeparator(Menu *m)
     Menu_setItemAt(m, count, slot);
     Menu_setItemCountField(m, count + 1u);
 
-    Panel *base = Menu_panel(m);
+    Panel base = Menu_panel(m);
     (Panel_add)(base, sep);
     (Panel_setSize)(base, Menu_widthField(m), computeMenuHeight(m));
     return true;
 }
 
 ;;SETTER
-fn Menu_setItemChecked(Menu *m, u32 itemId, bool checked)
+fn Menu_setItemChecked(Menu m, u32 itemId, bool checked)
 {
-    if (!m)
+    MenuData *d = m.pointer;
+    if (!d || d == FREED)
         return;
 
     u32 count = Menu_itemCount(m);
@@ -469,7 +483,7 @@ fn Menu_setItemChecked(Menu *m, u32 itemId, bool checked)
         MenuItemSlot slot = Menu_itemAt(m, i);
         if (!slot.isSeparator && slot.itemId == itemId) {
             slot.checked = checked;
-            if (slot.rowButton) {
+            if (slot.rowButton.pointer) {
                 utf8 labelBuf[MENU_TITLE_CAP + MENU_SHORTCUT_CAP + 8u];
                 formatItemLabel(&slot, labelBuf, sizeof(labelBuf));
                 Button_setText(slot.rowButton, labelBuf);
@@ -481,9 +495,10 @@ fn Menu_setItemChecked(Menu *m, u32 itemId, bool checked)
 }
 
 ;;SETTER
-fn Menu_setItemEnabled(Menu *m, u32 itemId, bool enabled)
+fn Menu_setItemEnabled(Menu m, u32 itemId, bool enabled)
 {
-    if (!m)
+    MenuData *d = m.pointer;
+    if (!d || d == FREED)
         return;
 
     u32 count = Menu_itemCount(m);
@@ -491,7 +506,7 @@ fn Menu_setItemEnabled(Menu *m, u32 itemId, bool enabled)
         MenuItemSlot slot = Menu_itemAt(m, i);
         if (!slot.isSeparator && slot.itemId == itemId) {
             slot.enabled = enabled;
-            if (slot.rowButton) {
+            if (slot.rowButton.pointer) {
                 Button_setTextColor(slot.rowButton, enabled ? MENU_TEXT_RGBA : MENU_DISABLED_RGBA);
                 (Panel_setPointerEvents)(Button_panel(slot.rowButton),
                                          enabled ? PANEL_POINTER_AUTO : PANEL_POINTER_NONE);
@@ -501,16 +516,16 @@ fn Menu_setItemEnabled(Menu *m, u32 itemId, bool enabled)
     }
 }
 
-fn Menu_openAt(Menu *m, Frame *frame, f32 x, f32 y)
+fn Menu_openAt(Menu m, Frame frame, f32 x, f32 y)
 {
-    if (!m || !frame)
+    if (!m.pointer || !frame.pointer)
         return;
 
-    OverlayRoot *ov = Frame_overlay(frame);
-    if (!ov)
+    OverlayRoot ov = Frame_overlay(frame);
+    if (!ov.pointer)
         return;
 
-    Panel *base = Menu_panel(m);
+    Panel base = Menu_panel(m);
     (Panel_setLocation)(base, x, y);
     (Panel_setSize)(base, Menu_widthField(m), computeMenuHeight(m));
     (Panel_setVisible)(base, true);
@@ -518,30 +533,30 @@ fn Menu_openAt(Menu *m, Frame *frame, f32 x, f32 y)
     Menu_setHostFrameField(m, frame);
     Menu_setOpenField(m, true);
 
-    OverlayRoot_pushRaw(ov, base, false, true, 0u, menuOverlayOnDismiss, m);
+    OverlayRoot_pushRaw(ov, base, false, true, 0u, menuOverlayOnDismiss, m.pointer);
     Menu_onResolveLayout(m, (Panel_resolvedRect)(base));
 }
 
-fn Menu_close(Menu *m)
+fn Menu_close(Menu m)
 {
-    if (!m)
+    if (!m.pointer)
         return;
 
-    Frame *frame = Menu_hostFrameField(m);
-    if (Menu_isOpen(m) && frame) {
-        OverlayRoot *ov = Frame_overlay(frame);
-        if (ov)
+    Frame frame = Menu_hostFrameField(m);
+    if (Menu_isOpen(m) && frame.pointer) {
+        OverlayRoot ov = Frame_overlay(frame);
+        if (ov.pointer)
             OverlayRoot_removeRaw(ov, Menu_panel(m));
     }
 
     Menu_setOpenField(m, false);
-    Menu_setHostFrameField(m, nullptr);
+    Menu_setHostFrameField(m, Frame_zero());
     (Panel_setVisible)(Menu_panel(m), false);
 }
 
-fn Menu_onResolveLayout(Menu *m, Rect resolvedRect)
+fn Menu_onResolveLayout(Menu m, Rect resolvedRect)
 {
-    if (!m)
+    if (!m.pointer)
         return;
 
     f32 w = resolvedRect.width > 0.0f ? resolvedRect.width : Menu_widthField(m);
@@ -554,14 +569,14 @@ fn Menu_onResolveLayout(Menu *m, Rect resolvedRect)
     for (u32 i = 0u; i < count; i++) {
         MenuItemSlot slot = Menu_itemAt(m, i);
         if (slot.isSeparator) {
-            if (slot.separatorPanel) {
+            if (slot.separatorPanel.pointer) {
                 (Panel_setLocation)(slot.separatorPanel, MENU_PAD_X, curY + 4.0f);
                 (Panel_setSize)(slot.separatorPanel, innerW, 1.0f);
             }
             curY += MENU_SEPARATOR_HEIGHT;
         } else {
-            if (slot.rowButton) {
-                Panel *bp = Button_panel(slot.rowButton);
+            if (slot.rowButton.pointer) {
+                Panel bp = Button_panel(slot.rowButton);
                 (Panel_setLocation)(bp, MENU_PAD_X, curY);
                 (Panel_setSize)(bp, innerW, MENU_ITEM_HEIGHT);
             }
@@ -570,9 +585,9 @@ fn Menu_onResolveLayout(Menu *m, Rect resolvedRect)
     }
 }
 
-fn Menu_onCleanup(Menu *m)
+fn Menu_onCleanup(Menu m)
 {
-    if (!m)
+    if (!m.pointer)
         return;
 
     Menu_close(m);

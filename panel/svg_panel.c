@@ -2,13 +2,14 @@
 
 #define DARLING_PANEL_IMPL
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "panel/svg_panel_internal.h"
 #include "nio/darling_memory.h"
 
 #include <math.h>
 #include <string.h>
 
-_Static_assert(offsetof(SvgPanel, base) == 0, "SvgPanel must inherit Panel at offset 0");
+_Static_assert(offsetof(SvgPanelData, base) == 0, "SvgPanel must inherit Panel at offset 0");
 
 ;;INHERITS(Panel)
 ;;DEFINITION
@@ -32,12 +33,12 @@ _Static_assert(offsetof(SvgPanel, base) == 0, "SvgPanel must inherit Panel at of
  *
  * --FIELDS-------------------------------
  * private  Panel base              embedded base Panel at offset 0
- * private  SvgDocument *doc        owned parsed SVG document
- * private  Shape **extraShapes     owned custom Shape pointer array
+ * private  SvgDocument doc        owned parsed SVG document
+ * private  Shape *extraShapes     owned custom Shape pointer array
  * private  u32 extraCount          active custom Shape count
  * private  u32 extraCap            allocated custom Shape capacity
- * private  Graphics *graphics      borrowed Graphics device
- * private  ImageArena *videoArena  borrowed ImageArena for image cache
+ * private  Graphics graphics      borrowed Graphics device
+ * private  ImageArena videoArena  borrowed ImageArena for image cache
  * private  GraphicsImage cachedImg cached rasterized GraphicsImage
  * private  u32 cachedW             cached raster width in pixels
  * private  u32 cachedH             cached raster height in pixels
@@ -45,16 +46,11 @@ _Static_assert(offsetof(SvgPanel, base) == 0, "SvgPanel must inherit Panel at of
  * private  bool dirty              rasterization dirty flag
  *
  * --CONSTRUCTORS-------------------------
- * public   SvgPanel_0              default-sized SvgPanel
- * public   SvgPanel_2              sized SvgPanel(width, height)
- * public   SvgPanel_destroy        destroys detached SvgPanel
- *
+ * public   SvgPanel_0              default-sized SvgPanel  public   SvgPanel_2              sized SvgPanel(width, height)
+ * public   SvgPanel_destroy        destroys detached SvgPanel 
  * --FUNCTIONS----------------------------
  * public   SvgPanel_bindGraphics   binds Graphics and ImageArena for caching
- * public   SvgPanel_setSvg         parses XML string into retained SvgDocument
- * public   SvgPanel_loadFile       loads SVG file into retained SvgDocument
- * public   SvgPanel_addShape       appends custom retained Shape
- * public   SvgPanel_clear          clears document, shapes, and cached image
+ * public   SvgPanel_setSvg         parses XML string into retained SvgDocument  public   SvgPanel_loadFile       loads SVG file into retained SvgDocument  public   SvgPanel_addShape       appends custom retained Shape  public   SvgPanel_clear          clears document, shapes, and cached image
  * public   SvgPanel_onResolveLayout re-rasterizes cache on size change/dirty
  * public   SvgPanel_onCleanup      releases owned SvgDocument and Shapes
  *
@@ -68,246 +64,290 @@ _Static_assert(offsetof(SvgPanel, base) == 0, "SvgPanel must inherit Panel at of
  */
 
 ;;GETTER
-static Panel *SvgPanel_baseMut(SvgPanel *p)
+static Panel SvgPanel_baseMut(SvgPanel p)
 {
-    if (!p)
-        return nullptr;
+    SvgPanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*p).base;
+    Panel out = Panel_zero();
+    out.id = TYPE_BYTE_ARRAY;
+    LeafPanelData *base = &(*_d).base;
+    out.pointer = &(*base).base;
+    return out;
 }
 
 ;;GETTER
-static const Panel *SvgPanel_baseConst(const SvgPanel *p)
+static Panel SvgPanel_baseConst(SvgPanel p)
 {
-    if (!p)
-        return nullptr;
+    SvgPanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*p).base;
+    Panel out = Panel_zero();
+    out.id = TYPE_BYTE_ARRAY;
+    LeafPanelData *base = &(*_d).base;
+    out.pointer = &(*base).base;
+    return out;
 }
 
 ;;GETTER
-static SvgDocument *SvgPanel_docField(const SvgPanel *p)
+static SvgDocument SvgPanel_docField(SvgPanel p)
 {
-    if (!p)
-        return nullptr;
+    SvgPanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
+        return SvgDocument_zero();
 
-    return (*p).doc;
+    return (*_d).doc;
 }
 
 ;;SETTER
-static fn SvgPanel_setDocField(SvgPanel *p, SvgDocument *v)
+static fn SvgPanel_setDocField(SvgPanel p, SvgDocument v)
 {
-    if (!p)
+    SvgPanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*p).doc = v;
+    (*_d).doc = v;
 }
 
 ;;GETTER
-static Shape **SvgPanel_extraShapesField(const SvgPanel *p)
+static Shape *SvgPanel_extraShapesField(SvgPanel p)
 {
-    if (!p)
+    SvgPanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return nullptr;
 
-    return (*p).extraShapes;
+    return (*_d).extraShapes;
 }
 
 ;;SETTER
-static fn SvgPanel_setExtraShapesField(SvgPanel *p, Shape **v)
+static fn SvgPanel_setExtraShapesField(SvgPanel p, Shape *v)
 {
-    if (!p)
+    SvgPanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*p).extraShapes = v;
+    (*_d).extraShapes = v;
 }
 
 ;;GETTER
-static u32 SvgPanel_extraCountField(const SvgPanel *p)
+static u32 SvgPanel_extraCountField(SvgPanel p)
 {
-    if (!p)
+    SvgPanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return 0u;
 
-    return (*p).extraCount;
+    return (*_d).extraCount;
 }
 
 ;;SETTER
-static fn SvgPanel_setExtraCountField(SvgPanel *p, u32 v)
+static fn SvgPanel_setExtraCountField(SvgPanel p, u32 v)
 {
-    if (!p)
+    SvgPanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*p).extraCount = v;
+    (*_d).extraCount = v;
 }
 
 ;;GETTER
-static u32 SvgPanel_extraCapField(const SvgPanel *p)
+static u32 SvgPanel_extraCapField(SvgPanel p)
 {
-    if (!p)
+    SvgPanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return 0u;
 
-    return (*p).extraCap;
+    return (*_d).extraCap;
 }
 
 ;;SETTER
-static fn SvgPanel_setExtraCapField(SvgPanel *p, u32 v)
+static fn SvgPanel_setExtraCapField(SvgPanel p, u32 v)
 {
-    if (!p)
+    SvgPanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*p).extraCap = v;
+    (*_d).extraCap = v;
 }
 
 ;;GETTER
-static Graphics *SvgPanel_graphicsField(const SvgPanel *p)
+static Graphics SvgPanel_graphicsField(SvgPanel p)
 {
-    if (!p)
-        return nullptr;
+    SvgPanelData *_d = p.pointer;
+    if (!_d || _d == FREED) {
+        Graphics z;
+        memset(&z, 0, sizeof(z));
+        return z;
+    }
 
-    return (*p).graphics;
+    return (*_d).graphics;
 }
 
 ;;SETTER
-static fn SvgPanel_setGraphicsField(SvgPanel *p, Graphics *v)
+static fn SvgPanel_setGraphicsField(SvgPanel p, Graphics v)
 {
-    if (!p)
+    SvgPanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*p).graphics = v;
+    (*_d).graphics = v;
 }
 
 ;;GETTER
-static ImageArena *SvgPanel_arenaField(const SvgPanel *p)
+static ImageArena SvgPanel_arenaField(SvgPanel p)
 {
-    if (!p)
-        return nullptr;
+    SvgPanelData *_d = p.pointer;
+    if (!_d || _d == FREED) {
+        ImageArena z;
+        memset(&z, 0, sizeof(z));
+        return z;
+    }
 
-    return (*p).videoArena;
+    return (*_d).videoArena;
 }
 
 ;;SETTER
-static fn SvgPanel_setArenaField(SvgPanel *p, ImageArena *v)
+static fn SvgPanel_setArenaField(SvgPanel p, ImageArena v)
 {
-    if (!p)
+    SvgPanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*p).videoArena = v;
+    (*_d).videoArena = v;
 }
 
 ;;GETTER
-static GraphicsImage SvgPanel_cachedImgField(const SvgPanel *p)
+static GraphicsImage SvgPanel_cachedImgField(SvgPanel p)
 {
-    if (!p)
+    SvgPanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return GraphicsImage();
 
-    return (*p).cachedImg;
+    return (*_d).cachedImg;
 }
 
 ;;SETTER
-static fn SvgPanel_setCachedImgField(SvgPanel *p, GraphicsImage v)
+static fn SvgPanel_setCachedImgField(SvgPanel p, GraphicsImage v)
 {
-    if (!p)
+    SvgPanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*p).cachedImg = v;
+    (*_d).cachedImg = v;
 }
 
 ;;GETTER
-static u32 SvgPanel_cachedWField(const SvgPanel *p)
+static u32 SvgPanel_cachedWField(SvgPanel p)
 {
-    if (!p)
+    SvgPanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return 0u;
 
-    return (*p).cachedW;
+    return (*_d).cachedW;
 }
 
 ;;SETTER
-static fn SvgPanel_setCachedWField(SvgPanel *p, u32 v)
+static fn SvgPanel_setCachedWField(SvgPanel p, u32 v)
 {
-    if (!p)
+    SvgPanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*p).cachedW = v;
+    (*_d).cachedW = v;
 }
 
 ;;GETTER
-static u32 SvgPanel_cachedHField(const SvgPanel *p)
+static u32 SvgPanel_cachedHField(SvgPanel p)
 {
-    if (!p)
+    SvgPanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return 0u;
 
-    return (*p).cachedH;
+    return (*_d).cachedH;
 }
 
 ;;SETTER
-static fn SvgPanel_setCachedHField(SvgPanel *p, u32 v)
+static fn SvgPanel_setCachedHField(SvgPanel p, u32 v)
 {
-    if (!p)
+    SvgPanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*p).cachedH = v;
+    (*_d).cachedH = v;
 }
 
 ;;GETTER
-static ImageFitMode SvgPanel_fitModeField(const SvgPanel *p)
+static ImageFitMode SvgPanel_fitModeField(SvgPanel p)
 {
-    if (!p)
+    SvgPanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return IMAGE_FIT_CONTAIN;
 
-    return (*p).fitMode;
+    return (*_d).fitMode;
 }
 
 ;;SETTER
-static fn SvgPanel_setFitModeField(SvgPanel *p, ImageFitMode v)
+static fn SvgPanel_setFitModeField(SvgPanel p, ImageFitMode v)
 {
-    if (!p)
+    SvgPanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*p).fitMode = v;
+    (*_d).fitMode = v;
 }
 
 ;;GETTER
-static bool SvgPanel_dirtyField(const SvgPanel *p)
+static bool SvgPanel_dirtyField(SvgPanel p)
 {
-    if (!p)
+    SvgPanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return false;
 
-    return (*p).dirty;
+    return (*_d).dirty;
 }
 
 ;;SETTER
-static fn SvgPanel_setDirtyField(SvgPanel *p, bool v)
+static fn SvgPanel_setDirtyField(SvgPanel p, bool v)
 {
-    if (!p)
+    SvgPanelData *_d = p.pointer;
+    if (!_d || _d == FREED)
         return;
 
-    (*p).dirty = v;
+    (*_d).dirty = v;
 }
 
-static fn svgPanelLayoutHook(Panel *panel, Rect resolvedRect, any ud)
+static fn svgPanelLayoutHook(Panel panel, Rect resolvedRect, any ud)
 {
     (discard) ud;
-    if (!panel || Panel_kind(panel) != PANEL_KIND_SVG)
+    if (!panel.pointer || Panel_kind(panel) != PANEL_KIND_SVG)
         return;
 
-    SvgPanel_onResolveLayout((SvgPanel*) panel, resolvedRect);
+    SvgPanel sp = SvgPanel_zero();
+    sp.id = panel.id;
+    sp.pointer = (SvgPanelData*) panel.pointer;
+    SvgPanel_onResolveLayout(sp, resolvedRect);
 }
 
 ;;CONSTRUCTOR
-SvgPanel *SvgPanel_2(f32 width, f32 height)
+SvgPanel SvgPanel_2(f32 width, f32 height)
 {
-    SvgPanel *p = (SvgPanel*) MemoryArena_alloc(Darling_arena(), 0, sizeof(SvgPanel));
-    if (!p)
-        return nullptr;
+    SvgPanelData *d = (SvgPanelData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(SvgPanelData));
+    if (!d)
+        return SvgPanel_zero();
 
-    memset(p, 0, sizeof(SvgPanel));
-    Panel *base = SvgPanel_baseMut(p);
+    memset(d, 0, sizeof(SvgPanelData));
+    SvgPanel p = SvgPanel_zero();
+    p.id = TYPE_BYTE_ARRAY;
+    p.pointer = d;
+    Panel base = SvgPanel_baseMut(p);
     PanelHandler h;
     h.panel = base;
-    h.instance = p;
+    h.instance = p.pointer;
     h.kind = PANEL_KIND_SVG;
-    if (!LeafPanel_initBase((LeafPanel*) base, width, height, h)) {
-        MemoryArena_free(Darling_arena(), p);
-        return nullptr;
+    if (!LeafPanel_initBase(LeafPanel_fromPanel(Panel_as(base)), width, height, h)) {
+        MemoryArena_free(Darling_arena(), p.pointer);
+        return SvgPanel_zero();
     }
 
     SvgPanel_setFitModeField(p, IMAGE_FIT_CONTAIN);
@@ -317,27 +357,27 @@ SvgPanel *SvgPanel_2(f32 width, f32 height)
 }
 
 ;;CONSTRUCTOR
-SvgPanel *SvgPanel_0()
+SvgPanel SvgPanel_0()
 {
     return SvgPanel_2(256.0f, 256.0f);
 }
 
-fn SvgPanel_onCleanup(SvgPanel *p)
+fn SvgPanel_onCleanup(SvgPanel p)
 {
-    if (!p)
+    if (!p.pointer)
         return;
 
-    SvgDocument *doc = SvgPanel_docField(p);
-    if (doc) {
+    SvgDocument doc = SvgPanel_docField(p);
+    if (doc.pointer) {
         Svg_destroy(doc);
-        SvgPanel_setDocField(p, nullptr);
+        SvgPanel_setDocField(p, SvgDocument_zero());
     }
 
-    Shape **extra = SvgPanel_extraShapesField(p);
+    Shape *extra = SvgPanel_extraShapesField(p);
     u32 count = SvgPanel_extraCountField(p);
     for (u32 i = 0u; i < count; i++) {
-        if (extra[i])
-            Shape_destroy(extra[i]);
+        if (extra[i].pointer)
+            Shape_destroy(&extra[i]);
     }
     if (extra) {
         MemoryArena_free(Darling_arena(), extra);
@@ -353,25 +393,25 @@ fn SvgPanel_destroy(SvgPanel *p)
     if (!p)
         return;
 
-    Panel *base = SvgPanel_baseMut(p);
-    if (Panel_parent(base) || Panel_isOwnedByFrame(base)) {
+    Panel base = SvgPanel_baseMut(*p);
+    if (Panel_parent(base).pointer || Panel_isOwnedByFrame(base)) {
         THROW("SvgPanel_destroy: panel is still attached to parent or Frame");
         return;
     }
 
-    SvgPanel_onCleanup(p);
-    Panel_destroy(base);
+    SvgPanel_onCleanup(*p);
+    Panel_destroy(&base);
 }
 
 ;;GETTER
-Panel *SvgPanel_panel(const SvgPanel *p)
+Panel SvgPanel_panel(SvgPanel p)
 {
-    return (Panel*) SvgPanel_baseConst(p);
+    return SvgPanel_baseConst(p);
 }
 
-fn SvgPanel_bindGraphics(SvgPanel *p, Graphics *g, ImageArena *arena)
+fn SvgPanel_bindGraphics(SvgPanel p, Graphics g, ImageArena arena)
 {
-    if (!p)
+    if (!p.pointer)
         return;
 
     SvgPanel_setGraphicsField(p, g);
@@ -379,17 +419,17 @@ fn SvgPanel_bindGraphics(SvgPanel *p, Graphics *g, ImageArena *arena)
     SvgPanel_setDirtyField(p, true);
 }
 
-bool SvgPanel_setSvg(SvgPanel *p, string xml)
+bool SvgPanel_setSvg(SvgPanel p, string xml)
 {
-    if (!p || !xml)
+    if (!p.pointer || !xml)
         return false;
 
-    SvgDocument *next = Svg_parse(xml);
-    if (!next)
+    SvgDocument next = Svg_parse(xml);
+    if (!next.pointer)
         return false;
 
-    SvgDocument *prev = SvgPanel_docField(p);
-    if (prev)
+    SvgDocument prev = SvgPanel_docField(p);
+    if (prev.pointer)
         Svg_destroy(prev);
 
     SvgPanel_setDocField(p, next);
@@ -397,17 +437,17 @@ bool SvgPanel_setSvg(SvgPanel *p, string xml)
     return true;
 }
 
-bool SvgPanel_loadFile(SvgPanel *p, string path)
+bool SvgPanel_loadFile(SvgPanel p, string path)
 {
-    if (!p || !path)
+    if (!p.pointer || !path)
         return false;
 
-    SvgDocument *next = Svg_loadFile(path);
-    if (!next)
+    SvgDocument next = Svg_loadFile(path);
+    if (!next.pointer)
         return false;
 
-    SvgDocument *prev = SvgPanel_docField(p);
-    if (prev)
+    SvgDocument prev = SvgPanel_docField(p);
+    if (prev.pointer)
         Svg_destroy(prev);
 
     SvgPanel_setDocField(p, next);
@@ -415,24 +455,24 @@ bool SvgPanel_loadFile(SvgPanel *p, string path)
     return true;
 }
 
-bool SvgPanel_addShape(SvgPanel *p, Shape *shape)
+bool SvgPanel_addShape(SvgPanel p, Shape shape)
 {
-    if (!p || !shape)
+    if (!p.pointer || !shape.pointer)
         return false;
 
     u32 count = SvgPanel_extraCountField(p);
     u32 cap = SvgPanel_extraCapField(p);
-    Shape **extra = SvgPanel_extraShapesField(p);
+    Shape *extra = SvgPanel_extraShapesField(p);
 
     if (count >= cap) {
         u32 nextCap = cap > 0u ? cap * 2u : 8u;
-        Shape **next = (Shape**) MemoryArena_alloc(
-            Darling_arena(), 0, (bytes) nextCap * sizeof(Shape*));
+        Shape *next = (Shape*) MemoryArena_alloc(
+            Darling_arena(), 0, (bytes) nextCap * sizeof(Shape));
         if (!next)
             return false;
 
         if (extra && count > 0u)
-            memcpy(next, extra, (bytes) count * sizeof(Shape*));
+            memcpy(next, extra, (bytes) count * sizeof(Shape));
 
         if (extra)
             MemoryArena_free(Darling_arena(), extra);
@@ -448,9 +488,9 @@ bool SvgPanel_addShape(SvgPanel *p, Shape *shape)
     return true;
 }
 
-fn SvgPanel_clear(SvgPanel *p)
+fn SvgPanel_clear(SvgPanel p)
 {
-    if (!p)
+    if (!p.pointer)
         return;
 
     SvgPanel_onCleanup(p);
@@ -461,37 +501,37 @@ fn SvgPanel_clear(SvgPanel *p)
     SvgPanel_setDirtyField(p, true);
 }
 
-u32 SvgPanel_shapeCount(const SvgPanel *p)
+u32 SvgPanel_shapeCount(SvgPanel p)
 {
-    if (!p)
+    if (!p.pointer)
         return 0u;
 
     u32 total = SvgPanel_extraCountField(p);
-    SvgDocument *doc = SvgPanel_docField(p);
-    if (doc)
+    SvgDocument doc = SvgPanel_docField(p);
+    if (doc.pointer)
         total += Svg_shapeCount(doc);
 
     return total;
 }
 
 ;;SETTER
-fn SvgPanel_setFitMode(SvgPanel *p, ImageFitMode fitMode)
+fn SvgPanel_setFitMode(SvgPanel p, ImageFitMode fitMode)
 {
-    if (!p)
+    if (!p.pointer)
         return;
 
     SvgPanel_setFitModeField(p, fitMode);
     SvgPanel_setDirtyField(p, true);
 }
 
-fn SvgPanel_onResolveLayout(SvgPanel *p, Rect resolvedRect)
+fn SvgPanel_onResolveLayout(SvgPanel p, Rect resolvedRect)
 {
-    if (!p || !Panel_isVisible(SvgPanel_baseConst(p)))
+    if (!p.pointer || !Panel_isVisible(SvgPanel_baseConst(p)))
         return;
 
-    Graphics *g = SvgPanel_graphicsField(p);
-    ImageArena *arena = SvgPanel_arenaField(p);
-    if (!g || !arena)
+    Graphics g = SvgPanel_graphicsField(p);
+    ImageArena arena = SvgPanel_arenaField(p);
+    if (!g.pointer || !arena.pointer)
         return;
 
     if (resolvedRect.width < 1.0f || resolvedRect.height < 1.0f)
@@ -511,7 +551,7 @@ fn SvgPanel_onResolveLayout(SvgPanel *p, Rect resolvedRect)
     }
 
     u32 totalShapes = SvgPanel_shapeCount(p);
-    Panel *base = SvgPanel_baseMut(p);
+    Panel base = SvgPanel_baseMut(p);
     if (totalShapes == 0u) {
         Panel_clearImages(base);
         SvgPanel_setDirtyField(p, false);
@@ -522,7 +562,7 @@ fn SvgPanel_onResolveLayout(SvgPanel *p, Rect resolvedRect)
     if (!GraphicsImage_isValid(&img))
         return;
 
-    const ImagePool *pool = Graphics_pool(g);
+    ImagePool pool = Graphics_pool(g);
     u8 *dst = (u8*) ImageMemory_map(pool, GraphicsImage_data(&img));
     if (!dst)
         return;
@@ -534,14 +574,14 @@ fn SvgPanel_onResolveLayout(SvgPanel *p, Rect resolvedRect)
 
     memset(scratch, 0, tightBytes);
 
-    SvgDocument *doc = SvgPanel_docField(p);
-    Shape **extra = SvgPanel_extraShapesField(p);
+    SvgDocument doc = SvgPanel_docField(p);
+    Shape *extra = SvgPanel_extraShapesField(p);
     u32 extraCount = SvgPanel_extraCountField(p);
 
-    Rect vb = doc ? Svg_viewBox(doc) : Rect(0.0f, 0.0f, 0.0f, 0.0f);
+    Rect vb = doc.pointer ? Svg_viewBox(doc) : Rect(0.0f, 0.0f, 0.0f, 0.0f);
     if (vb.width <= 1e-4f || vb.height <= 1e-4f) {
         bool hasBox = false;
-        if (doc && Svg_shapeCount(doc) > 0u) {
+        if (doc.pointer && Svg_shapeCount(doc) > 0u) {
             vb = Shape_bounds(Svg_shapeAt(doc, 0u));
             hasBox = true;
             for (u32 i = 1u; i < Svg_shapeCount(doc); i++)
@@ -571,16 +611,16 @@ fn SvgPanel_onResolveLayout(SvgPanel *p, Rect resolvedRect)
         offY = ((f32) targetH - vb.height * uni) * 0.5f - vb.y * uni;
     }
 
-    if (doc) {
+    if (doc.pointer) {
         u32 docCount = Svg_shapeCount(doc);
         for (u32 i = 0u; i < docCount; i++) {
-            const Shape *sh = Svg_shapeAt(doc, i);
-            if (sh)
+            Shape sh = Svg_shapeAt(doc, i);
+            if (sh.pointer)
                 Shape_rasterize(sh, scratch, targetW, targetH, scaleX, scaleY, offX, offY);
         }
     }
     for (u32 i = 0u; i < extraCount; i++) {
-        if (extra[i])
+        if (extra[i].pointer)
             Shape_rasterize(extra[i], scratch, targetW, targetH, scaleX, scaleY, offX, offY);
     }
 

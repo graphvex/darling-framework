@@ -1,6 +1,7 @@
 /** darling/combo/combo_box.c -- dropdown ComboBox inheriting Panel. */
 
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "combo/combo_box_internal.h"
 #include "overlay/overlay_root.h"
 #include "nio/darling_memory.h"
@@ -16,7 +17,7 @@
 #define COMBO_TEXT_PAD_X      12.0f
 #define COMBO_CHEVRON_PAD_R   12.0f
 
-_Static_assert(offsetof(ComboBox, base) == 0, "ComboBox must inherit Panel at offset 0");
+_Static_assert(offsetof(ComboBoxData, base) == 0, "ComboBox must inherit Panel at offset 0");
 
 ;;INHERITS(Panel)
 ;;DEFINITION
@@ -45,31 +46,26 @@ _Static_assert(offsetof(ComboBox, base) == 0, "ComboBox must inherit Panel at of
  *
  * --FIELDS-------------------------------
  * public   Panel base             embedded trigger Panel at offset 0
- * private  Frame *frame           borrows Frame, 1:1, for OverlayRoot
- * private  Label *displayLabel    owns display Label, 1:1
- * private  Label *chevronLabel    owns chevron Label, 1:1
- * private  Panel *popup           owns popup container Panel, 1:1
+ * private  Frame frame           borrows Frame, 1:1, for OverlayRoot private  Label displayLabel    owns display Label, 1:1
+ * private  Label chevronLabel    owns chevron Label, 1:1
+ * private  Panel popup           owns popup container Panel, 1:1
  * private  utf8 **items           owns item string array, 1:N
  * private  ComboBoxRowContext *rowCtxs  owns row context array, 1:N
  * private  u32 itemCount          number of items
  * private  u32 itemCap            allocated capacity of items array
  * private  i32 selectedIndex      selected item index (-1 = none)
  * private  utf8 *placeholder      owns placeholder string, 1:1
- * private  bool open              true while popup is open in OverlayRoot
- * private  ComboBoxSelectFn onSelectCb  selection callback
+ * private  bool open              true while popup is open in OverlayRoot private  ComboBoxSelectFn onSelectCb  selection callback
  * private  any onSelectUd         selection callback userdata
  *
  * --CONSTRUCTORS-------------------------
  * public   ComboBox(...)          0/2-arity constructors
  *
  * --FUNCTIONS----------------------------
- * public   ComboBox_destroy       cleans up and destroys detached ComboBox
- * public   ComboBox_bindFrame     binds Frame for OverlayRoot popup mounting
+ * public   ComboBox_destroy       cleans up and destroys detached ComboBox public   ComboBox_bindFrame     binds Frame for OverlayRoot popup mounting
  * public   ComboBox_addItem       appends an item label and returns its index
  * public   ComboBox_clearItems    frees all items and resets selection
- * public   ComboBox_open          mounts popup into bound Frame OverlayRoot
- * public   ComboBox_close         removes popup from bound Frame OverlayRoot
- * public   ComboBox_onResolveLayout  aligns trigger labels
+ * public   ComboBox_open          mounts popup into bound Frame OverlayRoot public   ComboBox_close         removes popup from bound Frame OverlayRoot public   ComboBox_onResolveLayout  aligns trigger labels
  * public   ComboBox_onCleanup     closes popup and frees owned heap buffers
  *
  * --GETTERS------------------------------
@@ -88,223 +84,250 @@ _Static_assert(offsetof(ComboBox, base) == 0, "ComboBox must inherit Panel at of
  */
 
 ;;GETTER
-static Panel *ComboBox_baseMut(ComboBox *box)
+static Panel ComboBox_baseMut(ComboBox box)
 {
-    if (!box)
-        return nullptr;
+    ComboBoxData *d = box.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*box).base;
+    Panel out = Panel_zero();
+    out.id = box.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-static Frame *ComboBox_frameField(const ComboBox *box)
+static Frame ComboBox_frameField(ComboBox box)
 {
-    if (!box)
-        return nullptr;
+    ComboBoxData *d = box.pointer;
+    if (!d || d == FREED)
+        return Frame_zero();
 
-    return (*box).frame;
+    return (*d).frame;
 }
 
 ;;SETTER
-static fn ComboBox_setFrameField(ComboBox *box, Frame *frame)
+static fn ComboBox_setFrameField(ComboBox box, Frame frame)
 {
-    if (!box)
+    ComboBoxData *d = box.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*box).frame = frame;
+    (*d).frame = frame;
 }
 
 ;;GETTER
-static Label *ComboBox_displayField(const ComboBox *box)
+static Label ComboBox_displayField(ComboBox box)
 {
-    if (!box)
-        return nullptr;
+    ComboBoxData *d = box.pointer;
+    if (!d || d == FREED)
+        return Label_zero();
 
-    return (*box).displayLabel;
+    return (*d).displayLabel;
 }
 
 ;;SETTER
-static fn ComboBox_setDisplayField(ComboBox *box, Label *label)
+static fn ComboBox_setDisplayField(ComboBox box, Label label)
 {
-    if (!box)
+    ComboBoxData *d = box.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*box).displayLabel = label;
+    (*d).displayLabel = label;
 }
 
 ;;GETTER
-static Label *ComboBox_chevronField(const ComboBox *box)
+static Label ComboBox_chevronField(ComboBox box)
 {
-    if (!box)
-        return nullptr;
+    ComboBoxData *d = box.pointer;
+    if (!d || d == FREED)
+        return Label_zero();
 
-    return (*box).chevronLabel;
+    return (*d).chevronLabel;
 }
 
 ;;SETTER
-static fn ComboBox_setChevronField(ComboBox *box, Label *label)
+static fn ComboBox_setChevronField(ComboBox box, Label label)
 {
-    if (!box)
+    ComboBoxData *d = box.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*box).chevronLabel = label;
+    (*d).chevronLabel = label;
 }
 
 ;;GETTER
-static Panel *ComboBox_popupField(const ComboBox *box)
+static Panel ComboBox_popupField(ComboBox box)
 {
-    if (!box)
-        return nullptr;
+    ComboBoxData *d = box.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (*box).popup;
+    return (*d).popup;
 }
 
 ;;SETTER
-static fn ComboBox_setPopupField(ComboBox *box, Panel *popup)
+static fn ComboBox_setPopupField(ComboBox box, Panel popup)
 {
-    if (!box)
+    ComboBoxData *d = box.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*box).popup = popup;
+    (*d).popup = popup;
 }
 
 ;;GETTER
-static utf8 **ComboBox_itemsField(const ComboBox *box)
+static utf8 **ComboBox_itemsField(ComboBox box)
 {
-    if (!box)
+    ComboBoxData *d = box.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*box).items;
+    return (*d).items;
 }
 
 ;;GETTER
-static ComboBoxRowContext *ComboBox_rowCtxsField(const ComboBox *box)
+static ComboBoxRowContext *ComboBox_rowCtxsField(ComboBox box)
 {
-    if (!box)
+    ComboBoxData *d = box.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*box).rowCtxs;
+    return (*d).rowCtxs;
 }
 
 ;;GETTER
-static u32 ComboBox_itemCountField(const ComboBox *box)
+static u32 ComboBox_itemCountField(ComboBox box)
 {
-    if (!box)
+    ComboBoxData *d = box.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*box).itemCount;
+    return (*d).itemCount;
 }
 
 ;;GETTER
-static u32 ComboBox_itemCapField(const ComboBox *box)
+static u32 ComboBox_itemCapField(ComboBox box)
 {
-    if (!box)
+    ComboBoxData *d = box.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*box).itemCap;
+    return (*d).itemCap;
 }
 
 ;;SETTER
-static fn ComboBox_setItemStorage(ComboBox *box, utf8 **items, ComboBoxRowContext *ctxs, u32 count, u32 cap)
+static fn ComboBox_setItemStorage(ComboBox box, utf8 **items, ComboBoxRowContext *ctxs, u32 count, u32 cap)
 {
-    if (!box)
+    ComboBoxData *d = box.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*box).items = items;
-    (*box).rowCtxs = ctxs;
-    (*box).itemCount = count;
-    (*box).itemCap = cap;
+    (*d).items = items;
+    (*d).rowCtxs = ctxs;
+    (*d).itemCount = count;
+    (*d).itemCap = cap;
 }
 
 ;;SETTER
-static fn ComboBox_setItemCountField(ComboBox *box, u32 count)
+static fn ComboBox_setItemCountField(ComboBox box, u32 count)
 {
-    if (!box)
+    ComboBoxData *d = box.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*box).itemCount = count;
+    (*d).itemCount = count;
 }
 
 ;;GETTER
-static i32 ComboBox_selectedField(const ComboBox *box)
+static i32 ComboBox_selectedField(ComboBox box)
 {
-    if (!box)
+    ComboBoxData *d = box.pointer;
+    if (!d || d == FREED)
         return -1;
 
-    return (*box).selectedIndex;
+    return (*d).selectedIndex;
 }
 
 ;;SETTER
-static fn ComboBox_setSelectedField(ComboBox *box, i32 index)
+static fn ComboBox_setSelectedField(ComboBox box, i32 index)
 {
-    if (!box)
+    ComboBoxData *d = box.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*box).selectedIndex = index;
+    (*d).selectedIndex = index;
 }
 
 ;;GETTER
-static utf8 *ComboBox_placeholderField(const ComboBox *box)
+static utf8 *ComboBox_placeholderField(ComboBox box)
 {
-    if (!box)
+    ComboBoxData *d = box.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*box).placeholder;
+    return (*d).placeholder;
 }
 
 ;;SETTER
-static fn ComboBox_setPlaceholderField(ComboBox *box, utf8 *ph)
+static fn ComboBox_setPlaceholderField(ComboBox box, utf8 *ph)
 {
-    if (!box)
+    ComboBoxData *d = box.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*box).placeholder = ph;
+    (*d).placeholder = ph;
 }
 
 ;;GETTER
-static bool ComboBox_openField(const ComboBox *box)
+static bool ComboBox_openField(ComboBox box)
 {
-    if (!box)
+    ComboBoxData *d = box.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*box).open;
+    return (*d).open;
 }
 
 ;;SETTER
-static fn ComboBox_setOpenField(ComboBox *box, bool open)
+static fn ComboBox_setOpenField(ComboBox box, bool open)
 {
-    if (!box)
+    ComboBoxData *d = box.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*box).open = open;
+    (*d).open = open;
 }
 
 ;;GETTER
-static ComboBoxSelectFn ComboBox_onSelectFnField(const ComboBox *box)
+static ComboBoxSelectFn ComboBox_onSelectFnField(ComboBox box)
 {
-    if (!box)
+    ComboBoxData *d = box.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*box).onSelectCb;
+    return (*d).onSelectCb;
 }
 
 ;;GETTER
-static any ComboBox_onSelectUdField(const ComboBox *box)
+static any ComboBox_onSelectUdField(ComboBox box)
 {
-    if (!box)
+    ComboBoxData *d = box.pointer;
+    if (!d || d == FREED)
         return nullptr;
 
-    return (*box).onSelectUd;
+    return (*d).onSelectUd;
 }
 
 ;;SETTER
-static fn ComboBox_setOnSelectFields(ComboBox *box, ComboBoxSelectFn cb, any ud)
+static fn ComboBox_setOnSelectFields(ComboBox box, ComboBoxSelectFn cb, any ud)
 {
-    if (!box)
+    ComboBoxData *d = box.pointer;
+    if (!d || d == FREED)
         return;
 
-    (*box).onSelectCb = cb;
-    (*box).onSelectUd = ud;
+    (*d).onSelectCb = cb;
+    (*d).onSelectUd = ud;
 }
 
 /**
@@ -330,18 +353,18 @@ static utf8 *comboDupString(string src)
  * Synchronizes trigger display label text and color with selection/placeholder.
  * @param box target ComboBox
  */
-static fn comboSyncDisplay(ComboBox *box)
+static fn comboSyncDisplay(ComboBox box)
 {
-    if (!box)
+    if (!box.pointer)
         return;
 
-    Label *disp = ComboBox_displayField(box);
-    Label *chev = ComboBox_chevronField(box);
+    Label disp = ComboBox_displayField(box);
+    Label chev = ComboBox_chevronField(box);
     i32 sel = ComboBox_selectedField(box);
     u32 count = ComboBox_itemCountField(box);
     utf8 **items = ComboBox_itemsField(box);
 
-    if (disp) {
+    if (disp.pointer) {
         if (sel >= 0 && (u32) sel < count && items && items[sel]) {
             Label_setText(disp, items[sel]);
             Label_setColor(disp, ColorRGBA_pack(226u, 236u, 255u, 255u));
@@ -352,27 +375,26 @@ static fn comboSyncDisplay(ComboBox *box)
         }
     }
 
-    if (chev)
+    if (chev.pointer)
         Label_setText(chev, ComboBox_openField(box) ? "^" : "v");
 }
 
 /**
  * Aligns trigger display and chevron labels inside the resolved trigger box.
- * @param box    target ComboBox
- * @param width  trigger width in Frame units
+ * @param box    target ComboBox @param width  trigger width in Frame units
  * @param height trigger height in Frame units
  */
-static fn comboSyncLabelsLayout(ComboBox *box, f32 width, f32 height)
+static fn comboSyncLabelsLayout(ComboBox box, f32 width, f32 height)
 {
-    Label *disp = ComboBox_displayField(box);
-    Label *chev = ComboBox_chevronField(box);
+    Label disp = ComboBox_displayField(box);
+    Label chev = ComboBox_chevronField(box);
 
-    if (disp) {
+    if (disp.pointer) {
         f32 dh = Label_height(disp);
         Label_setOffset(disp, COMBO_TEXT_PAD_X, (height - dh) * 0.5f);
     }
 
-    if (chev) {
+    if (chev.pointer) {
         f32 cw = Label_width(chev);
         f32 ch = Label_height(chev);
         f32 x = width - cw - COMBO_CHEVRON_PAD_R;
@@ -384,10 +406,10 @@ static fn comboSyncLabelsLayout(ComboBox *box, f32 width, f32 height)
 }
 
 ;;GETTER
-static ComboBox *ComboBoxRowContext_box(const ComboBoxRowContext *ctx)
+static ComboBox ComboBoxRowContext_box(const ComboBoxRowContext *ctx)
 {
     if (!ctx)
-        return nullptr;
+        return ComboBox_zero();
 
     return (*ctx).box;
 }
@@ -401,11 +423,11 @@ static u32 ComboBoxRowContext_index(const ComboBoxRowContext *ctx)
     return (*ctx).index;
 }
 
-static fn comboRowOnHover(Panel *row, bool hovered, any userdata)
+static fn comboRowOnHover(Panel row, bool hovered, any userdata)
 {
     ComboBoxRowContext *ctx = (ComboBoxRowContext*) userdata;
-    ComboBox *box = ComboBoxRowContext_box(ctx);
-    if (!row || !box)
+    ComboBox box = ComboBoxRowContext_box(ctx);
+    if (!row.pointer || !box.pointer)
         return;
 
     bool selected = ComboBox_selectedField(box) == (i32) ComboBoxRowContext_index(ctx);
@@ -422,14 +444,14 @@ static fn comboRowOnHover(Panel *row, bool hovered, any userdata)
     (Panel_setBackground)(row, ColorRGBA_pack(28u, 36u, 52u, 0u));
 }
 
-static fn comboRowOnRelease([[maybe_unused]] Panel *row,
+static fn comboRowOnRelease([[maybe_unused]] Panel row,
                             [[maybe_unused]] f32 lx,
                             [[maybe_unused]] f32 ly,
                             any userdata)
 {
     ComboBoxRowContext *ctx = (ComboBoxRowContext*) userdata;
-    ComboBox *box = ComboBoxRowContext_box(ctx);
-    if (!box)
+    ComboBox box = ComboBoxRowContext_box(ctx);
+    if (!box.pointer)
         return;
 
     i32 idx = (i32) ComboBoxRowContext_index(ctx);
@@ -441,22 +463,26 @@ static fn comboRowOnRelease([[maybe_unused]] Panel *row,
         cb(box, idx, ComboBox_selectedText(box), ComboBox_onSelectUdField(box));
 }
 
-static fn comboBoxOnOverlayDismiss([[maybe_unused]] OverlayRoot *root,
-                                   [[maybe_unused]] Panel *content,
+static fn comboBoxOnOverlayDismiss([[maybe_unused]] OverlayRoot root,
+                                   [[maybe_unused]] Panel content,
                                    any userdata)
 {
-    ComboBox *box = (ComboBox*) userdata;
-    if (!box)
+    ComboBox box = ComboBox_zero();
+    box.id = TYPE_BYTE_ARRAY;
+    box.pointer = (ComboBoxData*) userdata;
+    if (!box.pointer)
         return;
 
     ComboBox_setOpenField(box, false);
     comboSyncDisplay(box);
 }
 
-static fn comboTriggerOnRelease(Panel *panel, f32 lx, f32 ly, any userdata)
+static fn comboTriggerOnRelease(Panel panel, f32 lx, f32 ly, any userdata)
 {
-    ComboBox *box = (ComboBox*) userdata;
-    if (!box || !panel)
+    ComboBox box = ComboBox_zero();
+    box.id = TYPE_BYTE_ARRAY;
+    box.pointer = (ComboBoxData*) userdata;
+    if (!box.pointer || !panel.pointer)
         return;
 
     f32 w = (Panel_width)(panel);
@@ -472,20 +498,22 @@ static fn comboTriggerOnRelease(Panel *panel, f32 lx, f32 ly, any userdata)
     ComboBox_open(box);
 }
 
-static fn comboLayoutHook([[maybe_unused]] Panel *panel, Rect resolvedRect, any userdata)
+static fn comboLayoutHook([[maybe_unused]] Panel panel, Rect resolvedRect, any userdata)
 {
-    ComboBox_onResolveLayout((ComboBox*) userdata, resolvedRect);
+    ComboBox _h = ComboBox_zero();
+    _h.id = TYPE_BYTE_ARRAY;
+    _h.pointer = (ComboBoxData*) userdata;
+    ComboBox_onResolveLayout(_h, resolvedRect);
 }
 
 /**
  * Rebuilds popup row Panels for all items and computes popup dimensions.
- * @param box    target ComboBox
- * @param popupW popup width in Frame units
+ * @param box    target ComboBox @param popupW popup width in Frame units
  */
-static fn comboRebuildPopup(ComboBox *box, f32 popupW)
+static fn comboRebuildPopup(ComboBox box, f32 popupW)
 {
-    Panel *popup = ComboBox_popupField(box);
-    if (!popup)
+    Panel popup = ComboBox_popupField(box);
+    if (!popup.pointer)
         return;
 
     (Panel_clearChildren)(popup);
@@ -499,8 +527,8 @@ static fn comboRebuildPopup(ComboBox *box, f32 popupW)
         rowW = 40.0f;
 
     for (u32 i = 0u; i < count; i++) {
-        Panel *row = Panel(rowW, COMBO_ROW_HEIGHT);
-        if (!row)
+        Panel row = Panel(rowW, COMBO_ROW_HEIGHT);
+        if (!row.pointer)
             continue;
 
         (Panel_setLocation)(row, 4.0f, COMBO_POPUP_PAD_Y + (f32) i * COMBO_ROW_HEIGHT);
@@ -510,12 +538,12 @@ static fn comboRebuildPopup(ComboBox *box, f32 popupW)
         else
             (Panel_setBackground)(row, ColorRGBA_pack(28u, 36u, 52u, 0u));
 
-        Label *lbl = Label(items[i], ColorRGBA_pack(226u, 236u, 255u, 255u));
-        if (lbl) {
+        Label lbl = Label(items[i], ColorRGBA_pack(226u, 236u, 255u, 255u));
+        if (lbl.pointer) {
             f32 lh = Label_height(lbl);
             Label_setOffset(lbl, 10.0f, (COMBO_ROW_HEIGHT - lh) * 0.5f);
             if (!(Panel_addLabel)(row, lbl))
-                Label_destroy(lbl);
+                Label_destroy(&lbl);
         }
 
         ctxs[i].box = box;
@@ -523,56 +551,59 @@ static fn comboRebuildPopup(ComboBox *box, f32 popupW)
         (Panel_onHover)(row, comboRowOnHover, &ctxs[i]);
         (Panel_onRelease)(row, comboRowOnRelease, &ctxs[i]);
         if (!(Panel_add)(popup, row))
-            Panel_destroy(row);
+            Panel_destroy(&row);
     }
 
     f32 popupH = (f32) count * COMBO_ROW_HEIGHT + COMBO_POPUP_PAD_Y * 2.0f;
     (Panel_setSize)(popup, popupW, popupH);
 }
 
-static ComboBox *ComboBox_init(f32 width, f32 height)
+static ComboBox ComboBox_init(f32 width, f32 height)
 {
-    ComboBox *box = (ComboBox*) MemoryArena_alloc(Darling_arena(), 0, sizeof(ComboBox));
-    if (!box)
-        return nullptr;
+    ComboBoxData *d = (ComboBoxData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(ComboBoxData));
+    if (!d)
+        return ComboBox_zero();
 
-    memset(box, 0, sizeof(ComboBox));
-    Panel *p = ComboBox_baseMut(box);
+    memset(d, 0, sizeof(ComboBoxData));
+    ComboBox box = ComboBox_zero();
+    box.id = TYPE_BYTE_ARRAY;
+    box.pointer = d;
+    Panel p = ComboBox_baseMut(box);
 
     PanelHandler handler;
     memset(&handler, 0, sizeof(PanelHandler));
     handler.panel = p;
-    handler.instance = box;
+    handler.instance = box.pointer;
     handler.kind = PANEL_KIND_COMBO_BOX;
 
-    if (!ContentPanel_initBase((ContentPanel*) p, width, height, handler)) {
-        MemoryArena_free(Darling_arena(), box);
-        return nullptr;
+    if (!ContentPanel_initBase(ContentPanel_fromPanel(Panel_as(p)), width, height, handler)) {
+        MemoryArena_free(Darling_arena(), box.pointer);
+        return ComboBox_zero();
     }
 
-    Label *disp = Label("Select...", ColorRGBA_pack(140u, 156u, 186u, 255u));
-    Label *chev = Label("v", ColorRGBA_pack(170u, 188u, 220u, 255u));
-    Panel *popup = Panel(width, COMBO_POPUP_PAD_Y * 2.0f);
+    Label disp = Label("Select...", ColorRGBA_pack(140u, 156u, 186u, 255u));
+    Label chev = Label("v", ColorRGBA_pack(170u, 188u, 220u, 255u));
+    Panel popup = Panel(width, COMBO_POPUP_PAD_Y * 2.0f);
     utf8 *ph = comboDupString("Select...");
 
-    if (!disp || !chev || !popup || !ph) {
+    if (!disp.pointer || !chev.pointer || !popup.pointer || !ph) {
         if (ph)
             MemoryArena_free(Darling_arena(), ph);
 
-        Panel_destroy(popup);
-        Label_destroy(chev);
-        Label_destroy(disp);
-        Panel_destroy(p);
-        return nullptr;
+        Panel_destroy(&popup);
+        Label_destroy(&chev);
+        Label_destroy(&disp);
+        Panel_destroy(&p);
+        return ComboBox_zero();
     }
 
     if (!(Panel_addLabel)(p, disp) || !(Panel_addLabel)(p, chev)) {
         MemoryArena_free(Darling_arena(), ph);
-        Panel_destroy(popup);
-        Label_destroy(chev);
-        Label_destroy(disp);
-        Panel_destroy(p);
-        return nullptr;
+        Panel_destroy(&popup);
+        Label_destroy(&chev);
+        Label_destroy(&disp);
+        Panel_destroy(&p);
+        return ComboBox_zero();
     }
 
     (Panel_setBackground)(p, ColorRGBA_pack(28u, 36u, 54u, 255u));
@@ -593,8 +624,8 @@ static ComboBox *ComboBox_init(f32 width, f32 height)
     ComboBox_setPlaceholderField(box, ph);
     ComboBox_setOpenField(box, false);
 
-    (Panel_onRelease)(p, comboTriggerOnRelease, box);
-    (Panel_setOnLayout)(p, comboLayoutHook, box);
+    (Panel_onRelease)(p, comboTriggerOnRelease, box.pointer);
+    (Panel_setOnLayout)(p, comboLayoutHook, box.pointer);
 
     comboSyncDisplay(box);
     comboSyncLabelsLayout(box, width, height);
@@ -602,13 +633,13 @@ static ComboBox *ComboBox_init(f32 width, f32 height)
 }
 
 ;;CONSTRUCTOR
-ComboBox *ComboBox_0()
+ComboBox ComboBox_0()
 {
     return ComboBox_init(COMBO_DEFAULT_WIDTH, COMBO_DEFAULT_HEIGHT);
 }
 
 ;;CONSTRUCTOR
-ComboBox *ComboBox_2(f32 width, f32 height)
+ComboBox ComboBox_2(f32 width, f32 height)
 {
     return ComboBox_init(width, height);
 }
@@ -619,29 +650,33 @@ fn ComboBox_destroy(ComboBox *box)
     if (!box)
         return;
 
-    ComboBox_onCleanup(box);
-    Panel *p = ComboBox_baseMut(box);
-    if (!(Panel_parent)(p) && !(Panel_isOwnedByFrame)(p))
-        Panel_destroy(p);
+    ComboBox_onCleanup(*box);
+    Panel p = ComboBox_baseMut(*box);
+    if (!(Panel_parent)(p).pointer && !(Panel_isOwnedByFrame)(p))
+        Panel_destroy(&p);
 }
 
 ;;GETTER
-Panel *ComboBox_panel(const ComboBox *box)
+Panel ComboBox_panel(ComboBox box)
 {
-    if (!box)
-        return nullptr;
+    ComboBoxData *d = box.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*box).base;
+    Panel out = Panel_zero();
+    out.id = box.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
-fn ComboBox_bindFrame(ComboBox *box, Frame *frame)
+fn ComboBox_bindFrame(ComboBox box, Frame frame)
 {
     ComboBox_setFrameField(box, frame);
 }
 
-i32 ComboBox_addItem(ComboBox *box, string label)
+i32 ComboBox_addItem(ComboBox box, string label)
 {
-    if (!box || !label || label[0] == '\0')
+    if (!box.pointer || !label || label[0] == '\0')
         return -1;
 
     u32 count = ComboBox_itemCountField(box);
@@ -679,9 +714,9 @@ i32 ComboBox_addItem(ComboBox *box, string label)
     return (i32) count;
 }
 
-fn ComboBox_clearItems(ComboBox *box)
+fn ComboBox_clearItems(ComboBox box)
 {
-    if (!box)
+    if (!box.pointer)
         return;
 
     ComboBox_close(box);
@@ -699,14 +734,14 @@ fn ComboBox_clearItems(ComboBox *box)
     comboSyncDisplay(box);
 }
 
-u32 ComboBox_itemCount(const ComboBox *box)
+u32 ComboBox_itemCount(ComboBox box)
 {
     return ComboBox_itemCountField(box);
 }
 
-string ComboBox_itemAt(const ComboBox *box, u32 index)
+string ComboBox_itemAt(ComboBox box, u32 index)
 {
-    if (!box)
+    if (!box.pointer)
         return nullptr;
 
     u32 count = ComboBox_itemCountField(box);
@@ -720,9 +755,9 @@ string ComboBox_itemAt(const ComboBox *box, u32 index)
     return items[index];
 }
 
-fn ComboBox_setSelectedIndex(ComboBox *box, i32 index)
+fn ComboBox_setSelectedIndex(ComboBox box, i32 index)
 {
-    if (!box)
+    if (!box.pointer)
         return;
 
     u32 count = ComboBox_itemCountField(box);
@@ -733,14 +768,14 @@ fn ComboBox_setSelectedIndex(ComboBox *box, i32 index)
     comboSyncDisplay(box);
 }
 
-i32 ComboBox_selectedIndex(const ComboBox *box)
+i32 ComboBox_selectedIndex(ComboBox box)
 {
     return ComboBox_selectedField(box);
 }
 
-string ComboBox_selectedText(const ComboBox *box)
+string ComboBox_selectedText(ComboBox box)
 {
-    if (!box)
+    if (!box.pointer)
         return "";
 
     i32 sel = ComboBox_selectedField(box);
@@ -754,9 +789,9 @@ string ComboBox_selectedText(const ComboBox *box)
     return items[sel];
 }
 
-fn ComboBox_setPlaceholder(ComboBox *box, string placeholder)
+fn ComboBox_setPlaceholder(ComboBox box, string placeholder)
 {
-    if (!box)
+    if (!box.pointer)
         return;
 
     utf8 *next = comboDupString(placeholder ? placeholder : "Select...");
@@ -771,21 +806,21 @@ fn ComboBox_setPlaceholder(ComboBox *box, string placeholder)
     comboSyncDisplay(box);
 }
 
-fn ComboBox_open(ComboBox *box)
+fn ComboBox_open(ComboBox box)
 {
-    if (!box || ComboBox_openField(box))
+    if (!box.pointer || ComboBox_openField(box))
         return;
 
-    Frame *frame = ComboBox_frameField(box);
-    Panel *popup = ComboBox_popupField(box);
-    if (!frame || !popup || ComboBox_itemCountField(box) == 0u)
+    Frame frame = ComboBox_frameField(box);
+    Panel popup = ComboBox_popupField(box);
+    if (!frame.pointer || !popup.pointer || ComboBox_itemCountField(box) == 0u)
         return;
 
-    OverlayRoot *ov = Frame_overlay(frame);
-    if (!ov)
+    OverlayRoot ov = Frame_overlay(frame);
+    if (!ov.pointer)
         return;
 
-    Panel *p = ComboBox_panel(box);
+    Panel p = ComboBox_panel(box);
     Rect bounds = (Panel_screenBounds)(p);
     f32 popupW = bounds.width > 120.0f ? bounds.width : 120.0f;
     comboRebuildPopup(box, popupW);
@@ -799,7 +834,7 @@ fn ComboBox_open(ComboBox *box)
 
     (Panel_setLocation)(popup, x, y);
     Panel_setTopMaximumLayer(popup);
-    if (!OverlayRoot_pushRaw(ov, popup, true, true, 0u, comboBoxOnOverlayDismiss, box))
+    if (!OverlayRoot_pushRaw(ov, popup, true, true, 0u, comboBoxOnOverlayDismiss, box.pointer))
         return;
 
     OverlayRoot_setEntryOwner(ov, popup, p);
@@ -807,16 +842,16 @@ fn ComboBox_open(ComboBox *box)
     comboSyncDisplay(box);
 }
 
-fn ComboBox_close(ComboBox *box)
+fn ComboBox_close(ComboBox box)
 {
-    if (!box || !ComboBox_openField(box))
+    if (!box.pointer || !ComboBox_openField(box))
         return;
 
-    Frame *frame = ComboBox_frameField(box);
-    Panel *popup = ComboBox_popupField(box);
-    if (frame && popup) {
-        OverlayRoot *ov = Frame_overlay(frame);
-        if (ov)
+    Frame frame = ComboBox_frameField(box);
+    Panel popup = ComboBox_popupField(box);
+    if (frame.pointer && popup.pointer) {
+        OverlayRoot ov = Frame_overlay(frame);
+        if (ov.pointer)
             (discard) OverlayRoot_removeRaw(ov, popup);
     }
 
@@ -824,35 +859,35 @@ fn ComboBox_close(ComboBox *box)
     comboSyncDisplay(box);
 }
 
-bool ComboBox_isOpen(const ComboBox *box)
+bool ComboBox_isOpen(ComboBox box)
 {
     return ComboBox_openField(box);
 }
 
-fn ComboBox_onSelect(ComboBox *box, ComboBoxSelectFn cb, any userdata)
+fn ComboBox_onSelect(ComboBox box, ComboBoxSelectFn cb, any userdata)
 {
     ComboBox_setOnSelectFields(box, cb, userdata);
 }
 
-fn ComboBox_onResolveLayout(ComboBox *box, Rect resolvedRect)
+fn ComboBox_onResolveLayout(ComboBox box, Rect resolvedRect)
 {
-    if (!box)
+    if (!box.pointer)
         return;
 
     comboSyncLabelsLayout(box, resolvedRect.width, resolvedRect.height);
 }
 
-fn ComboBox_onCleanup(ComboBox *box)
+fn ComboBox_onCleanup(ComboBox box)
 {
-    if (!box)
+    if (!box.pointer)
         return;
 
     ComboBox_close(box);
 
-    Panel *popup = ComboBox_popupField(box);
-    if (popup) {
-        Panel_destroy(popup);
-        ComboBox_setPopupField(box, nullptr);
+    Panel popup = ComboBox_popupField(box);
+    if (popup.pointer) {
+        Panel_destroy(&popup);
+        ComboBox_setPopupField(box, Panel_zero());
     }
 
     u32 count = ComboBox_itemCountField(box);

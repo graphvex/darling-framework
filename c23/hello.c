@@ -1,4 +1,5 @@
 #include "vex.h"
+#include "re/type/re_type.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include "drawable/object_3d.h"

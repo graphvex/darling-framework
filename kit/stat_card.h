@@ -12,33 +12,33 @@
 
 ;;CLASSNAME("StatCard")
 
-typedef struct StatCard StatCard;
 
-StatCard *StatCard_4(string title, string value, string delta, bool positive);
-StatCard *StatCard_6(string title, string value, string delta, bool positive,
+
+StatCard StatCard_4(string title, string value, string delta, bool positive);
+StatCard StatCard_6(string title, string value, string delta, bool positive,
                      f32 width, f32 height);
 #define StatCard(...) CONSTRUCTOR_DISPATCH(StatCard, __VA_ARGS__)
 fn StatCard_destroy(StatCard *card);
 
-Panel *StatCard_panel(const StatCard *card);
-fn StatCard_setTitle(StatCard *card, string title);
-fn StatCard_setTitleArgs(StatCard *card, const PrintArg *args, bytes count);
+Panel StatCard_panel(StatCard card);
+fn StatCard_setTitle(StatCard card, string title);
+fn StatCard_setTitleArgs(StatCard card, const PrintArg *args, bytes count);
 #define StatCard_setTitle(card, ...) \
     StatCard_setTitleArgs((card), PRINT_ARGS(__VA_ARGS__), (bytes) PRINT_COUNT(__VA_ARGS__))
-fn StatCard_setValue(StatCard *card, string value);
-fn StatCard_setValueArgs(StatCard *card, const PrintArg *args, bytes count);
+fn StatCard_setValue(StatCard card, string value);
+fn StatCard_setValueArgs(StatCard card, const PrintArg *args, bytes count);
 #define StatCard_setValue(card, ...) \
     StatCard_setValueArgs((card), PRINT_ARGS(__VA_ARGS__), (bytes) PRINT_COUNT(__VA_ARGS__))
-fn StatCard_setDelta(StatCard *card, string delta, bool positive);
-fn StatCard_setSparkline(StatCard *card, Panel *sparkline);
+fn StatCard_setDelta(StatCard card, string delta, bool positive);
+fn StatCard_setSparkline(StatCard card, Panel sparkline);
 #ifndef DARLING_PANEL_IMPL
 #define StatCard_setSparkline(card, spark) \
     (StatCard_setSparkline)((card), Panel_as(spark))
 #endif
 
-string StatCard_title(const StatCard *card);
-string StatCard_value(const StatCard *card);
-string StatCard_delta(const StatCard *card);
-bool StatCard_isPositive(const StatCard *card);
+string StatCard_title(StatCard card);
+string StatCard_value(StatCard card);
+string StatCard_delta(StatCard card);
+bool StatCard_isPositive(StatCard card);
 
 #endif

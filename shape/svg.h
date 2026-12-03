@@ -12,17 +12,25 @@
 ;;CLASSNAME("SvgDocument")
 
 /** Parsed SVG document holding viewBox and retained Shape layers. */
-typedef struct SvgDocument SvgDocument;
+CLASS(SvgDocument);
+static inline SvgDocument SvgDocument_zero()
+{
+    SvgDocument out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
 
-SvgDocument *Svg_parse(string xml);
-SvgDocument *Svg_loadFile(string path);
-fn Svg_destroy(SvgDocument *doc);
 
-Rect Svg_viewBox(const SvgDocument *doc);
-u32 Svg_shapeCount(const SvgDocument *doc);
-const Shape *Svg_shapeAt(const SvgDocument *doc, u32 idx);
+SvgDocument Svg_parse(string xml);
+SvgDocument Svg_loadFile(string path);
+fn Svg_destroy(SvgDocument doc);
 
-bool Svg_rasterize(const SvgDocument *doc, Graphics *g, ImageArena *arena,
+Rect Svg_viewBox(SvgDocument doc);
+u32 Svg_shapeCount(SvgDocument doc);
+Shape Svg_shapeAt(SvgDocument doc, u32 idx);
+
+bool Svg_rasterize(SvgDocument doc, Graphics g, ImageArena arena,
                    u32 w, u32 h, GraphicsImage *outImage);
 
 #endif

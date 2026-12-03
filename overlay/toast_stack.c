@@ -1,5 +1,6 @@
 #define DARLING_PANEL_IMPL
 #include "vex.h"
+#include "re/type/re_type.h"
 #include "overlay/toast_stack_internal.h"
 #include "overlay/toast_internal.h"
 #include "overlay/overlay_root.h"
@@ -8,14 +9,13 @@
 #include <math.h>
 #include <string.h>
 
-_Static_assert(offsetof(ToastStack, base) == 0, "ToastStack must embed Panel at offset 0");
+_Static_assert(offsetof(ToastStackData, base) == 0, "ToastStack must embed Panel at offset 0");
 
 ;;INHERITS(Panel)
 ;;DEFINITION
 /**
  * ============================================================================
- * DEFINITION: ToastStack
- * ============================================================================
+ * DEFINITION: ToastStack ============================================================================
  * Retained queue and bottom-right layout coordinator for Toast notification
  * cards, embedding Panel at offset 0. Mounts into Frame_overlay(frame) when
  * bound to a Frame and non-empty, or sits directly inside any parent Panel,
@@ -39,22 +39,18 @@ _Static_assert(offsetof(ToastStack, base) == 0, "ToastStack must embed Panel at 
  *
  * --FIELDS-------------------------------
  * public   Panel base                embedded container Panel at offset 0
- * private  Toast *items[]            owned active Toast pointers
+ * private  Toast items[]            owned active Toast pointers
  * private  u32 count                 active toast count
  * private  f32 width                 configured stack width
  * private  f32 gap                   vertical gap between toasts
  * private  f32 margin                viewport margin in Frame_overlay mode
- * private  Frame *hostFrame          borrows Frame, 1:1 when bound
+ * private  Frame hostFrame          borrows Frame, 1:1 when bound
  * private  bool mountedInOverlay     true while pushed into Frame_overlay
  * private  bool clearing             re-entrancy guard during dismiss/clear
  *
  * --CONSTRUCTORS-------------------------
- * public   ToastStack_0()            default-width ToastStack
- * public   ToastStack_1(width)       explicit-width ToastStack
- *
- * --FUNCTIONS----------------------------
- * public   ToastStack_destroy        unmounts and destroys ToastStack
- * public   ToastStack_bindFrame      binds Frame for overlay presentation
+ * public   ToastStack_0()            default-width ToastStack public   ToastStack_1(width)       explicit-width ToastStack * --FUNCTIONS----------------------------
+ * public   ToastStack_destroy        unmounts and destroys ToastStack public   ToastStack_bindFrame      binds Frame for overlay presentation
  * public   ToastStack_push           pushes a new Toast notification
  * public   ToastStack_dismiss        removes and destroys toast at index
  * public   ToastStack_clear          removes and destroys all active toasts
@@ -75,148 +71,170 @@ _Static_assert(offsetof(ToastStack, base) == 0, "ToastStack must embed Panel at 
  */
 
 ;;GETTER
-Panel *ToastStack_panel(const ToastStack *ts)
+Panel ToastStack_panel(ToastStack ts)
 {
-    if (!ts)
-        return nullptr;
+    ToastStackData *d = ts.pointer;
+    if (!d || d == FREED)
+        return Panel_zero();
 
-    return (Panel*) &(*ts).base;
+    Panel out = Panel_zero();
+    out.id = ts.id;
+    out.pointer = (PanelData*) &(*d).base;
+    return out;
 }
 
 ;;GETTER
-u32 ToastStack_count(const ToastStack *ts)
+u32 ToastStack_count(ToastStack ts)
 {
-    if (!ts)
+    ToastStackData *d = ts.pointer;
+    if (!d || d == FREED)
         return 0u;
 
-    return (*ts).count;
+    return (*d).count;
 }
 
 ;;SETTER
-static fn ToastStack_setCountField(ToastStack *ts, u32 count)
+static fn ToastStack_setCountField(ToastStack ts, u32 count)
 {
-    if (ts)
-        (*ts).count = count;
+    ToastStackData *d = ts.pointer;
+    if (d && d != FREED)
+        (*d).count = count;
 }
 
 ;;GETTER
-Toast *ToastStack_at(const ToastStack *ts, u32 index)
+Toast ToastStack_at(ToastStack ts, u32 index)
 {
-    if (!ts || index >= (*ts).count)
-        return nullptr;
+    ToastStackData *d = ts.pointer;
+    if (!d || d == FREED || index >= (*d).count)
+        return Toast_zero();
 
-    return (*ts).items[index];
+    return (*d).items[index];
 }
 
 ;;SETTER
-static fn ToastStack_setItemAt(ToastStack *ts, u32 index, Toast *t)
+static fn ToastStack_setItemAt(ToastStack ts, u32 index, Toast t)
 {
-    if (ts && index < TOAST_STACK_MAX_ITEMS)
-        (*ts).items[index] = t;
+    ToastStackData *d = ts.pointer;
+    if (ts.pointer && index < TOAST_STACK_MAX_ITEMS)
+        (*d).items[index] = t;
 }
 
 ;;GETTER
-static f32 ToastStack_widthField(const ToastStack *ts)
+static f32 ToastStack_widthField(ToastStack ts)
 {
-    if (!ts)
+    ToastStackData *d = ts.pointer;
+    if (!d || d == FREED)
         return TOAST_STACK_DEFAULT_WIDTH;
 
-    return (*ts).width;
+    return (*d).width;
 }
 
 ;;SETTER
-static fn ToastStack_setWidthField(ToastStack *ts, f32 width)
+static fn ToastStack_setWidthField(ToastStack ts, f32 width)
 {
-    if (ts)
-        (*ts).width = width;
+    ToastStackData *d = ts.pointer;
+    if (d && d != FREED)
+        (*d).width = width;
 }
 
 ;;GETTER
-static f32 ToastStack_gapField(const ToastStack *ts)
+static f32 ToastStack_gapField(ToastStack ts)
 {
-    if (!ts)
+    ToastStackData *d = ts.pointer;
+    if (!d || d == FREED)
         return TOAST_STACK_GAP;
 
-    return (*ts).gap;
+    return (*d).gap;
 }
 
 ;;SETTER
-static fn ToastStack_setGapField(ToastStack *ts, f32 gap)
+static fn ToastStack_setGapField(ToastStack ts, f32 gap)
 {
-    if (ts)
-        (*ts).gap = gap;
+    ToastStackData *d = ts.pointer;
+    if (d && d != FREED)
+        (*d).gap = gap;
 }
 
 ;;GETTER
-static f32 ToastStack_marginField(const ToastStack *ts)
+static f32 ToastStack_marginField(ToastStack ts)
 {
-    if (!ts)
+    ToastStackData *d = ts.pointer;
+    if (!d || d == FREED)
         return TOAST_STACK_MARGIN;
 
-    return (*ts).margin;
+    return (*d).margin;
 }
 
 ;;SETTER
-static fn ToastStack_setMarginField(ToastStack *ts, f32 margin)
+static fn ToastStack_setMarginField(ToastStack ts, f32 margin)
 {
-    if (ts)
-        (*ts).margin = margin;
+    ToastStackData *d = ts.pointer;
+    if (d && d != FREED)
+        (*d).margin = margin;
 }
 
 ;;GETTER
-static Frame *ToastStack_hostFrameField(const ToastStack *ts)
+static Frame ToastStack_hostFrameField(ToastStack ts)
 {
-    if (!ts)
-        return nullptr;
+    ToastStackData *d = ts.pointer;
+    if (!d || d == FREED)
+        return Frame_zero();
 
-    return (*ts).hostFrame;
+    return (*d).hostFrame;
 }
 
 ;;SETTER
-static fn ToastStack_setHostFrameField(ToastStack *ts, Frame *frame)
+static fn ToastStack_setHostFrameField(ToastStack ts, Frame frame)
 {
-    if (ts)
-        (*ts).hostFrame = frame;
+    ToastStackData *d = ts.pointer;
+    if (d && d != FREED)
+        (*d).hostFrame = frame;
 }
 
 ;;GETTER
-static bool ToastStack_mountedField(const ToastStack *ts)
+static bool ToastStack_mountedField(ToastStack ts)
 {
-    if (!ts)
+    ToastStackData *d = ts.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*ts).mountedInOverlay;
+    return (*d).mountedInOverlay;
 }
 
 ;;SETTER
-static fn ToastStack_setMountedField(ToastStack *ts, bool mounted)
+static fn ToastStack_setMountedField(ToastStack ts, bool mounted)
 {
-    if (ts)
-        (*ts).mountedInOverlay = mounted;
+    ToastStackData *d = ts.pointer;
+    if (d && d != FREED)
+        (*d).mountedInOverlay = mounted;
 }
 
 ;;GETTER
-static bool ToastStack_clearingField(const ToastStack *ts)
+static bool ToastStack_clearingField(ToastStack ts)
 {
-    if (!ts)
+    ToastStackData *d = ts.pointer;
+    if (!d || d == FREED)
         return false;
 
-    return (*ts).clearing;
+    return (*d).clearing;
 }
 
 ;;SETTER
-static fn ToastStack_setClearingField(ToastStack *ts, bool clearing)
+static fn ToastStack_setClearingField(ToastStack ts, bool clearing)
 {
-    if (ts)
-        (*ts).clearing = clearing;
+    ToastStackData *d = ts.pointer;
+    if (d && d != FREED)
+        (*d).clearing = clearing;
 }
 
-static fn toastStackOverlayOnDismiss(OverlayRoot *root, Panel *content, any userdata)
+static fn toastStackOverlayOnDismiss(OverlayRoot root, Panel content, any userdata)
 {
     (discard) root;
     (discard) content;
-    ToastStack *ts = (ToastStack*) userdata;
-    if (ts)
+    ToastStack ts = ToastStack_zero();
+    ts.id = TYPE_BYTE_ARRAY;
+    ts.pointer = (ToastStackData*) userdata;
+    if (ts.pointer)
         ToastStack_setMountedField(ts, false);
 }
 
@@ -225,20 +243,20 @@ static fn toastStackOverlayOnDismiss(OverlayRoot *root, Panel *content, any user
  * and positions the stack at the bottom-right corner when overlay-mounted.
  * @param ts toast stack instance
  */
-static fn toastStackSyncOverlay(ToastStack *ts)
+static fn toastStackSyncOverlay(ToastStack ts)
 {
-    if (!ts)
+    if (!ts.pointer)
         return;
 
-    Panel *base = ToastStack_panel(ts);
-    Frame *frame = ToastStack_hostFrameField(ts);
-    bool frameLive = frame && !Memory_isFreed(frame) && Memory_arenaFor(frame) != nullptr;
+    Panel base = ToastStack_panel(ts);
+    Frame frame = ToastStack_hostFrameField(ts);
+    bool frameLive = frame.pointer && !Memory_isFreed(frame.pointer) && Memory_arenaFor(frame.pointer) != nullptr;
     u32 count = ToastStack_count(ts);
 
     if (ToastStack_mountedField(ts) && (!frameLive || count == 0u)) {
-        if (frameLive && (Panel_parent)(base)) {
-            OverlayRoot *ov = Frame_overlay(frame);
-            if (ov)
+        if (frameLive && (Panel_parent)(base).pointer) {
+            OverlayRoot ov = Frame_overlay(frame);
+            if (ov.pointer)
                 (discard) OverlayRoot_removeRaw(ov, base);
         }
         ToastStack_setMountedField(ts, false);
@@ -246,9 +264,9 @@ static fn toastStackSyncOverlay(ToastStack *ts)
         return;
     }
 
-    if (count > 0u && frameLive && !ToastStack_mountedField(ts) && !(Panel_parent)(base)) {
-        OverlayRoot *ov = Frame_overlay(frame);
-        if (ov && OverlayRoot_pushRaw(ov, base, false, false, 0u, toastStackOverlayOnDismiss, ts)) {
+    if (count > 0u && frameLive && !ToastStack_mountedField(ts) && !(Panel_parent)(base).pointer) {
+        OverlayRoot ov = Frame_overlay(frame);
+        if (ov.pointer && OverlayRoot_pushRaw(ov, base, false, false, 0u, toastStackOverlayOnDismiss, ts.pointer)) {
             ToastStack_setMountedField(ts, true);
             (Panel_setVisible)(base, true);
         }
@@ -258,34 +276,40 @@ static fn toastStackSyncOverlay(ToastStack *ts)
         ToastStack_onResolveLayout(ts, (Panel_resolvedRect)(base));
 }
 
-static fn toastStackOnItemDismiss(Toast *toast, any userdata)
+static fn toastStackOnItemDismiss(Toast toast, any userdata)
 {
-    ToastStack *ts = (ToastStack*) userdata;
-    if (!ts || !toast || ToastStack_clearingField(ts))
+    ToastStack ts = ToastStack_zero();
+    ts.id = TYPE_BYTE_ARRAY;
+    ts.pointer = (ToastStackData*) userdata;
+    if (!ts.pointer || !toast.pointer || ToastStack_clearingField(ts))
         return;
 
     u32 count = ToastStack_count(ts);
     for (u32 i = 0u; i < count; i++) {
-        if (ToastStack_at(ts, i) == toast) {
+        if (ToastStack_at(ts, i).pointer == toast.pointer) {
             (discard) ToastStack_dismiss(ts, i);
             return;
         }
     }
 }
 
-static fn toastStackLayoutHook(Panel *panel, Rect resolvedRect, any userdata)
+static fn toastStackLayoutHook(Panel panel, Rect resolvedRect, any userdata)
 {
     (discard) panel;
-    ToastStack *ts = (ToastStack*) userdata;
-    if (ts)
+    ToastStack ts = ToastStack_zero();
+    ts.id = TYPE_BYTE_ARRAY;
+    ts.pointer = (ToastStackData*) userdata;
+    if (ts.pointer)
         ToastStack_onResolveLayout(ts, resolvedRect);
 }
 
-static bool toastStackTickHook(Panel *panel, f32 dtSeconds, any userdata)
+static bool toastStackTickHook(Panel panel, f32 dtSeconds, any userdata)
 {
     (discard) panel;
-    ToastStack *ts = (ToastStack*) userdata;
-    if (!ts)
+    ToastStack ts = ToastStack_zero();
+    ts.id = TYPE_BYTE_ARRAY;
+    ts.pointer = (ToastStackData*) userdata;
+    if (!ts.pointer)
         return false;
 
     u32 count = ToastStack_count(ts);
@@ -298,68 +322,73 @@ static bool toastStackTickHook(Panel *panel, f32 dtSeconds, any userdata)
         idx = idx - 1u;
         if (idx >= ToastStack_count(ts))
             continue;
-        Toast *t = ToastStack_at(ts, idx);
-        if (t && Toast_step(t, dtSeconds)) {
-            if (idx < ToastStack_count(ts) && ToastStack_at(ts, idx) == t)
+        Toast t = ToastStack_at(ts, idx);
+        if (t.pointer && Toast_step(t, dtSeconds)) {
+            if (idx < ToastStack_count(ts) && ToastStack_at(ts, idx).pointer == t.pointer)
                 (discard) ToastStack_dismiss(ts, idx);
             changed = true;
         }
     }
 
     if (changed) {
-        Frame *frame = ToastStack_hostFrameField(ts);
-        if (frame && !Memory_isFreed(frame) && Memory_arenaFor(frame) != nullptr)
+        Frame frame = ToastStack_hostFrameField(ts);
+        if (frame.pointer && !Memory_isFreed(frame.pointer) && Memory_arenaFor(frame.pointer) != nullptr)
             Frame_invalidate(frame);
     }
 
     return changed;
 }
 
-static fn toastStackCleanupHook(Panel *panel, any userdata)
+static fn toastStackCleanupHook(Panel panel, any userdata)
 {
     (discard) panel;
-    ToastStack *ts = (ToastStack*) userdata;
-    if (ts)
+    ToastStack ts = ToastStack_zero();
+    ts.id = TYPE_BYTE_ARRAY;
+    ts.pointer = (ToastStackData*) userdata;
+    if (ts.pointer)
         ToastStack_onCleanup(ts);
 }
 
 ;;CONSTRUCTOR
-ToastStack *ToastStack_1(f32 width)
+ToastStack ToastStack_1(f32 width)
 {
     f32 w = (isfinite(width) && width > 0.0f) ? width : TOAST_STACK_DEFAULT_WIDTH;
 
-    ToastStack *ts = (ToastStack*) MemoryArena_alloc(Darling_arena(), 0, sizeof(ToastStack));
-    if (!ts)
-        return nullptr;
+    ToastStackData *d = (ToastStackData*) MemoryArena_alloc(Darling_arena(), TYPE_BYTE_ARRAY, sizeof(ToastStackData));
+    if (!d)
+        return ToastStack_zero();
 
-    memset(ts, 0, sizeof(ToastStack));
+    memset(d, 0, sizeof(ToastStackData));
+    ToastStack ts = ToastStack_zero();
+    ts.id = TYPE_BYTE_ARRAY;
+    ts.pointer = d;
     ToastStack_setWidthField(ts, w);
     ToastStack_setGapField(ts, TOAST_STACK_GAP);
     ToastStack_setMarginField(ts, TOAST_STACK_MARGIN);
 
-    Panel *base = ToastStack_panel(ts);
+    Panel base = ToastStack_panel(ts);
     PanelHandler handler;
     memset(&handler, 0, sizeof(PanelHandler));
     handler.panel = base;
-    handler.instance = ts;
+    handler.instance = ts.pointer;
     handler.kind = PANEL_KIND_PANEL;
 
-    if (!ContentPanel_initBase((ContentPanel*) base, w, 0.0f, handler)) {
-        MemoryArena_free(Darling_arena(), ts);
-        return nullptr;
+    if (!ContentPanel_initBase(ContentPanel_fromPanel(Panel_as(base)), w, 0.0f, handler)) {
+        MemoryArena_free(Darling_arena(), ts.pointer);
+        return ToastStack_zero();
     }
 
     (Panel_setBackground)(base, 0u);
     (Panel_setPointerEvents)(base, PANEL_POINTER_NONE);
     (Panel_setClipsChildren)(base, false);
-    Panel_setOnLayout(base, toastStackLayoutHook, ts);
-    Panel_onTick(base, toastStackTickHook, ts);
-    Panel_setOnCleanup(base, toastStackCleanupHook, ts);
+    Panel_setOnLayout(base, toastStackLayoutHook, ts.pointer);
+    Panel_onTick(base, toastStackTickHook, ts.pointer);
+    Panel_setOnCleanup(base, toastStackCleanupHook, ts.pointer);
     return ts;
 }
 
 ;;CONSTRUCTOR
-ToastStack *ToastStack_0()
+ToastStack ToastStack_0()
 {
     return ToastStack_1(TOAST_STACK_DEFAULT_WIDTH);
 }
@@ -370,23 +399,23 @@ fn ToastStack_destroy(ToastStack *ts)
     if (!ts)
         return;
 
-    ToastStack_onCleanup(ts);
-    Panel *base = ToastStack_panel(ts);
-    if (base && !(Panel_parent)(base) && !(Panel_isOwnedByFrame)(base))
-        Panel_destroy(base);
+    ToastStack_onCleanup(*ts);
+    Panel base = ToastStack_panel(*ts);
+    if (base.pointer && !(Panel_parent)(base).pointer && !(Panel_isOwnedByFrame)(base))
+        Panel_destroy(&base);
 }
 
-fn ToastStack_bindFrame(ToastStack *ts, Frame *frame)
+fn ToastStack_bindFrame(ToastStack ts, Frame frame)
 {
-    if (!ts)
+    if (!ts.pointer)
         return;
 
-    Frame *prev = ToastStack_hostFrameField(ts);
-    if (prev != frame && ToastStack_mountedField(ts)) {
-        Panel *base = ToastStack_panel(ts);
-        if (prev && (Panel_parent)(base) && !Memory_isFreed(prev) && Memory_arenaFor(prev) != nullptr) {
-            OverlayRoot *ov = Frame_overlay(prev);
-            if (ov)
+    Frame prev = ToastStack_hostFrameField(ts);
+    if (prev.pointer != frame.pointer && ToastStack_mountedField(ts)) {
+        Panel base = ToastStack_panel(ts);
+        if (prev.pointer && (Panel_parent)(base).pointer && !Memory_isFreed(prev.pointer) && Memory_arenaFor(prev.pointer) != nullptr) {
+            OverlayRoot ov = Frame_overlay(prev);
+            if (ov.pointer)
                 (discard) OverlayRoot_removeRaw(ov, base);
         }
         ToastStack_setMountedField(ts, false);
@@ -396,29 +425,29 @@ fn ToastStack_bindFrame(ToastStack *ts, Frame *frame)
     toastStackSyncOverlay(ts);
 }
 
-Toast *ToastStack_push(ToastStack *ts, string title, string message,
+Toast ToastStack_push(ToastStack ts, string title, string message,
                        ToastVariant variant, f32 durationSec)
 {
-    if (!ts)
-        return nullptr;
+    if (!ts.pointer)
+        return Toast_zero();
 
     if (ToastStack_count(ts) >= TOAST_STACK_MAX_ITEMS)
         (discard) ToastStack_dismiss(ts, 0u);
 
     f32 w = ToastStack_widthField(ts);
-    Toast *t = Toast_4(title, message, variant, w);
-    if (!t)
-        return nullptr;
+    Toast t = Toast_4(title, message, variant, w);
+    if (!t.pointer)
+        return Toast_zero();
 
     Toast_setManagedByStack(t, true);
     Toast_setDuration(t, durationSec);
-    Toast_onDismiss(t, toastStackOnItemDismiss, ts);
+    Toast_onDismiss(t, toastStackOnItemDismiss, ts.pointer);
 
-    Panel *base = ToastStack_panel(ts);
-    Panel *tp = Toast_panel(t);
+    Panel base = ToastStack_panel(ts);
+    Panel tp = Toast_panel(t);
     if (!(Panel_add)(base, tp)) {
-        Toast_destroy(t);
-        return nullptr;
+        Toast_destroy(&t);
+        return Toast_zero();
     }
 
     u32 count = ToastStack_count(ts);
@@ -429,64 +458,64 @@ Toast *ToastStack_push(ToastStack *ts, string title, string message,
     toastStackSyncOverlay(ts);
     ToastStack_onResolveLayout(ts, (Panel_resolvedRect)(base));
 
-    Frame *frame = ToastStack_hostFrameField(ts);
-    if (frame && !Memory_isFreed(frame) && Memory_arenaFor(frame) != nullptr)
+    Frame frame = ToastStack_hostFrameField(ts);
+    if (frame.pointer && !Memory_isFreed(frame.pointer) && Memory_arenaFor(frame.pointer) != nullptr)
         Frame_invalidate(frame);
 
     return t;
 }
 
-bool ToastStack_dismiss(ToastStack *ts, u32 index)
+bool ToastStack_dismiss(ToastStack ts, u32 index)
 {
-    if (!ts)
+    if (!ts.pointer)
         return false;
 
     u32 count = ToastStack_count(ts);
     if (index >= count)
         return false;
 
-    Toast *t = ToastStack_at(ts, index);
+    Toast t = ToastStack_at(ts, index);
     for (u32 i = index; i + 1u < count; i++)
         ToastStack_setItemAt(ts, i, ToastStack_at(ts, i + 1u));
 
-    ToastStack_setItemAt(ts, count - 1u, nullptr);
+    ToastStack_setItemAt(ts, count - 1u, Toast_zero());
     ToastStack_setCountField(ts, count - 1u);
 
-    if (t) {
+    if (t.pointer) {
         bool prevClear = ToastStack_clearingField(ts);
         ToastStack_setClearingField(ts, true);
         (discard) (Panel_remove)(ToastStack_panel(ts), Toast_panel(t));
-        Toast_destroy(t);
+        Toast_destroy(&t);
         ToastStack_setClearingField(ts, prevClear);
     }
 
     toastStackSyncOverlay(ts);
     ToastStack_onResolveLayout(ts, (Panel_resolvedRect)(ToastStack_panel(ts)));
 
-    Frame *frame = ToastStack_hostFrameField(ts);
-    if (frame && !Memory_isFreed(frame) && Memory_arenaFor(frame) != nullptr)
+    Frame frame = ToastStack_hostFrameField(ts);
+    if (frame.pointer && !Memory_isFreed(frame.pointer) && Memory_arenaFor(frame.pointer) != nullptr)
         Frame_invalidate(frame);
 
     return true;
 }
 
-fn ToastStack_clear(ToastStack *ts)
+fn ToastStack_clear(ToastStack ts)
 {
-    if (!ts)
+    if (!ts.pointer)
         return;
 
     bool prevClear = ToastStack_clearingField(ts);
     ToastStack_setClearingField(ts, true);
 
-    Panel *base = ToastStack_panel(ts);
+    Panel base = ToastStack_panel(ts);
     u32 count = ToastStack_count(ts);
     for (u32 i = 0u; i < count; i++) {
-        Toast *t = ToastStack_at(ts, i);
-        if (t) {
+        Toast t = ToastStack_at(ts, i);
+        if (t.pointer) {
             (discard) (Panel_remove)(base, Toast_panel(t));
-            Toast_destroy(t);
+            Toast_destroy(&t);
         }
-        ToastStack_setItemAt(ts, i, nullptr);
+        ToastStack_setItemAt(ts, i, Toast_zero());
     }
     ToastStack_setCountField(ts, 0u);
     ToastStack_setClearingField(ts, prevClear);
@@ -495,12 +524,12 @@ fn ToastStack_clear(ToastStack *ts)
     ToastStack_onResolveLayout(ts, (Panel_resolvedRect)(base));
 }
 
-fn ToastStack_onResolveLayout(ToastStack *ts, Rect resolvedRect)
+fn ToastStack_onResolveLayout(ToastStack ts, Rect resolvedRect)
 {
-    if (!ts)
+    if (!ts.pointer)
         return;
 
-    Panel *base = ToastStack_panel(ts);
+    Panel base = ToastStack_panel(ts);
     f32 w = ToastStack_widthField(ts);
     if (!ToastStack_mountedField(ts) && resolvedRect.width > 0.0f)
         w = resolvedRect.width;
@@ -510,11 +539,11 @@ fn ToastStack_onResolveLayout(ToastStack *ts, Rect resolvedRect)
     u32 count = ToastStack_count(ts);
 
     for (u32 i = 0u; i < count; i++) {
-        Toast *t = ToastStack_at(ts, i);
-        if (!t)
+        Toast t = ToastStack_at(ts, i);
+        if (!t.pointer)
             continue;
 
-        Panel *tp = Toast_panel(t);
+        Panel tp = Toast_panel(t);
         f32 th = Panel_height(tp);
         if (th <= 0.0f)
             th = 58.0f;
@@ -528,9 +557,9 @@ fn ToastStack_onResolveLayout(ToastStack *ts, Rect resolvedRect)
 
     (Panel_setSize)(base, w, curY);
 
-    Frame *frame = ToastStack_hostFrameField(ts);
-    if (ToastStack_mountedField(ts) && frame && !Memory_isFreed(frame) &&
-        Memory_arenaFor(frame) != nullptr) {
+    Frame frame = ToastStack_hostFrameField(ts);
+    if (ToastStack_mountedField(ts) && frame.pointer && !Memory_isFreed(frame.pointer) &&
+        Memory_arenaFor(frame.pointer) != nullptr) {
         Rect root = Frame_root(frame);
         f32 margin = ToastStack_marginField(ts);
         f32 sx = root.width > w + margin ? (root.width - w - margin) : 0.0f;
@@ -539,20 +568,20 @@ fn ToastStack_onResolveLayout(ToastStack *ts, Rect resolvedRect)
     }
 }
 
-fn ToastStack_onCleanup(ToastStack *ts)
+fn ToastStack_onCleanup(ToastStack ts)
 {
-    if (!ts)
+    if (!ts.pointer)
         return;
 
-    Panel *base = ToastStack_panel(ts);
-    Frame *frame = ToastStack_hostFrameField(ts);
-    if (ToastStack_mountedField(ts) && base && (Panel_parent)(base) &&
-        frame && !Memory_isFreed(frame) && Memory_arenaFor(frame) != nullptr) {
-        OverlayRoot *ov = Frame_overlay(frame);
-        if (ov)
+    Panel base = ToastStack_panel(ts);
+    Frame frame = ToastStack_hostFrameField(ts);
+    if (ToastStack_mountedField(ts) && base.pointer && (Panel_parent)(base).pointer &&
+        frame.pointer && !Memory_isFreed(frame.pointer) && Memory_arenaFor(frame.pointer) != nullptr) {
+        OverlayRoot ov = Frame_overlay(frame);
+        if (ov.pointer)
             (discard) OverlayRoot_removeRaw(ov, base);
     }
 
     ToastStack_setMountedField(ts, false);
-    ToastStack_setHostFrameField(ts, nullptr);
+    ToastStack_setHostFrameField(ts, Frame_zero());
 }
